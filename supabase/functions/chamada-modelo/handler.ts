@@ -1,0 +1,391 @@
+// O cérebro da conversa por voz do debrief (contrato: docs/CHAMADA.md, 2.2). A ElevenLabs chama
+// esta função em cada resposta, como se fosse um modelo "Chat Completions" com stream:
+//   Authorization: Bearer <segredo do modelo>; x-lapsmate-conversa: <id da conversa>.
+// Quem decide o que se faz é a base de dados (turno_chamada): abrir, responder, repetir o que já
+// se disse, esperar por uma resposta a meio, despedir… A IA só entra em "responder". Cada frase
+// sai para a voz assim que está completa e verificada (chamada-regras.ts); guarda-se a resposta
+// antes de a acabar.
+//
+// Depois de autenticado nunca se responde com 5xx: diz-se uma frase e termina-se a conversa.
+// Nos registos só entram códigos de erro e tempos, nunca falas, valores, ids ou segredos.
+
+import type Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
+import { FRASES } from "../_shared/chamada-frases.ts";
+import {
+  type Bruta,
+  chaveDaFala,
+  comEtiqueta,
+  cortador,
+  FERRAMENTAS,
+  ficha,
+  instrucoes,
+  lerPedido,
+  mensagens,
+  quemFala,
+  type Regras,
+  verificarDecisao,
+  verificarFrase,
+} from "../_shared/chamada-regras.ts";
+import {
+  CABECALHO_CONVERSA,
+  CABECALHO_LINGUA,
+  CONVERSA_ENSAIO,
+  type Decisao,
+  type FimServidor,
+  type Frase,
+  ID_CONVERSA,
+  LIMITES,
+  type Lingua,
+  LINGUAS,
+  type PedacoChat,
+  type ResultadoTurno,
+  type TipoTurno,
+  type TurnoNovo,
+  type Uso,
+} from "../_shared/chamada-tipos.ts";
+import { iguais } from "../site-servidor/handler.ts";
+
+export interface Deps {
+  /** config_chamada_servidor(): o segredo do modelo (null: por configurar) e o modelo da IA. */
+  config(): Promise<{ segredo: string | null; modelo: string }>;
+  turno(conversa: string, posicao: number, chave: string, piloto: string | null, ouvido: string | null): Promise<ResultadoTurno>;
+  /** guardar_turno. Se já não servir (o piloto continuou a falar), a base só conta os tokens. */
+  guardar(turno: number, tipo: TipoTurno, frases: Frase[], decisoes: Decisao[], uso: Uso, fim: FimServidor | null): Promise<void>;
+  /** Um pedido à Anthropic, com os eventos à medida que chegam. Para quando `sinal` disser. */
+  ia(pedido: Anthropic.MessageStreamParams, sinal: AbortSignal): AsyncIterable<Anthropic.MessageStreamEvent>;
+  /** EdgeRuntime.waitUntil: acaba o trabalho mesmo que a ElevenLabs feche a ligação. */
+  depois(trabalho: Promise<void>): void;
+  agora(): number;
+  prazos: { semTexto: number; total: number; passo: number; espera: number };
+}
+
+/** 7 s sem texto e 15 s no total para a IA; por uma resposta a meio, 8 s, de 250 em 250 ms. */
+export const PRAZOS: Deps["prazos"] = { semTexto: 7_000, total: 15_000, passo: 250, espera: 8_000 };
+
+/** Os modelos que respondem sem raciocínio inicial (`between_tools`). Outro qualquer: falha. */
+const MODELOS = new Set(["claude-sonnet-5-5"]);
+
+/** O fim da conversa (ferramenta end_call da ElevenLabs); `message` = o que ainda falta dizer. */
+type Fim = { reason: FimServidor | "fim"; message?: string } | null;
+
+const SEM_USO: Uso = { entrada: 0, escrita: 0, leitura: 0, saida: 0 };
+
+const erro = (status: number) =>
+  new Response('{"ok":false}', { status, headers: { "Content-Type": "application/json" } });
+
+const fixa = (texto: string): Frase => ({ fonte: texto, texto, falado: texto, especialista: null });
+
+const codigo = (e: unknown) => (e as { status?: unknown } | null)?.status ?? (e instanceof Error ? e.name : "erro");
+
+/** O corpo em texto, ou null se passar de `max` bytes (também sem Content-Length). */
+async function lerAte(req: Request, max: number): Promise<string | null> {
+  const leitor = req.body?.getReader();
+  const texto = new TextDecoder();
+  let saida = "";
+  let n = 0;
+  while (leitor) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) {
+      await leitor.cancel();
+      return null;
+    }
+    saida += texto.decode(value, { stream: true });
+  }
+  return saida + texto.decode();
+}
+
+export async function handle(req: Request, d: Deps): Promise<Response> {
+  const inicio = d.agora();
+  if (req.method !== "POST") return erro(405);
+  let config: Awaited<ReturnType<Deps["config"]>>;
+  try {
+    config = await d.config();
+  } catch (e) {
+    console.error("chamada-modelo: configuração indisponível", codigo(e));
+    return erro(503);
+  }
+  // O segredo antes do corpo: sem ele não se lê nada.
+  const m = /^Bearer (.+)$/.exec(req.headers.get("Authorization") ?? "");
+  if (!m || !config.segredo || !(await iguais(m[1], config.segredo))) return erro(401);
+
+  if (Number(req.headers.get("Content-Length") ?? "0") > LIMITES.corpoModelo) return erro(413);
+  let corpo: unknown = null;
+  try {
+    const texto = await lerAte(req, LIMITES.corpoModelo);
+    if (texto === null) return erro(413);
+    corpo = JSON.parse(texto);
+  } catch {
+    corpo = null;
+  }
+  const pedido = lerPedido(corpo);
+  if (!pedido) return erro(400);
+
+  const conversa = req.headers.get(CABECALHO_CONVERSA) ?? "";
+  const lingua = LINGUAS.find((l) => l === req.headers.get(CABECALHO_LINGUA)) ?? "pt-PT";
+  const chave = await chaveDaFala(pedido.piloto);
+  const ensaio = conversa === CONVERSA_ENSAIO;
+  /** O id do turno na base; 0 enquanto não o há (repetições, fim, base em baixo). */
+  let id = 0;
+  const turno = async (): Promise<ResultadoTurno> => {
+    if (ensaio) return turnoDeEnsaio(lingua, pedido.piloto);
+    if (!ID_CONVERSA.test(conversa)) return { acao: "fim", motivo: "desconhecida" };
+    const t = await d.turno(conversa, pedido.posicao, chave, pedido.piloto, pedido.ouvido);
+    if ("turno" in t) id = t.turno;
+    return t;
+  };
+
+  const corte = new AbortController();
+  const utf8 = new TextEncoder();
+  const corpoResposta = new ReadableStream<Uint8Array>({
+    start(c) {
+      let primeira = 0;
+      const enviar = (dados: string) => c.enqueue(utf8.encode(`data: ${dados}\n\n`));
+      const pedaco = (delta: PedacoChat["choices"][0]["delta"], finish_reason: PedacoChat["choices"][0]["finish_reason"] = null) => {
+        const role = primeira || finish_reason ? {} : { role: "assistant" as const };
+        primeira ||= d.agora();
+        const p: PedacoChat = {
+          id: `lm-${id}`,
+          object: "chat.completion.chunk",
+          created: Math.floor(inicio / 1000),
+          model: "lapsmate",
+          choices: [{ index: 0, delta: { ...role, ...delta }, finish_reason }],
+        };
+        enviar(JSON.stringify(p));
+      };
+      /** As frases que saíram para a voz (nenhuma depois de a ligação fechar). */
+      const ditas: Frase[] = [];
+      const dizer = (f: Frase) => {
+        if (corte.signal.aborted) return;
+        // O espaço no fim deixa a voz começar já esta frase, sem esperar pela seguinte.
+        pedaco({ content: `${comEtiqueta(f.falado, f.especialista)} ` });
+        ditas.push(f);
+      };
+
+      const trabalho = async () => {
+        let fim: Fim;
+        try {
+          fim = await responder({ turno, piloto: pedido.piloto, lingua, ensaio, modelo: config.modelo }, d, ditas, dizer, corte.signal);
+        } catch (e) {
+          console.error("chamada-modelo: base de dados indisponível", codigo(e));
+          fim = { reason: "falhas", message: FRASES[lingua].despedida.falhas };
+        }
+        if (corte.signal.aborted) return;
+        if (fim) {
+          const funcao = { name: "end_call" as const, arguments: JSON.stringify(fim) };
+          pedaco({ tool_calls: [{ index: 0, id: `fim-${id}`, type: "function", function: funcao }] });
+        }
+        const total = d.agora() - inicio;
+        console.log(`chamada-modelo: ${primeira ? primeira - inicio : total} ms até à primeira frase, ${total} ms no total`);
+        pedaco({}, fim ? "tool_calls" : "stop");
+        enviar("[DONE]");
+        c.close();
+      };
+      d.depois(trabalho());
+    },
+    cancel() {
+      corte.abort();
+    },
+  });
+  return new Response(corpoResposta, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
+}
+
+type Contexto = { turno(): Promise<ResultadoTurno>; piloto: string | null; lingua: Lingua; ensaio: boolean; modelo: string };
+
+/** Faz o que a base de dados mandar. As frases saem por `dizer`; o que devolve é o fim da
+ *  conversa, se for o caso. Só rebenta se `turno` rebentar (base em baixo). */
+async function responder(x: Contexto, d: Deps, ditas: Frase[], dizer: (f: Frase) => void, corte: AbortSignal): Promise<Fim> {
+  let t = await x.turno();
+  for (let ms = 0; t.acao === "esperar" && ms < d.prazos.espera && !corte.aborted; ms += d.prazos.passo) {
+    await new Promise((r) => setTimeout(r, d.prazos.passo));
+    t = await x.turno();
+  }
+  if (t.acao === "esperar") {
+    dizer(fixa(FRASES[x.lingua].falha));
+    return null;
+  }
+  if (t.acao === "fim") return { reason: "fim" };
+  if (t.acao === "repetir") {
+    if (t.fim && t.fim !== "despedida") return comMensagem(t.fim, t.frases);
+    t.frases.forEach(dizer);
+    return t.fim && { reason: t.fim };
+  }
+
+  const frases = FRASES[t.lingua];
+  let r: Resposta = { tipo: "fim", decisoes: [], uso: SEM_USO, fim: null };
+  if (t.acao === "despedir") r.fim = t.motivo ?? "prazo";
+  else if (t.acao === "responder") r = await perguntar(t, x, d, ditas, dizer, corte);
+  else if (t.acao === "abertura") {
+    r.tipo = "abertura";
+    const corta = cortador();
+    // Mais espaço do que uma resposta da IA: o texto é nosso, só se trocam as referências.
+    const falar = narrador(t, dizer, 1200);
+    falar(corta.juntar(t.abertura));
+    falar(corta.fim());
+    if (!ditas.length) dizer(fixa(frases.silencio1));
+  } else {
+    r.tipo = t.acao;
+    dizer(fixa(t.acao === "retomar" ? frases.retomar : t.silencios > 1 ? frases.silencio2 : frases.silencio1));
+  }
+  if (t.avisar_fim && !r.fim) dizer(fixa(frases.minuto));
+
+  // Uma despedida fixa grava-se mesmo que a ligação tenha caído: a conversa acabou na mesma.
+  const guardadas = ditas.length || !r.fim ? ditas : [fixa(frases.despedida[r.fim])];
+  if (guardadas.length && !x.ensaio) {
+    try {
+      await d.guardar(t.turno, r.tipo, guardadas, r.decisoes, r.uso, r.fim);
+    } catch (e) {
+      // O piloto já ouviu: a conversa segue, só esta resposta é que falta no histórico.
+      console.error("chamada-modelo: resposta por guardar", codigo(e));
+    }
+  }
+  return r.fim && (ditas.length ? { reason: r.fim } : comMensagem(r.fim, guardadas));
+}
+
+/** Uma despedida fixa vai com o end_call; a da IA já se disse como as outras frases. */
+const comMensagem = (reason: FimServidor, frases: Frase[]): Fim => ({ reason, message: frases.map((f) => f.falado).join(" ") });
+
+/** Verifica e diz as frases de uma resposta, até 8 e `maximo` caracteres. Só fala um especialista
+ *  por resposta e, seguidas, só duas frases; o resto sai na voz do engenheiro. */
+function narrador(r: Regras, dizer: (f: Frase) => void, maximo: number): (brutas: Bruta[]) => void {
+  let quem: string | null = null;
+  let seguidas = 0;
+  let n = 0;
+  let caracteres = 0;
+  return (brutas) => {
+    for (const b of brutas) {
+      const e = quemFala(b.etiqueta, r.participantes);
+      const dele = e === (quem ?? e) && seguidas < 2;
+      const f = verificarFrase(dele ? b : { ...b, etiqueta: null }, r);
+      if (!f) continue;
+      quem ??= e;
+      seguidas = e ? seguidas + 1 : 0;
+      caracteres += f.texto.length;
+      if (++n > LIMITES.frasesPorResposta || caracteres > maximo) continue;
+      dizer(f);
+    }
+  };
+}
+
+type Resposta = { tipo: TipoTurno; decisoes: Decisao[]; uso: Uso; fim: FimServidor | null };
+
+/** Pergunta à IA e vai dizendo as frases. Uma falha antes de se dizer alguma coisa dá a frase de
+ *  falha (à segunda, a despedida); depois disso, a resposta fica por ali. */
+async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, ditas: Frase[], dizer: (f: Frase) => void, corte: AbortSignal): Promise<Resposta> {
+  const frases = FRASES[t.lingua];
+  const uso = { ...SEM_USO };
+  const corta = cortador();
+  const falar = narrador(t, dizer, LIMITES.caracteresPorResposta);
+  const ferramentas = new Map<number, { nome: string; json: string }>();
+  let houveTexto = false;
+  let paragem: string | null = null;
+
+  const prazo = new AbortController();
+  const parar = () => prazo.abort();
+  const total = setTimeout(parar, d.prazos.total);
+  let semTexto = setTimeout(parar, d.prazos.semTexto);
+  try {
+    if (!MODELOS.has(x.modelo)) throw new TypeError("modelo desconhecido");
+    const pedido: Anthropic.MessageStreamParams = {
+      model: x.modelo,
+      max_tokens: LIMITES.tokensPorResposta,
+      thinking: { type: "between_tools" },
+      system: [
+        { type: "text", text: instrucoes(t.lingua, t.participantes) },
+        { type: "text", text: ficha(t.valores, t.notas), cache_control: { type: "ephemeral" } },
+      ],
+      tools: FERRAMENTAS,
+      messages: mensagens(t.historico, x.piloto ?? ""),
+    };
+    for await (const e of d.ia(pedido, AbortSignal.any([corte, prazo.signal]))) {
+      if (e.type === "message_start") {
+        uso.entrada = e.message.usage.input_tokens;
+        uso.escrita = e.message.usage.cache_creation_input_tokens ?? 0;
+        uso.leitura = e.message.usage.cache_read_input_tokens ?? 0;
+        uso.saida = e.message.usage.output_tokens;
+      } else if (e.type === "content_block_start" && e.content_block.type === "tool_use") {
+        // Acabou o texto: a última frase não espera pelo resto da ferramenta.
+        falar(corta.fim());
+        ferramentas.set(e.index, { nome: e.content_block.name, json: "" });
+      } else if (e.type === "content_block_delta") {
+        clearTimeout(semTexto);
+        semTexto = setTimeout(parar, d.prazos.semTexto);
+        if (e.delta.type === "text_delta") {
+          houveTexto ||= e.delta.text.trim() !== "";
+          falar(corta.juntar(e.delta.text));
+        } else if (e.delta.type === "input_json_delta") {
+          const f = ferramentas.get(e.index);
+          if (f) f.json += e.delta.partial_json;
+        }
+      } else if (e.type === "message_delta") {
+        paragem = e.delta.stop_reason;
+        uso.saida = e.usage.output_tokens;
+      }
+    }
+  } catch (e) {
+    if (!corte.aborted) console.error("chamada-modelo: a IA falhou", prazo.signal.aborted ? "prazo" : codigo(e));
+  } finally {
+    clearTimeout(total);
+    clearTimeout(semTexto);
+  }
+  const r: Resposta = { tipo: "resposta", decisoes: [], uso, fim: null };
+  const falhou = (): Resposta => {
+    if (t.falhas > 0) return { ...r, tipo: "fim", fim: "falhas" };
+    dizer(fixa(frases.falha));
+    return { ...r, tipo: "falha" };
+  };
+  // Ligação fechada a meio: fica o que se disse.
+  if (corte.aborted) return r;
+
+  if (paragem === null || paragem === "refusal") {
+    if (ditas.length) return r;
+    if (paragem) console.error("chamada-modelo: a IA recusou");
+    return falhou();
+  }
+  // Uma frase cortada pelo limite de tokens só se diz se não houver mais nada.
+  if (paragem !== "max_tokens" || !ditas.length) falar(corta.fim());
+
+  for (const f of paragem === "tool_use" ? ferramentas.values() : []) {
+    if (f.nome === "terminar_conversa") r.fim = "despedida";
+    if (f.nome !== "registar_decisao" || r.decisoes.length >= LIMITES.decisoesPorResposta) continue;
+    let entrada: unknown = null;
+    try {
+      entrada = JSON.parse(f.json);
+    } catch { /* cai a decisão */ }
+    const falas = [...t.historico.map((h) => h.piloto), x.piloto].filter((p) => p !== null).slice(-3);
+    const decisao = verificarDecisao(entrada, t, falas);
+    if (decisao) r.decisoes.push(decisao);
+  }
+  if (ditas.length || r.fim) return r;
+  if (r.decisoes.length) dizer(fixa(frases.registado));
+  else if (houveTexto || ferramentas.size) dizer(fixa(frases.sem_numero));
+  else return falhou();
+  return r;
+}
+
+/** O ensaio de texto do Super Admin: dados SINTÉTICOS (inventados), sem tocar na base. */
+function turnoDeEnsaio(lingua: Lingua, piloto: string | null): TurnoNovo {
+  return {
+    acao: piloto === null ? "abertura" : "responder",
+    turno: 0,
+    ordem: 1,
+    motivo: null,
+    lingua,
+    resta_s: 600,
+    avisar_fim: false,
+    falhas: 0,
+    silencios: 0,
+    participantes: ["pneus", "estratega"],
+    valores: [
+      { ref: "volta_7", texto: "volta 7: 1:31,400", especialista: null },
+      { ref: "voltas", texto: "12 voltas", especialista: null },
+      { ref: "curva_pior", texto: "curva 4: +0,210 s", especialista: null },
+      { ref: "desgaste_medios", texto: "2,1% por volta", especialista: "pneus" },
+      { ref: "paragem", texto: "entre as voltas 6 e 7, de médios para duros", especialista: "estratega" },
+    ],
+    notas: "Dados de ensaio, inventados. Pista seca. A temperatura dos travões não ficou gravada.",
+    abertura: "Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?",
+    historico: [],
+  };
+}
