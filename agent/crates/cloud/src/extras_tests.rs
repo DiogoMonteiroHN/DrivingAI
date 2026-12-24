@@ -17,6 +17,8 @@ type Res = Result<(u16, String), String>;
 struct Servidor {
     /// Sem o bucket nem as tabelas dos extras (o de antes da migração).
     antigo: Cell<bool>,
+    /// O bucket `telemetria` já não aceita mais nada (o limite de espaço).
+    cheio: Cell<bool>,
     laps: RefCell<BTreeSet<u16>>,
     ficheiros_laps: RefCell<BTreeSet<u16>>,
     carros: RefCell<BTreeMap<u16, Value>>,
@@ -83,6 +85,10 @@ impl Servidor {
             }
             ("POST", "telemetria") if !ha_volta => {
                 erro_storage("403", "new row violates row-level security policy")
+            }
+            // A função da base de dados recusa com um PT429, que o Storage passa assim.
+            ("POST", "telemetria") if self.cheio.get() => {
+                erro_storage("500", "database error, code: PT429")
             }
             ("POST", "telemetria") => {
                 let mut t = self.telemetria.borrow_mut();
@@ -315,6 +321,74 @@ fn repetir_nao_duplica_e_uma_falha_so_para_os_extras() {
 }
 
 #[test]
+fn com_o_bucket_cheio_as_linhas_e_os_quadros_seguem_na_mesma() {
+    let d = nova_fila("cheio");
+    let mut pastas = Vec::new();
+    for (id, voltas) in [("s1", 1..=8u16), ("s2", 9..=16)] {
+        let p = guardar_sessao(&d, id, UID, &sessao()).unwrap();
+        for n in voltas {
+            por(&p, n, n as u8);
+        }
+        guardar_concorrentes(&p, &json!({ "v": 1, "sessao": id })).unwrap();
+        fechar_sessao(&p).unwrap();
+        pastas.push(p);
+    }
+    let s = Servidor::default();
+    s.cheio.set(true);
+    assert_eq!(enviar_fila(&d, &cfg(), &s, &token(), 30).enviadas, 16);
+    s.nomes();
+    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let pedidos = s.nomes();
+    let de = |q: &str| pedidos.iter().filter(|p| p.starts_with(q)).count();
+    // Um só ficheiro tentado na ronda toda; as linhas e o quadro da primeira sessão vão.
+    assert_eq!(de("POST telemetria"), 1);
+    assert_eq!((r.linhas, r.quadros, r.ficheiros), (10, 1, 0));
+    assert_eq!((r.fora, r.ha_mais), (0, true));
+    assert_eq!(r.adiado.as_deref(), Some("o servidor respondeu 500"));
+    // Na segunda ronda acabam, e não fica a pedir outra: só faltam ficheiros.
+    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    assert_eq!((r.linhas, r.quadros, r.ha_mais), (6, 1, false));
+    assert_eq!(s.carros.borrow().len(), 16);
+    s.nomes();
+    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    assert_eq!(s.nomes(), ["POST telemetria 1"]);
+    assert_eq!((r.fora, r.ha_mais), (0, false));
+    // Nada se perdeu: com espaço, seguem todos.
+    assert_eq!(
+        por_enviar(&pastas[0]).len() + por_enviar(&pastas[1]).len(),
+        16
+    );
+    s.cheio.set(false);
+    let r = ronda(&d, &s);
+    assert_eq!((r.ficheiros, r.ha_mais), (10, true));
+    assert_eq!(ronda(&d, &s).ficheiros, 6);
+    assert_eq!(s.telemetria.borrow().len(), 16);
+    assert!(!pastas[0].exists() && !pastas[1].exists());
+}
+
+#[test]
+fn um_ficheiro_velho_que_nao_sai_nao_prende_os_numeros_das_outras_voltas() {
+    let d = nova_fila("velho");
+    let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+    por(&p, 1, 1);
+    por(&p, 2, 2);
+    let s = Servidor::default();
+    ronda(&d, &s);
+    desfazer_volta(&p, 2).unwrap();
+    por(&p, 2, 22);
+    por(&p, 3, 3);
+    *s.forcar.borrow_mut() = vec![("DELETE telemetria 2", erro_storage("503", ""), false)];
+    let r = ronda(&d, &s);
+    // A 2 espera (o ficheiro que lá está é da volta velha); a 3 leva só os números.
+    assert_eq!((r.linhas, r.ficheiros, r.desfeitas), (1, 0, 0));
+    assert_eq!(s.carros.borrow().keys().collect::<Vec<_>>(), [&1, &3]);
+    assert!(marca_de(&p, 2).exists());
+    let r = ronda(&d, &s);
+    assert_eq!((r.linhas, r.ficheiros, r.desfeitas), (1, 2, 1));
+    assert_eq!(s.telemetria.borrow()[&2], zst(22));
+}
+
+#[test]
 fn sessao_expirada_pede_para_renovar_e_nao_perde_nada() {
     let d = nova_fila("expirada");
     let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
@@ -441,6 +515,7 @@ fn a_tabela_de_respostas_do_contrato() {
             Resposta::Fora => 'F',
             Resposta::Guardar(_) => 'G',
             Resposta::Renovar => 'R',
+            Resposta::SemRede(_) => 'N',
         })
     };
     assert_eq!(ver(204, ""), ['S'; 4]);
@@ -459,7 +534,7 @@ fn a_tabela_de_respostas_do_contrato() {
     }
     assert_eq!(
         classificar(Err("sem ligação".into()), Linha),
-        Resposta::Guardar("sem ligação".into())
+        Resposta::SemRede("sem ligação".into())
     );
     // O código verdadeiro do Storage vem no corpo, em texto ou em número.
     for corpo in [r#"{"statusCode":"503"}"#, r#"{"statusCode":503}"#] {
@@ -503,6 +578,85 @@ fn a_ronda_para_se_a_app_fecha_ou_se_chega_uma_volta() {
     assert_eq!(s.nomes(), ["POST lap_extras 1", "POST telemetria 1"]);
     let r = ronda(&d, &s);
     assert_eq!((r.linhas, r.ficheiros), (3, 3));
+}
+
+#[test]
+fn o_que_chega_a_fila_normal_durante_a_ronda_vai_primeiro() {
+    type Chega = (&'static str, Box<dyn Fn(&Path)>);
+    let casos: [Chega; 4] = [
+        // Acabou a sessão: o resumo já lá estava à espera disso.
+        ("resumo.json", Box::new(|p| parar_sessao(p).unwrap())),
+        (
+            "equipa.json",
+            Box::new(|p| fs::write(p.join("equipa.json"), b"{}").unwrap()),
+        ),
+        (
+            "curvas-1.json",
+            Box::new(|p| fs::write(p.join("curvas-1.json"), b"[]").unwrap()),
+        ),
+        ("desfeita-2", Box::new(|p| desfazer_volta(p, 2).unwrap())),
+    ];
+    for (nome, chega) in casos {
+        let d = nova_fila("chega");
+        let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+        for n in 1..=3 {
+            por(&p, n, n as u8);
+        }
+        let s = Servidor::default();
+        enviar_fila(&d, &cfg(), &s, &token(), 30);
+        fs::write(p.join("resumo.json"), b"{}").unwrap();
+        s.nomes();
+        let q = p.clone();
+        *s.durante.borrow_mut() = Some(("POST lap_extras 1", Box::new(move || chega(&q))));
+        let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+        assert_eq!(s.nomes(), ["POST lap_extras 1"], "{nome}");
+        assert_eq!((r.linhas, r.adiado), (1, None), "{nome}");
+        assert!(p.join(nome).is_file());
+    }
+}
+
+#[test]
+fn o_que_a_fila_normal_deixou_para_depois_nao_prende_os_extras() {
+    let d = nova_fila("ficou");
+    let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+    por(&p, 1, 1);
+    por(&p, 2, 2);
+    let s = Servidor::default();
+    enviar_fila(&d, &cfg(), &s, &token(), 30);
+    // O resumo passou do limite do dia, a equipa e umas medidas falharam.
+    parar_sessao(&p).unwrap();
+    for nome in ["resumo.json", "equipa.json", "curvas-1.json"] {
+        fs::write(p.join(nome), b"{}").unwrap();
+    }
+    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    assert_eq!((r.linhas, r.ficheiros, r.adiado), (2, 2, None));
+}
+
+#[test]
+fn as_sessoes_de_outra_conta_so_com_extras_nao_gastam_a_vez_das_voltas() {
+    let d = nova_fila("outra-conta");
+    for k in 0..40 {
+        let p = guardar_sessao(
+            &d,
+            &format!("a{k:02}"),
+            "00000000-0000-0000-0000-0000000000ff",
+            &sessao(),
+        )
+        .unwrap();
+        guardar_extras(&p, 1, Some(&carro(1)), Some(&zst(1))).unwrap();
+        fechar_sessao(&p).unwrap();
+    }
+    let p = guardar_sessao(&d, "b", UID, &sessao()).unwrap();
+    guardar_volta(&p, &meta(1), b"x").unwrap();
+    let s = Servidor::default();
+    let r = enviar_fila(&d, &cfg(), &s, &token(), 30);
+    assert_eq!((r.enviadas, r.recusadas, r.parou), (1, 0, false));
+    // Nada da outra conta saiu daqui, nem ficou no disco.
+    assert_eq!(
+        s.nomes(),
+        ["POST sessions 0", "POST laps-ficheiro 1", "POST laps 1"]
+    );
+    assert_eq!(sessoes(&d), [p]);
 }
 
 #[test]

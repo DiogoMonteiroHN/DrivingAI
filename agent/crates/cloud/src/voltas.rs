@@ -997,6 +997,39 @@ pub(crate) fn voltas(pasta: &Path) -> Vec<u16> {
     numerados(pasta, "volta-", ".json")
 }
 
+/// O que a passagem normal tem para mandar de uma sessão.
+#[derive(Default)]
+pub(crate) struct PorMandar {
+    /// Há voltas prontas, ou desfeitas por tirar da cloud.
+    pub voltas: bool,
+    /// Medidas por curva, o resumo (com a sessão acabada ou parada) e o da equipa.
+    pub avulsos: Vec<PathBuf>,
+}
+
+/// Lê a pasta uma vez só: pergunta-se isto antes de cada pedido dos extras.
+pub(crate) fn por_mandar(pasta: &Path) -> PorMandar {
+    let mut p = PorMandar::default();
+    let Ok(rd) = fs::read_dir(pasta) else {
+        return p;
+    };
+    let nomes: Vec<String> = rd
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .collect();
+    let acabou = nomes.iter().any(|n| n == FECHADA || n == PARADA);
+    for n in &nomes {
+        let numerado = |prefixo: &str, sufixo: &str| {
+            n.strip_prefix(prefixo)
+                .and_then(|n| n.strip_suffix(sufixo))
+                .is_some_and(|n| n.parse::<u16>().is_ok())
+        };
+        p.voltas |= numerado("volta-", ".json") || numerado(DESFEITA, "");
+        if numerado("curvas-", ".json") || n == "equipa.json" || (acabou && n == "resumo.json") {
+            p.avulsos.push(pasta.join(n));
+        }
+    }
+    p
+}
+
 /// Voltas com medidas por curva que chegaram depois delas (ver [`guardar_curvas`]).
 fn voltas_com_curvas(pasta: &Path) -> Vec<u16> {
     numerados(pasta, "curvas-", ".json")
@@ -1238,8 +1271,9 @@ pub fn enviar_fila(
                     .is_some_and(|s| s.valida())
         });
         let Some(mut doc) = doc.filter(|_| valida) else {
+            // Só com extras à espera não conta: não gasta a vez das voltas desta conta.
+            r.recusadas += usize::from(!voltas(&pasta).is_empty());
             let _ = fs::remove_dir_all(&pasta);
-            r.recusadas += 1;
             continue;
         };
         drop(disco);

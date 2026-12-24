@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use drivingai_cloud::envio::{self, AoSair, Modo, Sinal, Tempos};
+use drivingai_cloud::envio::{self, AoSair, Largavel, Modo, Sinal, Tempos};
 use drivingai_cloud::extras::{self, ResumoExtras};
 use drivingai_cloud::voltas::{self, MetaVolta, NovaSessao};
 use drivingai_cloud::{Config, Https};
@@ -119,7 +119,7 @@ fn ano_atual() -> u16 {
 static EM_TRANSITO: AtomicUsize = AtomicUsize::new(0);
 /// Destas, as que levam extras.
 static EXTRAS_EM_TRANSITO: AtomicUsize = AtomicUsize::new(0);
-/// A app vai fechar: não começa mais nenhum pedido dos extras.
+/// A app vai fechar: não começa mais nenhum pedido dos extras, e o que for a meio larga-se.
 static A_FECHAR: AtomicBool = AtomicBool::new(false);
 
 /// O que segue para a thread da fila, por ordem: as voltas de uma sessão e, no fim dela, o
@@ -601,13 +601,18 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log, modo: Modo) ->
 
 /// Uma ronda dos extras. Não devolve nada: só fica no registo.
 fn enviar_extras(fila: &Path, cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
-    let https = Https::com_prazo(PRAZO_EXTRAS);
     let a_fechar = || A_FECHAR.load(Ordering::SeqCst);
+    // Um pedido que vá a meio quando a app fecha larga-se: o prazo de quem fecha é o da última
+    // volta.
+    let t = Largavel {
+        transporte: Arc::new(Https::com_prazo(PRAZO_EXTRAS)),
+        a_fechar: &a_fechar,
+    };
     for tentativa in 0..2 {
         let Some(token) = conta.access_token() else {
             return;
         };
-        let r = extras::enviar_extras(fila, cfg, &https, &token, &a_fechar);
+        let r = extras::enviar_extras(fila, cfg, &t, &token, &a_fechar);
         registar_extras(log, &r);
         // Ao fechar não se renova (ver `enviar`).
         if r.sessao_expirada && tentativa == 0 && !a_fechar() {

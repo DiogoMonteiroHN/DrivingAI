@@ -10,8 +10,10 @@
 //!
 //! Seguem numa segunda passagem, só depois de a fila normal ter corrido toda sem ficar parada.
 //! Nada daqui atrasa, recusa ou repete uma volta normal: uma falha pára só os extras desta
-//! ronda, e um servidor ainda sem o bucket ou as tabelas (404) deixa-os à espera na fila.
+//! ronda (a de um ficheiro, por exemplo com o bucket cheio, só os ficheiros), e um servidor ainda
+//! sem o bucket ou as tabelas (404) deixa-os à espera na fila.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,7 +21,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::voltas::{
-    acabar_pasta, desfeita, desfeitas, escrever, numerados, piloto_do_token, sessoes,
+    acabar_pasta, desfeita, desfeitas, escrever, numerados, piloto_do_token, por_mandar, sessoes,
     trancar_disco, uuid_ok, voltas,
 };
 use crate::{Config, Pedido, Transport};
@@ -216,8 +218,23 @@ enum Alvo {
 enum Resposta {
     Feito,
     Fora,
+    /// O servidor não o quer agora.
     Guardar(String),
+    /// Não chegou ao servidor.
+    SemRede(String),
     Renovar,
+}
+
+/// O que fazer a seguir a um pedido.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Passo {
+    Feito,
+    Fora,
+    /// O Storage não aceita (cheio, em baixo): os ficheiros esperam por outra ronda. As tabelas
+    /// continuam.
+    SemFicheiros,
+    /// A ronda acaba aqui (o motivo fica no resumo).
+    Parar,
 }
 
 /// A tabela de respostas do contrato: vale a primeira linha que servir.
@@ -225,7 +242,7 @@ fn classificar(r: Result<(u16, String), String>, alvo: Alvo) -> Resposta {
     let (http, corpo) = match r {
         Ok((200..=299, _)) => return Resposta::Feito,
         Ok(r) => r,
-        Err(e) => return Resposta::Guardar(e),
+        Err(e) => return Resposta::SemRede(e),
     };
     // O Storage põe muitas vezes o código verdadeiro no corpo de um 400.
     let code = match alvo {
@@ -268,7 +285,7 @@ fn classificar(r: Result<(u16, String), String>, alvo: Alvo) -> Resposta {
 
 /// Uma ronda dos extras: chama-se só depois de [`crate::voltas::enviar_fila`] ter corrido até
 /// ao fim sem ficar parado. Pára antes de um pedido novo se `parar` o disser (a app vai fechar)
-/// ou se entretanto chegou uma volta normal à fila.
+/// ou se entretanto chegou à fila normal algo novo (uma volta, o resumo, as medidas).
 pub fn enviar_extras(
     fila: &Path,
     cfg: &Config,
@@ -281,7 +298,12 @@ pub fn enviar_extras(
         r.sessao_expirada = true;
         return r;
     };
-    let mut voltas_feitas = 0;
+    // O que a passagem normal acabou de deixar para depois não prende os extras.
+    let antes: HashSet<PathBuf> = sessoes(fila)
+        .iter()
+        .flat_map(|p| por_mandar(p).avulsos)
+        .collect();
+    let mut feito = Andamento::default();
     for pasta in sessoes(fila) {
         if !ha(&pasta) {
             continue;
@@ -291,6 +313,7 @@ pub fn enviar_extras(
         };
         let ronda = Ronda {
             fila,
+            antes: &antes,
             pasta: &pasta,
             sessao: &sessao,
             piloto: &piloto,
@@ -299,7 +322,7 @@ pub fn enviar_extras(
             token: access_token,
             parar,
         };
-        if !ronda.correr(&mut r, &mut voltas_feitas) {
+        if !ronda.correr(&mut r, &mut feito) {
             return r;
         }
         acabar_pasta(&pasta);
@@ -314,8 +337,18 @@ fn sessao_remota(pasta: &Path, piloto: &str) -> Option<String> {
     (doc.get("piloto")?.as_str()? == piloto).then(|| id.to_string())
 }
 
+/// O que uma ronda já fez, em todas as sessões.
+#[derive(Default)]
+struct Andamento {
+    voltas: usize,
+    /// O Storage não aceitou um: nesta ronda não vai mais nenhum.
+    ficheiros_parados: bool,
+}
+
 struct Ronda<'a> {
     fila: &'a Path,
+    /// O que já estava à espera na fila normal quando a ronda começou.
+    antes: &'a HashSet<PathBuf>,
     pasta: &'a Path,
     sessao: &'a str,
     piloto: &'a str,
@@ -327,64 +360,74 @@ struct Ronda<'a> {
 
 impl Ronda<'_> {
     /// Uma sessão. `false`: a ronda acaba aqui.
-    fn correr(&self, r: &mut ResumoExtras, voltas_feitas: &mut usize) -> bool {
+    fn correr(&self, r: &mut ResumoExtras, feito: &mut Andamento) -> bool {
         // 1. As desfeitas, antes de ir a volta que as substitui.
         for n in numerados(self.pasta, DESFEITA, "") {
             // Primeiro sai a volta normal (é outra passagem).
-            if desfeita(self.pasta, n) {
+            if feito.ficheiros_parados || desfeita(self.pasta, n) {
                 continue;
             }
             match self.pedir(r, Alvo::Apagar, &self.url_ficheiro(n), b"") {
-                Some(Resposta::Feito) => r.desfeitas += 1,
-                Some(Resposta::Fora) => {
+                Passo::Feito => r.desfeitas += 1,
+                Passo::Fora => {
                     // Fica o que lá está: o novo também não entraria.
                     let _disco = trancar_disco();
                     apagar(self.pasta, n);
                     r.fora += 1;
                 }
-                _ => return false,
+                Passo::SemFicheiros => {
+                    feito.ficheiros_parados = true;
+                    continue;
+                }
+                Passo::Parar => return false,
             }
             afinal_fica(self.pasta, n);
         }
         // 2 e 3. De cada volta que já seguiu, a linha e o ficheiro.
         for n in por_enviar(self.pasta) {
             let linha = self.ler(n, &linha_de(self.pasta, n), MAX_CARRO);
-            let ficheiro = self.ler(n, &ficheiro_de(self.pasta, n), MAX_FICHEIRO);
+            let ficheiro = (!feito.ficheiros_parados)
+                .then(|| self.ler(n, &ficheiro_de(self.pasta, n), MAX_FICHEIRO))
+                .flatten();
             if linha.is_none() && ficheiro.is_none() {
                 continue;
             }
-            if *voltas_feitas >= POR_RONDA {
+            if feito.voltas >= POR_RONDA {
                 r.ha_mais = true;
                 return false;
             }
-            *voltas_feitas += 1;
+            feito.voltas += 1;
             if let Some(lida) = linha {
-                let resposta = match objeto(&lida) {
+                let passo = match objeto(&lida) {
                     Some(carro) => {
                         let corpo =
                             json!({ "session_id": self.sessao, "numero": n, "carro": carro });
                         let url = self.tabela("lap_extras?on_conflict=session_id,numero");
                         self.pedir(r, Alvo::Linha, &url, corpo.to_string().as_bytes())
                     }
-                    None => Some(Resposta::Fora),
+                    None => Passo::Fora,
                 };
-                match resposta {
-                    Some(Resposta::Feito) => r.linhas += 1,
-                    Some(Resposta::Fora) => r.fora += 1,
+                match passo {
+                    Passo::Feito => r.linhas += 1,
+                    Passo::Fora => r.fora += 1,
                     _ => return false,
                 }
                 self.seguiu(n, &linha_de(self.pasta, n), &lida);
             }
             if let Some(lido) = ficheiro {
-                let resposta = if lido.starts_with(&ZSTD) {
+                let passo = if lido.starts_with(&ZSTD) {
                     self.pedir(r, Alvo::Ficheiro, &self.url_ficheiro(n), &lido)
                 } else {
-                    Some(Resposta::Fora)
+                    Passo::Fora
                 };
-                match resposta {
-                    Some(Resposta::Feito) => r.ficheiros += 1,
-                    Some(Resposta::Fora) => r.fora += 1,
-                    _ => return false,
+                match passo {
+                    Passo::Feito => r.ficheiros += 1,
+                    Passo::Fora => r.fora += 1,
+                    Passo::SemFicheiros => {
+                        feito.ficheiros_parados = true;
+                        continue;
+                    }
+                    Passo::Parar => return false,
                 }
                 self.seguiu(n, &ficheiro_de(self.pasta, n), &lido);
             }
@@ -397,17 +440,17 @@ impl Ronda<'_> {
             && desfeitas(self.pasta).is_empty()
         {
             let lido = ler_ate(&self.pasta.join(QUADRO), MAX_QUADRO).unwrap_or_default();
-            let resposta = match objeto(&lido) {
+            let passo = match objeto(&lido) {
                 Some(dados) => {
                     let corpo = json!({ "session_id": self.sessao, "dados": dados });
                     let url = self.tabela("sessao_concorrentes?on_conflict=session_id");
                     self.pedir(r, Alvo::Quadro, &url, corpo.to_string().as_bytes())
                 }
-                None => Some(Resposta::Fora),
+                None => Passo::Fora,
             };
-            match resposta {
-                Some(Resposta::Feito) => r.quadros += 1,
-                Some(Resposta::Fora) => r.fora += 1,
+            match passo {
+                Passo::Feito => r.quadros += 1,
+                Passo::Fora => r.fora += 1,
                 _ => return false,
             }
             // Só se não chegou outro mais novo durante o envio. (Um estragado sai sempre.)
@@ -432,11 +475,10 @@ impl Ronda<'_> {
         )
     }
 
-    /// Faz o pedido e lê a resposta. `None`: não se fez, ou é para parar a ronda (o motivo fica
-    /// em `r`).
-    fn pedir(&self, r: &mut ResumoExtras, alvo: Alvo, url: &str, corpo: &[u8]) -> Option<Resposta> {
-        if (self.parar)() || self.chegou_volta() {
-            return None;
+    /// Faz o pedido e lê a resposta. Quando não é para continuar, o motivo fica em `r`.
+    fn pedir(&self, r: &mut ResumoExtras, alvo: Alvo, url: &str, corpo: &[u8]) -> Passo {
+        if (self.parar)() || self.chegou_mais() {
+            return Passo::Parar;
         }
         let json = "application/json";
         let (metodo, tipo, cabecalho) = match alvo {
@@ -466,23 +508,32 @@ impl Ronda<'_> {
             alvo,
         );
         match resposta {
-            Resposta::Guardar(m) => {
+            Resposta::Feito => Passo::Feito,
+            Resposta::Fora => Passo::Fora,
+            // O bucket pode estar cheio com as tabelas a aceitar: os números das outras voltas e
+            // os quadros não esperam por ele.
+            Resposta::Guardar(m) if matches!(alvo, Alvo::Ficheiro | Alvo::Apagar) => {
                 r.adiado = Some(m);
-                None
+                Passo::SemFicheiros
+            }
+            Resposta::Guardar(m) | Resposta::SemRede(m) => {
+                r.adiado = Some(m);
+                Passo::Parar
             }
             Resposta::Renovar => {
                 r.sessao_expirada = true;
-                None
+                Passo::Parar
             }
-            outra => Some(outra),
         }
     }
 
-    /// Há uma volta normal à espera (chegou durante esta ronda): é a vez dela.
-    fn chegou_volta(&self) -> bool {
-        sessoes(self.fila)
-            .iter()
-            .any(|p| !voltas(p).is_empty() || !desfeitas(p).is_empty())
+    /// Chegou à fila normal algo durante esta ronda (uma volta, ou uma que se desfez; o resumo da
+    /// sessão, o da equipa ou medidas por curva): é a vez dela.
+    fn chegou_mais(&self) -> bool {
+        sessoes(self.fila).iter().any(|p| {
+            let normal = por_mandar(p);
+            normal.voltas || normal.avulsos.iter().any(|a| !self.antes.contains(a))
+        })
     }
 
     /// Os bytes de um ficheiro da volta `n`, se já é a vez dele: a volta normal seguiu e não há
