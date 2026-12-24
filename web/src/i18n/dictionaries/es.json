@@ -210,6 +210,13 @@
       "aMelhor": "La mejor",
       "valida": "Válida",
       "invalida": "No válida (el juego la anuló)",
+      "anulada": {
+        "curva": "Anulada en la curva\u00a0{n}",
+        "km": "Anulada en el km\u00a0{km}",
+        "inicio": "Ya empezó anulada",
+        "notaCurva": "La curva es la más cercana al punto donde el juego anuló la vuelta.",
+        "notaInicio": "“Ya empezó anulada”: la falta fue al final de la vuelta anterior o justo después de la línea de meta."
+      },
       "semTempo": "Sin tiempo oficial",
       "notaDetalhe": "Solo cuentan las vueltas válidas con el tiempo oficial del juego. Las curvas se numeran por orden en la vuelta.",
       "curvas": {
@@ -220,6 +227,7 @@
         "ganhou": "ganó tiempo",
         "perdeu": "perdió tiempo",
         "igual": "igual",
+        "semReferencia": "Primera vuelta de referencia: aún no había con qué compararla.",
         "curvaLonga": "Curva {n}"
       },
       "microsetores": {

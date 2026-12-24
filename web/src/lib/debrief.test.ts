@@ -78,6 +78,35 @@ test("volta inválida com curvas: diz onde se estragou, sem ideal de uma só vol
   assert.match(c, /official numbers/);
 });
 
+test("volta anulada: diz ao engenheiro onde, sem inventar o motivo nem o sítio", () => {
+  // Os tempos do teste real no F1 (Sakhir, contrarrelógio): só a volta 3 contou.
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: null },
+    { curva: 4, travagem_m: 1800, vmin_kmh: 151, aceleracao_m: 2030, delta_ms: null },
+  ];
+  const laps = [
+    { ...volta(1, 94_853, false, null, curvas), anulada_m: 2075.4 },
+    { ...volta(2, 98_552, false, null, curvas), anulada_m: 0 },
+    volta(3, 95_306, true, null, curvas),
+    { ...volta(4, 93_739, false, null, curvas), anulada_m: 1200 },
+    { ...volta(5, 92_699, false, null, curvas), anulada_m: null },
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Sakhir", [], grelhaMicrosetores(laps));
+  assert.match(c, /\n1 \| around T4, 2075 m from the start line/);
+  assert.match(c, /\n2 \| already invalid when it started/);
+  assert.match(c, /\n4 \| not near a measured corner, 1200 m from the start line/);
+  assert.match(c, /Other invalid laps: where the game invalidated them is not known/);
+  assert.match(c, /The game does not say why/);
+  // A melhor volta foi a referência: as medidas dela estão lá, sem uma diferença inventada.
+  assert.match(c, /T4 \| — \| 1800 \| 151 \| 2030/);
+  // Voltas de antes desta coluna: diz que não se sabe.
+  const antigas = contextoSessao({ ...sessao, laps: [volta(1, 94_853, false)] }, "Sakhir", [], null);
+  assert.match(antigas, /Invalid laps: where the game invalidated them is not known/);
+  assert.doesNotMatch(antigas, /The game does not say why/);
+  // Sem voltas inválidas não se fala disso.
+  assert.doesNotMatch(contextoSessao({ ...sessao, laps: [volta(1, 94_853)] }, "Sakhir", [], null), /invalidated/);
+});
+
 test("curvas: os metros são posições na pista, não distância à curva", () => {
   const c = contextoSessao(sessao, "Spa", [], grelhaMicrosetores(sessao.laps));
   assert.match(c, /from the start line, not distances to the corner/);

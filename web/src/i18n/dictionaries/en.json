@@ -210,6 +210,13 @@
       "aMelhor": "Best",
       "valida": "Valid",
       "invalida": "Invalid (deleted by the game)",
+      "anulada": {
+        "curva": "Deleted at turn\u00a0{n}",
+        "km": "Deleted at {km}\u00a0km",
+        "inicio": "Deleted from the start",
+        "notaCurva": "The turn is the closest one to where the game deleted the lap.",
+        "notaInicio": "“Deleted from the start”: the mistake came at the end of the previous lap or just after the start/finish line."
+      },
       "semTempo": "No official time",
       "notaDetalhe": "Only valid laps with the game's official time count. Corners are numbered in lap order.",
       "curvas": {
@@ -220,6 +227,7 @@
         "ganhou": "gained time",
         "perdeu": "lost time",
         "igual": "level",
+        "semReferencia": "First reference lap: there was nothing to compare it with yet.",
         "curvaLonga": "Turn {n}"
       },
       "microsetores": {

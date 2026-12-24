@@ -8,6 +8,7 @@ import {
   type Mensagem, type SessaoDebrief,
 } from "@/lib/debrief";
 import { lerDebrief } from "@/lib/debrief-dados";
+import { lerAnuladas } from "@/lib/anulada-dados";
 import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
 import { grelhaMicrosetores } from "@/lib/microsetores";
 import { rotuloPista } from "@/lib/pistas";
@@ -60,7 +61,8 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).
   // As duas leituras ao mesmo tempo.
   const sd = s as unknown as SessaoDebrief;
-  const [{ data: anteriores }, sessoesProg, daBase, dic] = await Promise.all([
+  const [anuladas, { data: anteriores }, sessoesProg, daBase, dic] = await Promise.all([
+    lerAnuladas(supabase, sessao),
     supabase
       .from("debrief_decisoes")
       .select("tipo, texto, created_at, sessions!inner(jogo, pista)")
@@ -82,6 +84,7 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
     )}`
     : "";
 
+  sd.laps = sd.laps.map((v) => ({ ...v, anulada_m: anuladas.get(v.numero) ?? null }));
   const lingua = LINGUA_DO_SITE[lang];
   const sistema = `${instrucoes(lingua)}\n\nSession data:\n${contextoSessao(
     sd,
