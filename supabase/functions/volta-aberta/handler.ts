@@ -8,8 +8,11 @@
 // formato LMLAP descomprimido de agent/crates/lapfile; o site lê-o com lerVoltaDescomprimida).
 
 export const MAX_FICHEIRO = 8 * 1024 * 1024; // o mesmo do site (web/src/lib/volta-ficheiro.ts)
-/** O maior ficheiro descomprimido válido: cabeçalho + 100 000 amostras de 18 bytes. */
-export const MAX_DESCOMPRIMIDO = 22 + 100_000 * 18;
+/** Bytes por amostra no formato da app (distância 4, tempo 4, velocidade 2, acelerador, travão,
+ *  volante e mudança 1 cada): `SAMPLE_BYTES` em agent/crates/lapfile. */
+const BYTES_AMOSTRA = 14;
+/** O maior ficheiro descomprimido válido: cabeçalho + 100 000 amostras. */
+export const MAX_DESCOMPRIMIDO = 22 + 100_000 * BYTES_AMOSTRA;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CAMINHO = /^laps\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9]{1,3}\.zst$/;
 
@@ -53,7 +56,7 @@ export function semFlashbacks(raw: Uint8Array): Uint8Array | null {
   if (raw.byteLength < 22 || raw.byteLength > MAX_DESCOMPRIMIDO) return null;
   if (String.fromCharCode(...raw.subarray(0, 5)) !== "LMLAP" || raw[5] !== 1) return null;
   const n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(18, true);
-  if (raw.byteLength !== 22 + n * 18) return null;
+  if (raw.byteLength !== 22 + n * BYTES_AMOSTRA) return null;
   const out = raw.slice();
   out[12] = 0;
   out[13] = 0;

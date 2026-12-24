@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as zlib from "node:zlib";
+import { lerVoltaDescomprimida } from "../../../web/src/lib/volta-ficheiro.ts";
 import { type Deps, handle, MAX_DESCOMPRIMIDO, MAX_FICHEIRO, semFlashbacks, tamanhoDeclarado } from "./handler.ts";
 
 const zstd = (b: Uint8Array) => new Uint8Array((zlib as unknown as { zstdCompressSync(b: Uint8Array): Buffer }).zstdCompressSync(b));
@@ -13,7 +14,7 @@ const CAM = `laps/${U}/${V}/3.zst`;
 
 /** Um ficheiro LMLAP descomprimido com `n` amostras e 3 flashbacks. */
 function lmlap(n = 2): Uint8Array {
-  const b = new Uint8Array(22 + n * 18);
+  const b = new Uint8Array(22 + n * 14);
   b.set([..."LMLAP"].map((c) => c.charCodeAt(0)), 0);
   b[5] = 1;
   b[6] = 7;
@@ -49,10 +50,12 @@ test("devolve a telemetria de uma volta aberta, sem o caminho nem os flashbacks"
   const { d, pedidos } = deps();
   const r = await handle({ volta: V.toUpperCase() }, d);
   assert.equal(r.status, 200);
-  assert.ok("bytes" in r && r.bytes.length === 22 + 2 * 18);
+  assert.ok("bytes" in r && r.bytes.length === 22 + 2 * 14);
   if ("bytes" in r) {
     assert.equal(new DataView(r.bytes.buffer, r.bytes.byteOffset).getUint16(12, true), 0, "sem flashbacks");
     assert.equal(r.bytes[6], 7, "o resto fica igual");
+    // O site lê o que a função devolve: os dois têm de contar os mesmos bytes por amostra.
+    assert.equal(lerVoltaDescomprimida(r.bytes)?.numero, 7);
   }
   assert.deepEqual(pedidos, [`conta:${U}`, `volta:${V}`, `ficheiro:${U}/${V}/3.zst:${MAX_FICHEIRO}`]);
   assert.ok(!("body" in r));
@@ -73,7 +76,7 @@ test("recusa sem sessão, pedido estranho, volta fechada ou caminho estranho", a
 });
 
 test("tamanho declarado no cabeçalho zstd", () => {
-  for (const n of [10, 300, 70_000, 1_800_022]) assert.equal(tamanhoDeclarado(zstd(new Uint8Array(n))), n, String(n));
+  for (const n of [10, 300, 70_000, 1_400_022]) assert.equal(tamanhoDeclarado(zstd(new Uint8Array(n))), n, String(n));
   assert.equal(tamanhoDeclarado(new Uint8Array([0x28, 0xb5, 0x2f, 0xfd])), null, "curto");
 });
 
