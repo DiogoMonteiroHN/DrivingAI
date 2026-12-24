@@ -3,6 +3,7 @@
 // tenha sido mudado à mão. O teste compara-a campo a campo.
 // O agente só ouve, fala e marca a vez: o que se diz vem todo de `chamada-modelo`.
 
+import { FRASES } from "./chamada-frases.ts";
 import {
   CABECALHO_CONVERSA, CABECALHO_LINGUA, type ConfigServidor, ESPECIALISTAS, ETIQUETA, GRUPO_VOZ, type Lingua,
 } from "./chamada-tipos.ts";
@@ -30,6 +31,7 @@ export function configAgente(p: { lingua: Lingua; config: ConfigServidor; base: 
       agent: {
         language: l.codigo,
         first_message: "",
+        max_conversation_duration_message: FRASES[lingua].despedida.prazo,
         prompt: {
           prompt: "",
           llm: "custom-llm",
@@ -56,7 +58,8 @@ export function configAgente(p: { lingua: Lingua; config: ConfigServidor; base: 
       turn: {
         turn_timeout: 25,
         initial_wait_time: 1,
-        silence_end_call_timeout: 75,
+        // Quem trata do silêncio é o nosso código (três vezes 25 s, mais o que se diz). Isto é só rede.
+        silence_end_call_timeout: 150,
         speculative_turn: false,
         soft_timeout_config: {
           timeout_seconds: 2.5,
@@ -72,7 +75,8 @@ export function configAgente(p: { lingua: Lingua; config: ConfigServidor; base: 
       },
       conversation: {
         text_only: false,
-        max_duration_seconds: c.max_segundos,
+        // Mais um minuto do que o nosso prazo, para a despedida ser a nossa e não um corte a meio.
+        max_duration_seconds: c.max_segundos + 60,
         client_events: [
           "conversation_initiation_metadata", "ping", "audio", "interruption", "user_transcript",
           "agent_response", "agent_response_correction", "agent_speaker",

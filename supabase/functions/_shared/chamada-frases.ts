@@ -2,6 +2,7 @@
 // IA não pode dizer, nas 4 línguas (contrato: docs/CHAMADA.md, 2.2 e 2.4). Sem rede.
 // Ao piloto diz-se "conversa", nunca "chamada", "ligar" ou "desligar".
 
+import { textoFalado } from "../voz/falado.ts";
 import type { FimServidor, Lingua } from "./chamada-tipos.ts";
 
 export type FrasesFixas = {
@@ -94,13 +95,15 @@ export const FRASES: Record<Lingua, FrasesFixas> = {
 };
 
 // ---- Números por palavras ---------------------------------------------------------------
-// Procuram-se sem acentos, em minúsculas e só com espaços simples (ver `temNumero`). De dois
-// para cima, zero, metades, dobros, ordinais, dúzias e a vírgula falada. Passam "um", "uma",
-// "primeiro" e os plurais sem número ("segundos", "décimas"). "Um" só cai quando é uma medida
-// ("um minuto") ou o nome de uma volta ou curva ("na curva um", mas não "na curva um pouco
-// tarde"). Na dúvida, cai: perde-se uma frase, não se diz um número inventado.
+// Procuram-se sem acentos, em minúsculas e só com espaços simples (ver `temNumero`), sempre nas
+// 4 línguas: a IA também pode falar noutra. De dois para cima, zero, metades, dobros, pares,
+// ordinais, dúzias e a vírgula falada. Passam "um", "uma", "primeiro" e os plurais sem número
+// ("segundos", "décimas"). "Um" só cai quando é uma medida ("um minuto") ou o nome de uma volta
+// ou curva ("na curva um", mas não "na curva um pouco tarde"). Na dúvida, cai: perde-se uma
+// frase, não se diz um número inventado.
 
-/** `usos`: palavras da lista que ali não são números (tiram-se antes de procurar). */
+/** `usos`: o que nessa língua não é um número, também das listas das outras ("tens", "once"):
+ *  tira-se antes de procurar. */
 type Numeros = { palavras: RegExp; usos: RegExp };
 
 const inteiras = (partes: string[]) => new RegExp(`(?<!\\p{L})(?:${partes.join("|")})(?!\\p{L})`, "u");
@@ -109,30 +112,32 @@ const PT: Numeros = {
   palavras: inteiras([
     "zero|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dez[ae]sseis|dez[ae]ssete|dezoito|dez[ae]nove",
     "vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|(?:duz|trez|quinh|quatroc|seisc|setec|oitoc|novec)ent[oa]s",
-    "mil|milhar(?:es)?|[mb]ilh(?:ao|oes)|bili(?:ao|oes)|duzias?|dezenas?|centenas?|par de|virgula",
+    "mil|milhar(?:es)?|[mb]ilh(?:ao|oes)|bili(?:ao|oes)|duzias?|(?:dez|quinz|vint|trint|cent)enas?|par de|virgula|um ponto um",
     "segundo|segundas?|terceir[oa]s?|quart[oa]s?|quint[oa]s?|sext[oa]s?|setim[oa]s?|oitav[oa]s?|non[oa]s?|decim[oa]|\\p{L}+gesim[oa]s?|centesim[oa]|milesim[oa]",
-    "metades?|dobro|dobrou|duplicou|triplo|triplicou|quadruplo|tercos?",
-    "mei[oa] (?:segundo|minuto|volta|hora|quilo|litro|grau|metro|duzia|por cento)",
+    "metades?|dobro|dobrou|dupl[oa]|duplicou|triplo|triplicou|quadruplo|tercos?|terca parte|amb[oa]s",
+    // "Minuto e meio", mas não "no início e meio da reta" nem "é meio arriscado" (ver `temNumero`).
+    "e mei[oa](?! d[ao]s?(?!\\p{L}))",
+    "mei[oa][ -](?:segundo|minuto|volta|hora|quilo|litro|grau|metro|duzia|por cento)",
     "uma? (?:minuto|hora|quilo|litro|grau|metro|quilometro|por cento)",
-    // "É" sem acento é "e": "a curva um é…" e "a curva um e…" caem as duas.
-    "(?:voltas?|curvas?|set?or(?:es)?|mudanca|marcha|posicao|lugar|nivel|modo|mapa|numero) um(?= ?(?:$|[^\\p{L} ]|(?:e|ou|foi|era|esta|ficou|(?:perd|ganh|trav|frei)\\p{L}*)(?!\\p{L})))",
+    "(?:voltas?|curvas?|set?or(?:es)?|mudanca|marcha|posicao|lugar|nivel|modo|mapa|numero) um(?= ?(?:$|[^\\p{L} ]|(?:eh?|ou|foi|era|esta|ficou|(?:perd|ganh|trav|frei)\\p{L}*)(?!\\p{L})))",
   ]),
   // "Segundo os dados" é uma preposição; "foste o segundo a passar", não.
-  usos: /(?<!\p{L})cada segundo(?!\p{L})|(?<!(?<!\p{L})(?:o|no|do|ao|pelo|em|um|meu|teu|seu|este|esse|aquele) |\p{L})segundo(?= (?:[oa]s?|consta)(?!\p{L}))/gu,
+  usos: /(?<!\p{L})(?:cada segundo|dos|tens)(?!\p{L})|(?<!(?<!\p{L})(?:o|no|do|ao|pelo|em|um|meu|teu|seu|este|esse|aquele) |\p{L})segundo(?= (?:[oa]s?|consta)(?!\p{L}))/gu,
 };
 
 const ES: Numeros = {
   palavras: inteiras([
     "cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci(?:seis|siete|ocho|nueve)|veint(?:e|i\\p{L}+)",
     "treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|(?:dosc|tresc|cuatroc|quin|seisc|setec|ochoc|novec)ient[oa]s",
-    "mil|miles|mill(?:on|ones)|docenas?|decenas?|centenas?|centenar(?:es)?|par de|un[oa] coma",
+    "mil|miles|mill(?:on|ones)|docenas?|(?:dec|quinc|veint|treint|cent)enas?|centenar(?:es)?|par de|un[oa] coma|uno punto uno",
     "segund[oa]|segundas|tercer|tercer[oa]s?|cuart[oa]s?|quint[oa]s?|sext[oa]s?|septim[oa]s?|octav[oa]s?|noven[oa]s?|decim[oa]|\\p{L}+(?:decim|gesim)[oa]s?|centesim[oa]|milesim[oa]",
-    "mitad(?:es)?|doble|triple|cuadruple|duplico|triplico|tercios?",
-    "medi[oa] (?:segundo|minuto|vuelta|hora|kilo|litro|grado|metro|docena|por ciento)",
+    "mitad(?:es)?|doble|triple|cuadruple|duplico|triplico|tercios?|amb[oa]s",
+    "y medi[oa](?! de(?:l| la)(?!\\p{L}))",
+    "medi[oa][ -](?:segundo|minuto|vuelta|hora|kilo|litro|grado|metro|docena|por ciento)",
     "un[oa]? (?:minuto|hora|kilo|litro|grado|metro|kilometro|por ciento)",
     "(?:vueltas?|curvas?|sector(?:es)?|marcha|posicion|puesto|nivel|modo|mapa|numero) uno",
   ]),
-  usos: /(?<!\p{L})cada segundo(?!\p{L})/gu,
+  usos: /(?<!\p{L})(?:cada segundo|ten)(?!\p{L})/gu,
 };
 
 const EN: Numeros = {
@@ -140,19 +145,61 @@ const EN: Numeros = {
     "zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty",
     "tens|hundreds?|thousands?|millions?|billions?|dozens?|couple|pair of|one point (?:one|oh)",
     "second|thirds?|fourths?|fifths?|sixths?|sevenths?|eighths?|ninths?|tenth|elevenths?|twelfths?|\\p{L}+t(?:een|ie)ths?|hundredth|thousandth",
-    "half|halves|halved|quarters?|twice|thrice|doubled?|tripled?|quadrupled?",
-    "(?:an?|one) (?:minute|hour|kilo|litre|degree|metre|kilometre|per ?cent)",
+    "half|halves|halved|quarters?|twice|thrice|doubled?|tripled?|quadrupled?|both|(?:two|three|four|five|six|seven|eight|nine|ten|hundred)fold",
+    "(?:an?|one) (?:minute|hour|kilo|lit(?:re|er)|degree|(?:kilo)?met(?:re|er)|per ?cent)",
     "(?:laps?|turns?|corners?|sectors?|gear|position|level|mode|map|number) one",
   ]),
-  usos: /(?<!\p{L})(?:(?:every|each|split) second|double[- ]check)(?!\p{L})/gu,
+  usos: /(?<!\p{L})(?:(?:every|each|split) second|double[- ]check|once|miles)(?!\p{L})/gu,
 };
 
 const NUMEROS: Record<Lingua, Numeros> = { "pt-PT": PT, "pt-BR": PT, "es-ES": ES, "en-GB": EN };
 
-/** O texto diz algum número: algarismos (de qualquer escrita), numeração romana ou por palavras. */
+/** O texto diz algum número: algarismos (de qualquer escrita), numeração romana ou por palavras,
+ *  em qualquer das 4 línguas. `lingua` é a da conversa. */
 export function temNumero(texto: string, lingua: Lingua): boolean {
   if (/\p{N}|(?<!\p{L})[IVX]{2,}(?!\p{L})/u.test(texto)) return true;
-  const t = texto.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-  const { palavras, usos } = NUMEROS[lingua];
-  return palavras.test(t.replace(usos, " "));
+  // "É" não é "e": "é meio arriscado" passa, "minuto e meio" não.
+  const t = texto.normalize("NFC").replace(/(?<!\p{L})é(?!\p{L})/giu, "eh").normalize("NFKD").replace(/\p{M}/gu, "")
+    .toLowerCase().replace(/\p{Pd}/gu, "-").replace(/\s+/g, " ").trim().replace(NUMEROS[lingua].usos, " ");
+  return [PT, ES, EN].some((l) => l.palavras.test(t));
+}
+
+// ---- Os números que o piloto disse ---------------------------------------------------------
+
+/** O que fica no meio de um número dito ("um minuto e trinta vírgula cinco", "twenty-one"). */
+const LIGAM = /^(?:e|y|and|virgula|coma|ponto|punto|point|minut[oe]s?|segundos|seconds|\p{Pd})$/u;
+/** Só são um número com a palavra do lado: "um metro", "meia volta", "curva um". */
+const PEQUENOS = /^(?:uma?|un[ao]?|one|mei[oa]|medi[oa])$/;
+/** Sem acentos nem género: "duas" é "dois" e "quarta" é "quarto". */
+const chave = (p: string) =>
+  p.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/^duas$/, "dois").replace(/^uma$/, "um").replace(/un[oa]$/, "un").replace(/a(s?)$/, "o$1");
+
+/** As palavras do texto como se diz, e onde está cada número: "1:30" e "um e trinta" dão "um trinta". */
+function numeros(texto: string, lingua: Lingua): { palavras: string[]; achados: { numero: string; onde: number[] }[] } {
+  const palavras = textoFalado(texto, lingua).normalize("NFC").match(/[\p{L}\p{N}]+|[^\s]/gu) ?? [];
+  const chaves = palavras.map(chave);
+  const grupos: number[][] = [];
+  let seguido = false;
+  palavras.forEach((p, i) => {
+    if (seguido && LIGAM.test(chaves[i])) return;
+    const numero = PEQUENOS.test(chaves[i]) || temNumero(p, lingua);
+    if (numero && seguido) grupos.at(-1)!.push(i);
+    else if (numero) grupos.push([i]);
+    seguido = numero;
+  });
+  const achados = grupos.flatMap((onde) => {
+    const [i] = onde;
+    if (onde.length > 1 || !PEQUENOS.test(chaves[i])) return [{ numero: onde.map((x) => chaves[x]).join(" "), onde }];
+    const par = [[i, i + 1], [i - 1, i]].find(([a, b]) => palavras[a] && palavras[b] && temNumero(`${palavras[a]} ${palavras[b]}`, lingua));
+    return par ? [{ numero: par.map((x) => chaves[x]).join(" "), onde }] : [];
+  });
+  return { palavras, achados };
+}
+
+/** Todos os números de `texto` foram ditos, inteiros, numa das `falas`. */
+export function numerosDitos(texto: string, falas: string[], lingua: Lingua): boolean {
+  const ditos = new Set(falas.flatMap((f) => numeros(f, lingua).achados.map((a) => a.numero)));
+  const { palavras, achados } = numeros(texto, lingua);
+  for (const a of achados) if (ditos.has(a.numero)) for (const i of a.onde) palavras[i] = ",";
+  return !temNumero(palavras.join(" "), lingua);
 }

@@ -20,6 +20,7 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
       agent: {
         language: "pt",
         first_message: "",
+        max_conversation_duration_message: "O nosso tempo acabou. As decisões ficam no debrief.",
         prompt: {
           prompt: "",
           llm: "custom-llm",
@@ -40,7 +41,7 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
       turn: {
         turn_timeout: 25,
         initial_wait_time: 1,
-        silence_end_call_timeout: 75,
+        silence_end_call_timeout: 150,
         speculative_turn: false,
         soft_timeout_config: { timeout_seconds: 2.5, message: "Deixa-me ver.", use_llm_generated_message: false, disable_until_first_user_message: true },
       },
@@ -61,7 +62,7 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
       },
       conversation: {
         text_only: false,
-        max_duration_seconds: 600,
+        max_duration_seconds: 660,
         client_events: ["conversation_initiation_metadata", "ping", "audio", "interruption", "user_transcript", "agent_response", "agent_response_correction", "agent_speaker"],
       },
     },
@@ -103,7 +104,7 @@ test("nenhum segredo vai na configuração, só os ids", () => {
 
 test("a duração máxima e o modelo de voz seguem o Super Admin", () => {
   const c = config({ max_segundos: 120, modelo_voz: "eleven_outra" }) as { conversation_config: { conversation: { max_duration_seconds: number }; tts: { model_id: string } } };
-  assert.equal(c.conversation_config.conversation.max_duration_seconds, 120);
+  assert.equal(c.conversation_config.conversation.max_duration_seconds, 180);
   assert.equal(c.conversation_config.tts.model_id, "eleven_outra");
 });
 

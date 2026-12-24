@@ -17,8 +17,8 @@ const VALORES: Valor[] = [
   { ref: "curva_a", texto: "Curva Sintética 2: +0,210 s", especialista: null },
   { ref: "curva_b", texto: "Curva Sintética 5: +0,180 s", especialista: null },
   { ref: "penalizacoes", texto: "1 penalização de 5 s", especialista: "diretor" },
-  { ref: "desgaste", texto: "2,1% por volta", especialista: "pneus" },
-  { ref: "paragem", texto: "entre as voltas 6 e 7", especialista: "estratega" },
+  { ref: "desgaste", texto: "médios: 2,1% por volta", especialista: "pneus" },
+  { ref: "paragem", texto: "paragem entre as voltas 6 e 7", especialista: "estratega" },
 ];
 
 // ---- A base falsa ------------------------------------------------------------------------
@@ -60,23 +60,36 @@ class Base {
 
   private decidir(conversa: string, posicao: number, chave: string, piloto: string | null, ouvido: string | null): ResultadoTurno {
     if (conversa !== CONVERSA) return { acao: "fim", motivo: "desconhecida" };
-    const vivas = this.linhas.filter((l) => l.estado !== "substituido");
-    const igual = vivas.find((l) => l.posicao === posicao && l.chave === chave);
-    if (igual?.estado === "feito") return { acao: "repetir", frases: igual.frases, fim: igual.fim };
-    if (igual) return { acao: "esperar" };
-    if (!this.aberta) return { acao: "fim", motivo: "terminada" };
-    const ultimo = vivas.filter((l) => l.estado === "feito").at(-1);
-    if (ultimo && posicao < ultimo.posicao) return { acao: "repetir", frases: ultimo.frases, fim: ultimo.fim };
-    for (const l of vivas) if (l.posicao === posicao) l.estado = "substituido";
-    if (ultimo && ouvido !== null) {
+    const vivas = () => this.linhas.filter((l) => l.estado !== "substituido");
+    let igual = vivas().find((l) => l.posicao === posicao && l.chave === chave);
+    if (igual?.estado === "em_curso") return { acao: "esperar" };
+    const ultimo = vivas().at(-1);
+    if (!igual) {
+      if (!this.aberta) return { acao: "fim", motivo: "terminada" };
+      if (ultimo && posicao < ultimo.posicao) {
+        if (chave !== ultimo.chave && !this.linhas.some((l) => l.posicao === posicao && l.chave === chave)) posicao = ultimo.posicao + 1;
+        else if (ultimo.estado === "em_curso") return { acao: "esperar" };
+        else igual = ultimo;
+      }
+    }
+    if (igual) {
+      if (this.aberta && igual === ultimo) {
+        igual.ouvidas = null;
+        if (igual.fim) this.aberta = false;
+      }
+      return { acao: "repetir", frases: igual.frases, fim: igual.fim };
+    }
+    for (const l of vivas()) if (l.posicao === posicao) l.estado = "substituido";
+    const anterior = vivas().at(-1);
+    if (anterior?.estado === "feito" && ouvido !== null) {
       let resto = so(ouvido);
       let n = 0;
-      for (const f of ultimo.frases) {
+      for (const f of anterior.frases) {
         if (!resto.startsWith(so(f.falado))) break;
         resto = resto.slice(so(f.falado).length);
         n++;
       }
-      ultimo.ouvidas = n;
+      anterior.ouvidas = n;
     }
     const resta = this.prazo - this.agora;
     this.silencios = piloto === null && this.linhas.length ? this.silencios + 1 : 0;
@@ -91,8 +104,8 @@ class Base {
     const avisar = !this.avisado && resta <= 60 && (acao === "responder" || acao === "silencio");
     this.avisado ||= avisar;
     const id = 41 + this.linhas.length;
-    const historico = this.linhas.filter((l) => l.estado === "feito").map((l) => ({
-      tipo: l.tipo!,
+    const historico = vivas().map((l) => ({
+      tipo: l.tipo ?? "resposta",
       piloto: l.piloto,
       frases: l.frases.slice(0, l.ouvidas ?? undefined),
       decisoes: l.decisoes,
@@ -106,7 +119,7 @@ class Base {
     };
   }
 
-  guardar: Deps["guardar"] = (turno, tipo, frases, decisoes, uso, fim) => {
+  guardar: Deps["guardar"] = (turno, tipo, frases, decisoes, uso, fim, ouvidas) => {
     // As mesmas validações da base.
     assert.ok(frases.length >= 1 && frases.length <= 10);
     for (const f of frases) for (const t of [f.fonte, f.texto, f.falado]) assert.ok(t.length >= 1 && t.length <= 1200);
@@ -115,12 +128,13 @@ class Base {
     assert.ok(decisoes.length <= 3 && decisoes.every((d) => d.texto.length >= 1 && d.texto.length <= 300));
     assert.deepEqual(Object.keys(uso), ["entrada", "escrita", "leitura", "saida"]);
     for (const n of Object.values(uso)) assert.ok(Number.isInteger(n) && n >= 0);
+    assert.ok(ouvidas === null || (Number.isInteger(ouvidas) && ouvidas >= 0));
     for (const k of ["entrada", "escrita", "leitura", "saida"] as const) this.uso[k] += uso[k];
     const l = this.linhas.find((x) => x.id === turno)!;
     if (l.estado !== "em_curso") return Promise.resolve();
-    Object.assign(l, { tipo, frases, decisoes, fim, estado: "feito" });
+    Object.assign(l, { tipo, frases, decisoes, fim, ouvidas, estado: "feito" });
     if (tipo === "falha") this.falhas++;
-    if (fim) this.aberta = false;
+    if (fim && ouvidas === null) this.aberta = false;
     return Promise.resolve();
   };
 
@@ -243,6 +257,9 @@ async function abrir(m: Mundo): Promise<Msg[]> {
 }
 const fala = (content: string): Msg => ({ role: "user", content });
 
+/** `n` falas do piloto que já lá vão, cada uma com a sua resposta. */
+const falas = (n: number): Msg[] => Array.from({ length: n }, () => [fala("x"), { role: "assistant", content: "y" }]).flat();
+
 /** Abre a conversa, diz `piloto` e devolve a resposta à IA `r`. */
 async function responder(r: Deps["ia"] | Evento[], piloto = "Fala-me da corrida.", m = mundo()) {
   const msgs = await abrir(m);
@@ -308,7 +325,7 @@ test("a abertura e uma resposta, no formato do contrato", async (t) => {
   assert.equal(m.base.ultima().tipo, "abertura");
   assert.equal(m.pedidos.length, 0);
 
-  m.responder(eventos("Isso bate certo. <Pneus>Os médios gastaram [[desgaste]].</Pneus> Em que curva notaste mais?"));
+  m.responder(eventos("Isso bate certo. <Pneus>Vi o desgaste, [[desgaste]].</Pneus> Em que curva notaste mais?"));
   const r = await pedir(m, [{ role: "assistant", content: a.dito }, fala("Sim, perdi aderência no fim.")]);
   const texto = await r.text();
   assert.match(
@@ -316,12 +333,12 @@ test("a abertura e uma resposta, no formato do contrato", async (t) => {
     /^data: \{"id":"lm-42","object":"chat\.completion\.chunk","created":\d+,"model":"lapsmate","choices":\[\{"index":0,"delta":\{"role":"assistant","content":"Isso bate certo\. "\},"finish_reason":null\}\]\}\n\n/,
   );
   assert.ok(texto.endsWith('"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
-  assert.deepEqual(ler(texto).partes, ["Isso bate certo. ", "<Pneus>Os médios gastaram dois vírgula um por cento por volta.</Pneus> ", "Em que curva notaste mais? "]);
+  assert.deepEqual(ler(texto).partes, ["Isso bate certo. ", "<Pneus>Vi o desgaste, médios: dois vírgula um por cento por volta.</Pneus> ", "Em que curva notaste mais? "]);
   const l = m.base.ultima();
   assert.deepEqual(l.frases[1], {
-    fonte: "Os médios gastaram [[desgaste]].",
-    texto: "Os médios gastaram 2,1% por volta.",
-    falado: "Os médios gastaram dois vírgula um por cento por volta.",
+    fonte: "Vi o desgaste, [[desgaste]].",
+    texto: "Vi o desgaste, médios: 2,1% por volta.",
+    falado: "Vi o desgaste, médios: dois vírgula um por cento por volta.",
     especialista: "pneus",
   });
   assert.deepEqual(m.base.uso, { entrada: 20, escrita: 30, leitura: 900, saida: 25 });
@@ -395,7 +412,7 @@ test("o tempo que o nosso código junta até à primeira frase (ficha e históri
   const tempos: number[] = [];
   for (let i = 0; i < 60; i++) {
     const chegou = performance.now();
-    const leitor = (await pedir(m, [fala(`Pergunta ${"x".repeat(i)}`), ...Array(i).fill(fala("x"))])).body!.getReader();
+    const leitor = (await pedir(m, [...falas(i), fala(`Pergunta ${"x".repeat(i)}`)])).body!.getReader();
     const { value } = await leitor.read();
     tempos.push(pedida - chegou + (performance.now() - escrita));
     assert.match(new TextDecoder().decode(value), /A tua melhor foi/);
@@ -414,15 +431,15 @@ test("o tempo que o nosso código junta até à primeira frase (ficha e históri
 test("[[ref]] partida em qualquer ponto, com a etiqueta também partida", async (t) => {
   calar(t);
   for (let n = 1; n <= 30; n++) {
-    const { partes } = await responder(eventos("Certo. <Pneus>Gastaram [[desgaste]].</Pneus> E tu?", [], n));
-    assert.deepEqual(partes, ["Certo. ", "<Pneus>Gastaram dois vírgula um por cento por volta.</Pneus> ", "E tu? "], `pedaços de ${n}`);
+    const { partes } = await responder(eventos("Certo. <Pneus>Vi os [[desgaste]].</Pneus> E tu?", [], n));
+    assert.deepEqual(partes, ["Certo. ", "<Pneus>Vi os médios: dois vírgula um por cento por volta.</Pneus> ", "E tu? "], `pedaços de ${n}`);
   }
 });
 
 test("referência desconhecida ou de outro especialista: cai só essa frase", async (t) => {
   calar(t);
-  const a = await responder(eventos("Vamos a isso. Foste melhor na [[inventada]]. <Pneus>A paragem foi [[paragem]]. Gastaram [[desgaste]].</Pneus> Que achas?"));
-  assert.deepEqual(a.partes, ["Vamos a isso. ", "<Pneus>Gastaram dois vírgula um por cento por volta.</Pneus> ", "Que achas? "]);
+  const a = await responder(eventos("Vamos a isso. Foste melhor na [[inventada]]. <Pneus>Eu via a [[paragem]]. Vi os [[desgaste]].</Pneus> Que achas?"));
+  assert.deepEqual(a.partes, ["Vamos a isso. ", "<Pneus>Vi os médios: dois vírgula um por cento por volta.</Pneus> ", "Que achas? "]);
   const b = await responder(eventos("Foi [[inventada]]."));
   assert.equal(b.dito, FRASES["pt-PT"].sem_numero);
   assert.equal(b.m.base.ultima().tipo, "resposta");
@@ -451,7 +468,7 @@ test("etiqueta por fechar, desconhecida, segundo especialista e terceira frase s
   assert.equal(await v("<Pneus>Os médios caíram"), "Pneus");
   assert.equal(await v("<Pneus>Os médios caíram. Muito"), "Pneus Pneus");
   assert.equal(await v("<Diretor>Tiveste [[penalizacoes]].</Diretor>"), "-");
-  assert.equal(await v("<Pneus>Caíram.</Pneus> Certo. <Estratega>Paraste [[paragem]].</Estratega>"), "Pneus - -");
+  assert.equal(await v("<Pneus>Caíram.</Pneus> Certo. <Estratega>Vi a [[paragem]].</Estratega>"), "Pneus - -");
   assert.equal(await v("<Pneus>Caíram. Muito. Mesmo muito.</Pneus> Certo?"), "Pneus Pneus - -");
   // Uma frase que caiu não gasta a vez do especialista.
   assert.equal(await v("<Pneus>Perdeste três décimas. Caíram. Muito.</Pneus>"), "Pneus Pneus");
@@ -459,8 +476,8 @@ test("etiqueta por fechar, desconhecida, segundo especialista e terceira frase s
 
 test("etiquetas fechadas mesmo com a resposta cortada pelo limite de tokens", async (t) => {
   calar(t);
-  const a = await responder(eventos("Passo aos pneus. <Pneus>Gastaram [[desgaste]]. E depois ainda", [], 7, "max_tokens"));
-  assert.deepEqual(a.partes, ["Passo aos pneus. ", "<Pneus>Gastaram dois vírgula um por cento por volta.</Pneus> "]);
+  const a = await responder(eventos("Passo aos pneus. <Pneus>Vi os [[desgaste]]. E depois ainda", [], 7, "max_tokens"));
+  assert.deepEqual(a.partes, ["Passo aos pneus. ", "<Pneus>Vi os médios: dois vírgula um por cento por volta.</Pneus> "]);
   const b = await responder(eventos("<Pneus>Uma frase sem fim", [], 7, "max_tokens"));
   assert.deepEqual(b.partes, ["<Pneus>Uma frase sem fim</Pneus> "]);
   // Uma ferramenta que não chegou ao fim não se executa.
@@ -555,8 +572,11 @@ test("despedida do piloto: dita em content e end_call só com o motivo", async (
   // Sem despedida escrita: a frase fixa vai na mensagem.
   const b = await responder(eventos("", [["terminar_conversa", {}]]), "Adeus.");
   assert.deepEqual([b.partes, b.fim], [[], { reason: "despedida", message: "Até à próxima." }]);
+  // Acabou a perguntar: não se despediu, e o piloto ainda vai responder.
+  const p = await responder(eventos("Os médios aguentaram melhor. E tu, como os sentiste?", [["terminar_conversa", {}]]), "Foi duro.");
+  assert.deepEqual([p.partes.length, p.fim, p.m.base.aberta], [2, null, true]);
   // A conversa acabou: o pedido repetido despede-se outra vez, um novo só termina.
-  const novo = await dizer(a.m, [fala("a"), fala("b"), fala("c"), fala("d")]);
+  const novo = await dizer(a.m, [...falas(3), fala("d")]);
   assert.deepEqual([novo.partes, novo.fim], [[], { reason: "fim" }]);
 });
 
@@ -599,7 +619,7 @@ test("a conversa caiu e voltou: frase fixa, sem IA", async (t) => {
   const m = mundo();
   await abrir(m);
   m.base.extra = { acao: "retomar" };
-  assert.equal((await dizer(m, [fala("x"), fala("y")])).dito, FRASES["pt-PT"].retomar);
+  assert.equal((await dizer(m, [...falas(1), fala("y")])).dito, FRASES["pt-PT"].retomar);
   assert.equal(m.base.ultima().tipo, "retomar");
   assert.equal(m.pedidos.length, 0);
 });
@@ -610,7 +630,7 @@ test("pedido repetido: a mesma resposta, sem voltar à IA", async (t) => {
   calar(t);
   const m = mundo();
   const msgs = [...await abrir(m), fala("E os pneus?")];
-  m.responder(eventos("Certo. <Pneus>Gastaram [[desgaste]].</Pneus> E tu?"));
+  m.responder(eventos("Certo. <Pneus>Vi os [[desgaste]].</Pneus> E tu?"));
   const a = await dizer(m, msgs);
   m.responder(eventos("Outra coisa qualquer."));
   const b = await dizer(m, msgs);
@@ -641,10 +661,11 @@ test("o piloto continua a falar: a resposta nova substitui a que ia a meio", asy
   calar(t);
   const m = mundo(new Base(), { prazos: PRAZOS });
   const msgs = await abrir(m);
-  let parou = false;
-  m.responder(async function* (_, sinal) {
+  const { promise: porta, resolve: abrirPorta } = Promise.withResolvers<void>();
+  m.responder(async function* () {
     yield* eventos("Vamos aos travões. E").slice(0, -2);
-    await parada(sinal).finally(() => (parou = true));
+    await porta;
+    yield fimDe("end_turn");
   });
   const leitor = (await pedir(m, [...msgs, fala("Então e")])).body!.getReader();
   await leitor.read();
@@ -652,48 +673,116 @@ test("o piloto continua a falar: a resposta nova substitui a que ia a meio", asy
   m.responder(eventos("Vamos aos pneus."));
   const nova = await dizer(m, [...msgs, fala("Então e os pneus?")]);
   await leitor.cancel();
+  abrirPorta();
   await Promise.all(m.trabalhos);
-  assert.equal(parou, true);
   assert.equal(nova.dito, "Vamos aos pneus.");
   assert.deepEqual(m.base.linhas.map((l) => l.estado), ["feito", "substituido", "feito"]);
+  assert.deepEqual(m.base.uso, { entrada: 40, escrita: 60, leitura: 1800, saida: 50 }, "os tokens da que se largou contam na mesma");
   // Da próxima vez, a IA só vê a resposta que ficou.
   await dizer(m, [...msgs, fala("Então e os pneus?"), { role: "assistant", content: nova.dito }, fala("Boa.")]);
   assert.doesNotMatch(JSON.stringify(m.pedidos.at(-1)!.messages), /travões/);
 });
 
-test("ligação cortada a meio: a IA para e fica só o que se disse", async (t) => {
+/** Pede uma resposta e larga a ligação depois de `frases` frases; a IA só acaba depois disso. */
+async function largar(m: Mundo, msgs: Msg[], frases: number, ia: Evento[]) {
+  const { promise: porta, resolve: abrirPorta } = Promise.withResolvers<void>();
+  const corte = ia.findIndex((e) => e.type === "message_delta") - 2;
+  m.responder(async function* () {
+    yield* ia.slice(0, frases ? corte : 1);
+    await porta;
+    yield* ia.slice(frases ? corte : 1);
+  });
+  const leitor = (await pedir(m, msgs)).body!.getReader();
+  for (let i = 0; i < frases; i++) await leitor.read();
+  await leitor.cancel();
+  abrirPorta();
+  await Promise.all(m.trabalhos);
+}
+
+test("ligação cortada antes ou depois da primeira frase: a IA acaba, e o pedido repetido recebe a resposta inteira", async (t) => {
+  calar(t);
+  const texto = "Uma coisa. <Pneus>Vi os [[desgaste]].</Pneus> Notaste isso no fim da corrida?";
+  for (const frases of [0, 1]) {
+    const m = mundo(new Base(), { prazos: PRAZOS });
+    const msgs = [...await abrir(m), fala("Então?")];
+    await largar(m, msgs, frases, eventos(texto, [["registar_decisao", { tipo: "nota", texto: "Travar mais cedo" }]]));
+    const l = m.base.ultima();
+    assert.deepEqual([l.tipo, l.frases.length, l.ouvidas, l.decisoes.length], ["resposta", 3, frases, 1], "guarda-se inteira, com o que chegou a sair");
+    assert.deepEqual(m.base.uso, { entrada: 20, escrita: 30, leitura: 900, saida: 25 });
+    const r = await dizer(m, msgs);
+    assert.deepEqual([r.partes.length, r.partes[2], r.fim], [3, "Notaste isso no fim da corrida? ", null]);
+    assert.equal(m.pedidos.length, 1, "sem voltar à IA");
+    assert.equal(m.base.ultima().ouvidas, null, "agora ouviu tudo");
+  }
+});
+
+test("largada antes da primeira frase e o piloto a continuar: a nova responde a tudo, e a outra só conta tokens", async (t) => {
   calar(t);
   const m = mundo(new Base(), { prazos: PRAZOS });
-  const msgs = await abrir(m);
-  // No último minuto: o aviso já não se diz a ninguém, e não pode estragar o que se guarda.
-  m.base.agora = 550;
-  let sinalDaIa: AbortSignal | undefined;
-  m.responder(async function* (_, sinal) {
-    sinalDaIa = sinal;
-    yield* eventos("Uma coisa. <Pneus>Gastaram [[desgaste]]. E dep", [["terminar_conversa", {}]]).slice(0, 9);
-    await parada(sinal);
-  });
-  const leitor = (await pedir(m, [...msgs, fala("Então?")])).body!.getReader();
-  await leitor.read();
-  await leitor.read();
-  await leitor.cancel();
-  await Promise.all(m.trabalhos);
-  assert.equal(sinalDaIa!.aborted, true);
-  const l = m.base.ultima();
-  assert.deepEqual([l.tipo, l.fim, l.decisoes], ["resposta", null, []]);
-  assert.deepEqual(l.frases.map((f) => f.fonte), ["Uma coisa.", "Gastaram [[desgaste]]."]);
+  const msgs = [...await abrir(m), fala("Os travões")];
+  await largar(m, msgs, 0, eventos("Vamos aos travões. Que tal?"));
+  m.responder(eventos("Percebo."));
+  await dizer(m, [...msgs, fala("e os pneus.")]);
+  assert.deepEqual(m.base.linhas.map((l) => [l.piloto, l.estado]), [[null, "feito"], ["Os travões", "substituido"], ["Os travões e os pneus.", "feito"]]);
+  assert.deepEqual(m.base.uso, { entrada: 40, escrita: 60, leitura: 1800, saida: 50 });
+  assert.doesNotMatch(JSON.stringify(m.pedidos.at(-1)!.messages), /Vamos aos travões/);
+});
 
-  // Cortada antes de se dizer alguma coisa: não se grava nada (nem conta como segunda falha).
-  m.base.falhas = 1;
-  m.responder(async function* (_, sinal) {
-    yield inicio;
-    await parada(sinal);
-  });
-  const outro = (await pedir(m, [...msgs, fala("Então?"), fala("Diz")])).body!;
-  await outro.cancel();
-  await Promise.all(m.trabalhos);
-  assert.equal(m.base.linhas.at(-1)!.estado, "em_curso");
-  assert.equal(m.base.aberta, true);
+test("interrompido antes de ouvir a resposta: a IA não a tem como dita", async (t) => {
+  calar(t);
+  for (const eco of [true, false]) {
+    const m = mundo(new Base(), { prazos: PRAZOS });
+    const msgs = [...await abrir(m), fala("Então?")];
+    await largar(m, msgs, 0, eventos("Vamos aos travões. Que tal?"));
+    // A ElevenLabs pode mandar a resposta vazia, ou o que se ouviu da primeira frase.
+    m.responder(eventos("Percebo."));
+    await dizer(m, [...msgs, { role: "assistant", content: eco ? "" : "Vamos a" }, fala("Espera.")]);
+    assert.equal(m.base.linhas[1].ouvidas, 0);
+    assert.doesNotMatch(JSON.stringify(m.pedidos.at(-1)!.messages), /travões/);
+  }
+});
+
+test("uma despedida que ninguém ouviu não acaba a conversa: acaba quando for repetida", async (t) => {
+  calar(t);
+  for (const repete of [true, false]) {
+    const m = mundo(new Base(), { prazos: PRAZOS });
+    const msgs = [...await abrir(m), fala("Obrigado, adeus")];
+    await largar(m, msgs, 0, eventos("Até à próxima!", [["terminar_conversa", {}]]));
+    assert.equal(m.base.aberta, true);
+    m.responder(eventos("Diz."));
+    const r = await dizer(m, repete ? msgs : [...msgs, fala("Não, espera, só mais uma coisa.")]);
+    assert.deepEqual([r.dito, r.fim, m.base.aberta], repete ? ["Até à próxima!", { reason: "despedida" }, false] : ["Diz.", null, true]);
+  }
+});
+
+test("a IA que cai a meio: contam-se os tokens de saída pelo texto que chegou", async (t) => {
+  calar(t);
+  const { m } = await responder(eventos("Isso bate certo. E os pneus caíram mui").slice(0, -2));
+  assert.deepEqual(m.base.uso, { entrada: 20, escrita: 30, leitura: 900, saida: 13 });
+});
+
+test("falas seguidas do piloto: a IA responde às duas", async (t) => {
+  calar(t);
+  const { m } = await responder(eventos("Certo."), "Perdi tempo.");
+  const msgs: Msg[] = [{ role: "assistant", content: "Certo." }];
+  await dizer(m, [{ role: "assistant", content: "x" }, fala("Perdi tempo."), ...msgs, fala("A frente não vira."), fala("E o que mudo?")]);
+  assert.match(JSON.stringify(m.pedidos.at(-1)!.messages.at(-1)), /A frente não vira\. E o que mudo\?/);
+});
+
+test("histórico mais curto: uma fala nova não recebe a resposta antiga; um pedido atrasado recebe", async (t) => {
+  calar(t);
+  const m = mundo();
+  const msgs = await abrir(m);
+  for (const x of ["Primeira.", "Segunda."]) {
+    m.responder(eventos(`Resposta à ${x.toLowerCase()}`));
+    msgs.push(fala(x), { role: "assistant", content: (await dizer(m, [...msgs, fala(x)])).dito });
+  }
+  m.responder(eventos("Isto é novo."));
+  const curto = [...msgs.slice(-1), fala("Terceira.")];
+  assert.equal((await dizer(m, curto)).dito, "Isto é novo.");
+  assert.equal((await dizer(m, curto)).dito, "Isto é novo.", "repetido");
+  assert.equal(m.pedidos.length, 3);
+  assert.equal((await dizer(m, msgs.slice(0, 2))).dito, "Resposta à primeira.", "o mesmo pedido, a mesma resposta");
 });
 
 test("interrompido: a IA só recebe no histórico as frases que o piloto ouviu", async (t) => {
@@ -726,7 +815,7 @@ test("IA em baixo, lenta, a recusar, vazia ou calada a meio: frase de falha; à 
   for (const [nome, ia] of Object.entries({ EM_BAIXO, LENTA, recusa: eventos("", [], 7, "refusal"), vazia, semNada: eventos("") })) {
     const { m, dito, fim } = await responder(ia);
     assert.deepEqual([dito, fim, m.base.ultima().tipo], [f.falha, null, "falha"], nome);
-    const segunda = await dizer(m, [fala("a"), fala("b"), fala("Repito: e os pneus?")]);
+    const segunda = await dizer(m, [...falas(2), fala("Repito: e os pneus?")]);
     assert.deepEqual([segunda.partes, segunda.fim], [[], { reason: "falhas", message: f.despedida.falhas }], nome);
     assert.deepEqual([m.base.ultima().tipo, m.base.ultima().fim], ["fim", "falhas"], nome);
   }
@@ -820,10 +909,10 @@ test("uma conversa de 15 respostas: vozes, decisões, histórico e a cache sempr
       ultima
         ? eventos("Bom trabalho hoje. Até à próxima!", [["terminar_conversa", {}]])
         : i % 3 === 0
-        ? eventos("Isso ajuda. Passo aos pneus. <Pneus>Gastaram [[desgaste]].</Pneus> Notaste isso?", [["registar_decisao", { tipo: "treino", texto: `Cuidar dos médios ${"a".repeat(i)}` }]], 1 + i)
+        ? eventos("Isso ajuda. Passo aos pneus. <Pneus>Vi os [[desgaste]].</Pneus> Notaste isso?", [["registar_decisao", { tipo: "treino", texto: `Cuidar dos médios ${"a".repeat(i)}` }]], 1 + i)
         : i % 3 === 1
         ? eventos("Percebo. Perdeste mais em [[curva_a]]. O que sentiste ali?", [], 1 + i)
-        : eventos("Boa pergunta. Perdeste duas décimas. <Estratega>Paraste [[paragem]].</Estratega> Mudavas isso?", [], 1 + i),
+        : eventos("Boa pergunta. Perdeste duas décimas. <Estratega>Vi a [[paragem]].</Estratega> Mudavas isso?", [], 1 + i),
     );
     msgs.push(fala(ultima ? "Obrigado, até amanhã!" : `Fala do piloto ${"x".repeat(i)}.`));
     const r = await dizer(m, msgs);
@@ -845,7 +934,7 @@ test("uma conversa de 15 respostas: vozes, decisões, histórico e a cache sempr
   // O histórico leva as referências e as etiquetas, e as decisões vão na última mensagem.
   const fim = m.pedidos[14].messages;
   assert.equal(fim.length, 31);
-  assert.ok(fim.some((x) => x.content === "Isso ajuda. Passo aos pneus. <Pneus>Gastaram [[desgaste]].</Pneus> Notaste isso?"));
+  assert.ok(fim.some((x) => x.content === "Isso ajuda. Passo aos pneus. <Pneus>Vi os [[desgaste]].</Pneus> Notaste isso?"));
   assert.match(JSON.stringify(fim.at(-1)), /Decisões já registadas: Cuidar dos médios a+ \| /);
 });
 
@@ -883,8 +972,8 @@ test("ensaio: ficha sintética, sem tocar na base", async (t) => {
   const m = mundo(new Base(), { turno: nunca, guardar: nunca });
   const c = { "x-lapsmate-conversa": "ensaio" };
   assert.match((await dizer(m, [], c)).dito, /^Olá\. A tua melhor foi a volta sete: um minuto e trinta e um/);
-  m.responder(eventos("<Pneus>Gastaram [[desgaste_medios]].</Pneus> Notaste?", [["registar_decisao", { tipo: "nota", texto: "x" }]]));
-  assert.equal((await dizer(m, [fala("E os pneus?")], c)).partes.length, 2);
+  m.responder(eventos("<Pneus>Vi os [[desgaste_medios]].</Pneus> Notaste?", [["registar_decisao", { tipo: "nota", texto: "x" }]]));
+  assert.deepEqual((await dizer(m, [fala("E os pneus?")], c)).partes, ["<Pneus>Vi os médios: dois vírgula um por cento por volta.</Pneus> ", "Notaste? "]);
   // Sem o segredo, o ensaio também não abre.
   assert.equal((await pedir(m, [], { ...c, Authorization: "Bearer x" })).status, 401);
 });

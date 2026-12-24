@@ -64,8 +64,9 @@ export const CONVERSA_ENSAIO = "ensaio";
 
 // ---- O que se diz ----------------------------------------------------------------------
 
-/** Um valor medido, com o texto pronto na língua do piloto. `especialista` = de quem é a área
- *  (null: do engenheiro e de todos). */
+/** Um valor medido, com o texto pronto na língua do piloto. O texto traz SEMPRE o assunto ("médios:
+ *  2,1% por volta", "paragem entre as voltas 6 e 7"): é ele que impede a IA de o dar a outra coisa.
+ *  `especialista` = de quem é a área (null: do engenheiro e de todos). */
 export type Valor = { ref: string; texto: string; especialista: IdEspecialista | null };
 
 /** Uma frase dita: como o modelo a escreveu (com [[ref]], sem etiqueta), como fica no ecrã (com
@@ -111,9 +112,9 @@ export type PedidoRecusado = { ok: false; erro: Recusa; chamada?: string };
 export type ResultadoPedido = PedidoAceite | PedidoRecusado;
 
 /** ligar_conversa. */
-export type ResultadoLigar = { ok: true } | { ok: false; motivo: "desconhecida" | "terminada" };
+export type ResultadoLigar = { ok: true } | { ok: false; motivo: "desconhecida" | "terminada" | "tentativas" };
 
-/** Um turno já feito, só com as frases que o piloto ouviu. */
+/** Um turno anterior, só com as frases que o piloto ouviu (nenhuma, se a resposta ainda está a acabar). */
 export type TurnoAnterior = { tipo: TipoTurno; piloto: string | null; frases: Frase[]; decisoes: Decisao[] };
 
 /** turno_chamada: o que `chamada-modelo` tem de dizer a este pedido. */

@@ -43,10 +43,10 @@ create table net.pedidos (id bigint generated always as identity, url text);
 create function net.http_post(url text, body jsonb, timeout_milliseconds integer) returns bigint language sql as $$
   insert into net.pedidos (url) values (url) returning id $$;
 
--- O Super Admin (a0) e um piloto pago por cenário (01 a 08), cada um com a sua sessão de pista.
+-- O Super Admin (a0) e um piloto pago por cenário (01 a 09), cada um com a sua sessão de pista.
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000000' || x)::uuid, 'ensaio' || x || '@exemplo.pt'
-  from unnest(array['a0', '01', '02', '03', '04', '05', '06', '07', '08']) x;
+  from unnest(array['a0', '01', '02', '03', '04', '05', '06', '07', '08', '09']) x;
 insert into public.profiles (id, nome, apelido, data_nascimento, nome_publico)
 select id, 'Nome Sintético', 'Apelido Sintético', '1990-01-01', 'ensaio_' || right(id::text, 2) from auth.users;
 insert into public.addresses (user_id, rua, numero, codigo_postal, localidade, regiao, pais)

@@ -50,8 +50,9 @@ export interface Deps {
   /** config_chamada_servidor(): o segredo do modelo (null: por configurar) e o modelo da IA. */
   config(): Promise<{ segredo: string | null; modelo: string }>;
   turno(conversa: string, posicao: number, chave: string, piloto: string | null, ouvido: string | null): Promise<ResultadoTurno>;
-  /** guardar_turno. Se já não servir (o piloto continuou a falar), a base só conta os tokens. */
-  guardar(turno: number, tipo: TipoTurno, frases: Frase[], decisoes: Decisao[], uso: Uso, fim: FimServidor | null): Promise<void>;
+  /** guardar_turno. Se já não servir (o piloto continuou a falar), a base só conta os tokens.
+   *  `ouvidas`: quantas frases saíram, se a ligação fechou a meio; null = todas. */
+  guardar(turno: number, tipo: TipoTurno, frases: Frase[], decisoes: Decisao[], uso: Uso, fim: FimServidor | null, ouvidas: number | null): Promise<void>;
   /** Um pedido à Anthropic, com os eventos à medida que chegam. Para quando `sinal` disser. */
   ia(pedido: Anthropic.MessageStreamParams, sinal: AbortSignal): AsyncIterable<Anthropic.MessageStreamEvent>;
   /** EdgeRuntime.waitUntil: acaba o trabalho mesmo que a ElevenLabs feche a ligação. */
@@ -65,6 +66,10 @@ export const PRAZOS: Deps["prazos"] = { semTexto: 7_000, total: 15_000, passo: 2
 
 /** Os modelos que respondem sem raciocínio inicial (`between_tools`). Outro qualquer: falha. */
 const MODELOS = new Set(["claude-sonnet-5-5"]);
+
+/** O que se vai dizendo. Se a ElevenLabs fechar a ligação, a resposta faz-se na mesma até ao fim:
+ *  já ninguém a ouve, mas o pedido repetido recebe-a inteira. */
+type Saida = { ditas: Frase[]; enviadas: number; aberta: boolean; dizer(f: Frase): void };
 
 /** O fim da conversa (ferramenta end_call da ElevenLabs); `message` = o que ainda falta dizer. */
 type Fim = { reason: FimServidor | "fim"; message?: string } | null;
@@ -118,7 +123,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     return t;
   };
 
-  const corte = new AbortController();
+  const saida: Saida = { ditas: [], enviadas: 0, aberta: true, dizer: () => {} };
   const utf8 = new TextEncoder();
   const corpoResposta = new ReadableStream<Uint8Array>({
     start(c) {
@@ -136,24 +141,23 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
         };
         enviar(JSON.stringify(p));
       };
-      /** As frases que saíram para a voz (nenhuma depois de a ligação fechar). */
-      const ditas: Frase[] = [];
-      const dizer = (f: Frase) => {
-        if (corte.signal.aborted) return;
+      saida.dizer = (f) => {
+        saida.ditas.push(f);
+        if (!saida.aberta) return;
         // O espaço no fim deixa a voz começar já esta frase, sem esperar pela seguinte.
         pedaco({ content: `${comEtiqueta(f.falado, f.especialista)} ` });
-        ditas.push(f);
+        saida.enviadas++;
       };
 
       const trabalho = async () => {
         let fim: Fim;
         try {
-          fim = await responder({ turno, piloto: pedido.piloto, lingua, ensaio, modelo: config.modelo }, d, ditas, dizer, corte.signal);
+          fim = await responder({ turno, piloto: pedido.piloto, lingua, ensaio, modelo: config.modelo }, d, saida);
         } catch (e) {
           console.error("chamada-modelo: base de dados indisponível", codigo(e));
           fim = { reason: "falhas", message: FRASES[lingua].despedida.falhas };
         }
-        if (corte.signal.aborted) return;
+        if (!saida.aberta) return;
         if (fim) {
           const funcao = { name: "end_call" as const, arguments: JSON.stringify(fim) };
           pedaco({ tool_calls: [{ index: 0, id: `fim-${id}`, type: "function", function: funcao }] });
@@ -167,7 +171,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       d.depois(trabalho());
     },
     cancel() {
-      corte.abort();
+      saida.aberta = false;
     },
   });
   return new Response(corpoResposta, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
@@ -175,11 +179,12 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 
 type Contexto = { turno(): Promise<ResultadoTurno>; piloto: string | null; lingua: Lingua; ensaio: boolean; modelo: string };
 
-/** Faz o que a base de dados mandar. As frases saem por `dizer`; o que devolve é o fim da
+/** Faz o que a base de dados mandar. As frases saem por `saida`; o que devolve é o fim da
  *  conversa, se for o caso. Só rebenta se `turno` rebentar (base em baixo). */
-async function responder(x: Contexto, d: Deps, ditas: Frase[], dizer: (f: Frase) => void, corte: AbortSignal): Promise<Fim> {
+async function responder(x: Contexto, d: Deps, saida: Saida): Promise<Fim> {
+  const { ditas, dizer } = saida;
   let t = await x.turno();
-  for (let ms = 0; t.acao === "esperar" && ms < d.prazos.espera && !corte.aborted; ms += d.prazos.passo) {
+  for (let ms = 0; t.acao === "esperar" && ms < d.prazos.espera && saida.aberta; ms += d.prazos.passo) {
     await new Promise((r) => setTimeout(r, d.prazos.passo));
     t = await x.turno();
   }
@@ -197,7 +202,7 @@ async function responder(x: Contexto, d: Deps, ditas: Frase[], dizer: (f: Frase)
   const frases = FRASES[t.lingua];
   let r: Resposta = { tipo: "fim", decisoes: [], uso: SEM_USO, fim: null };
   if (t.acao === "despedir") r.fim = t.motivo ?? "prazo";
-  else if (t.acao === "responder") r = await perguntar(t, x, d, ditas, dizer, corte);
+  else if (t.acao === "responder") r = await perguntar(t, x, d, saida);
   else if (t.acao === "abertura") {
     r.tipo = "abertura";
     const corta = cortador();
@@ -212,11 +217,10 @@ async function responder(x: Contexto, d: Deps, ditas: Frase[], dizer: (f: Frase)
   }
   if (t.avisar_fim && !r.fim) dizer(fixa(frases.minuto));
 
-  // Uma despedida fixa grava-se mesmo que a ligação tenha caído: a conversa acabou na mesma.
-  const guardadas = ditas.length || !r.fim ? ditas : [fixa(frases.despedida[r.fim])];
-  if (guardadas.length && !x.ensaio) {
+  const guardadas = r.fim && !ditas.length ? [fixa(frases.despedida[r.fim])] : ditas;
+  if (!x.ensaio) {
     try {
-      await d.guardar(t.turno, r.tipo, guardadas, r.decisoes, r.uso, r.fim);
+      await d.guardar(t.turno, r.tipo, guardadas, r.decisoes, r.uso, r.fim, saida.aberta ? null : saida.enviadas);
     } catch (e) {
       // O piloto já ouviu: a conversa segue, só esta resposta é que falta no histórico.
       console.error("chamada-modelo: resposta por guardar", codigo(e));
@@ -254,13 +258,14 @@ type Resposta = { tipo: TipoTurno; decisoes: Decisao[]; uso: Uso; fim: FimServid
 
 /** Pergunta à IA e vai dizendo as frases. Uma falha antes de se dizer alguma coisa dá a frase de
  *  falha (à segunda, a despedida); depois disso, a resposta fica por ali. */
-async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, ditas: Frase[], dizer: (f: Frase) => void, corte: AbortSignal): Promise<Resposta> {
+async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, { ditas, dizer }: Saida): Promise<Resposta> {
   const frases = FRASES[t.lingua];
   const uso = { ...SEM_USO };
   const corta = cortador();
   const falar = narrador(t, dizer, LIMITES.caracteresPorResposta);
   const ferramentas = new Map<number, { nome: string; json: string }>();
   let houveTexto = false;
+  let recebidos = 0;
   let paragem: string | null = null;
 
   const prazo = new AbortController();
@@ -280,7 +285,7 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, ditas: Frase[], diz
       tools: FERRAMENTAS,
       messages: mensagens(t.historico, x.piloto ?? ""),
     };
-    for await (const e of d.ia(pedido, AbortSignal.any([corte, prazo.signal]))) {
+    for await (const e of d.ia(pedido, prazo.signal)) {
       if (e.type === "message_start") {
         uso.entrada = e.message.usage.input_tokens;
         uso.escrita = e.message.usage.cache_creation_input_tokens ?? 0;
@@ -295,10 +300,12 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, ditas: Frase[], diz
         semTexto = setTimeout(parar, d.prazos.semTexto);
         if (e.delta.type === "text_delta") {
           houveTexto ||= e.delta.text.trim() !== "";
+          recebidos += e.delta.text.length;
           falar(corta.juntar(e.delta.text));
         } else if (e.delta.type === "input_json_delta") {
           const f = ferramentas.get(e.index);
           if (f) f.json += e.delta.partial_json;
+          recebidos += e.delta.partial_json.length;
         }
       } else if (e.type === "message_delta") {
         paragem = e.delta.stop_reason;
@@ -306,19 +313,19 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, ditas: Frase[], diz
       }
     }
   } catch (e) {
-    if (!corte.aborted) console.error("chamada-modelo: a IA falhou", prazo.signal.aborted ? "prazo" : codigo(e));
+    console.error("chamada-modelo: a IA falhou", prazo.signal.aborted ? "prazo" : codigo(e));
   } finally {
     clearTimeout(total);
     clearTimeout(semTexto);
   }
+  // Sem a conta final da API, estima-se por cima: um token por cada 3 caracteres recebidos.
+  if (paragem === null) uso.saida = Math.max(uso.saida, Math.ceil(recebidos / 3));
   const r: Resposta = { tipo: "resposta", decisoes: [], uso, fim: null };
   const falhou = (): Resposta => {
     if (t.falhas > 0) return { ...r, tipo: "fim", fim: "falhas" };
     dizer(fixa(frases.falha));
     return { ...r, tipo: "falha" };
   };
-  // Ligação fechada a meio: fica o que se disse.
-  if (corte.aborted) return r;
 
   if (paragem === null || paragem === "refusal") {
     if (ditas.length) return r;
@@ -329,7 +336,8 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, ditas: Frase[], diz
   if (paragem !== "max_tokens" || !ditas.length) falar(corta.fim());
 
   for (const f of paragem === "tool_use" ? ferramentas.values() : []) {
-    if (f.nome === "terminar_conversa") r.fim = "despedida";
+    // Se acabou a perguntar, não se despediu: o piloto ainda vai responder.
+    if (f.nome === "terminar_conversa" && !/\?["'”’»)]*$/.test(ditas.at(-1)?.texto ?? "")) r.fim = "despedida";
     if (f.nome !== "registar_decisao" || r.decisoes.length >= LIMITES.decisoesPorResposta) continue;
     let entrada: unknown = null;
     try {
@@ -363,8 +371,8 @@ function turnoDeEnsaio(lingua: Lingua, piloto: string | null): TurnoNovo {
       { ref: "volta_7", texto: "volta 7: 1:31,400", especialista: null },
       { ref: "voltas", texto: "12 voltas", especialista: null },
       { ref: "curva_pior", texto: "curva 4: +0,210 s", especialista: null },
-      { ref: "desgaste_medios", texto: "2,1% por volta", especialista: "pneus" },
-      { ref: "paragem", texto: "entre as voltas 6 e 7, de médios para duros", especialista: "estratega" },
+      { ref: "desgaste_medios", texto: "médios: 2,1% por volta", especialista: "pneus" },
+      { ref: "paragem", texto: "paragem entre as voltas 6 e 7, de médios para duros", especialista: "estratega" },
     ],
     notas: "Dados de ensaio, inventados. Pista seca. A temperatura dos travões não ficou gravada.",
     abertura: "Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?",

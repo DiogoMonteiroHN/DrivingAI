@@ -13,7 +13,7 @@ const LIGAR = {
   acao: "ligar", sessao: "00000000-0000-4000-8000-0000000000b1", lingua: "pt-PT",
   valores: [
     { ref: "volta_7", texto: "volta 7: 1:31,400", especialista: null },
-    { ref: "desgaste_medios", texto: "2,1% por volta", especialista: "pneus" },
+    { ref: "desgaste_medios", texto: "médios: 2,1% por volta", especialista: "pneus" },
   ],
   notas: "Pista seca. A temperatura dos travões não ficou gravada.",
   participantes: ["pneus", "estratega"],

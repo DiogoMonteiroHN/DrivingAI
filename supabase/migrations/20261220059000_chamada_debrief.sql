@@ -131,10 +131,11 @@ comment on table public.debrief_chamadas is
 comment on column public.debrief_chamadas.valores is
   'Os valores medidos que o engenheiro pode dizer. Com notas e abertura, apaga-se no acerto.';
 
--- Cada ligação à ElevenLabs. Se a conversa cair e o piloto retomar, há mais do que uma.
+-- Cada ligação à ElevenLabs. Se a conversa cair e o piloto retomar, há mais do que uma. Se a conta
+-- for apagada, fica só o id, sem piloto nem chamada, até a ronda o apagar também na ElevenLabs.
 create table public.chamada_conversas (
   conversa_id text primary key check (conversa_id ~ '^[A-Za-z0-9_-]{8,80}$'),
-  chamada_id uuid not null references public.debrief_chamadas (id) on delete cascade,
+  chamada_id uuid references public.debrief_chamadas (id) on delete set null,
   estado text not null default 'a_tocar' check (estado in ('a_tocar', 'ativa', 'substituida', 'liquidada')),
   criada_em timestamptz not null default now(),
   primeira_em timestamptz,
@@ -245,6 +246,8 @@ declare
   v_aberta uuid;
   v_hora int;
   v_dia int;
+  v_hora_todas int;
+  v_dia_todas int;
   v_piloto numeric;
   v_todos numeric;
   v_motivo text;
@@ -263,11 +266,11 @@ begin
 
   select d.id into v_aberta from public.debrief_chamadas d
    where d.user_id = p_user and d.estado in ('a_tocar', 'aberta') and d.prazo > now();
-  -- As canceladas contam; as que falharam por nossa causa, não.
-  select count(*) filter (where d.criada_em > now() - interval '1 hour'), count(*) into v_hora, v_dia
-    from public.debrief_chamadas d
-   where d.user_id = p_user and d.criada_em > now() - interval '24 hours'
-     and coalesce(d.motivo_fim, '') not in ('sem_creditos', 'falhou');
+  -- As canceladas contam. As que falharam por nossa causa só contam para um limite mais folgado.
+  select count(*) filter (where x.conta and x.recente), count(*) filter (where x.conta), count(*) filter (where x.recente), count(*)
+    into v_hora, v_dia, v_hora_todas, v_dia_todas
+    from (select coalesce(d.motivo_fim, '') not in ('sem_creditos', 'falhou') as conta, d.criada_em > now() - interval '1 hour' as recente
+          from public.debrief_chamadas d where d.user_id = p_user and d.criada_em > now() - interval '24 hours') x;
   -- O que sobra, em segundos: ao piloto e a todos, em minutos e em euros (sem preço, só minutos).
   select least(l.s - coalesce(u.segundos, 0), (c.teto_eur_piloto - coalesce(u.eur, 0)) * 60 / nullif(v_preco, 0)) into v_piloto
     from (select 60 * case when public.plano_pago_real(p_user) then c.minutos_piloto_mes else c.minutos_beta_mes end as s) l
@@ -277,7 +280,7 @@ begin
 
   v_motivo := case
     when v_aberta is not null then 'em_curso'
-    when v_hora >= 3 or v_dia >= 6 then 'tentativas'
+    when v_hora >= 3 or v_dia >= 6 or v_hora_todas >= 10 or v_dia_todas >= 30 then 'tentativas'
     when v_piloto < 60 then 'limite_piloto'
     when v_todos < 60 then 'teto' end;
   return jsonb_strip_nulls(jsonb_build_object(
@@ -450,10 +453,12 @@ $$;
 -- …e na ElevenLabs: conversas a perguntar (`ler`) e a apagar. As que esperam há mais tempo primeiro.
 create function public.conversas_a_ver() returns table (conversa_id text, acao text, criada_em timestamptz, com_falas boolean)
 language sql stable security definer set search_path = '' as $$
-  select v.conversa_id, case when v.estado = 'liquidada' then 'apagar' else 'ler' end, v.criada_em, v.primeira_em is not null
-  from public.chamada_conversas v join public.debrief_chamadas c on c.id = v.chamada_id
+  select v.conversa_id, case when v.estado = 'liquidada' or c.id is null then 'apagar' else 'ler' end, v.criada_em, v.primeira_em is not null
+  from public.chamada_conversas v left join public.debrief_chamadas c on c.id = v.chamada_id
   where (v.lida_em is null or v.lida_em < now() - interval '2 minutes')
-    and case when v.estado = 'liquidada' then v.apagada_em is null and v.criada_em > now() - interval '3 days'
+    and case when c.id is null then  -- A conta foi apagada. Em meia hora, já não está a decorrer.
+                  v.apagada_em is null and v.criada_em between now() - interval '3 days' and now() - interval '30 minutes'
+             when v.estado = 'liquidada' then v.apagada_em is null and v.criada_em > now() - interval '3 days'
              else v.estado = 'substituida' or c.estado not in ('a_tocar', 'aberta') end
   order by coalesce(v.lida_em, v.criada_em), v.conversa_id
   limit 10
@@ -565,7 +570,9 @@ begin
     return jsonb_build_object('ok', false, 'erro', 'tentativas');
   end if;
   if c.estado = 'a_tocar' then
-    update public.debrief_chamadas x set prazo = now() + interval '2 minutes' where x.id = c.id;
+    -- Mais 2 minutos para ligar, mas a reserva não se segura para lá de 10 depois do primeiro pedido.
+    update public.debrief_chamadas x set prazo = least(now() + interval '2 minutes', x.criada_em + interval '10 minutes')
+     where x.id = c.id;
   end if;
   return jsonb_build_object('ok', true, 'chamada', c.id, 'lingua', c.lingua,
     'max_s', case c.estado when 'a_tocar' then c.segundos_reservados else floor(extract(epoch from c.prazo - now()))::int end,
@@ -593,6 +600,9 @@ begin
   if v_dona is null then
     if c.estado not in ('a_tocar', 'aberta') then
       return jsonb_build_object('ok', false, 'motivo', 'terminada');
+    -- Aqui, com a chamada bloqueada: dois `religar` ao mesmo tempo passam os dois em retomar_chamada.
+    elsif (select count(*) from public.chamada_conversas v where v.chamada_id = c.id) >= 5 then
+      return jsonb_build_object('ok', false, 'motivo', 'tentativas');
     end if;
     update public.chamada_conversas v set estado = 'substituida' where v.chamada_id = c.id and v.estado in ('a_tocar', 'ativa');
     insert into public.chamada_conversas (conversa_id, chamada_id) values (p_conversa, c.id) on conflict do nothing;
@@ -649,12 +659,28 @@ begin
     elsif v.estado = 'liquidada' or c.estado not in ('a_tocar', 'aberta') then
       return jsonb_build_object('acao', 'fim', 'motivo', 'terminada');
     end if;
-    -- Um pedido atrasado (posição menor do que a do último turno feito) repete esse último.
+    -- Posição menor do que a do último turno: uma fala que já cá esteve é um pedido atrasado e
+    -- repete esse último; outra é nova (a ElevenLabs encurtou o histórico) e fica a seguir a ele.
     select * into t from public.chamada_turnos x
-     where x.conversa_id = p_conversa and x.estado = 'feito' order by x.ordem desc limit 1;
-    v_repetir := found and p_posicao < t.posicao;
+     where x.conversa_id = p_conversa and x.estado <> 'substituido' order by x.ordem desc limit 1;
+    if p_posicao < t.posicao then
+      v_repetir := t.chave = p_chave or exists (
+        select 1 from public.chamada_turnos x where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave);
+      if v_repetir and t.estado = 'em_curso' then
+        return jsonb_build_object('acao', 'esperar');
+      end if;
+      p_posicao := t.posicao + 1;
+    end if;
   end if;
   if v_repetir then
+    -- A ligação tinha caído a meio da última resposta: agora o piloto ouve-a toda, e uma despedida já vale.
+    if v.estado = 'ativa' and not exists (select 1 from public.chamada_turnos x
+         where x.conversa_id = p_conversa and x.ordem > t.ordem and x.estado <> 'substituido') then
+      update public.chamada_turnos x set ouvidas = null where x.id = t.id;
+      if t.fim is not null then
+        perform public.fechar_chamada(c.id, t.fim);
+      end if;
+    end if;
     return jsonb_build_object('acao', 'repetir', 'fim', t.fim,
       'frases', (select jsonb_agg(f.j - 'mensagem' order by f.i) from jsonb_array_elements(t.frases) with ordinality f (j, i)));
   end if;
@@ -669,13 +695,14 @@ begin
   -- O piloto continuou a falar: a resposta anterior a esta posição deixa de valer.
   update public.chamada_turnos x set estado = 'substituido'
    where x.conversa_id = p_conversa and x.posicao = p_posicao and x.estado <> 'substituido';
+  -- O que o piloto ouviu é da resposta anterior; se essa ainda está a acabar, não é da que veio antes dela.
   if p_ouvido is not null then
-    update public.chamada_turnos x set ouvidas = public.frases_ouvidas(x.frases, left(p_ouvido, 20000))
-     where x.id = (select y.id from public.chamada_turnos y
-                   where y.conversa_id = p_conversa and y.estado = 'feito' order by y.ordem desc limit 1);
+    update public.chamada_turnos x set ouvidas = coalesce(public.frases_ouvidas(x.frases, left(p_ouvido, 20000)), x.ouvidas)
+     where x.estado = 'feito' and x.id = (select y.id from public.chamada_turnos y
+                   where y.conversa_id = p_conversa and y.estado <> 'substituido' order by y.ordem desc limit 1);
   end if;
 
-  select count(*), count(*) filter (where x.conversa_id = p_conversa), count(*) filter (where x.tipo = 'falha')
+  select count(*), count(*) filter (where x.conversa_id = p_conversa), count(*) filter (where x.tipo = 'falha' and x.ouvidas is distinct from 0)
     into v_na_chamada, v_na_conversa, v_falhas
     from public.chamada_turnos x where x.chamada_id = c.id and x.estado <> 'substituido';
   if p_piloto is null then
@@ -709,11 +736,12 @@ begin
          respostas = x.respostas + (v_acao = 'responder')::int
    where x.id = c.id;
 
-  select coalesce(jsonb_agg(jsonb_build_object('tipo', h.tipo, 'piloto', h.piloto, 'decisoes', h.decisoes,
+  -- Com a fala do piloto a que ainda se está a responder, se a resposta foi largada a meio.
+  select coalesce(jsonb_agg(jsonb_build_object('tipo', coalesce(h.tipo, 'resposta'), 'piloto', h.piloto, 'decisoes', h.decisoes,
            'frases', (select coalesce(jsonb_agg(f.j order by f.i), '[]') from jsonb_array_elements(h.frases) with ordinality f (j, i)
                       where h.ouvidas is null or f.i <= h.ouvidas)) order by h.ordem), '[]')
     into v_historico
-    from (select * from public.chamada_turnos x where x.chamada_id = c.id and x.estado = 'feito' order by x.ordem desc limit 30) h;
+    from (select * from public.chamada_turnos x where x.chamada_id = c.id and x.estado <> 'substituido' order by x.ordem desc limit 30) h;
   insert into public.chamada_turnos (chamada_id, conversa_id, ordem, posicao, chave, piloto)
   values (c.id, p_conversa, (select coalesce(max(x.ordem), 0) + 1 from public.chamada_turnos x where x.chamada_id = c.id),
           p_posicao, p_chave, p_piloto)
@@ -723,8 +751,10 @@ begin
     'participantes', c.participantes, 'valores', c.valores, 'notas', c.notas, 'abertura', c.abertura, 'historico', v_historico);
 end $$;
 
--- Guarda o que se disse num turno. Os tokens contam sempre; com p_fim, fecha a chamada.
-create function public.guardar_turno(p_turno bigint, p_tipo text, p_frases jsonb, p_decisoes jsonb, p_uso jsonb, p_fim text)
+-- Guarda a resposta de um turno. Os tokens contam sempre; com p_fim, fecha a chamada. Se a ligação
+-- caiu a meio, p_ouvidas diz quantas frases saíram: se o mesmo pedido vier outra vez, repete-se a
+-- resposta inteira, e só aí é que um p_fim fecha a chamada (turno_chamada).
+create function public.guardar_turno(p_turno bigint, p_tipo text, p_frases jsonb, p_decisoes jsonb, p_uso jsonb, p_fim text, p_ouvidas int default null)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -735,7 +765,7 @@ declare
   v_ok boolean;
 begin
   if p_tipo is null or p_tipo not in ('abertura', 'retomar', 'resposta', 'silencio', 'falha', 'fim')
-     or p_fim not in ('despedida', 'prazo', 'respostas', 'interruptor', 'falhas', 'silencio')
+     or p_fim not in ('despedida', 'prazo', 'respostas', 'interruptor', 'falhas', 'silencio') or p_ouvidas < 0
      or coalesce(jsonb_typeof(p_frases), '') <> 'array' or jsonb_typeof(p_decisoes) not in ('array', 'null')
      or not coalesce(p_uso ?& array['entrada', 'escrita', 'leitura', 'saida'] and public.extras_campos_ok(p_uso,
        '{"entrada": ["n", 0, 10000000, true], "escrita": ["n", 0, 10000000, true], "leitura": ["n", 0, 10000000, true], "saida": ["n", 0, 10000000, true]}'), false) then
@@ -781,9 +811,9 @@ begin
     return jsonb_build_object('guardado', false, 'motivo', case t.estado when 'feito' then 'repetido' else 'substituido' end);
   end if;
   update public.chamada_turnos x
-     set estado = 'feito', feito_em = now(), tipo = p_tipo, frases = v_frases, decisoes = v_decisoes, fim = p_fim
+     set estado = 'feito', feito_em = now(), tipo = p_tipo, frases = v_frases, decisoes = v_decisoes, fim = p_fim, ouvidas = p_ouvidas
    where x.id = t.id;
-  if p_fim is not null then
+  if p_fim is not null and p_ouvidas is null then
     perform public.fechar_chamada(c.id, p_fim);
   end if;
   return jsonb_build_object('guardado', true);
@@ -868,6 +898,7 @@ end $$;
 
 create function public.conversa_apagada(p_conversa text) returns void
 language sql security definer set search_path = '' as $$
+  delete from public.chamada_conversas v where v.conversa_id = p_conversa and v.chamada_id is null;
   update public.chamada_conversas v set apagada_em = coalesce(v.apagada_em, now())
    where v.conversa_id = p_conversa and v.estado = 'liquidada'
 $$;
@@ -935,6 +966,9 @@ begin
     return false;
   end if;
   update public.chamada_config set ronda_em = now() where id;
+  -- De contas apagadas: já se apagaram na ElevenLabs, ou ela nunca respondeu.
+  delete from public.chamada_conversas v
+   where v.chamada_id is null and (v.apagada_em is not null or v.criada_em < now() - interval '3 days');
   if not exists (select 1 from public.chamadas_a_fechar()) and not exists (select 1 from public.conversas_a_ver()) then
     return false;
   end if;
@@ -945,14 +979,14 @@ end $$;
 revoke execute on function
   public.pedir_chamada(uuid, uuid, text, jsonb, text, jsonb, text, text), public.retomar_chamada(uuid, uuid),
   public.ligar_conversa(uuid, text), public.turno_chamada(text, int, text, text, text),
-  public.guardar_turno(bigint, text, jsonb, jsonb, jsonb, text), public.terminar_chamada(uuid, uuid, text),
+  public.guardar_turno(bigint, text, jsonb, jsonb, jsonb, text, int), public.terminar_chamada(uuid, uuid, text),
   public.liquidar_conversa(text, int, numeric, text), public.conversa_apagada(text), public.chamadas_por_acertar(),
   public.config_chamada_servidor(), public.guardar_endereco_chamada(text), public.rever_chamadas()
   from public, anon, authenticated;
 grant execute on function
   public.pedir_chamada(uuid, uuid, text, jsonb, text, jsonb, text, text), public.retomar_chamada(uuid, uuid),
   public.ligar_conversa(uuid, text), public.turno_chamada(text, int, text, text, text),
-  public.guardar_turno(bigint, text, jsonb, jsonb, jsonb, text), public.terminar_chamada(uuid, uuid, text),
+  public.guardar_turno(bigint, text, jsonb, jsonb, jsonb, text, int), public.terminar_chamada(uuid, uuid, text),
   public.liquidar_conversa(text, int, numeric, text), public.conversa_apagada(text), public.chamadas_por_acertar(),
   public.config_chamada_servidor(), public.guardar_endereco_chamada(text), public.rever_chamadas()
   to service_role;
@@ -1053,7 +1087,8 @@ begin
   exception when data_exception or integrity_constraint_violation then
     raise exception 'valor fora dos limites' using errcode = '22023';
   end;
-  if p -> 'ligada' = 'true' and cardinality(public.chamada_falta()) > 0 then
+  -- Pelo valor gravado, não pelo pedido: "true" entre aspas também liga.
+  if p ? 'ligada' and c.ligada and cardinality(public.chamada_falta()) > 0 then
     raise exception 'falta: %', array_to_string(public.chamada_falta(), ', ') using errcode = 'P0001';
   end if;
 end $$;

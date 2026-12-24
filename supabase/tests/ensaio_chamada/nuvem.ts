@@ -39,7 +39,11 @@ export async function rpc(quem: string, nome: string, args: Record<string, unkno
 
 export const CHAVE_ELEVENLABS = "chave_sintetica_da_elevenlabs_0000";
 type Agente = {
-  conversation_config: { agent: { prompt: { custom_llm: { url: string; api_key: { secret_id: string }; request_headers: Record<string, string | { variable_name: string }> } } } };
+  conversation_config: {
+    turn: { silence_end_call_timeout: number };
+    conversation: { max_duration_seconds: number };
+    agent: { prompt: { custom_llm: { url: string; api_key: { secret_id: string }; request_headers: Record<string, string | { variable_name: string }> } } };
+  };
   platform_settings: { workspace_overrides: { webhooks: { post_call_webhook_id: string } } };
 };
 type Mensagem = { role: "user" | "assistant"; content: string };
@@ -50,6 +54,8 @@ export class Conversa {
   id: string;
   estado = "initiated";
   segundos = 0;
+  /** Há quanto tempo o piloto não fala. */
+  calado = 0;
   usd: number | null = null;
   mensagens: Mensagem[] = [];
   interrompida = false;
@@ -78,7 +84,9 @@ export class Conversa {
 
   /** O piloto fala (null: não disse nada) e ouve a resposta até ao fim. */
   async falar(piloto: string | null = null): Promise<Dito> {
+    if (this.estado === "done") throw new Error("a ElevenLabs já cortou a conversa");
     this.estado = "in-progress";
+    if (piloto !== null) this.calado = 0;
     const r = await this.perguntar(piloto);
     if (r.status !== 200 || r.headers.get("Content-Type") !== "text/event-stream") throw new Error(`chamada-modelo ${r.status}`);
     const linhas = (await r.text()).split("\n\n");
@@ -93,6 +101,27 @@ export class Conversa {
     if (dito) this.mensagens.push({ role: "assistant", content: dito });
     this.interrompida = false;
     return { pedacos, fim };
+  }
+
+  /** Pede uma resposta e a ligação cai depois de `frases` frases (0: assim que a IA recebe o pedido). */
+  async largar(piloto: string, frases: number): Promise<void> {
+    const corte = new AbortController();
+    const antes = this.nuvem.pedidosIA.length;
+    const pedido = this.perguntar(piloto, corte.signal);
+    while (this.nuvem.pedidosIA.length === antes) await new Promise((r) => setTimeout(r, 5));
+    const leitor = frases ? (await pedido).body!.getReader() : null;
+    for (let lido = ""; lido.split('"content"').length <= frases;) lido += new TextDecoder().decode((await leitor!.read()).value);
+    corte.abort();
+    await pedido.catch(() => {});
+  }
+
+  /** O relógio anda: a ElevenLabs corta a conversa num dos dois limites do agente. */
+  passar(segundos: number): void {
+    if (this.estado !== "in-progress") return;
+    this.segundos += segundos;
+    this.calado += segundos;
+    const { conversation, turn } = this.agente.conversation_config;
+    if (this.segundos >= conversation.max_duration_seconds || this.calado >= turn.silence_end_call_timeout) this.estado = "done";
   }
 
   /** O piloto falou por cima da última resposta: só ouviu isto. */
@@ -130,8 +159,9 @@ export class Conversa {
 
 // ---- IA --------------------------------------------------------------------------------
 
-/** Uma resposta da IA: o texto e as ferramentas, um erro HTTP, ou uma que nunca acaba (`presa`). */
-export type RespostaIA = { texto?: string; ferramentas?: [nome: string, entrada: unknown][]; erro?: number; presa?: boolean };
+/** Uma resposta da IA: o texto e as ferramentas, ou um erro HTTP. `pausa`: escreve tantos caracteres
+ *  e fica à espera antes de continuar. */
+export type RespostaIA = { texto?: string; ferramentas?: [nome: string, entrada: unknown][]; erro?: number; pausa?: [caracteres: number, ate: Promise<void>] };
 export const USO = { input_tokens: 40, cache_creation_input_tokens: 300, cache_read_input_tokens: 900 };
 export const SAIDA = 60;
 
@@ -144,8 +174,11 @@ async function responderIA(r: RespostaIA, res: ServerResponse): Promise<void> {
   evento({ type: "message_start", message: { id: "msg_sintetica", type: "message", role: "assistant", model: "x", content: [], stop_reason: null, stop_sequence: null, usage: { ...USO, output_tokens: 1 } } });
   evento({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } });
   // Aos bocados, para as referências e as etiquetas chegarem partidas.
-  for (const text of r.texto!.match(/[^]{1,7}/g) ?? []) evento({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text } });
-  if (r.presa) return;
+  const escrever = (t: string) => t.match(/[^]{1,7}/g)?.forEach((text) => evento({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }));
+  const [n, ate] = r.pausa ?? [0];
+  escrever(r.texto!.slice(0, n));
+  await ate;
+  escrever(r.texto!.slice(n));
   evento({ type: "content_block_stop", index: 0 });
   (r.ferramentas ?? []).forEach(([name, entrada], i) => {
     evento({ type: "content_block_start", index: i + 1, content_block: { type: "tool_use", id: `toolu_${i}`, name, input: {} } });

@@ -7,7 +7,7 @@
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
 import { textoFalado } from "../voz/falado.ts";
-import { FRASES, temNumero } from "./chamada-frases.ts";
+import { FRASES, numerosDitos, temNumero } from "./chamada-frases.ts";
 import {
   type Decisao,
   ETIQUETA,
@@ -43,19 +43,22 @@ function textoDe(content: unknown): string {
   return limpar(content.map((p) => (p?.type === "text" && typeof p.text === "string" ? p.text : "")).join(" "));
 }
 
-/** Só se usam a última fala do piloto e a última do engenheiro; o resto ignora-se. Calado
- *  (`piloto` null): a última mensagem não é dele, ou só tem pontuação. null: pedido inválido. */
+/** Só se usam a última fala do engenheiro e o que o piloto disse depois dela; o resto ignora-se.
+ *  Várias falas seguidas do piloto contam como uma só, na posição da primeira: continuou a falar.
+ *  Calado (`piloto` null): não disse nada, ou só há pontuação. `ouvido` "": a última resposta foi
+ *  interrompida antes de se ouvir. null: pedido inválido. */
 export function lerPedido(corpo: unknown): { posicao: number; piloto: string | null; ouvido: string | null } | null {
   const mensagens = (corpo as { messages?: unknown } | null)?.messages;
   if (!Array.isArray(mensagens)) return null;
   const conversa = mensagens.filter((m) => m?.role === "user" || m?.role === "assistant");
-  const ultima = conversa.at(-1);
-  const fala = ultima?.role === "user" ? textoDe(ultima.content) : "";
+  const ultima = conversa.findLastIndex((m) => m.role === "assistant");
+  const falas = conversa.slice(ultima + 1);
+  const fala = falas.map((m) => textoDe(m.content)).filter((t) => COM_LETRAS.test(t)).join(" ");
   return {
-    posicao: conversa.length,
-    // Corta por caracteres inteiros, como a base de dados os conta.
-    piloto: COM_LETRAS.test(fala) ? [...fala].slice(0, LIMITES.falaPiloto).join("").trim() : null,
-    ouvido: textoDe(conversa.findLast((m) => m.role === "assistant")?.content) || null,
+    posicao: ultima + 1 + (falas.length ? 1 : 0),
+    // Corta por caracteres inteiros, como a base de dados os conta. Fica o fim: é o que falta responder.
+    piloto: [...fala].slice(-LIMITES.falaPiloto).join("").trim() || null,
+    ouvido: ultima < 0 ? null : textoDe(conversa[ultima].content),
   };
 }
 
@@ -111,7 +114,7 @@ export function instrucoes(lingua: Lingua, participantes: IdEspecialista[]): str
     "- Say only what the driver should hear: no comments about yourself, no correcting yourself aloud.",
     "",
     "# Numbers",
-    "- The sheet has every measured value under a name. To say a value, write its name in double square brackets: [[name]]. The driver hears the text after the \"=\" in its place, so build the sentence around that text and do not repeat its words. Put a space before the brackets, and words between two names.",
+    "- The sheet has every measured value under a name. To say a value, write its name in double square brackets: [[name]]. The driver hears the text after the \"=\" in its place. That text already says what the value is about: lead into it and do not repeat its words. Put a space before the brackets, and words between two names.",
     "- Never write a number yourself, in digits or in words: no counts, lap or turn numbers, ordinals, fractions, halves, doubles, sums, differences or averages. A sentence with a number outside the brackets is thrown away and the driver never hears it.",
     "- Use only names from the sheet, copied exactly. If something is not there, say it was not measured.",
     "- If the driver says a number that differs from the sheet, correct it politely with the value from the sheet. Never repeat the driver's number.",
@@ -253,15 +256,15 @@ export function verificarFrase(b: Bruta, r: Regras): Frase | null {
   return { fonte, texto: t.texto, falado: textoFalado(t.texto, r.lingua, FRASE_MAX), especialista };
 }
 
-/** Uma decisão pronta a guardar, ou null. Um número que não é da lista só se aceita se o piloto
- *  tiver dito algum nas últimas falas (`falas`), e fica marcado como dito por ele. */
+/** Uma decisão pronta a guardar, ou null. Um número que não é da lista só se aceita se o piloto o
+ *  tiver dito, esse mesmo, nas últimas falas (`falas`), e fica marcado como dito por ele. */
 export function verificarDecisao(d: unknown, r: Regras, falas: string[]): Decisao | null {
   const { tipo, texto: fonte } = (d ?? {}) as { tipo?: unknown; texto?: unknown };
   if (typeof fonte !== "string" || (tipo !== "setup" && tipo !== "treino" && tipo !== "alvo" && tipo !== "nota")) return null;
   const t = trocar(semAdornos(fonte), r.valores, null);
   if (!t || !COM_LETRAS.test(t.texto)) return null;
   const solto = temNumero(t.solto, r.lingua);
-  if (solto && !falas.some((f) => temNumero(f, r.lingua))) return null;
+  if (solto && !numerosDitos(t.solto, falas, r.lingua)) return null;
   const texto = solto ? `${t.texto} ${FRASES[r.lingua].dito_por_ti}` : t.texto;
   return texto.length <= LIMITES.decisaoTexto ? { tipo, texto } : null;
 }
