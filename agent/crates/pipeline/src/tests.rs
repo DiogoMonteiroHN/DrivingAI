@@ -926,6 +926,94 @@ fn closed_laps_come_out_once_with_the_session_context() {
     assert!(medidas.is_subset(&no_mapa), "{medidas:?} vs {no_mapa:?}");
 }
 
+/// Põe o setor e os tempos dos setores 1 e 2 num pacote das voltas, como o jogo os manda.
+fn com_setores(mut b: Vec<u8>, s1: u32, s2: u32) -> Vec<u8> {
+    let Some(d) = dist_of(&b) else { return b };
+    let h = header(2).len();
+    let setor = if d < 1300.0 {
+        0
+    } else if d < 2600.0 {
+        1
+    } else {
+        2
+    };
+    let mut poe = |i: usize, ms: u32| {
+        b[i..i + 2].copy_from_slice(&((ms % 60_000) as u16).to_le_bytes());
+        b[i + 2] = (ms / 60_000) as u8;
+    };
+    poe(h + 8, if setor >= 1 { s1 } else { 0 });
+    poe(h + 11, if setor >= 2 { s2 } else { 0 });
+    b[h + 36] = setor;
+    b
+}
+
+#[test]
+fn closed_laps_carry_the_game_sectors() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (v1, t1) = lap(1, &TRACK, 0, 0);
+    let mut now = 0;
+    for (ts, b) in v1 {
+        p.on_datagram(&com_setores(b, 20_000, 21_500), ts);
+        now = ts;
+    }
+    // Volta 2: flashback do terceiro setor para o primeiro, com um setor 1 novo.
+    let (v2, t2) = lap(2, &TRACK, t1, now);
+    let ate = |b: &[u8], m: f32| dist_of(b).is_some_and(|d| d > m);
+    for (ts, b) in v2.iter().take_while(|(_, b)| !ate(b, 3000.0)) {
+        p.on_datagram(&com_setores(b.clone(), 25_000, 22_000), *ts);
+        now = *ts;
+    }
+    let mut desde = None;
+    for (ts, b) in v2.iter().skip_while(|(_, b)| !ate(b, 1000.0)) {
+        let base = *desde.get_or_insert(*ts);
+        let t = now + 20 + (*ts - base);
+        p.on_datagram(&com_setores(b.clone(), 19_000, 21_000), t);
+    }
+    now += 20 + v2.last().unwrap().0;
+    // Volta 3: sem setores (outro jogo, ou pacotes perdidos). Tempos diferentes ao ms.
+    let t2 = t2 + 1;
+    let (v3, t3) = lap(3, &TRACK, t2, now);
+    for (ts, b) in v3 {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    for k in 0..5u32 {
+        p.on_datagram(&lap_data(4, k as f32 * 10.0, k * 100, t3 + 2), now + 20);
+        now += 20;
+    }
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    let s: Vec<_> = voltas
+        .iter()
+        .map(|c| (c.lap.number, c.setores_ms))
+        .collect();
+    assert_eq!(
+        s,
+        vec![
+            (1, Some([20_000, 21_500, t1 - 41_500])),
+            (2, Some([19_000, 21_000, t2 - 40_000])),
+            (3, None),
+        ]
+    );
+}
+
+#[test]
+fn sectors_need_the_official_time_of_the_same_lap() {
+    let mut v = drivingai_core::Lap::new(5, 90_000, true, 4000.0, Vec::new());
+    assert_eq!(
+        crate::setores_da_volta(&v, Some((5, 30_000, 31_000))),
+        Some([30_000, 31_000, 29_000])
+    );
+    assert_eq!(crate::setores_da_volta(&v, None), None);
+    assert_eq!(crate::setores_da_volta(&v, Some((4, 30_000, 31_000))), None);
+    // Setores que não cabem no tempo da volta.
+    assert_eq!(crate::setores_da_volta(&v, Some((5, 60_000, 30_000))), None);
+    assert_eq!(crate::setores_da_volta(&v, Some((5, u32::MAX, 1))), None);
+    v.time_estimated = true;
+    assert_eq!(crate::setores_da_volta(&v, Some((5, 30_000, 31_000))), None);
+}
+
 #[test]
 fn closed_lap_waits_until_the_next_lap_is_past_800_m() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);

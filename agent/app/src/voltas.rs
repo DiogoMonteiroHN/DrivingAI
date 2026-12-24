@@ -260,9 +260,9 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 v.lap
                     .measured_microsectors_ms(drivingai_core::DEFAULT_MICROSECTORS)
             }),
-            s1_ms: None,
-            s2_ms: None,
-            s3_ms: None,
+            s1_ms: v.setores_ms.map(|s| s[0]),
+            s2_ms: v.setores_ms.map(|s| s[1]),
+            s3_ms: v.setores_ms.map(|s| s[2]),
             valida: v.lap.valid,
             curvas: v
                 .corners

@@ -161,6 +161,17 @@ fn cripto() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()
 }
 
+static VERSAO: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// A versão da app, para o `User-Agent` (este crate tem outra). Só a primeira chamada conta.
+pub fn definir_versao(v: &'static str) {
+    let _ = VERSAO.set(v);
+}
+
+fn versao() -> &'static str {
+    VERSAO.get().copied().unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
 impl Default for Https {
     fn default() -> Self {
         let tls = ureq::tls::TlsConfig::builder()
@@ -173,7 +184,7 @@ impl Default for Https {
             .max_redirects(0)
             .http_status_as_error(false)
             .https_only(true)
-            .user_agent(concat!("LapsMate/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("LapsMate/{}", versao()))
             .build()
             .into();
         Self { agent, max: None }

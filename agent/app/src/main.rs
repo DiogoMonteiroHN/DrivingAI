@@ -446,6 +446,9 @@ fn abrir_pasta_clips(
 }
 
 fn main() {
+    // Antes de tudo: os relatórios e os pedidos à cloud dizem a versão da app.
+    drivingai_diag::set_app_version(env!("CARGO_PKG_VERSION"));
+    drivingai_cloud::definir_versao(env!("CARGO_PKG_VERSION"));
     let dir = data_dir();
     let log = Arc::new(drivingai_diag::Log::new());
     let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
@@ -566,7 +569,7 @@ fn main() {
         Ok(app) => {
             let log_exit = log.clone();
             let agent_exit = app.state::<Arc<Agent>>().inner().clone();
-            app.run(move |_, event| {
+            app.run(move |app, event| {
                 // Ao sair, guardar os registos desta sessão.
                 if let RunEvent::Exit = event {
                     // A última volta fechada segue para a fila (sem esperar).
@@ -575,6 +578,10 @@ fn main() {
                     voltas::esperar_fila(Duration::from_millis(800));
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
+                    // Sai já: o que o Windows ainda mandasse à janela depois deste evento
+                    // fazia o `tao` encravar ("cannot move state from Destroyed").
+                    app.cleanup_before_exit();
+                    std::process::exit(0);
                 }
             });
         }

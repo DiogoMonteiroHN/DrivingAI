@@ -176,6 +176,8 @@ pub struct Pipeline {
     desgaste: drivingai_engineer::WearLearner,
     /// O estado do carro no início da volta atual (para o consumo da volta, 3.4).
     inicio_volta: Option<InicioVolta>,
+    /// Setores 1 e 2 (ms) da volta em curso, lidos no terceiro setor: (volta, s1, s2).
+    setores: Option<(u8, u32, u32)>,
     /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
     /// id da sessão do jogo de onde vieram.
     car_status: Option<(u64, drivingai_telemetry_f1::CarStatus)>,
@@ -282,6 +284,9 @@ pub struct ClosedLap {
     /// subida do desgaste do pneu mais gasto (pontos %), medidos com os pacotes 7 e 10 entre
     /// o fim da volta anterior e o fim desta. Só em voltas sem boxes nem flashbacks.
     pub consumo: Consumo,
+    /// Tempos dos setores 1, 2 e 3 (ms), se o jogo deu os dois primeiros e o tempo oficial da
+    /// volta; o terceiro é o que falta para o tempo da volta.
+    pub setores_ms: Option<[u32; 3]>,
 }
 
 /// Consumo de uma volta; `None` = não medido.
@@ -292,6 +297,16 @@ pub struct Consumo {
     /// Composto visual dos pneus no fim da volta (só com combustível ou desgaste medidos),
     /// para o site só comparar voltas com os mesmos pneus.
     pub composto: Option<u8>,
+}
+
+/// Os três setores de uma volta fechada: só com o tempo oficial e os setores dessa volta.
+fn setores_da_volta(lap: &drivingai_core::Lap, lidos: Option<(u8, u32, u32)>) -> Option<[u32; 3]> {
+    let (n, s1, s2) = lidos?;
+    if n != lap.number || lap.time_estimated {
+        return None;
+    }
+    let s3 = lap.time_ms.checked_sub(s1.checked_add(s2)?)?;
+    (s3 > 0).then_some([s1, s2, s3])
 }
 
 /// Limites plausíveis do consumo de uma volta (os mesmos da tabela `lap_consumo`).
@@ -430,6 +445,7 @@ impl Pipeline {
             setup: None,
             desgaste: drivingai_engineer::WearLearner::new(),
             inicio_volta: None,
+            setores: None,
             car_status: None,
             car_damage: None,
             uid_voltas: None,
@@ -671,6 +687,14 @@ impl Pipeline {
                         .collect();
                     let me = &l.cars[i];
                     self.avisos_limites = Some(me.corner_cutting_warnings);
+                    // Setor 2 = o terceiro: os dois primeiros já são definitivos.
+                    if me.sector == 2 && me.sector1_time_ms > 0 && me.sector2_time_ms > 0 {
+                        self.setores =
+                            Some((me.current_lap_num, me.sector1_time_ms, me.sector2_time_ms));
+                    } else if self.setores.is_some_and(|(n, ..)| n == me.current_lap_num) {
+                        // Voltou atrás na mesma volta (flashback): mede-se de novo.
+                        self.setores = None;
+                    }
                     for call in self.steward.on_lap_data(Counters {
                         track_limits: me.corner_cutting_warnings,
                         penalties_s: me.penalties_s,
@@ -950,6 +974,7 @@ impl Pipeline {
             self.note_off_track(&lap);
             self.learn_wear(&lap);
             let consumo = self.lap_consumption(&lap);
+            let setores_ms = setores_da_volta(&lap, self.setores);
             // A anterior à espera (se for outra volta) já é definitiva.
             if let Some(h) = self.held_lap.take()
                 && h.lap.number != lap.number
@@ -986,6 +1011,7 @@ impl Pipeline {
                 licenca: ResumoLicenca::default(),
                 setup: self.setup,
                 consumo,
+                setores_ms,
             });
             self.lap_condition.retain(|&(n, _)| n != lap.number);
             self.lap_condition
@@ -1896,6 +1922,7 @@ impl Pipeline {
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
+        self.setores = None;
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
         self.plano_espera_desde = None;
