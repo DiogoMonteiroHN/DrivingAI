@@ -1,6 +1,7 @@
 /** Debrief com o engenheiro (passo 3.3, PLANO §4.8): o que se manda ao modelo de IA e a
  *  validação do que ele devolve. Sem rede e sem Supabase (testado com node --test). */
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
+import { rotuloCarro } from "./carros.ts";
 import type { Grelha } from "./microsetores.ts";
 
 /** As línguas do debrief são as do site (registo em `i18n/linguas.ts`). */
@@ -110,7 +111,7 @@ export function contextoSessao(
   const validas = voltas.filter((v) => v.valida && typeof v.tempo_ms === "number");
   const melhor = validas.reduce<VoltaDebrief | null>((m, v) => (m === null || v.tempo_ms! < m.tempo_ms! ? v : m), null);
   const linhas: string[] = [];
-  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${s.carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
+  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${rotuloCarro(s.carro, "en", s.jogo)}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
   linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid (count for best lap).`);
   linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");
@@ -168,7 +169,7 @@ export function contextoSessao(
   }
 
   if (anteriores.length > 0) {
-    linhas.push("", "Decisions from previous debriefs at this track (newest first):");
+    linhas.push("", "Decisions from previous debriefs at this track with this car (newest first):");
     for (const d of anteriores.slice(0, 10)) linhas.push(`- ${d.created_at.slice(0, 10)} [${d.tipo}] ${d.texto}`);
   }
   return linhas.join("\n");

@@ -359,7 +359,7 @@
           "plano": "Setup suggestions from your engineer are still in the works. They will be part of the Pro and Team plans.",
           "limite": "Request limit reached for now. Try again later.",
           "configurar": "Setup suggestions aren't available yet. Try again later.",
-          "semRegras": "There are no rules for this game or season yet, so your engineer can't suggest anything.",
+          "semRegras": "There are no rules for this game, car or season yet, so your engineer can't suggest anything.",
           "demorado": "Your engineer is taking a while. Reload the page in a minute; if the suggestion doesn't show up, ask again.",
           "falhou": "Couldn't reach your engineer. Try again."
         }
@@ -1241,7 +1241,7 @@
       "parecidosQuarto3": "You're below the median, but outside the slowest 25%.",
       "parecidosQuarto4": "You're in the slowest 25% of the group.",
       "parecidosPoucos": "Not enough drivers yet (at least 20 are needed).",
-      "notaParecidos": "Only drivers who already show that best lap and their level publicly are included (the same rules as the leaderboards), and only with 20 or more per track, condition and level. Public F1 25 tracks only. Other drivers' times are updated every hour.",
+      "notaParecidos": "Only drivers who already show that best lap and their level publicly are included (the same rules as the leaderboards), and only with 20 or more per track, car, condition and level. Public F1 25 tracks only. Other drivers' times are updated every hour.",
       "falhouLeitura": "Couldn't read your laps' telemetry. Please try again later.",
       "alvoTextoSemNivel": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best mini-sectors). With no licence yet, we use the first level's share: the target moves up slowly. When you beat the target, it moves up.",
       "alvoMais": "Showing the 30 with the most laps, out of {n}."
@@ -1872,7 +1872,7 @@
     },
     "classificacoes": {
       "titulo": "Leaderboards",
-      "intro": "The best lap of each driver who chose to show it, by game, track and conditions.",
+      "intro": "The best lap of each driver who chose to show it, by game, car, track and conditions.",
       "jogo": "Game",
       "pista": "Track",
       "condicao": "Conditions",
@@ -1880,7 +1880,7 @@
       "escolher": "Choose a track",
       "ver": "Show",
       "escolhaPista": "Choose a track to see the leaderboard.",
-      "semPistas": "No driver shows their laps in this game yet.",
+      "semPistas": "No driver shows their laps in this game with this car yet.",
       "vazio": "No driver shows laps at this track in these conditions.",
       "posicao": "Pos.",
       "piloto": "Driver",

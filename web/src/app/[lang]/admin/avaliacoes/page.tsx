@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import type { Melhoria } from "@/lib/avaliacao";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
@@ -20,7 +21,7 @@ type Site = { user_id: string; nome_publico: string; estrelas: number; frase: st
 const ESTADO: Record<Site["estado"], string> = { por_rever: "Por rever", publicada: "Publicada", recusada: "Não publicada" };
 
 function textoMelhoria(m: Melhoria | null) {
-  return m ? `${m.jogo ?? "?"} · ${rotuloPista(m.pista, "Pista {id}", "pt")} · ${m.carro} · ${m.condicao}: ${tempoVolta(m.antes_ms, ",")} → ${tempoVolta(m.agora_ms, ",")}` : "—";
+  return m ? `${m.jogo ?? "?"} · ${rotuloPista(m.pista, "Pista {id}", "pt")} · ${rotuloCarro(m.carro, "pt", m.jogo)} · ${m.condicao}: ${tempoVolta(m.antes_ms, ",")} → ${tempoVolta(m.agora_ms, ",")}` : "—";
 }
 
 export default async function AvaliacoesAdmin({ params, searchParams }: PageProps<"/[lang]/admin/avaliacoes">) {

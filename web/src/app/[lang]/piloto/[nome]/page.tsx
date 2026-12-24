@@ -6,6 +6,7 @@ import { hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { caminhoCartao, nomeDoEndereco } from "@/lib/cartao";
 import { NOME_JOGO, type Jogo } from "@/lib/pagina-publica";
+import { nomeCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { deltaMs, tempoVolta } from "@/lib/tempos";
@@ -15,8 +16,9 @@ import { deltaMs, tempoVolta } from "@/lib/tempos";
 type Piloto = { nome_publico: string; pais: string | null; licenca: boolean; melhor_volta: boolean;
   ultima_volta: boolean; datas: boolean; setups: number };
 type Volta = { jogo: string; pista: string; condicao: string | null; melhor_ms: number | null;
-  melhor_em: string | null; ultima_ms: number | null; ultima_em: string | null };
-type Evolucao = { jogo: string; pista: string; condicao: string | null; antes_ms: number; mes_ms: number };
+  melhor_em: string | null; ultima_ms: number | null; ultima_em: string | null; carro?: string };
+type Evolucao = { jogo: string; pista: string; condicao: string | null; antes_ms: number; mes_ms: number; carro?: string };
+// `carro` só com a migração 20261220056000 (uma linha por carro).
 type Setup = { id: string; jogo: string; carro: string; pista: string; condicao: string; tipo: string; tempo_ms: number | null };
 
 const lerPiloto = cache(async (doEndereco: string) => {
@@ -70,6 +72,8 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
   const data = (v: string | null) => (v ? new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`)) : null);
   const pista = (v: string, jogo: string) => rotuloPista(v, d.conta.sessoes.pistaId, lang, jogo);
   const jogo = (v: string) => NOME_JOGO[v as Jogo] ?? v;
+  const jogoCarro = (v: { jogo: string; carro?: string }) =>
+    [jogo(v.jogo), v.carro ? nomeCarro(v.carro, lang, v.jogo) : null].filter(Boolean).join(" · ");
   const caixa = "flex flex-col gap-3 rounded-cartao border border-linha bg-superficie p-5 shadow-cartao";
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6">
@@ -104,8 +108,8 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
                 </thead>
                 <tbody>
                   {vs.map((v) => (
-                    <tr key={`${v.jogo}|${v.pista}|${v.condicao}`} className="border-b border-linha">
-                      <th scope="row" className="p-2 font-normal">{pista(v.pista, v.jogo)} <span className="text-texto-3">· {jogo(v.jogo)}</span></th>
+                    <tr key={`${v.jogo}|${v.pista}|${v.carro}|${v.condicao}`} className="border-b border-linha">
+                      <th scope="row" className="p-2 font-normal">{pista(v.pista, v.jogo)} <span className="text-texto-3">· {jogoCarro(v)}</span></th>
                       <td className="p-2">{v.condicao ? condicoes[v.condicao] ?? v.condicao : "—"}</td>
                       {p.melhor_volta && (
                         <td className="p-2 text-right tabular-nums">
@@ -144,8 +148,8 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
               </thead>
               <tbody>
                 {ev.map((e) => (
-                  <tr key={`${e.jogo}|${e.pista}|${e.condicao}`} className="border-b border-linha">
-                    <th scope="row" className="p-2 font-normal">{pista(e.pista, e.jogo)} <span className="text-texto-3">· {jogo(e.jogo)}</span></th>
+                  <tr key={`${e.jogo}|${e.pista}|${e.carro}|${e.condicao}`} className="border-b border-linha">
+                    <th scope="row" className="p-2 font-normal">{pista(e.pista, e.jogo)} <span className="text-texto-3">· {jogoCarro(e)}</span></th>
                     <td className="p-2">{e.condicao ? condicoes[e.condicao] ?? e.condicao : "—"}</td>
                     <td className="p-2 text-right tabular-nums">{tempoVolta(e.antes_ms, sep)}</td>
                     <td className="p-2 text-right tabular-nums">{tempoVolta(e.mes_ms, sep)}</td>
@@ -164,7 +168,7 @@ export default async function PaginaPiloto({ params }: PageProps<"/[lang]/piloto
             {ss.map((s) => (
               <li key={s.id}>
                 <Link href={`/${lang}/biblioteca/${s.id}`} className="underline">
-                  {pista(s.pista, s.jogo)} · {condicoes[s.condicao] ?? s.condicao}
+                  {[pista(s.pista, s.jogo), nomeCarro(s.carro, lang, s.jogo), condicoes[s.condicao] ?? s.condicao].filter(Boolean).join(" · ")}
                 </Link>
                 {s.tempo_ms ? <span className="tabular-nums text-texto-2"> · {tempoVolta(s.tempo_ms, sep)}</span> : null}
               </li>

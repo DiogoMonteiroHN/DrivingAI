@@ -56,16 +56,17 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   if (pedido === "plano" || pedido === "cheio") return { ...atual, erro: pedido, rascunho: piloto ?? undefined };
   if (pedido !== "ok") return { ...atual, erro: "falhou", rascunho: piloto ?? undefined };
 
-  // Memória: decisões de debriefs anteriores na mesma pista (outras sessões), e os
+  // Memória: decisões de debriefs anteriores na mesma pista e carro (outras sessões), e os
   // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).
   // As duas leituras ao mesmo tempo.
   const sd = s as unknown as SessaoDebrief;
   const [{ data: anteriores }, sessoesProg, daBase, dic] = await Promise.all([
     supabase
       .from("debrief_decisoes")
-      .select("tipo, texto, created_at, sessions!inner(jogo, pista)")
+      .select("tipo, texto, created_at, sessions!inner(jogo, pista, carro)")
       .eq("sessions.jogo", sd.jogo)
       .eq("sessions.pista", sd.pista)
+      .eq("sessions.carro", sd.carro)
       .neq("session_id", sessao)
       .order("created_at", { ascending: false })
       .limit(10),

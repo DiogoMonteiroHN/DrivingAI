@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { exigirSuperAdmin } from "@/lib/admin";
 import { CONDICOES_DESAFIO, type DesafioSemanal, janela, segundaDe } from "@/lib/desafio-semanal";
+import { carrosF1, rotuloCarro } from "@/lib/carros";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
 import { tempoVolta } from "@/lib/tempos";
 import { rotuloMotivos } from "@/lib/voltas-suspeitas";
@@ -21,7 +22,7 @@ const ERROS: Record<string, string> = {
   semana: "A semana tem de ser uma segunda-feira que ainda não começou.",
   jogo: "Jogo inválido.",
   pista: "Escolhe a pista.",
-  carro: "Escreve o carro (1 a 60 caracteres), como a app o envia (no F1 25: f1).",
+  carro: "Escolhe o carro.",
   condicao: "Condição inválida.",
   tempo_minimo: "Tempo mínimo em segundos, entre 10 e 3600.",
   guardar: "Não foi possível guardar (sem permissão, semana já começada ou serviço indisponível).",
@@ -93,7 +94,9 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
             </label>
             <label className="flex flex-col gap-1">
               Carro
-              <input name="carro" defaultValue="f1" maxLength={60} required className={campo} />
+              <select name="carro" defaultValue="f1" required className={campo}>
+                {carrosF1("pt").map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
             </label>
             <label className="flex flex-col gap-1">
               Condições
@@ -138,7 +141,7 @@ export default async function DesafiosAdmin({ params, searchParams }: PageProps<
                     <tr key={x.id} className="border-b border-linha align-top">
                       <th scope="row" className="p-2 font-normal whitespace-nowrap">{x.semana}{x.semana === esta && " (esta)"}</th>
                       <td className="p-2">{pista(x.pista)}</td>
-                      <td className="p-2">{x.carro}</td>
+                      <td className="p-2">{rotuloCarro(x.carro, "pt", x.jogo)}</td>
                       <td className="p-2">{CONDICOES[x.condicao] ?? x.condicao}</td>
                       <td className="p-2 text-right tabular-nums">{tempoVolta(x.tempo_minimo_ms, ",")}</td>
                       <td className="p-2 text-right tabular-nums">{c?.participantes ?? "—"}</td>

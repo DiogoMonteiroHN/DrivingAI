@@ -7,6 +7,7 @@ import { ondeMaisPerco } from "@/lib/duelo";
 import { carregarDuelo, type Duelo, type OpcaoDuelo } from "@/lib/duelo-dados";
 import { idValido } from "@/lib/equipa";
 import { tracadoDaPista } from "@/lib/pista-real";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { idPista, tempoVolta } from "@/lib/tempos";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
@@ -62,7 +63,7 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const tituloGrupo = (o: OpcaoDuelo) =>
-    [rotuloPista(o.pista, d.conta.sessoes.pistaId, lang, o.jogo), o.carro, condicoes[o.condicao] ?? o.condicao].join(" · ");
+    [rotuloPista(o.pista, d.conta.sessoes.pistaId, lang, o.jogo), rotuloCarro(o.carro, lang, o.jogo), condicoes[o.condicao] ?? o.condicao].join(" · ");
   const link = (o: OpcaoDuelo) =>
     `/${lang}/conta/equipa/duelo?equipa=${equipa?.id}&a=${o.minha_volta}&b=${o.volta_colega}`;
   // Agrupado pelo jogo, pista, carro e condição (não pelo título: dois jogos podem dar o mesmo).

@@ -1,6 +1,7 @@
 import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { type Linha, nomePeriodo, type Periodo } from "@/lib/progresso";
+import { dizerCarro, rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, tempoVolta } from "@/lib/tempos";
 
@@ -12,8 +13,8 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
   const sep = SEP_DECIMAL[lang];
   const condicoes = t.condicoes as Record<string, string>;
   const pista = (p: string) => rotuloPista(p, d.conta.sessoes.pistaId, lang);
-  // Só com mais de um carro (hoje a app envia sempre o mesmo id).
-  const comCarro = new Set(linhas.map((l) => l.carro)).size > 1;
+  // Com mais de um carro, ou só com uma categoria do F1 25 que não é o F1 (ex.: só F2).
+  const comCarro = dizerCarro(linhas.map((l) => l.carro));
   const quando = (inicio: string) => nomePeriodo(periodo, inicio, HTML_LANG[lang], t.semanaDe);
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="titulo">
@@ -38,7 +39,7 @@ export function TabelaProgresso({ linhas, periodo, lang, d }: { linhas: Linha[];
             return (
               <tr key={`${l.pista}|${l.carro}|${l.condicao}`} className="border-b border-linha">
                 <th scope="row" className="p-2 font-normal">{pista(l.pista)}</th>
-                {comCarro && <td className="p-2">{l.carro}</td>}
+                {comCarro && <td className="p-2 whitespace-nowrap">{rotuloCarro(l.carro, lang)}</td>}
                 <td className="p-2">{condicoes[l.condicao] ?? l.condicao}</td>
                 <td className="p-2 whitespace-nowrap">{quando(l.atual.inicio)}</td>
                 <td className="p-2 text-right font-titulo tabular-nums">{tempoVolta(l.atual.melhor_ms, sep)}</td>

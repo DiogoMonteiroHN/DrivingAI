@@ -119,15 +119,19 @@ test("ideal mais lenta do que a melhor não se mostra", () => {
 
 test("pneus e combustível: última sessão contra as anteriores, por pista e composto", () => {
   const vc = (kg: number | null, pct: number | null, composto: number | null = 17) => ({ combustivel_kg: kg, desgaste_pct: pct, composto });
-  const s = (created_at: string, laps: ReturnType<typeof vc>[], pista = "pista:10", jogo = "f1-25") => ({ created_at, jogo, pista, laps });
+  const s = (created_at: string, laps: ReturnType<typeof vc>[], pista = "pista:10", jogo = "f1-25", carro = "f1") => ({ created_at, jogo, pista, carro, laps });
   const linhas = pneusEstilo([
     s("2026-12-18T10:00:00Z", [vc(1.7, 2.2), vc(1.6, 2.0), vc(1.8, 2.4)]),
     s("2026-12-20T10:00:00Z", [vc(1.5, 1.8), vc(1.6, 1.6), vc(1.4, 1.7), vc(null, 1.9), vc(1.5, null, 16)]),
     s("2026-12-19T10:00:00Z", [vc(1.9, 2.6)]),
     // Outra pista com 2 voltas só: não chega.
     s("2026-12-21T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)], "pista:3"),
+    // A mesma pista e composto com um F2: outra linha, sem entrar no "antes" do F1.
+    s("2026-12-17T10:00:00Z", [vc(1.0, 3.0), vc(1.0, 3.0), vc(1.0, 3.0)], "pista:10", "f1-25", "f2"),
   ]);
-  assert.equal(linhas.length, 1);
+  assert.deepEqual(linhas.map((x) => x.carro), ["f1", "f2"]);
+  assert.equal(linhas[1].combustivel, 1);
+  assert.equal(linhas[1].combustivelAntes, null);
   const l = linhas[0];
   assert.equal(l.quando, "2026-12-20T10:00:00Z");
   assert.equal(l.voltas, 4);
@@ -139,7 +143,7 @@ test("pneus e combustível: última sessão contra as anteriores, por pista e co
 
 test("pneus e combustível: valores estranhos e composto desconhecido não contam", () => {
   const s = (laps: { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null }[]) =>
-    ({ created_at: "2026-12-20T10:00:00Z", jogo: "f1-25", pista: "pista:10", laps });
+    ({ created_at: "2026-12-20T10:00:00Z", jogo: "f1-25", pista: "pista:10", carro: "f1", laps });
   assert.deepEqual(pneusEstilo([s([
     { combustivel_kg: 50, desgaste_pct: 1, composto: null },
     { combustivel_kg: Number.NaN, desgaste_pct: -1, composto: 17 },
@@ -155,7 +159,7 @@ test("pneus e combustível: valores estranhos e composto desconhecido não conta
 test("pneus e combustível: uma sessão curta não esconde as anteriores; zeros e contrarrelógio não contam", () => {
   const vc = (kg: number | null, pct: number | null) => ({ combustivel_kg: kg, desgaste_pct: pct, composto: 17 });
   const s = (created_at: string, laps: ReturnType<typeof vc>[], tipo_sessao = "treino") =>
-    ({ created_at, jogo: "f1-25", pista: "pista:10", tipo_sessao, laps });
+    ({ created_at, jogo: "f1-25", pista: "pista:10", carro: "f1", tipo_sessao, laps });
   const dez = Array.from({ length: 10 }, () => vc(1.6, 2.0));
   // 20/12 com 2 voltas; 18/12 com 10: a "última" é a de 18/12.
   const l = pneusEstilo([s("2026-12-20T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)]), s("2026-12-18T10:00:00Z", dez)]);
@@ -179,9 +183,11 @@ test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas
     { ...base, minha_melhor_ms: -1 }, null, "x", { ...base, nivel: "" },
   ]);
   assert.equal(l.length, 4);
-  assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
+  assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", carro: null, condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
     pilotos: 20, medianaMs: 90011, p25Ms: 90006, p75Ms: 90015 });
   for (const x of l.slice(1)) assert.ok(x.pilotos === null && x.medianaMs === null && x.p25Ms === null, JSON.stringify(x));
+  // Com a migração 20261220056000 cada linha diz o carro: F1 e F2 ficam em linhas diferentes.
+  assert.deepEqual(lerParecidos([{ ...base, carro: "f1" }, { ...base, carro: "f2" }]).map((x) => x.carro), ["f1", "f2"]);
   // Quartis fora de ordem: sem grupo.
   assert.equal(lerParecidos([{ ...base, pilotos: 30, mediana_ms: 90000, p25_ms: 90010, p75_ms: 90020 }])[0].medianaMs, null);
   // O quarto: 90 010 entre q1 90 006 e a mediana 90 011 → 2.º quarto.

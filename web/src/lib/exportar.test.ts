@@ -28,7 +28,9 @@ test("CSV das voltas com a sessão de cada uma", () => {
   });
   const [cab, l1] = csv.replace(/^\uFEFF/, "").trim().split("\r\n");
   assert.ok(cab.startsWith("sessao,data,jogo,pista"));
-  assert.equal(l1, `s1,2026-12-20T10:00:00Z,f1-25,pista:5,f1,treino,1,1:30.500,90500,,,,true,,,laps/${EU}/s1/1.zst`);
+  assert.equal(l1, `s1,2026-12-20T10:00:00Z,f1-25,pista:5,f1,treino,1,1:30.500,90500,,,,true,,,laps/${EU}/s1/1.zst,F1 2026`);
+  const f2 = voltasCsv({ sessions: [{ id: "s2", jogo: "f1-25", carro: "f2" }], laps: [{ session_id: "s2", numero: 1 }] });
+  assert.ok(f2.trimEnd().endsWith(",F2"), f2);
   assert.equal(voltasCsv({}), "\uFEFF" + cab + "\r\n", "sem voltas: só o cabeçalho");
 });
 

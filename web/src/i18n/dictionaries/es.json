@@ -359,7 +359,7 @@
           "plano": "Las sugerencias de reglaje del ingeniero aún están en preparación. Formarán parte de los planes Pro y Equipo.",
           "limite": "Límite de peticiones alcanzado por ahora. Inténtalo más tarde.",
           "configurar": "Las sugerencias de reglaje aún no están disponibles. Inténtalo más tarde.",
-          "semRegras": "Todavía no hay reglas para este juego o esta temporada, así que el ingeniero no sugiere nada.",
+          "semRegras": "Todavía no hay reglas para este juego, este coche o esta temporada, así que el ingeniero no sugiere nada.",
           "demorado": "El ingeniero está tardando. Recarga la página dentro de un minuto; si la sugerencia no aparece, pídela otra vez.",
           "falhou": "No se ha podido hablar con el ingeniero. Inténtalo de nuevo."
         }
@@ -1241,7 +1241,7 @@
       "parecidosQuarto3": "Estás por debajo de la mediana, pero fuera del 25 % más lento.",
       "parecidosQuarto4": "Estás en el 25 % más lento del grupo.",
       "parecidosPoucos": "Aún no hay suficientes pilotos (hacen falta al menos 20).",
-      "notaParecidos": "Solo entran pilotos que ya muestran en público esa mejor vuelta y su nivel (las mismas reglas que las clasificaciones), y solo con 20 o más por circuito, condición y nivel. Solo circuitos públicos de F1 25. Los tiempos de los demás pilotos se actualizan cada hora.",
+      "notaParecidos": "Solo entran pilotos que ya muestran en público esa mejor vuelta y su nivel (las mismas reglas que las clasificaciones), y solo con 20 o más por circuito, coche, condición y nivel. Solo circuitos públicos de F1 25. Los tiempos de los demás pilotos se actualizan cada hora.",
       "falhouLeitura": "No se ha podido leer la telemetría de tus vueltas. Inténtalo de nuevo más tarde.",
       "alvoTextoSemNivel": "En cada circuito, coche y condiciones: tu mejor vuelta menos una parte de lo que falta para tu vuelta ideal (la suma de tus mejores microsectores). Sin licencia todavía, usamos la parte del primer nivel: el objetivo sube despacio. Cuando lo superas, el objetivo sube.",
       "alvoMais": "Mostramos las 30 con más vueltas, de {n}."
@@ -1872,7 +1872,7 @@
     },
     "classificacoes": {
       "titulo": "Clasificaciones",
-      "intro": "La mejor vuelta de cada piloto que ha elegido mostrarla, por juego, circuito y condición.",
+      "intro": "La mejor vuelta de cada piloto que ha elegido mostrarla, por juego, coche, circuito y condición.",
       "jogo": "Juego",
       "pista": "Circuito",
       "condicao": "Condición",
@@ -1880,7 +1880,7 @@
       "escolher": "Elige un circuito",
       "ver": "Ver",
       "escolhaPista": "Elige un circuito para ver la clasificación.",
-      "semPistas": "Todavía ningún piloto muestra sus vueltas en este juego.",
+      "semPistas": "Todavía ningún piloto muestra sus vueltas en este juego con este coche.",
       "vazio": "Ningún piloto muestra vueltas en este circuito con esta condición.",
       "posicao": "Pos.",
       "piloto": "Piloto",

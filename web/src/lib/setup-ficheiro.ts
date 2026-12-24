@@ -54,7 +54,8 @@ export function textoDoFicheiro(f: FicheiroSetup): string {
   return `${JSON.stringify(f, null, 2)}\n`;
 }
 
-/** Se um ficheiro de uma volta se pode voltar a importar (só F1 25, com o carro e a pista da app). */
+/** Se um ficheiro de uma volta se pode voltar a importar: só F1 25, com a pista da app e o F1 de
+ *  2026 (`setup_ficheiro_ler` recusa a F2 e as outras categorias: não há regras para elas). */
 export function importavel(s: { jogo: string; carro: string; pista: string }): boolean {
   return s.jogo === "f1-25" && s.carro === "f1" && /^pista:(0|[1-9][0-9]{0,2})$/.test(s.pista);
 }

@@ -19,7 +19,7 @@ type Sessao = Omit<SessaoAlvo, "laps"> & { id: string; created_at: string; tipo_
 
 export type DadosEstilo = {
   estilo: Estilo; voltasEscolhidas: number; voltasLidas: number; jogo: string | null; alvos: Alvo[]; nivel: string | null;
-  /** Pneus e combustível por pista e composto (null: não foi possível ler o consumo). */
+  /** Pneus e combustível por pista, carro e composto (null: não foi possível ler o consumo). */
   pneus: LinhaPneus[] | null;
   /** Comparação anónima com pilotos parecidos (null: não foi possível ler). */
   parecidos: LinhaParecidos[] | null;
@@ -87,7 +87,7 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   if (escolhidas.length > 0 && voltasLidas === 0) console.error("estilo: não foi possível ler nenhuma volta");
   const pneus = comConsumo
     ? pneusEstilo(sessoes.map((s) => ({
-      created_at: s.created_at, jogo: s.jogo, pista: s.pista, tipo_sessao: s.tipo_sessao,
+      created_at: s.created_at, jogo: s.jogo, pista: s.pista, carro: s.carro, tipo_sessao: s.tipo_sessao,
       laps: s.laps.flatMap((l) => {
         const c = Array.isArray(l.lap_consumo) ? l.lap_consumo[0] : l.lap_consumo;
         return c ? [c] : [];

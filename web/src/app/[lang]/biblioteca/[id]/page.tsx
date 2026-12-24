@@ -4,6 +4,7 @@ import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { linhasDoSetup, textoDoSetup } from "@/lib/biblioteca";
 import { nomeParametro } from "@/lib/setup-ia";
+import { nomeCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
@@ -96,6 +97,7 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
       <p className="text-lg text-texto-2">
         {[
           rotuloPista(s.pista, d.conta.sessoes.pistaId, lang),
+          s.carro ? nomeCarro(s.carro, lang, s.jogo) : null,
           condicoes[s.condicao] ?? s.condicao,
           t.tipos[s.tipo as keyof typeof t.tipos] ?? s.tipo,
           s.temperatura_pista !== null

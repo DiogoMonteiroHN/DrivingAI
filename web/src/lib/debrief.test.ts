@@ -42,6 +42,13 @@ test("contexto: só o medido, melhor volta, ideal e curvas", () => {
   assert.match(c, /2026-12-19 \[setup\] Menos asa/);
 });
 
+test("contexto: o engenheiro sabe a categoria do carro (F1 ou F2)", () => {
+  const carro = (c: string, jogo = "f1-25") => /Car: ([^.]*)\./.exec(contextoSessao({ ...sessao, jogo, carro: c }, "Sakhir", [], null))?.[1];
+  assert.equal(carro("f2"), "F2");
+  assert.equal(carro("f1"), "F1 2026");
+  assert.equal(carro("carro:132", "iracing"), "carro:132");
+});
+
 test("ideal: a contagem de microssetores mais comum, como a grelha da página", () => {
   const laps = [
     volta(1, 100_000, true, [100_000]),
