@@ -23,6 +23,8 @@ pub(crate) struct Extras {
     erro: Option<&'static str>,
     /// Voltas desta sessão que já saíram e não foram desfeitas.
     emitidas: [bool; 256],
+    /// Já saiu alguma volta desta sessão, mesmo que depois a tenham desfeito.
+    saiu_volta: bool,
     quadros: Vec<(u32, Box<Quadro>)>,
     quadro_ms: Option<u64>,
     /// Para os testes: o próximo pacote rebenta.
@@ -38,6 +40,7 @@ impl Extras {
             desligado: false,
             erro: None,
             emitidas: [false; 256],
+            saiu_volta: false,
             quadros: Vec::new(),
             quadro_ms: None,
             #[cfg(test)]
@@ -110,6 +113,7 @@ impl Extras {
     /// não foi desfeita, vai sem eles: não se sabe qual das duas fica no servidor.
     pub(crate) fn volta(&mut self, numero: u8, tempo_ms: Option<u32>) -> Option<Box<ExtrasVolta>> {
         let repetida = std::mem::replace(&mut self.emitidas[usize::from(numero)], true);
+        self.saiu_volta = true;
         let x = self.protegido(|g| g.volta(numero, tempo_ms)).flatten();
         x.filter(|_| !repetida).map(Box::new)
     }
@@ -123,11 +127,16 @@ impl Extras {
         self.gravador.limpar();
         self.desligado = false;
         self.emitidas = [false; 256];
+        self.saiu_volta = false;
         self.quadro_ms = None;
     }
 
-    /// Deixa pronto o quadro dos concorrentes, se mudou desde a última vez.
+    /// Deixa pronto o quadro dos concorrentes, se mudou desde a última vez. Antes da primeira volta
+    /// da sessão fica para depois: a app ainda não tem onde o guardar e perdia-se.
     pub(crate) fn quadro(&mut self, generation: u32) {
+        if !self.saiu_volta {
+            return;
+        }
         let Some(q) = self.protegido(Gravador::quadro).flatten() else {
             return;
         };

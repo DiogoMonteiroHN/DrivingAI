@@ -467,7 +467,7 @@ O mesmo carro pode ter ficado mais lento ou ter-se despistado na parte desfeita:
 | `extras-<n>.json` | corpo de `carro` da volta *n* |
 | `extras-<n>.zst` | ficheiro `LMEXT` da volta *n* |
 | `extras-desfeita-<n>` | marca: apagar do servidor o ficheiro da volta *n* antes de enviar o novo |
-| `concorrentes.json` | corpo de `dados`; reescreve-se a cada volta do piloto e no fim (depois do pacote 8, no máximo de 2 em 2 s, enquanto mudar) |
+| `concorrentes.json` | corpo de `dados`; reescreve-se a cada volta do piloto e no fim (depois do pacote 8, no máximo de 2 em 2 s, enquanto mudar). Nunca antes de sair a primeira volta da sessão: sem ela não há pasta |
 
 Escrevem-se como os outros (`.tmp` e mudar o nome, com o disco trancado), **depois** da volta
 normal, e comprimem-se na thread da fila, nunca na da telemetria. A 0.2.2 não conhece estes nomes

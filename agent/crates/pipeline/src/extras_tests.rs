@@ -178,6 +178,34 @@ fn cada_volta_sai_com_os_extras_dela_e_a_sessao_com_o_quadro() {
     }
 }
 
+/// Numa corrida de uma volta, a classificação final chega antes de essa volta sair. A app só tem onde
+/// guardar o quadro depois da primeira volta da sessão: um que saísse antes perdia-se.
+#[test]
+fn o_quadro_nunca_sai_antes_da_primeira_volta_da_sessao() {
+    let mut b = Banco::novo(Opcoes {
+        voltas: 1,
+        ..curta()
+    });
+    while !b.sim.acabou() {
+        b.passo();
+    }
+    for i in 0..22 {
+        let h = b.sim.historia(i);
+        b.dar(&h);
+    }
+    let c = b.sim.classificacao();
+    b.dar(&c);
+    assert!(b.voltas.is_empty() && b.quadros.is_empty());
+    b.p.flush_closed_laps();
+    b.recolher();
+    assert_eq!(b.numeros(), [1]);
+    assert_eq!(b.quadros.len(), 1);
+    let q = b.quadros[0].1.json().unwrap();
+    assert_eq!(q["final"], true);
+    let eu = &q["carros"][0]["voltas"]["t"];
+    assert_eq!(eu[0].as_u64(), Some(u64::from(b.sim.tempos(0)[0].0)));
+}
+
 #[test]
 fn um_erro_nos_extras_nao_toca_nas_voltas_e_passa_na_sessao_seguinte() {
     let mut com = Banco::novo(curta());
