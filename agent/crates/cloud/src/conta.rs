@@ -183,6 +183,30 @@ pub fn renovar(
     }
 }
 
+/// Acaba com a sessão deste PC no servidor (só com ela), para "Os meus PCs" no site não o mostrar
+/// como ligado. O access token pode faltar ou já ter expirado: renova-se e tenta-se com o novo.
+/// `true` se acabou (ou já tinha acabado).
+pub fn terminar(
+    cfg: &Config,
+    t: &dyn Transport,
+    access_token: Option<&str>,
+    refresh_token: &str,
+) -> bool {
+    let url = format!("{}/auth/v1/logout?scope=local", cfg.url());
+    let sair = |a: &str| {
+        matches!(
+            t.post(&url, Some(a), cfg.anon_key(), "{}"),
+            Ok((200 | 204, _))
+        )
+    };
+    access_token.is_some_and(sair)
+        || match renovar(cfg, t, refresh_token) {
+            Ok(s) => sair(&s.access_token),
+            Err(ErroRenovar::Terminada) => true,
+            Err(ErroRenovar::Depois(_)) => false,
+        }
+}
+
 /// Onde fica o refresh token da conta.
 pub trait Cofre: Send + Sync {
     fn ler(&self) -> Option<String>;
@@ -249,16 +273,18 @@ mod tests {
     struct Resposta(
         RefCell<Vec<Result<(u16, String), String>>>,
         RefCell<Vec<(String, String)>>,
+        RefCell<Vec<Option<String>>>,
     );
     impl Resposta {
         fn new(r: Vec<Result<(u16, String), String>>) -> Self {
-            Self(RefCell::new(r), RefCell::new(Vec::new()))
+            Self(RefCell::new(r), RefCell::default(), RefCell::default())
         }
     }
     impl Transport for Resposta {
         fn enviar(&self, p: &crate::Pedido<'_>) -> Result<(u16, String), String> {
             let (url, body) = (p.url, std::str::from_utf8(p.corpo).unwrap_or(""));
             self.1.borrow_mut().push((url.into(), body.into()));
+            self.2.borrow_mut().push(p.bearer.map(Into::into));
             self.0.borrow_mut().remove(0)
         }
     }
@@ -370,6 +396,32 @@ mod tests {
             renovar(&cfg(), &Resposta::new(vec![Err("x".into())]), "r1"),
             Err(ErroRenovar::Depois(_))
         ));
+    }
+
+    #[test]
+    fn terminar_acaba_com_a_sessao_deste_pc() {
+        let novo = r#"{"access_token":"a2","refresh_token":"r2","expires_in":3600}"#;
+        let r = |s: u16, t: &str| Ok((s, t.to_string()));
+        // Com o access token vivo, um pedido chega; só esta sessão, e o token nunca vai no endereço.
+        let t = Resposta::new(vec![r(204, "")]);
+        assert!(terminar(&cfg(), &t, Some("a1"), "r1"));
+        assert!(t.1.borrow()[0].0.ends_with("/auth/v1/logout?scope=local"));
+        assert_eq!(*t.2.borrow(), [Some("a1".to_string())]);
+        // Expirado, ou sem ele (a app acabou de abrir): renova e sai com o novo.
+        for (respostas, access) in [
+            (vec![r(403, ""), r(200, novo), r(204, "")], Some("a1")),
+            (vec![r(200, novo), r(204, "")], None),
+        ] {
+            let t = Resposta::new(respostas);
+            assert!(terminar(&cfg(), &t, access, "r1"));
+            assert_eq!(t.2.borrow().last().unwrap().as_deref(), Some("a2"));
+        }
+        // Já tinha acabado no servidor.
+        let t = Resposta::new(vec![r(403, ""), r(400, "")]);
+        assert!(terminar(&cfg(), &t, Some("a1"), "r1"));
+        // Sem rede: não se sabe.
+        let t = Resposta::new(vec![Err("x".into()), Err("x".into())]);
+        assert!(!terminar(&cfg(), &t, Some("a1"), "r1"));
     }
 
     #[test]
