@@ -20,7 +20,7 @@ Na dúvida ou com um erro, a sessão apaga-se: o PC pede para ligar outra vez, c
 
 **"Ligado" é o que o servidor sabe.** Não sabe o que o PC tem guardado, por isso a lista pode dizer "ligado" a um PC que já não volta sozinho (casos na tabela). Aí a app pede para ligar outra vez. A página diz o que fazer: desligar o PC na lista primeiro, e só depois ligá-lo.
 
-Na app, "Esquecer a conta neste PC" passa também a acabar com a sessão no servidor, se houver rede.
+Na app, a partir da versão a seguir à 0.2.3 (ramo `passo/pc-ligado-2fa`), "Esquecer a conta neste PC" passa também a acabar com a sessão no servidor, se houver rede. Até lá, o PC esquecido sai com "Desligar" no site.
 
 ### Porque não uma credencial própria do PC
 

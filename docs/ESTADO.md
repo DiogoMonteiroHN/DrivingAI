@@ -118,13 +118,13 @@
 - **Entrar no site com o código do 2FA desliga os PCs já ligados:** já é assim sem este passo, e resolve-se com a migração `20261220061000` (secção seguinte).
 - **Depois da migração:** tirar `semPerfilPorRegistar` do site (só serve enquanto ela não está aplicada).
 
-## PC ligado com 2FA (por publicar, 25/12/2026, ramo `passo/pc-ligado-2fa`)
+## PC ligado com 2FA (por publicar, 25/12/2026, ramo `passo/pc-ligado-site`)
 
 - **O que muda:** um PC confirmado com os dois passos continua ligado quando o piloto entra outra vez no site com o código, sem fazer nada. "Os meus PCs" diz quais ainda estão ligados e quando foram vistos pela última vez. Serve já para a 0.2.2: não é preciso app nova nem publicar funções. Como funciona e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
 - **Ordem de publicação** (um passo só começa com o anterior conferido):
   1. **Migração `20261220061000_pc_ligado_com_2fa`**, sozinha, com `apply_migration`. Pode ir antes ou depois da `058000`, da `059000` e da `060000`. Corre-se uma só vez: a segunda pára na primeira linha, sem mudar nada. Se faltar uma permissão nas tabelas do Auth, falha inteira e não fica nada a meio.
   2. **Site:** juntar o PR. Se for antes da migração, a página dos PCs fica como está hoje.
-  3. **App:** na próxima versão. Só muda uma coisa: "Esquecer a conta neste PC" acaba também com a sessão no servidor.
+  3. **App:** na versão a seguir à 0.2.3, num PR à parte (commit `738bd650` do ramo `passo/pc-ligado-2fa`). Só muda uma coisa: "Esquecer a conta neste PC" acaba também com a sessão no servidor.
 - **Funções**, em `md5(prosrc)`. As internas não se chamam de fora (`anon`, `authenticated` e `service_role` sem `execute`); a `meus_pcs()` é só de `authenticated`:
 
   | Função | Antes | Depois |

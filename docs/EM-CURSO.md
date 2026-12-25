@@ -23,7 +23,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 - Motor, caixa, pneus e concorrentes (0.2.3) — ramo `passo/extras-final`, migração `20261220058000` (24/12)
 - Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/chamada`, migração `20261220059000` (24/12)
 - Dois passos (2FA) da conta, no site e na base de dados — ramo `passo/dois-passos-conta`, migração `20261220060000` (25/12). **Para as duas contas:** a partir dela, cada tabela nova com dados do piloto precisa da política `"dois passos: all"` (o texto está no fim da migração; o teste `650` falha se faltar)
-- Um PC ligado continua ligado quando se entra no site com o código do 2FA, e "Os meus PCs" diz quais estão ligados — ramo `passo/pc-ligado-2fa`, migração `20261220061000` (25/12)
+- Um PC ligado continua ligado quando se entra no site com o código do 2FA, e "Os meus PCs" diz quais estão ligados — ramo `passo/pc-ligado-site`, migração `20261220061000`; a parte da app fica no `passo/pc-ligado-2fa` até à versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)
 
