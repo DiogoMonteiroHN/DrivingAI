@@ -27,15 +27,12 @@ export async function pedirSetupIa(anterior: EstadoSetupIa, dados: FormData): Pr
   const conta = await exigirConta(lang, `/${lang}/conta/sessoes/${sessao}`);
   const cfg = supabaseConfigurado();
   if (!conta || !cfg) return falha("falhou");
-  const { data } = await conta.supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return falha("falhou");
 
   let r: Response;
   try {
     r = await fetch(`${cfg.url}/functions/v1/setup-engenheiro`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: cfg.chave, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${conta.token}`, apikey: cfg.chave, "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessao, para, lingua: HTML_LANG[lang] }),
       signal: AbortSignal.timeout(PRAZO_MS),
       cache: "no-store",

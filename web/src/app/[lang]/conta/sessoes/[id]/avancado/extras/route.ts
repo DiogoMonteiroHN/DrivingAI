@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { idDeVolta } from "@/lib/avancado";
 import { carregarExtras, concorrentesLigados, ficheiroDeExtras } from "@/lib/extras-dados";
 import { semRivais } from "@/lib/extras-formato";
-import { abrir, CABECALHOS, erro } from "../guarda";
+import { CABECALHOS, erro, exigirAvancado } from "../guarda";
 
 // Os extras da volta (docs/formatos/EXTRAS-DA-VOLTA.md), só quando o piloto abre o separador do carro
 // ou o dos concorrentes. Sem parâmetros: os textos, a linha do carro de cada volta e o quadro. Com
@@ -13,7 +13,7 @@ import { abrir, CABECALHOS, erro } from "../guarda";
 export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/avancado/extras">) {
   const q = new URL(req.url).searchParams;
   const id = idDeVolta(q.get("volta"));
-  const c = await abrir(req, ctx.params, id !== null || !q.has("volta"));
+  const c = await exigirAvancado(req, ctx.params, id !== null || !q.has("volta"));
   if (c instanceof Response) return c;
   if (!id) {
     const r = await carregarExtras(c);

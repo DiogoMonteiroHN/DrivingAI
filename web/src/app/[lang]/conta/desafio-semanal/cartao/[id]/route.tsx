@@ -5,7 +5,8 @@ import { linkConviteCurto } from "@/lib/convites";
 import { type DesafioSemanal, janela, type LinhaClassificacao } from "@/lib/desafio-semanal";
 import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoCompleta } from "@/lib/conta";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 import { tempoVolta } from "@/lib/tempos";
 
 // Cartão do resultado no desafio semanal (passo 4.9, PLANO §4.23): imagem PNG do próprio,
@@ -15,12 +16,10 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/des
   const { lang, id } = await ctx.params;
   const n = Number(id);
   if (!hasLocale(lang) || !/^\d{1,18}$/.test(id) || !Number.isSafeInteger(n) || n <= 0) return new Response(null, { status: 404 });
-  const supabase = await supabaseServidor();
-  if (!supabase) return new Response(null, { status: 503 });
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return new Response(null, { status: 401 });
-  const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (mfa?.currentLevel === "aal1" && mfa.nextLevel === "aal2") return new Response(null, { status: 401 });
+  if (!supabaseConfigurado()) return new Response(null, { status: 503 });
+  const s = await sessaoCompleta();
+  if (!s) return new Response(null, { status: 401 });
+  const { supabase } = s;
   const [{ data: des }, { data: cl }, { data: codigo }] = await Promise.all([
     supabase.from("desafios_semanais").select("id, semana, jogo, pista, carro, condicao, tempo_minimo_ms").eq("id", n).maybeSingle(),
     supabase.rpc("classificacao_desafio_semanal", { p_desafio: n }),

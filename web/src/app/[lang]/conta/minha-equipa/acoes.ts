@@ -89,7 +89,7 @@ export async function entrarEquipa(dados: FormData): Promise<void> {
 /** Muda o número de lugares do Equipa (4.4). Só pede ao Stripe (função `pagamentos`); os lugares
  *  mudam quando o webhook ler a subscrição. Para aumentar vai o preço por lugar que o dono viu. */
 export async function mudarLugares(dados: FormData): Promise<void> {
-  const { aqui } = await contexto(dados);
+  const { conta, aqui } = await contexto(dados);
   if (dados.get("confirmo") !== "1") redirect(`${aqui}?erro=lugaresConfirmar#lugares`);
   const lugares = lugaresDoFormulario(dados.get("lugares"));
   if (lugares === null) redirect(`${aqui}?erro=falhou#lugares`);
@@ -99,7 +99,7 @@ export async function mudarLugares(dados: FormData): Promise<void> {
     moeda: moedaDoFormulario(dados.get("moeda")),
     impostos: impostosDoFormulario(dados.get("impostos")),
   };
-  const r = await chamarPagamentos({ acao: "lugares", lugares, ...visto });
+  const r = await chamarPagamentos(conta.supabase, { acao: "lugares", lugares, ...visto });
   const x = resultadoLugares(r);
   redirect("ok" in x ? `${aqui}?ok=${x.ok}#lugares` : `${aqui}?erro=${x.erro}#lugares`);
 }

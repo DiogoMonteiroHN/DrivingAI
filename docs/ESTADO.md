@@ -158,6 +158,7 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
        | `telemetria_teto_global` | não existe | bcbb73c4 |
 
      - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); os triggers `lap_extras_aceitacao` e `sessao_concorrentes_aceitacao` existem (sem eles, os dados entravam sem aceitação); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
+     - **Dois passos da conta:** a `20261220060000_dois_passos_na_base`, que já está no `main`, vai **depois** desta, para as tabelas novas também pedirem o segundo passo a quem o tem. Se na altura já estiver aplicada, corre-se outra vez a seguir a esta. Até lá, as tabelas novas estão como as outras de hoje: só o próprio as lê.
   3. **Site e texto de privacidade:** juntar o PR ao `main`; a Vercel publica.
      - **Só daqui em diante entram extras.** Entre a migração e o site ninguém pode ainda aceitar a versão nova, e o servidor responde "mais tarde": ficam no PC. A versão que ele pede está numa só função, `extras_versao_minima()`, e nunca pode ser maior do que a `VERSAO_LEGAL` (guarda-o um teste do site): se o texto sair noutro dia, muda-se só a `VERSAO_LEGAL`, para uma data mais nova.
      - Conferir: o site pede para aceitar o texto novo e diz numa frase o que mudou; depois de aceitar, `select termos_versao from profiles` do próprio dá 2026-12-26; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
@@ -297,6 +298,37 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   - nessas sessões antigas, o título da sessão e a lista das sessões não dizem o carro, e o debrief recebe que a categoria não ficou registada. No Progresso, nos Desafios, no Estilo, na Equipa, no Duelo, na Avaliação e na coluna `carro_nome` da exportação em CSV, uma linha com uma dessas sessões diz "Categoria por confirmar" (o site lê a marca à parte, com a RLS do piloto; se a leitura falhar, também). A comparação com pilotos parecidos, no Estilo, diz sempre isso nas voltas de F1, porque as dos outros são anónimas;
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
+
+## Dois passos da conta (por publicar, 25/12/2026, ramo `passo/dois-passos-conta`)
+
+- **O que muda:** quem tem 2FA e só fez o primeiro passo deixa de abrir seja o que for da conta: no site (decide-se pelo que o Auth diz, não pelo cookie) e, com a migração, também nas tabelas e no Storage. As funções da base de dados e algumas Edge Functions ficam para outro passo. Quem não tem 2FA não nota nada. Estudo e limites: [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md).
+- **O site pode ir já**, sem a migração e sem publicar funções.
+- **A migração `20261220060000_dois_passos_na_base` vai depois da `058000` e da `059000`** (as tabelas novas delas também levam a regra). Se outra tabela do piloto chegar depois, corre-se outra vez: pode repetir-se.
+- **Funções que muda**, em `md5(prosrc)`:
+
+  | Função | Antes | Depois |
+  |---|---|---|
+  | `registar_desafio_2fa()` | `f01019d692164692140032cf36c44478` (= 20261220049000) | `9e24f14c6b8ded9c9fab2cc7007e44e8` |
+  | `falta_segundo_passo()` | não existe | `9269e30cf4d6044796f38256167dcaee` |
+
+- **Conferir na base de dados:**
+  - `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('registar_desafio_2fa', 'falta_segundo_passo');` dá os da tabela;
+  - a pergunta de "Aplicar e conferir" do estudo dá **zero linhas** (antes dá 35);
+  - `select count(distinct polrelid) from pg_policy where polname like 'dois passos: %';` dá **36** (35 tabelas e o `storage.objects`).
+- **Conferir na app**, com o PC do Super Admin, que tem 2FA. Antes de aplicar, ver que está ligado e a enviar. Depois, sem sair nem voltar a entrar no site: dar uma volta, ver que a app não pede para ligar outra vez e que a volta aparece na página da sessão, com os gráficos do modo avançado (vêm do Storage).
+- **Ensaiado no ambiente local, por esta ordem:** site novo sem a migração, um PC ligado numa conta com 2FA, e depois a 058000, a 059000 e a 060000 com tudo a correr. O PC leu, enviou e renovou a sessão antes, depois, com a regra retirada e com ela posta outra vez. O teste `650` passa com as três. Em produção não se tocou.
+- **Voltar atrás:** tira só a regra; o resto da migração não fecha nada e pode ficar.
+
+  ```sql
+  do $$ declare p record; begin
+    for p in select polrelid::regclass as tabela, polname from pg_policy where polname like 'dois passos: %' loop
+      execute format('drop policy %I on %s', p.polname, p.tabela);
+    end loop;
+  end $$;
+  ```
+
+- **Por fazer (passo próprio): entrar no site com o código do 2FA desliga os PCs já ligados.** O Auth acaba com as outras sessões só com o primeiro passo, e a da app é uma delas. A app pede para ligar outra vez e guarda as voltas por enviar; "Os meus PCs" continua a mostrar o PC. Já é assim sem este passo (visto no ambiente local, por confirmar em produção) e só afeta contas com 2FA, hoje só as do Super Admin.
+- **Depois da migração:** tirar `semPerfilPorRegistar` do site (só serve enquanto ela não está aplicada).
 
 ## Produção (20/12/2026)
 

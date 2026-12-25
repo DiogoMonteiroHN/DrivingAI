@@ -318,6 +318,8 @@
             "falhou": "Couldn't play the voice. Try again.",
             "micNegado": "No access to the microphone. Allow it in your browser and try again.",
             "sessao": "You've been signed out. Sign in again.",
+            "2fa": "You still need to do two-step verification. Refresh the page to do it.",
+            "termos": "Please accept the new Terms first. Refresh the page to see them.",
             "mensagem": "Couldn't play the voice. Try again.",
             "origem": "Couldn't play the voice. Try again.",
             "pedido": "Couldn't play the voice. Try again.",

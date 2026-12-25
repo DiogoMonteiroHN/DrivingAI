@@ -31,12 +31,13 @@ export async function guardarPerfil(dados: FormData): Promise<void> {
 export async function guardarMorada(dados: FormData): Promise<void> {
   const lang = linguaDe(dados);
   const aqui = `/${lang}/conta/perfil`;
-  await exigirConta(lang, aqui);
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?erro=${erroMorada(503, undefined)}`);
   const morada: Record<string, string> = {};
   for (const k of ["rua", "numero", "complemento", "codigo_postal", "localidade", "regiao"]) {
     morada[k] = String(dados.get(k) ?? "").slice(0, 200);
   }
-  const r = await chamarCorrigirMorada(morada);
+  const r = await chamarCorrigirMorada(conta.supabase, morada);
   if (r.status === 200 && r.corpo?.ok === true) redirect(`${aqui}?ok=${r.corpo.morada_validada === true ? "morada" : "moradaPorConfirmar"}`);
   redirect(`${aqui}?erro=${erroMorada(r.status, r.corpo?.erro)}`);
 }

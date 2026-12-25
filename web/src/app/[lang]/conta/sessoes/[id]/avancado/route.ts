@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { idDeVolta, lerReferencia } from "@/lib/avancado";
 import { carregarArranque, carregarPar } from "@/lib/avancado-dados";
-import { abrir, CABECALHOS, erro } from "./guarda";
+import { CABECALHOS, erro, exigirAvancado } from "./guarda";
 
 // Modo avançado de uma sessão: os números para os gráficos, a pedido (o modo simples nunca passa
 // por aqui). Sem parâmetros: o arranque (escolhas possíveis, consumo e o par que abre). Com
@@ -11,7 +11,7 @@ import { abrir, CABECALHOS, erro } from "./guarda";
 export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/avancado">) {
   const q = new URL(req.url).searchParams;
   const [a, b] = [idDeVolta(q.get("a")), lerReferencia(q.get("b"))];
-  const c = await abrir(req, ctx.params, !((q.has("a") && !a) || (q.has("b") && (!b || !a))));
+  const c = await exigirAvancado(req, ctx.params, !((q.has("a") && !a) || (q.has("b") && (!b || !a))));
   if (c instanceof Response) return c;
   if (!a) return NextResponse.json(await carregarArranque(c), { headers: CABECALHOS });
   const r = await carregarPar(c, a, b);

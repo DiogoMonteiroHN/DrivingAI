@@ -71,11 +71,11 @@ export async function substituirFatura(dados: FormData): Promise<void> {
 
 /** Emite a fatura-recibo de um pagamento no programa ligado. */
 export async function emitirFatura(dados: FormData): Promise<void> {
-  const { base } = await inicio(dados);
+  const { base, supabase } = await inicio(dados);
   const id = String(dados.get("id") ?? "").slice(0, 260);
   const ancora = id.startsWith("in_") ? "faturas-cartao" : "faturas";
   if (dados.get("confirmo") !== "sim") redirect(`${base}?erro=confirmar_fatura#${ancora}`);
-  const r = await chamarFaturacao({ acao: "emitir", id });
+  const r = await chamarFaturacao(supabase, { acao: "emitir", id });
   if (r.status !== 200) redirect(comErro(base, r, ancora));
   const q = new URLSearchParams({ ok: "emitida", numero: String(r.corpo?.numero ?? "") });
   if (typeof r.corpo?.aviso === "string") q.set("aviso", r.corpo.aviso);
@@ -93,8 +93,8 @@ export async function credencialPrograma(dados: FormData): Promise<void> {
 
 /** Vai ao Moloni para o Super Admin entrar na conta dele; volta por /pt/admin/pagamentos/moloni. */
 export async function ligarMoloni(dados: FormData): Promise<void> {
-  const { base } = await inicio(dados);
-  const r = await chamarFaturacao({ acao: "moloni_ligar" });
+  const { base, supabase } = await inicio(dados);
+  const r = await chamarFaturacao(supabase, { acao: "moloni_ligar" });
   const url = typeof r.corpo?.url === "string" ? r.corpo.url : "";
   if (r.status !== 200 || !url.startsWith("https://www.moloni.pt/")) redirect(comErro(base, r, "programas"));
   (await cookies()).set(COOKIE_MOLONI, "1", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 600, path: "/pt/admin/pagamentos/moloni" });
@@ -119,7 +119,7 @@ export async function guardarPrograma(dados: FormData): Promise<void> {
 }
 
 export async function ensaiarPrograma(dados: FormData): Promise<void> {
-  const { base } = await inicio(dados);
-  const r = await chamarFaturacao({ acao: "ensaiar", programa: programaDe(dados) });
+  const { base, supabase } = await inicio(dados);
+  const r = await chamarFaturacao(supabase, { acao: "ensaiar", programa: programaDe(dados) });
   redirect(r.status === 200 ? `${base}?ok=ensaio#programas` : comErro(base, r, "programas"));
 }

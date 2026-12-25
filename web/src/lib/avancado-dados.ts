@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ClienteConfirmado } from "./supabase-cliente";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { FUSO, HTML_LANG, SEP_DECIMAL, type Locale } from "@/i18n/config";
 import {
@@ -31,7 +31,7 @@ type Volta = {
   corner_metrics: { curva: number; travagem_m: number | null; vmin_kmh: number | null; aceleracao_m: number | null }[];
 };
 export type Contexto = {
-  supabase: SupabaseClient; userId: string; lang: Locale; d: Dictionary;
+  supabase: ClienteConfirmado; userId: string; lang: Locale; d: Dictionary;
   sessao: { id: string; created_at: string; jogo: string; pista: string; carro: string; tipo_sessao: string };
   /** A condição com que se procuram voltas fora desta sessão. `null`: não se sabe a condição ou
    *  o carro, e só se comparam voltas desta (podia ser seco contra chuva, ou F1 contra F2). */
@@ -56,7 +56,7 @@ const VOLTAS_LONGE = 5;
 const CAMPOS_VOLTA = "id, numero, tempo_ms, valida, ficheiro_storage, s1_ms, s2_ms, s3_ms";
 
 /** A sessão, se for deste piloto. `null`: não existe ou é de outro (não se distingue). */
-export async function lerContexto(supabase: SupabaseClient, userId: string, id: string, lang: Locale, d: Dictionary): Promise<Contexto | "erro" | null> {
+export async function lerContexto(supabase: ClienteConfirmado, userId: string, id: string, lang: Locale, d: Dictionary): Promise<Contexto | "erro" | null> {
   const { data, error } = await supabase
     .from("sessions")
     .select(`id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(${CAMPOS_VOLTA}, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m))`)

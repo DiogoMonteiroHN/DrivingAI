@@ -318,6 +318,8 @@
             "falhou": "Não foi possível tocar a voz. Tenta de novo.",
             "micNegado": "Sem acesso ao microfone. Dá a permissão no browser e tenta de novo.",
             "sessao": "A tua sessão terminou. Entra outra vez.",
+            "2fa": "Falta a verificação em dois passos. Atualiza a página para a fazeres.",
+            "termos": "Primeiro aceita os novos Termos. Atualiza a página para os veres.",
             "mensagem": "Não foi possível tocar a voz. Tenta de novo.",
             "origem": "Não foi possível tocar a voz. Tenta de novo.",
             "pedido": "Não foi possível tocar a voz. Tenta de novo.",

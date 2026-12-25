@@ -43,7 +43,7 @@ export default async function MinhaEquipa({ params, searchParams }: PageProps<"/
     // Lugares extra só no Stripe: quem pagou por Multibanco ou MB WAY fica nos 3 incluídos.
     periodo = temPlanoEquipa && s.data?.fornecedor === "stripe" && (s.data?.periodo === "mensal" || s.data?.periodo === "anual") ? s.data.periodo : null;
     if (periodo && a.data) {
-      const [pr, cl] = await Promise.all([chamarPagamentos({ acao: "precoLugar" }), conta.supabase.rpc("minhas_compras_lugares")]);
+      const [pr, cl] = await Promise.all([chamarPagamentos(conta.supabase, { acao: "precoLugar" }), conta.supabase.rpc("minhas_compras_lugares")]);
       compras = (cl.data ?? []) as CompraLugares[];
       semCompras = !!cl.error;
       const v = (pr.corpo?.precos as Record<string, unknown> | undefined)?.[periodo] as Partial<PrecoLugar> | undefined;

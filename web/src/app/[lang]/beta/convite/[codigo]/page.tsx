@@ -5,8 +5,8 @@ import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { JOGOS_BETA, NOME_JOGO_BETA } from "@/lib/beta";
 import { codigoConviteBeta, estadoConvite, type EstadoConvite } from "@/lib/beta-convites";
-import { exigirConta } from "@/lib/conta";
-import { supabaseServidor } from "@/lib/supabase";
+import { exigirConta, sessaoDoPedido } from "@/lib/conta";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 import { Cabecalho } from "../../../cabecalho";
 import { aceitarConviteBeta, sairParaConvite } from "./acoes";
 
@@ -27,13 +27,12 @@ export default async function ConviteBeta({ params, searchParams }: PageProps<"/
   const q = await searchParams;
   const codigo = codigoConviteBeta(bruto);
   const aqui = codigo ? `/${lang}/beta/convite/${codigo}` : `/${lang}/beta`;
-  const supabase = codigo ? await supabaseServidor() : null;
-  const { data: u } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+  const sessao = codigo ? await sessaoDoPedido() : null;
 
   let estado: EstadoConvite | null = codigo ? null : "invalido";
   let ate: string | null = null;
   let falhou = false;
-  if (codigo && supabase && u.user) {
+  if (codigo && sessao) {
     // 2FA, perfil (registo por acabar) e Termos: como no resto da conta, a voltar aqui.
     const conta = await exigirConta(lang, aqui);
     if (conta) {
@@ -57,9 +56,9 @@ export default async function ConviteBeta({ params, searchParams }: PageProps<"/
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
         <p className="text-lg text-texto-2">{t.intro}</p>
         {erro && <p role="alert" className="text-vermelho-dado">{erro}</p>}
-        {codigo && !supabase ? (
+        {codigo && !supabaseConfigurado() ? (
           <p className="text-lg">{d.conta.indisponivel}</p>
-        ) : codigo && !u.user ? (
+        ) : codigo && !sessao ? (
           <>
             <p className="text-lg">{t.semSessao}</p>
             <div className="flex flex-wrap gap-3">

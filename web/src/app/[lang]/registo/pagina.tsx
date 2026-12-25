@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { HTML_LANG, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { protecao } from "@/lib/protecao-link";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar } from "@/lib/segundo-passo";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 import { Cabecalho } from "../cabecalho";
 import { FormularioEmail, FormularioRegisto } from "./formularios";
 
@@ -12,15 +15,15 @@ import { FormularioEmail, FormularioRegisto } from "./formularios";
 export async function PaginaRegisto({ lang, convite, seguinte = null }: { lang: Locale; convite: string | null; seguinte?: string | null }) {
   const d = await getDictionary(lang);
   const t = d.conta.registo;
-  const supabase = await supabaseServidor();
-  const { data: u } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  const user = u.user;
-  const { data: perfil } = supabase && user
-    ? await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle()
+  const s = await sessaoDoPedido();
+  // Já tem conta com 2FA: primeiro o código (sem ele nem se sabe se o perfil já existe).
+  if (s?.falta) redirect(ondeEntrar(lang, s, seguinte ?? `/${lang}/registo${convite ? `/${convite}` : ""}`));
+  const { data: perfil } = s
+    ? await s.supabase.from("profiles").select("id").eq("id", s.user.id).maybeSingle()
     : { data: null };
   let paises: { code: string; nome: string }[] = [];
-  if (supabase && user && !perfil) {
-    const { data } = await supabase.from("countries").select("code").eq("estado", "aberto");
+  if (s && !perfil) {
+    const { data } = await s.supabase.from("countries").select("code").eq("estado", "aberto");
     // Nome do país na língua do site (o da tabela é em português).
     const nomes = new Intl.DisplayNames([HTML_LANG[lang]], { type: "region" });
     paises = (data ?? [])
@@ -32,9 +35,9 @@ export async function PaginaRegisto({ lang, convite, seguinte = null }: { lang: 
       <Cabecalho lang={lang} d={d} atual="entrar" />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-5 py-14">
         <h1 className="font-titulo text-4xl font-bold">{t.titulo}</h1>
-        {!supabase ? (
+        {!supabaseConfigurado() ? (
           <p className="text-lg text-texto-2">{d.conta.indisponivel}</p>
-        ) : !user ? (
+        ) : !s ? (
           <>
             {convite && <p className="text-lg">{t.convidado}</p>}
             <p className="text-lg text-texto-2">{t.texto}</p>

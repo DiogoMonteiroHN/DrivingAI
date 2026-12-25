@@ -1,8 +1,7 @@
 import "server-only";
 import { type Estado, lerProgramasDaBase, type SessaoPrograma } from "./programas";
-import type { supabaseServidor } from "./supabase";
+import type { ClienteConfirmado as Cliente } from "./supabase-cliente";
 
-type Cliente = NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>;
 
 type Consumo = { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
 type VoltaLida = Omit<SessaoPrograma["laps"][number], "combustivel_kg" | "desgaste_pct" | "composto"> & {
