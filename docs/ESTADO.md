@@ -335,8 +335,41 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   end $$;
   ```
 
-- **Por fazer (passo próprio): entrar no site com o código do 2FA desliga os PCs já ligados.** O Auth acaba com as outras sessões só com o primeiro passo, e a da app é uma delas. A app pede para ligar outra vez e guarda as voltas por enviar; "Os meus PCs" continua a mostrar o PC. Já é assim sem este passo (visto no ambiente local, por confirmar em produção) e só afeta contas com 2FA, hoje só as do Super Admin.
+- **Entrar no site com o código do 2FA desligava os PCs já ligados:** resolvido com a migração `20261220061000`, já aplicada (secção seguinte).
 - **Depois da migração:** tirar `semPerfilPorRegistar` do site (só serve enquanto ela não está aplicada).
+
+## PC ligado com 2FA (base e site em produção desde 25/12/2026, #470)
+
+- **Aplicado a 25/12/2026, 11:08 UTC:** migração `20261220061000` com o texto exato do ficheiro. Conferido logo a seguir: os md5 das sete funções iguais aos da tabela, permissões certas, gatilho em **O**, as quatro colunas, e os PCs que já estavam ligados continuam a poder renovar. **Falta:** a conferência com a app (mais abaixo), o painel de sessões do Supabase, as duas linhas do `CHANGELOG.md` depois do PR 468, e a parte da app.
+- **O que muda:** um PC confirmado com os dois passos continua ligado quando o piloto entra outra vez no site com o código, sem fazer nada. "Os meus PCs" diz quais ainda estão ligados e quando foram vistos pela última vez. Serve já para a 0.2.2: não é preciso app nova nem publicar funções. Como funciona e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
+- **Ordem de publicação** (um passo só começa com o anterior conferido):
+  1. **Migração `20261220061000_pc_ligado_com_2fa`**, sozinha, com `apply_migration`. Pode ir antes ou depois da `058000`, da `059000` e da `060000`. Corre-se uma só vez: a segunda pára na primeira linha, sem mudar nada. Se faltar uma permissão nas tabelas do Auth, falha inteira e não fica nada a meio.
+  2. **Site:** juntar o PR. Se for antes da migração, a página dos PCs fica como está hoje. O `CHANGELOG.md` fica para um commit depois do PR 468, que muda as mesmas linhas; as duas linhas deste passo ("Cloud e painel" e "Site") estão escritas no ramo `passo/pc-ligado-2fa`.
+  3. **App:** na versão a seguir à 0.2.3, num PR à parte (commit `738bd650` do ramo `passo/pc-ligado-2fa`). Só muda uma coisa: "Esquecer a conta neste PC" acaba também com a sessão no servidor.
+- **Funções**, em `md5(prosrc)`. As internas não se chamam de fora (`anon`, `authenticated` e `service_role` sem `execute`); a `meus_pcs()` é só de `authenticated`:
+
+  | Função | Antes | Depois |
+  |---|---|---|
+  | `confirmar_ligacao(text)` | `e334e85c59cdc926358b08ea2f759420` (= 20261220001000) | `4bd8c9c58d61943b30ed06b2c4bab943` |
+  | `entregar_ligacao(text, uuid)` | `cefccdbbd35dce7a2cf053e085c16876` (= 20261220001000) | `2fc6437f800e77d6f98c1d30f43993b0` |
+  | `fatores_servem(uuid, uuid[])` (interna) | não existe | `24dbbe2dac2abaa25df1c41afd2fcc7d` |
+  | `sessao_de_pc_fica(uuid, uuid)` (interna) | não existe | `6b41c2ade4d0a2824f6c8a78718128b6` |
+  | `manter_pc_ligado()` (interna) | não existe | `7d0fc7a435fab36aba720d3b70225bf2` |
+  | `sessao_renovavel(uuid)` (interna) | não existe | `eb1fd43945ac29858e7be9dc2cc8fe8a` |
+  | `meus_pcs()` | não existe | `0e98f6a02a0d650184f2ef6d58a23493` |
+
+- **Conferir na base de dados:**
+  - `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('confirmar_ligacao', 'entregar_ligacao', 'fatores_servem', 'sessao_de_pc_fica', 'manter_pc_ligado', 'sessao_renovavel', 'meus_pcs');` dá os da tabela;
+  - `select tgenabled from pg_trigger where tgname = 'manter_pc_ligado' and tgrelid = 'auth.sessions'::regclass;` dá **O**;
+  - `select string_agg(column_name, ' ' order by column_name) from information_schema.column_privileges where table_schema = 'public' and table_name = 'app_dispositivos' and grantee = 'authenticated' and privilege_type = 'SELECT';` dá **id ligado_em pais versao_app** (são as que o site em produção lê);
+  - se a `060000` já estiver aplicada, a pergunta de conferência dela continua a dar **zero linhas**.
+- **Conferir no painel do Supabase** (Authentication → Sessions): os limites de tempo e de inatividade das sessões, o limite das sessões `aal1` e "uma sessão por utilizador" têm de estar desligados. Com um deles ligado, o PC desliga-se por aí.
+- **Conferir com a app**, no PC de uma conta com 2FA:
+  1. Ver que o PC está ligado (se não estiver, ligá-lo). Sair do site, entrar outra vez e escrever o código.
+  2. "Os meus PCs" mostra o PC como ligado. Dar uma volta: chega ao site e a app não pede para ligar outra vez, nem uma hora depois.
+  3. "Desligar" no site: a app pede para ligar outra vez, no máximo uma hora depois (se a `060000` já estiver aplicada, logo que fale com o servidor). Sem a `060000`, até lá ainda lê e envia voltas: já é assim hoje, não é a migração a falhar.
+- **Ensaiado no ambiente local**, com o Auth a sério (2.197.0): sem a migração, o site novo funciona e o PC desliga-se com o código (renovar 400; ler 401 só porque a `060000` também lá estava, sem ela dá 200 até ao fim da hora); com ela, o PC continua a enviar e a renovar. Tirar o gatilho traz o problema de volta e pô-lo outra vez resolve-o. Em produção não se tocou.
+- **Voltar atrás:** `drop trigger manter_pc_ligado on auth.sessions;` repõe o comportamento de hoje. O resto pode ficar: a lista continua certa.
 
 ## Produção (20/12/2026)
 

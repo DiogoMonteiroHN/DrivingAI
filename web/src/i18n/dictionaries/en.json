@@ -173,6 +173,12 @@
       "verPcs": "See my PCs",
       "desligarEste": "Unlink the PC linked on {data}",
       "erroLista": "Couldn't show your PCs. Try again.",
+      "visto": "Last seen on {data}.",
+      "pedeOutraVez": "Does the app ask you to link again, but the PC shows here as linked? Unlink it here first, then link it again.",
+      "semSessao": "Unlinked. To send your laps again, open the app on that PC and link it again.",
+      "tirar": "Remove from list",
+      "tirarEste": "Remove the PC linked on {data} from the list",
+      "tirado": "PC removed from the list.",
       "app": {
         "titulo": "The LapsMate app for Windows",
         "descarregar": "Download",
