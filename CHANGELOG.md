@@ -21,10 +21,10 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
 
 ## Cloud e painel
-- 2026-12-25 — PC ligado com 2FA (por publicar): entrar no site com o código já não desliga os PCs confirmados com os dois passos, também com a app 0.2.2; ativar o 2FA, "Desligar", mudar a palavra-passe e terminar as sessões continuam a desligá-los (migração `20261220061000`, `docs/PC-LIGADO-COM-2FA.md`)
+- Ainda sem código (planeado: Supabase, painel, histórico, clips).
 
 ## Site
-- 2026-12-25 — Os meus PCs (por publicar): um PC cuja ligação acabou aparece como desligado, com o que fazer para o ligar outra vez, e pode tirar-se da lista; os ligados mostram o dia em que foram vistos pela última vez
+- Ainda sem código (maquetes: site de vendas claro/escuro, página "O que já temos").
 
 ## Línguas e vozes
 - Em curso: biblioteca de frases gravadas (Gemini TTS) em PT-PT, PT-BR, ES-ES e EN-GB (branch `passo/voz-biblioteca`).
