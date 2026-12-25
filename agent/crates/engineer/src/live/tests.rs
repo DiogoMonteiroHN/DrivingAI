@@ -2,6 +2,8 @@ use super::*;
 use crate::testlaps::*;
 use crate::{DrivingMode, PrefChange};
 
+mod chicane;
+
 /// Passa as amostras de uma volta ao treinador, de pouco em pouco, como ao vivo.
 fn drive(coach: &mut LiveCoach, lap: &Lap, prefs: &DriverPrefs) -> Vec<(f32, Call)> {
     let s = lap.samples();

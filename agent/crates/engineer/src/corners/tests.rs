@@ -465,3 +465,90 @@ fn a_huge_braking_difference_gives_the_next_finding_or_nothing() {
     assert!(!metres(c1), "{c1:?}");
     assert!(c1.message.contains("leva mais velocidade"), "{c1:?}");
 }
+
+/// Uma volta com a curva 1 a travar tarde (aos ~647 m) e um toque leve no travão antes, que
+/// tira `tira` km/h ao carro entre os 585 e os 600 m e o deixa recuperar `ganha`.
+fn com_toque_antes(tira: f32, ganha: f32) -> Lap {
+    let mut t = track();
+    t[0].decel = 60.0;
+    let l = make_lap(2, &t);
+    let mut s = l.samples().to_vec();
+    for x in &mut s {
+        if (585.0..600.0).contains(&x.distance_m) {
+            x.brake = 0.5;
+            x.speed_kmh -= tira * (x.distance_m - 585.0) / 15.0;
+        } else if (600.0..646.0).contains(&x.distance_m) {
+            x.speed_kmh -= tira - ganha * (x.distance_m - 600.0) / 46.0;
+        } else if (646.0..800.0).contains(&x.distance_m) {
+            x.speed_kmh = x.speed_kmh.min(300.0 - tira + ganha);
+        }
+    }
+    Lap::new(2, l.time_ms, true, LEN, s)
+}
+
+#[test]
+fn the_touch_that_counts_is_the_one_near_the_reference() {
+    // A referência trava cedo (~574 m). Dois toques: qual é o começo da travagem?
+    let mut t = track();
+    t[0].decel = 25.0;
+    let r = detect_corners(&make_lap(1, &t))[0];
+    let mede = |tira, ganha| {
+        measure_like(&com_toque_antes(tira, ganha), &r)
+            .unwrap()
+            .brake_m
+    };
+    // O primeiro tirou-lhe 60 km/h e o carro pouco recuperou: é a mesma travagem.
+    assert!(
+        (mede(60.0, 10.0) - 585.0).abs() < 2.0,
+        "{}",
+        mede(60.0, 10.0)
+    );
+    // Um toque leve, que quase não tirou velocidade: a travagem é a segunda.
+    assert!((mede(12.0, 8.0) - 647.0).abs() < 2.0, "{}", mede(12.0, 8.0));
+    // Travou e voltou a ganhar 30 km/h: foi outra curva.
+    assert!(
+        (mede(80.0, 30.0) - 647.0).abs() < 2.0,
+        "{}",
+        mede(80.0, 30.0)
+    );
+}
+
+#[test]
+fn a_slow_point_that_is_only_the_way_down_is_not_the_corner() {
+    // A referência tem o ponto lento 70 m antes, mas esta volta vai sempre a abrandar até ao
+    // dela: mede-se onde ela é mais lenta, não a meio da travagem.
+    let l = make_lap(1, &track());
+    let real = detect_corners(&l)[0];
+    let r = Corner {
+        apex_m: real.apex_m - 70.0,
+        ..real
+    };
+    let m = measure_like(&l, &r).unwrap();
+    assert_eq!(m.apex_m, real.apex_m);
+    // O mesmo com a velocidade a mudar devagar, de um lado e do outro do ponto mais lento.
+    let mut s = l.samples().to_vec();
+    for x in &mut s {
+        let off = (x.distance_m - real.apex_m).abs();
+        if off <= 100.0 {
+            x.speed_kmh = 100.0 + 0.8 * off;
+        }
+    }
+    let slow = Lap::new(1, l.time_ms, true, LEN, s);
+    for off in [-65.0, 65.0] {
+        let r = Corner {
+            apex_m: real.apex_m + off,
+            ..real
+        };
+        let m = measure_like(&slow, &r).unwrap();
+        assert!((m.apex_m - real.apex_m).abs() <= 2.0, "{off}: {}", m.apex_m);
+    }
+    // Nem um ponto lento que é mais de 20 km/h mais rápido do que o outro.
+    let mut s = l.samples().to_vec();
+    for x in &mut s {
+        if (625.0..640.0).contains(&x.distance_m) {
+            x.speed_kmh = 125.0;
+        }
+    }
+    let l = Lap::new(1, l.time_ms, true, LEN, s);
+    assert_eq!(measure_like(&l, &r).unwrap().apex_m, real.apex_m);
+}

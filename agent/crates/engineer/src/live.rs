@@ -3,12 +3,11 @@
 
 use drivingai_core::{Lap, Sample};
 
-use crate::corners::{
-    Corner, CornerAdvice, Finding, advise, compare, corner_brief, detect_corners,
-};
+use crate::corners::{Corner, CornerAdvice, Finding, advise, compare, corner_brief};
 use crate::official::{OfficialCorner, number_corners};
 use crate::prefs::{CallTiming, DriverPrefs, Topic};
 use crate::speech::Recorded;
+use crate::zones::Zones;
 use std::collections::BTreeMap;
 
 /// Perda mínima (ms) numa curva para valer a pena falar.
@@ -64,14 +63,14 @@ pub struct LiveCoach {
     reference: Option<Lap>,
     corners: Vec<Corner>,
     /// Todas as travagens da referência, também as que ficaram sem número oficial: em nenhuma
-    /// delas se fala.
-    zones: Vec<Corner>,
+    /// delas se fala. Uma referência nova não as estraga (ver [`crate::zones`]).
+    zones: Zones,
     /// Curvas oficiais da pista (vazio: numeração da app, pela ordem das travagens).
     official: Vec<OfficialCorner>,
     /// Zonas já numeradas nesta sessão com números oficiais: uma zona não muda de número.
     numbered: Vec<Corner>,
     /// Referências das outras condições, guardadas para quando o tempo voltar.
-    others: BTreeMap<Condition, (Lap, Vec<Corner>)>,
+    others: BTreeMap<Condition, (Lap, Vec<Corner>, Zones)>,
     /// Próxima curva a avaliar na volta em curso.
     next: usize,
     /// Conselhos guardados para dizer antes da curva, na volta seguinte.
@@ -104,17 +103,23 @@ impl LiveCoach {
             return false;
         }
         if let Some(r) = self.reference.take() {
-            self.others
-                .insert(self.condition, (r, std::mem::take(&mut self.corners)));
+            let (corners, zones) = (
+                std::mem::take(&mut self.corners),
+                std::mem::take(&mut self.zones),
+            );
+            self.others.insert(self.condition, (r, corners, zones));
         }
         self.condition = c;
-        let (r, corners) = self
-            .others
-            .remove(&c)
-            .map_or((None, Vec::new()), |(r, k)| (Some(r), k));
-        self.zones = r.as_ref().map(detect_corners).unwrap_or_default();
-        self.reference = r;
-        self.corners = corners;
+        match self.others.remove(&c) {
+            Some((r, corners, zones)) => {
+                self.reference = Some(r);
+                (self.corners, self.zones) = (corners, zones);
+            }
+            None => {
+                self.corners.clear();
+                self.zones.clear();
+            }
+        }
         self.next = 0;
         self.pending_before.clear();
         self.said_before = vec![false; self.corners.len()];
@@ -132,7 +137,7 @@ impl LiveCoach {
     /// Todas as travagens da referência, com ou sem número (para saber se o carro está numa
     /// curva; os números são os de [`Self::corners`]).
     pub fn braking_zones(&self) -> &[Corner] {
-        &self.zones
+        self.zones.corners()
     }
 
     /// A pista tem numeração oficial: daqui em diante as curvas levam esses números. Só
@@ -153,7 +158,7 @@ impl LiveCoach {
         if c == self.condition {
             return self.reference.as_ref().map(|r| (r, &self.corners[..]));
         }
-        self.others.get(&c).map(|(r, k)| (r, &k[..]))
+        self.others.get(&c).map(|(r, k, _)| (r, &k[..]))
     }
 
     /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
@@ -162,7 +167,7 @@ impl LiveCoach {
     pub fn forget_laps_from(&mut self, n: u8) -> Vec<Condition> {
         let gone = |l: &Lap| l.number.wrapping_sub(n) < 100;
         let mut forgotten = Vec::new();
-        self.others.retain(|c, (r, _)| {
+        self.others.retain(|c, (r, ..)| {
             if gone(r) {
                 forgotten.push(*c);
             }
@@ -215,9 +220,9 @@ impl LiveCoach {
         if !lap.usable() {
             return false;
         }
-        let zones = detect_corners(&lap);
-        let corners = self.number(&zones);
-        self.others.insert(c, (lap, corners));
+        let zones = Zones::default().with_reference(&lap);
+        let corners = self.number(zones.corners());
+        self.others.insert(c, (lap, corners, zones));
         true
     }
 
@@ -240,8 +245,8 @@ impl LiveCoach {
         if !lap.usable() {
             return false;
         }
-        let zones = detect_corners(&lap);
-        self.corners = self.number(&zones);
+        let zones = self.zones.with_reference(&lap);
+        self.corners = self.number(zones.corners());
         self.zones = zones;
         self.reference = Some(lap);
         self.said_before = vec![false; self.corners.len()];
@@ -285,6 +290,13 @@ impl LiveCoach {
             }
             _ => Vec::new(),
         };
+        if lap.is_complete() && !lap.pit && self.zones.on_lap(lap) {
+            // Outra volta confirmou que esta curva agora se faz de outra maneira.
+            let zones = std::mem::take(&mut self.zones);
+            self.corners = self.number(zones.corners());
+            self.zones = zones;
+            self.said_before = vec![false; self.corners.len()];
+        }
         if self.is_better(lap) {
             self.install(lap.clone(), true);
         }

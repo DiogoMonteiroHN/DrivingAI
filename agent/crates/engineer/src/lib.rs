@@ -30,6 +30,7 @@ pub mod tyres;
 pub mod voice_request;
 pub mod wear;
 pub mod weekly;
+mod zones;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
