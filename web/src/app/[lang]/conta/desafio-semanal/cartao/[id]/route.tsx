@@ -5,6 +5,7 @@ import { linkConviteCurto } from "@/lib/convites";
 import { type DesafioSemanal, janela, type LinhaClassificacao } from "@/lib/desafio-semanal";
 import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
+import { sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 
@@ -17,10 +18,8 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/des
   if (!hasLocale(lang) || !/^\d{1,18}$/.test(id) || !Number.isSafeInteger(n) || n <= 0) return new Response(null, { status: 404 });
   const supabase = await supabaseServidor();
   if (!supabase) return new Response(null, { status: 503 });
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return new Response(null, { status: 401 });
-  const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (mfa?.currentLevel === "aal1" && mfa.nextLevel === "aal2") return new Response(null, { status: 401 });
+  const s = await sessaoVerificada(supabase);
+  if (!s || s.falta) return new Response(null, { status: 401 });
   const [{ data: des }, { data: cl }, { data: codigo }] = await Promise.all([
     supabase.from("desafios_semanais").select("id, semana, jogo, pista, carro, condicao, tempo_minimo_ms").eq("id", n).maybeSingle(),
     supabase.rpc("classificacao_desafio_semanal", { p_desafio: n }),

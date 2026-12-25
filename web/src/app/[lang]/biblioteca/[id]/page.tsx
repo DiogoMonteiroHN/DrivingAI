@@ -6,6 +6,7 @@ import { linhasDoSetup, textoDoSetup } from "@/lib/biblioteca";
 import { nomeParametro } from "@/lib/setup-ia";
 import { nomeCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
+import { ondeEntrar, type Sessao, sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 import { avaliarSetup, retirarAvaliacao, retirarSetup } from "../acoes";
@@ -39,6 +40,8 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
   let s: Setup | null = null;
   let autor = "";
   // Quem está a ver (se tem sessão): o autor não copia nem avalia; só avalia quem copiou.
+  // Quem tem 2FA e ainda não o passou vê a página como quem não entrou.
+  let sessao: Sessao | null = null;
   let quem: string | null = null;
   let copiou = false;
   let minhaNota: number | null = null;
@@ -60,8 +63,8 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
       const { data: v } = await supabase.rpc("estado_regras_setup", { sid: s.id });
       verificacao = typeof v === "string" ? v : null;
       autor = s.autor ?? "";
-      const { data: u } = await supabase.auth.getUser();
-      quem = u.user?.id ?? null;
+      sessao = await sessaoVerificada(supabase);
+      quem = sessao && !sessao.falta ? sessao.user.id : null;
       if (quem && !s.meu) {
         const [{ data: c }, { data: r }] = await Promise.all([
           supabase.from("setup_copies").select("setup_id").eq("setup_id", s.id).eq("user_id", quem).maybeSingle(),
@@ -156,7 +159,7 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
         {q.erro === "retirar" && <p role="alert" className="text-vermelho-dado">{t.erroRetirar}</p>}
         {!quem ? (
           <p>
-            <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca/${s.id}`)}`} className="underline">{t.entrarParaUsar}</Link>
+            <Link href={ondeEntrar(lang, sessao, `/${lang}/biblioteca/${s.id}`)} className="underline">{t.entrarParaUsar}</Link>
           </p>
         ) : s.meu ? (
           <>

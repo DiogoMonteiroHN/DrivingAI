@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { exigirSessao } from "@/lib/conta";
 import { caminhoSeguinte } from "@/lib/seguinte";
-import { supabaseServidor } from "@/lib/supabase";
 import { Cabecalho } from "../cabecalho";
 import { aceitarTermos } from "./acoes";
 
@@ -16,10 +16,7 @@ export default async function AceitarTermos({ params, searchParams }: PageProps<
   if (!hasLocale(lang)) notFound();
   const q = await searchParams;
   const seguinte = caminhoSeguinte(lang, typeof q.seguinte === "string" ? q.seguinte : null);
-  const supabase = await supabaseServidor();
-  if (!supabase) notFound();
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) redirect(`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/aceitar-termos`)}`);
+  if (!(await exigirSessao(lang, `/${lang}/aceitar-termos`))) notFound();
   const d = await getDictionary(lang);
   const t = d.conta.aceitarTermos;
   const f = d.conta.registo.form;

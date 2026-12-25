@@ -1,0 +1,51 @@
+// Dois passos (2FA) nas páginas, rotas e ações do site: quem pode seguir e quem ainda tem de
+// escrever o código. É a única resposta a esta pergunta em todo o site.
+//
+// Decide-se só com o que o servidor de Auth diz: `getUser(token)` confirma o token e devolve os
+// fatores guardados lá; o nível (aal) lê-se desse mesmo token, já confirmado. Nunca se usa
+// `mfa.getAuthenticatorAssuranceLevel()` sem token nem `session.user`: leem os fatores do cookie,
+// que quem o tem pode mudar (sem fatores no cookie, o segundo passo deixava de ser pedido).
+//
+// Aqui não se importa nada do Next (nem "server-only"), para os testes correrem no Node.
+
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { corpoJwt } from "./apagar-conta.ts";
+
+/** Tem 2FA ligado e esta sessão não passou o segundo passo? `fatores` são os do servidor de Auth.
+ *  Sem fatores (o Auth nem manda o campo), não falta nada: quem não usa 2FA nunca fica preso.
+ *  Na dúvida (nível desconhecido, estado de fator que não conhecemos), falta. */
+export function faltaSegundoPasso(
+  fatores: readonly { status: string }[] | null | undefined,
+  nivel: string | null | undefined,
+): boolean {
+  if (nivel === "aal2" || fatores === undefined || fatores === null) return false;
+  return !Array.isArray(fatores) || fatores.some((f) => f?.status !== "unverified");
+}
+
+export type Sessao = {
+  user: User;
+  /** O token que o Auth confirmou (para chamar as funções do Supabase em nome do piloto). */
+  token: string;
+  /** "aal1" (só o primeiro passo), "aal2" (os dois), ou null se o token não o disser. */
+  nivel: string | null;
+  /** Falta o segundo passo: não abrir nada da conta. */
+  falta: boolean;
+};
+
+/** A sessão deste pedido, confirmada no servidor de Auth (um pedido, o do `getUser`); null se não
+ *  há ou não vale. Quem chama tem de olhar para `falta`. */
+export async function sessaoVerificada(supabase: { auth: Pick<SupabaseClient["auth"], "getSession" | "getUser"> }): Promise<Sessao | null> {
+  const { data: s } = await supabase.auth.getSession();
+  const token = s.session?.access_token;
+  if (!token) return null;
+  // Com o token à vista: o nível lido a seguir é o do token que o Auth acabou de confirmar.
+  const { data: u } = await supabase.auth.getUser(token);
+  if (!u.user) return null;
+  const { aal } = corpoJwt(token);
+  const nivel = typeof aal === "string" ? aal : null;
+  return { user: u.user, token, nivel, falta: faltaSegundoPasso(u.user.factors, nivel) };
+}
+
+/** Para onde vai quem não pode seguir: só o código, se já entrou; senão, entrar. */
+export const ondeEntrar = (lang: string, sessao: Sessao | null, seguinte: string): string =>
+  `/${lang}/entrar${sessao ? "/2fa" : ""}?seguinte=${encodeURIComponent(seguinte)}`;

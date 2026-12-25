@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
+import { sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 import { Ativar2fa, CriarAdmin } from "./formularios";
 
@@ -14,19 +15,16 @@ export default async function PrimeiroAdmin({ params }: PageProps<"/[lang]/admin
   if (!hasLocale(lang)) notFound();
   const supabase = await supabaseServidor();
   if (!supabase) notFound();
-  const { data: u } = await supabase.auth.getUser();
-  const { data: ha } = u.user ? await supabase.rpc("ha_super_admin") : { data: null };
+  const s = await sessaoVerificada(supabase);
+  const { data: ha } = s ? await supabase.rpc("ha_super_admin") : { data: null };
   // Já há um Super Admin: a página deixa de existir.
   if (ha === true) notFound();
-  const { data: nivel } = u.user ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : { data: null };
-  const { data: fatores } = u.user ? await supabase.auth.mfa.listFactors() : { data: null };
-  const tem2fa = (fatores?.totp ?? []).some((f) => f.status === "verified");
-  // Sem perfil (registo por acabar) o servidor recusa: dizer já.
-  const { data: perfil } = u.user
-    ? await supabase.from("profiles").select("id").eq("id", u.user.id).maybeSingle()
+  // Sem perfil (registo por acabar) o servidor recusa: dizer já. Só se vê depois do segundo passo.
+  const { data: perfil } = s && !s.falta
+    ? await supabase.from("profiles").select("id").eq("id", s.user.id).maybeSingle()
     : { data: null };
   const aqui = `/${lang}/admin/primeiro`;
-  const passo = !u.user ? 1 : !tem2fa ? 2 : nivel?.currentLevel !== "aal2" ? 25 : 3;
+  const passo = !s ? 1 : s.falta ? 25 : s.nivel !== "aal2" ? 2 : 3;
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10 sm:px-6">
       <h1 className="font-titulo text-4xl font-bold">Criar o primeiro Super Admin</h1>
@@ -38,7 +36,7 @@ export default async function PrimeiroAdmin({ params }: PageProps<"/[lang]/admin
       <ol className="flex flex-col gap-4">
         <li className={`rounded-lg border p-4 ${passo === 1 ? "border-texto" : "border-linha"}`}>
           <h2 className="font-bold">1. Entrar na conta</h2>
-          {u.user && !perfil ? (
+          {s && !s.falta && !perfil ? (
             <p role="alert">Esta conta ainda não acabou o registo (perfil). Acaba o registo na app e volta aqui.</p>
           ) : passo === 1 ? (
             <Link className="underline" href={`/${lang}/entrar?seguinte=${encodeURIComponent(aqui)}`}>Entrar</Link>

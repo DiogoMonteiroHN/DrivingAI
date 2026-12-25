@@ -1,5 +1,6 @@
 "use server";
 
+import { sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 
 export type EstadoLigar =
@@ -22,8 +23,9 @@ function erroDe(e: { message?: string } | null): "precisa2fa" | "erro" {
 export async function ligar(_antes: EstadoLigar, dados: FormData): Promise<EstadoLigar> {
   const supabase = await supabaseServidor();
   if (!supabase) return { passo: "codigo", erro: "erro" };
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return { passo: "codigo", erro: "sessao" };
+  const s = await sessaoVerificada(supabase);
+  if (!s) return { passo: "codigo", erro: "sessao" };
+  if (s.falta) return { passo: "codigo", erro: "precisa2fa" };
   const acao = String(dados.get("acao") ?? "");
   if (acao === "cancelar") return { passo: "codigo" };
   const codigo = limpar(dados.get("codigo"));

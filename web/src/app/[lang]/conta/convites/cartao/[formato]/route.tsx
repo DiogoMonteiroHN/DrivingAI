@@ -4,6 +4,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { codigoConvite, linkConvite, linkConviteCurto } from "@/lib/convites";
 import { type Licenca, nivelValido } from "@/lib/licenca";
 import { qrSvgDataUri } from "@/lib/qr";
+import { sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 
 // Cartão da licença para partilhar nas redes (passo 4.3, PLANO §6C.4): imagem PNG do próprio,
@@ -21,14 +22,12 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/con
   const size = FORMATOS[formato as keyof typeof FORMATOS];
   const supabase = await supabaseServidor();
   if (!supabase) return new Response(null, { status: 503 });
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return new Response(null, { status: 401 });
-  const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (mfa?.currentLevel === "aal1" && mfa.nextLevel === "aal2") return new Response(null, { status: 401 });
+  const s = await sessaoVerificada(supabase);
+  if (!s || s.falta) return new Response(null, { status: 401 });
   const [{ data: perfil }, { data: lic }, { data: c }] = await Promise.all([
-    supabase.from("profiles").select("nome_publico").eq("id", u.user.id).maybeSingle(),
+    supabase.from("profiles").select("nome_publico").eq("id", s.user.id).maybeSingle(),
     supabase.from("licenses").select("nivel, pontos, seguranca, ritmo, consistencia, corridas_limpas")
-      .eq("user_id", u.user.id).maybeSingle(),
+      .eq("user_id", s.user.id).maybeSingle(),
     supabase.rpc("meu_convite"),
   ]);
   const nome = (perfil?.nome_publico as string | undefined) ?? null;

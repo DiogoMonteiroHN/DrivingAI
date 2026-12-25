@@ -6,6 +6,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { lerIdSetup } from "@/lib/biblioteca";
 import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
+import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 import { Importar, type Base } from "./importar";
 
@@ -29,7 +30,7 @@ export default async function FicheiroSetup({ params, searchParams }: PageProps<
   const d = await getDictionary(lang);
   const t = d.biblioteca.ficheiro;
   const supabase = await supabaseServidor();
-  const quem = supabase ? (await supabase.auth.getUser()).data.user?.id ?? null : null;
+  const sessao = supabase ? await sessaoVerificada(supabase) : null;
   // Comparar com um setup da biblioteca (?com=<id>): só os valores e o que a página pública mostra.
   const com = lerIdSetup(q.com);
   let base: Base | null = null;
@@ -61,9 +62,9 @@ export default async function FicheiroSetup({ params, searchParams }: PageProps<
         <h2 id="importar-titulo" className="font-titulo text-2xl font-bold">{t.importarTitulo}</h2>
         <p className="text-texto-2">{t.soF1}</p>
         {erro && <p role="alert" className="text-vermelho-dado">{t.erros[erro]}</p>}
-        {!quem ? (
+        {!sessao || sessao.falta ? (
           <p>
-            <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(aqui)}`} className="underline">{t.entrar}</Link>
+            <Link href={ondeEntrar(lang, sessao, aqui)} className="underline">{t.entrar}</Link>
           </p>
         ) : (
           <Importar

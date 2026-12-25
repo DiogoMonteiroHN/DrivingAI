@@ -317,6 +317,8 @@
             "falhou": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
             "micNegado": "Sin acceso al micrófono. Da permiso en el navegador y vuelve a intentarlo.",
             "sessao": "Tu sesión ha terminado. Vuelve a entrar.",
+            "2fa": "Falta la verificación en dos pasos. Actualiza la página para hacerla.",
+            "termos": "Primero acepta las nuevas Condiciones. Actualiza la página para verlas.",
             "mensagem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
             "origem": "No se ha podido reproducir la voz. Vuelve a intentarlo.",
             "pedido": "No se ha podido reproducir la voz. Vuelve a intentarlo.",

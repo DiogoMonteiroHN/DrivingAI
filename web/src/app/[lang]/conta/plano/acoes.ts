@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
-import { exigirConta } from "@/lib/conta";
+import { exigirConta, sessaoCompleta } from "@/lib/conta";
 import { chamarPagamentos, chamarReferencia, erroPagamento } from "@/lib/pagamentos";
 
 /** Abre o pagamento no Stripe (Pro ou Equipa, mensal ou anual). O plano só muda pelo webhook. */
@@ -95,6 +95,6 @@ export async function resolverContrato(dados: FormData): Promise<void> {
 /** O mesmo, pedido pela própria página enquanto espera: sem mudar de endereço nem de mensagem.
  *  A função confirma a sessão e só pergunta pelos pedidos do próprio piloto. */
 export async function perguntarPeloPagamento(id: string): Promise<void> {
-  if (typeof id !== "string" || !/^LM[0-9A-F]{12}$/.test(id)) return;
+  if (typeof id !== "string" || !/^LM[0-9A-F]{12}$/.test(id) || !(await sessaoCompleta())) return;
   await chamarReferencia({ acao: "verificar", id });
 }

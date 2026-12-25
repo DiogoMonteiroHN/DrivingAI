@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
 import { caminhoSeguinte } from "@/lib/seguinte";
 import { supabaseServidor } from "@/lib/supabase";
 import { Cabecalho } from "../../cabecalho";
@@ -15,11 +16,11 @@ export default async function DoisPassos({ params, searchParams }: PageProps<"/[
   const seguinte = caminhoSeguinte(lang, typeof q.seguinte === "string" ? q.seguinte : null);
   const supabase = await supabaseServidor();
   if (!supabase) notFound();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect(`/${lang}/entrar?seguinte=${encodeURIComponent(seguinte)}`);
-  // Já verificado, ou conta sem 2FA: nada a fazer aqui.
-  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (!nivel || nivel.currentLevel === nivel.nextLevel) redirect(seguinte);
+  const s = await sessaoVerificada(supabase);
+  if (!s) redirect(ondeEntrar(lang, s, seguinte));
+  // Já verificado, ou conta sem 2FA: nada a fazer aqui. É a mesma conta que manda para cá
+  // (exigirSessao), por isso as duas páginas nunca se mandam uma para a outra.
+  if (!s.falta) redirect(seguinte);
   const t = d.conta.doisPassos;
   return (
     <>

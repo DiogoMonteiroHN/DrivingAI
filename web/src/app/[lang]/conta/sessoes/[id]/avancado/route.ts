@@ -3,6 +3,7 @@ import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { criarLimite, idDeVolta, lerReferencia } from "@/lib/avancado";
 import { carregarArranque, carregarPar, lerContexto } from "@/lib/avancado-dados";
+import { sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 
 // Modo avançado de uma sessão: os números para os gráficos, a pedido (o modo simples nunca passa
@@ -28,15 +29,14 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
 
   const supabase = await supabaseServidor();
   if (!supabase) return erro(503, "configurar");
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return erro(401, "sessao");
+  const s = await sessaoVerificada(supabase);
+  if (!s) return erro(401, "sessao");
   // Quem tem 2FA tem de o ter passado, como nas páginas da conta (exigirConta).
-  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") return erro(403, "2fa");
-  const espera = limite(u.user.id);
+  if (s.falta) return erro(403, "2fa");
+  const espera = limite(s.user.id);
   if (espera > 0) return erro(429, "limite", { "Retry-After": String(Math.ceil(espera / 1000)) });
 
-  const c = await lerContexto(supabase, u.user.id, id, lang, await getDictionary(lang));
+  const c = await lerContexto(supabase, s.user.id, id, lang, await getDictionary(lang));
   if (c === "erro") return erro(502, "falhou");
   if (!c) return erro(404, "naoEncontrada");
   if (!a) return NextResponse.json(await carregarArranque(c), { headers: CABECALHOS });

@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { HTML_LANG, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { protecao } from "@/lib/protecao-link";
+import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 import { Cabecalho } from "../cabecalho";
 import { FormularioEmail, FormularioRegisto } from "./formularios";
@@ -13,8 +15,10 @@ export async function PaginaRegisto({ lang, convite, seguinte = null }: { lang: 
   const d = await getDictionary(lang);
   const t = d.conta.registo;
   const supabase = await supabaseServidor();
-  const { data: u } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  const user = u.user;
+  const s = supabase ? await sessaoVerificada(supabase) : null;
+  // Já tem conta com 2FA: primeiro o código (sem ele nem se sabe se o perfil já existe).
+  if (s?.falta) redirect(ondeEntrar(lang, s, seguinte ?? `/${lang}/registo${convite ? `/${convite}` : ""}`));
+  const user = s?.user;
   const { data: perfil } = supabase && user
     ? await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle()
     : { data: null };

@@ -317,6 +317,8 @@
             "falhou": "Não foi possível tocar a voz. Tente de novo.",
             "micNegado": "Sem acesso ao microfone. Dê a permissão no navegador e tente de novo.",
             "sessao": "Sua sessão terminou. Entre de novo.",
+            "2fa": "Falta a verificação em duas etapas. Atualize a página para fazer.",
+            "termos": "Primeiro aceite os novos Termos. Atualize a página para ver.",
             "mensagem": "Não foi possível tocar a voz. Tente de novo.",
             "origem": "Não foi possível tocar a voz. Tente de novo.",
             "pedido": "Não foi possível tocar a voz. Tente de novo.",

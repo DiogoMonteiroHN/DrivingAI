@@ -7,6 +7,7 @@ import { lerFeito, letraDetalhe, textoCartao } from "@/lib/feitos-id";
 import { nivelValido } from "@/lib/licenca";
 import { rotuloPista } from "@/lib/pistas";
 import { qrSvgDataUri } from "@/lib/qr";
+import { sessaoVerificada } from "@/lib/segundo-passo";
 import { supabaseServidor } from "@/lib/supabase";
 
 // Cartão de um feito (passo 4.3): subiu de licença, completou um programa de treino ou ficou
@@ -26,14 +27,12 @@ export async function GET(pedido: Request, ctx: RouteContext<"/[lang]/conta/conv
   if (!pedidoFeito) return new Response(null, { status: 404 });
   const supabase = await supabaseServidor();
   if (!supabase) return new Response(null, { status: 503 });
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return new Response(null, { status: 401 });
-  const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (mfa?.currentLevel === "aal1" && mfa.nextLevel === "aal2") return new Response(null, { status: 401 });
+  const s = await sessaoVerificada(supabase);
+  if (!s || s.falta) return new Response(null, { status: 401 });
   const [{ data: perfil }, { data: c }, feitos] = await Promise.all([
-    supabase.from("profiles").select("nome_publico").eq("id", u.user.id).maybeSingle(),
+    supabase.from("profiles").select("nome_publico").eq("id", s.user.id).maybeSingle(),
     supabase.rpc("meu_convite"),
-    meusFeitos(supabase, u.user.id),
+    meusFeitos(supabase, s.user.id),
   ]);
   const nome = (perfil?.nome_publico as string | undefined) ?? null;
   const codigo = codigoConvite(c);
