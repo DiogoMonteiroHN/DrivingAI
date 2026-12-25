@@ -114,6 +114,9 @@ pub const SLOW_PLAYER_MIN_MS: f32 = 33.3;
 /// … e o outro vai a menos do que esta fração da velocidade da volta de referência do
 /// piloto **no ponto onde o outro está** (uma curva lenta não é um carro lento).
 pub const SLOW_RATIO: f32 = 0.5;
+/// Só se aprende onde começa um setor se o piloto não avançou mais do que isto (m) desde o pacote
+/// anterior.
+const SECTOR_STEP_M: f32 = 200.0;
 /// Entre dois avisos de carro parado (ms), mesmo que sejam carros diferentes (acidente
 /// com vários carros: diz-se uma vez).
 pub const STOPPED_GAP_MS: u64 = 10_000;
@@ -357,6 +360,8 @@ struct Seen {
     car: usize,
     /// Quando se viu lá pela última vez.
     last_ms: u64,
+    /// O mesmo, contando também enquanto abre a linha sem se ir embora ([`CLEAR_SIDE_M`]).
+    near_ms: u64,
     /// Estava lá quando o piloto ouviu dizer que este lado está ocupado: quando foi. Sem isto, o
     /// silêncio não quer dizer nada sobre este carro.
     told_ms: Option<u64>,
@@ -374,7 +379,8 @@ struct Side {
     /// está lá agora.
     last_near_ms: u64,
     near: bool,
-    /// Algum dos últimos que lá estiveram ia atrás do piloto.
+    /// Algum dos últimos que lá estiveram ia atrás do piloto, ou ficou para trás depois de abrir a
+    /// linha.
     was_behind: bool,
     known: Known,
     /// Quem lá esteve há pouco.
@@ -391,6 +397,8 @@ struct SideNow {
     near: bool,
     /// Algum vai atrás do piloto.
     behind: bool,
+    /// Os que estão perto mas não ao lado, e se vão atrás do piloto.
+    almost: Vec<(usize, bool)>,
 }
 
 impl SideNow {
@@ -447,14 +455,27 @@ impl Side {
                     .retain(|k| now_ms.saturating_sub(k.last_ms) <= SAME_CAR_BACK_MS);
                 for &car in &now.cars {
                     match self.cars.iter_mut().find(|k| k.car == car) {
-                        Some(k) => k.last_ms = now_ms,
+                        Some(k) => (k.last_ms, k.near_ms) = (now_ms, now_ms),
                         None => self.cars.push(Seen {
                             car,
                             last_ms: now_ms,
+                            near_ms: now_ms,
                             told_ms: None,
                         }),
                     }
                 }
+            }
+        }
+        // Quem só abriu a linha ainda não se foi embora: se entretanto ficou para trás, o piloto
+        // deixou de o ver.
+        for &(car, behind) in &now.almost {
+            if let Some(k) = self
+                .cars
+                .iter_mut()
+                .find(|k| k.car == car && now_ms.saturating_sub(k.near_ms) <= CLEAR_HOLD_MS)
+            {
+                k.near_ms = now_ms;
+                self.was_behind |= behind;
             }
         }
         self.near = now.near;
@@ -557,7 +578,8 @@ pub struct Spotter {
     grid: Option<(u64, Vec<bool>)>,
     /// Onde começam os setores 2 e 3 (m), aprendido com o carro do piloto.
     sector_start_m: [Option<f32>; 2],
-    last_sector: Option<u8>,
+    /// O setor e a distância na volta do pacote anterior.
+    last_sector: Option<(u8, f32)>,
     /// Setores com amarela (ou apagada há menos de [`YELLOW_OFF_MS`]), quando se viu lá pela última
     /// vez, desde quando (sem Safety Car), e quando se entregou cada uma.
     yellow: [bool; 3],
@@ -607,8 +629,8 @@ impl Spotter {
         self.quiet_cars = on;
     }
 
-    /// As luzes apagaram-se aos `at_ms` (o fim do silêncio da grelha, ou um flashback para esse
-    /// momento): ainda ninguém arrancou.
+    /// As luzes apagaram-se aos `at_ms` (o evento do jogo, o fim do silêncio da grelha, ou um
+    /// flashback para esse momento): ainda ninguém arrancou.
     pub fn lights_out(&mut self, at_ms: u64) {
         self.grid = Some((at_ms, vec![true; self.speeds.len()]));
     }
@@ -724,6 +746,8 @@ impl Spotter {
                 {
                     side.cars.push(i);
                     side.behind |= along <= 0.0;
+                } else {
+                    side.almost.push((i, along <= 0.0));
                 }
             }
         }
@@ -988,16 +1012,17 @@ impl Spotter {
         let Some(me) = laps.get(player).copied() else {
             return out;
         };
-        // Onde muda de setor (só para a frente na volta; um flashback não estraga).
-        if let Some(s) = self.last_sector
+        // Onde muda de setor, só a andar: um flashback do segundo setor para o terceiro da volta
+        // anterior também parece uma passagem, mas é um salto.
+        if let Some((s, from_m)) = self.last_sector
             && s.checked_add(1) == Some(me.sector)
             && (1..=2).contains(&me.sector)
-            && me.lap_distance_m.is_finite()
             && me.lap_distance_m > 0.0
+            && (0.0..=SECTOR_STEP_M).contains(&(me.lap_distance_m - from_m))
         {
             self.sector_start_m[usize::from(me.sector) - 1] = Some(me.lap_distance_m);
         }
-        self.last_sector = Some(me.sector);
+        self.last_sector = Some((me.sector, me.lap_distance_m));
 
         let my_speed = self.speeds.get(player).copied().unwrap_or(0.0);
         if me.in_pits

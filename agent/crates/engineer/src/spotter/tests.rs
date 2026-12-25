@@ -170,6 +170,29 @@ fn clear_is_never_said_with_a_car_alongside_on_a_wide_line() {
     assert_eq!(run(&mut s, &a(14.0), 6_020, 8_000), [CLEAR]);
 }
 
+/// Abriu a linha meio metro à frente e só depois ficou para trás, onde o piloto não o vê: conta para
+/// onde foi, e não onde ia ao abrir.
+#[test]
+fn clear_is_said_when_a_car_on_a_wide_line_drops_back() {
+    for lado in [7.0f32, -7.0, 11.0] {
+        let mut s = Spotter::new();
+        let em = |x: f32, z: f32| [me(), car(x, z, 50.0)];
+        run(&mut s, &em(0.5, 3.0 * lado.signum()), 0, 5_000);
+        assert!(run(&mut s, &em(0.5, lado), 5_020, 9_000).is_empty());
+        assert!(run(&mut s, &em(-6.0, lado), 9_020, 11_000).is_empty());
+        assert_eq!(run(&mut s, &em(-20.0, lado), 11_020, 20_000), [CLEAR]);
+        // Se seguiu em frente, vê-se; e se passar outra vez ao largo, já não é a mesma luta.
+        let mut s = Spotter::new();
+        run(&mut s, &em(0.5, 3.0 * lado.signum()), 0, 5_000);
+        for (x, ate) in [(0.5, 9_000), (6.5, 11_000), (30.0, 30_000), (-3.0, 33_000)] {
+            let de = s.last_ms.unwrap() + 20;
+            let calls = run(&mut s, &em(x, lado), de, ate);
+            assert!(calls.is_empty(), "{x} {lado}: {calls:?}");
+        }
+        assert!(run(&mut s, &em(-20.0, lado), 33_020, 40_000).is_empty());
+    }
+}
+
 /// Colado atrás do piloto, na mesma linha: ainda não há 7 m.
 #[test]
 fn clear_waits_for_a_car_tucked_in_behind() {
@@ -487,6 +510,16 @@ fn lap(d: f32, sector: u8) -> CarLap {
     }
 }
 
+/// Uma volta de 5 km: os setores 2 e 3 começam aos 1700 e aos 3400 m.
+fn learn_sectors(s: &mut Spotter) {
+    for (ms, (d, sector)) in [(1_690.0, 0), (1_700.0, 1), (3_390.0, 1), (3_400.0, 2)]
+        .into_iter()
+        .enumerate()
+    {
+        s.on_lap_data(0, &[lap(d, sector)], 5_000.0, &fast, ms as u64);
+    }
+}
+
 #[test]
 fn stopped_and_slow_cars_ahead_once_per_car() {
     let mut s = Spotter::new();
@@ -616,9 +649,7 @@ fn yellow_flags_by_sector_after_learning_the_sectors() {
     s.on_motion(0, &[me()], &on_track(1), Radio::default(), 0);
     // Sem setores aprendidos, não se diz em que setor é.
     assert!(s.on_marshal_zones(&[(0.5, 3)], 5_000.0, 0).is_empty());
-    s.on_lap_data(0, &[lap(100.0, 0)], 5_000.0, &fast, 0);
-    s.on_lap_data(0, &[lap(1_700.0, 1)], 5_000.0, &fast, 1_000);
-    s.on_lap_data(0, &[lap(3_400.0, 2)], 5_000.0, &fast, 2_000);
+    learn_sectors(&mut s);
     let z = [(0.0, 1), (0.5, 3), (0.9, 0)];
     let c = s.on_marshal_zones(&z, 5_000.0, 3_000);
     assert_eq!(texts(&c), [YELLOW[1]]);
@@ -636,6 +667,24 @@ fn yellow_flags_by_sector_after_learning_the_sectors() {
     for t in [8_000, 11_000, 14_000] {
         assert!(s.on_marshal_zones(&[(0.5, 0)], 5_000.0, t).is_empty());
     }
+}
+
+/// Do segundo setor, um flashback para o terceiro da volta anterior: o primeiro pacote parece uma
+/// passagem de um para o outro, mas o terceiro não começa ali.
+#[test]
+fn a_flashback_to_the_lap_before_does_not_move_the_sectors() {
+    let mut s = Spotter::new();
+    learn_sectors(&mut s);
+    let amarela = [(0.72, 3)];
+    s.on_lap_data(0, &[lap(100.0, 0)], 5_000.0, &fast, 60_000);
+    s.on_lap_data(0, &[lap(1_690.0, 0)], 5_000.0, &fast, 80_000);
+    s.on_lap_data(0, &[lap(1_710.0, 1)], 5_000.0, &fast, 80_200);
+    s.on_lap_data(0, &[lap(2_000.0, 1)], 5_000.0, &fast, 84_000);
+    s.on_lap_data(0, &[lap(4_365.0, 2)], 5_000.0, &fast, 86_000);
+    s.on_flashback();
+    s.on_lap_data(0, &[lap(4_366.0, 2)], 5_000.0, &fast, 86_020);
+    let c = s.on_marshal_zones(&amarela, 5_000.0, 87_000);
+    assert_eq!(texts(&c), [YELLOW[2]]);
 }
 
 #[test]
@@ -738,9 +787,7 @@ fn many_stopped_cars_are_one_call_and_the_grid_is_quiet() {
 fn an_oscillating_yellow_says_track_clear_once() {
     // Um segundo de cada; depois, apagada.
     let mut s = Spotter::new();
-    s.on_lap_data(0, &[lap(100.0, 0)], 5_000.0, &fast, 0);
-    s.on_lap_data(0, &[lap(1_700.0, 1)], 5_000.0, &fast, 1);
-    s.on_lap_data(0, &[lap(3_400.0, 2)], 5_000.0, &fast, 2);
+    learn_sectors(&mut s);
     let mut all = Vec::new();
     for k in 0..14u64 {
         let flag = if k < 8 && k % 2 == 0 { 3 } else { 0 };
@@ -753,9 +800,7 @@ fn an_oscillating_yellow_says_track_clear_once() {
     assert_eq!(all, [YELLOW[1], TRACK_CLEAR]);
     // Com Safety Car as amarelas não se dizem (o Safety Car já foi dito).
     let mut s = Spotter::new();
-    s.on_lap_data(0, &[lap(100.0, 0)], 5_000.0, &fast, 0);
-    s.on_lap_data(0, &[lap(1_700.0, 1)], 5_000.0, &fast, 1);
-    s.on_lap_data(0, &[lap(3_400.0, 2)], 5_000.0, &fast, 2);
+    learn_sectors(&mut s);
     s.set_safety_car(true);
     assert!(
         s.on_marshal_zones(&[(0.1, 3), (0.5, 3)], 5_000.0, 10)
@@ -769,9 +814,7 @@ fn an_oscillating_yellow_says_track_clear_once() {
 fn a_yellow_that_comes_back_and_stays_is_said() {
     let com_setores = || {
         let mut s = Spotter::new();
-        for (t, d) in [(0, 100.0), (1, 1_700.0), (2, 3_400.0)] {
-            s.on_lap_data(0, &[lap(d, t as u8)], 5_000.0, &fast, t);
-        }
+        learn_sectors(&mut s);
         s
     };
     // `ouve`: o que o piloto chega a ouvir.
@@ -829,9 +872,7 @@ fn a_yellow_that_blinks_is_one_yellow() {
     // Dois minutos com a amarela acesa e apagada tantos ms; no fim, apaga-se de vez.
     let pisca = |acesa: u64, apagada: u64| {
         let mut s = Spotter::new();
-        for (t, d) in [(0, 100.0), (1, 1_700.0), (2, 3_400.0)] {
-            s.on_lap_data(0, &[lap(d, t as u8)], 5_000.0, &fast, t);
-        }
+        learn_sectors(&mut s);
         let mut ditas = Vec::new();
         for t in (1_000..140_000u64).step_by(500) {
             let on = t < 121_000 && (t - 1_000) % (acesa + apagada) < acesa;
@@ -863,9 +904,7 @@ fn a_yellow_that_blinks_is_one_yellow() {
 #[test]
 fn track_clear_is_not_added_to_the_green_flag() {
     let mut s = Spotter::new();
-    for (t, d) in [(0, 100.0), (1, 1_700.0), (2, 3_400.0)] {
-        s.on_lap_data(0, &[lap(d, t as u8)], 5_000.0, &fast, t);
-    }
+    learn_sectors(&mut s);
     let mut ditas = Vec::new();
     for t in (1_000..90_000u64).step_by(500) {
         let zona = [(0.5, if t < 40_000 { 3 } else { 0 })];

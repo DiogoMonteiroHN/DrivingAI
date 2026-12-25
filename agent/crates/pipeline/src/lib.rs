@@ -1279,6 +1279,8 @@ impl Pipeline {
             if matches!(e.event, Event::LightsOut) {
                 self.arrancou = true;
                 self.luzes_s = Some(self.sessao_s);
+                // Também numa segunda partida, depois de uma bandeira vermelha.
+                self.spotter.lights_out(now_ms);
             }
             self.plano_feito = true;
             self.plano_info = None;
@@ -1561,7 +1563,15 @@ impl Pipeline {
         };
         // Os eventos vêm às vezes com o cabeçalho a zeros.
         if h.session_uid != 0 || !matches!(packet, Packet::Event(_)) {
-            self.sessao_s = h.session_time;
+            let antes = std::mem::replace(&mut self.sessao_s, h.session_time);
+            // Um flashback para antes das luzes: apagam-se outra vez quando o relógio lá chegar (não
+            // se sabe se o jogo volta a mandar o evento).
+            if self
+                .luzes_s
+                .is_some_and(|l| antes < l && l <= self.sessao_s)
+            {
+                self.spotter.lights_out(self.clock_ms);
+            }
         }
         match packet {
             Packet::LapData(_) => {
@@ -3050,9 +3060,10 @@ impl Pipeline {
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
-        // De volta à partida: um carro da grelha pode ainda não ter tido tempo de arrancar.
-        if let Some(luzes) = self.luzes_s {
-            let ha_ms = ((sessao_s - luzes).max(0.0) * 1_000.0) as u64;
+        // De volta à partida: um carro da grelha pode ainda não ter tido tempo de arrancar. Se for
+        // para antes das luzes, conta quando o relógio voltar a passar por elas (`ler_relogio`).
+        if let Some(luzes) = self.luzes_s.filter(|&l| l <= sessao_s) {
+            let ha_ms = ((sessao_s - luzes) * 1_000.0) as u64;
             if ha_ms < GRID_ROLL_MS {
                 self.spotter.lights_out(now_ms.saturating_sub(ha_ms));
             }
