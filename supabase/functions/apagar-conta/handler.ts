@@ -7,10 +7,15 @@
 //      legal de guardar faturas). Se o Stripe falhar, pára aqui: nada foi apagado;
 //   3. equipas (passam a outro membro ou apagam-se), avisos dos colegas com o nome dele e
 //      lista de espera (preparar_apagar_conta);
-//   4. ficheiros do Storage laps/<uid>/ e clips/<uid>/, aos bocados, até não haver nenhum;
+//   4. ficheiros do Storage laps/<uid>/, clips/<uid>/ e telemetria/<uid>/, aos bocados, até não
+//      haver nenhum;
 //   5. apagar no Auth: as chaves estrangeiras (on delete cascade) apagam o resto.
 // Sem o passo 5 a conta continua a existir e o piloto pode voltar a pedir: cada passo
 // recomeça do que falta.
+
+/** Os buckets com ficheiros do piloto (os mesmos de `ficheiros_da_conta`, na base de dados). */
+export const BUCKETS = ["laps", "clips", "telemetria"] as const;
+export type Bucket = (typeof BUCKETS)[number];
 
 export interface Deps {
   allow(id: string): Promise<boolean>;
@@ -26,7 +31,7 @@ export interface Deps {
   /** Ficheiros que faltam (ficheiros_da_conta), no máximo `limite`. */
   ficheiros(id: string, limite: number): Promise<{ bucket: string; nome: string }[]>;
   /** Apaga pela API do Storage; false se a API recusou. */
-  apagarFicheiros(bucket: "laps" | "clips", nomes: string[]): Promise<boolean>;
+  apagarFicheiros(bucket: Bucket, nomes: string[]): Promise<boolean>;
   /** Apaga no Auth. "nao_existe" também é sucesso (já tinha sido apagado). */
   apagarUtilizador(id: string): Promise<"ok" | "nao_existe">;
   agora(): number;
@@ -168,22 +173,22 @@ async function cancelarStripe(cliente: string | null, guardada: string | null, d
   return true;
 }
 
-/** Apaga laps/<uid>/ e clips/<uid>/ aos bocados. false se não conseguiu acabar. */
+/** Apaga a pasta do piloto em todos os `BUCKETS`, aos bocados. false se não conseguiu acabar. */
 async function apagarFicheiros(id: string, deps: Deps): Promise<boolean> {
   const prefixo = `${id}/`;
   let anterior = "";
   for (let i = 0; i < MAX_VOLTAS; i++) {
     const f = await deps.ficheiros(id, LOTE);
     if (f.length === 0) return true;
-    // Defesa: só o que está na pasta do próprio, nos dois buckets.
-    if (f.some((x) => (x.bucket !== "laps" && x.bucket !== "clips") || !x.nome.startsWith(prefixo) || x.nome.includes(".."))) {
+    // Defesa: só o que está na pasta do próprio, nos buckets dele.
+    if (f.some((x) => !(BUCKETS as readonly string[]).includes(x.bucket) || !x.nome.startsWith(prefixo) || x.nome.includes(".."))) {
       throw new Error("ficheiro fora da pasta");
     }
     // Sem progresso desde a volta anterior (a API não apagou): pára em vez de repetir sempre.
     const marca = `${f[0].bucket}/${f[0].nome}:${f.length}`;
     if (marca === anterior) return false;
     anterior = marca;
-    for (const bucket of ["laps", "clips"] as const) {
+    for (const bucket of BUCKETS) {
       const nomes = f.filter((x) => x.bucket === bucket).map((x) => x.nome);
       if (nomes.length && !(await deps.apagarFicheiros(bucket, nomes))) return false;
     }

@@ -7,6 +7,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 
 ## Princípios
 - Telemetria bruta NUNCA vai para tabelas: cada volta é um ficheiro comprimido no Storage (`laps/<user_id>/<session_id>/<lap>.zst`).
+- Extras da volta (app 0.2.3, contrato em `docs/formatos/EXTRAS-DA-VOLTA.md`), SÓ do dono e fora de `laps`: ficheiro `telemetria/<user_id>/<session_id>/<lap>.zst` (motor, pneus, travões e traçado dos rivais), `lap_extras` (o carro no início e no fim da volta) e `sessao_concorrentes` (os carros da sessão, sem nomes). Quem percorre o bucket `laps` (apagar a conta, exportar, custos) percorre também o `telemetria`.
 - Nas tabelas ficam só resumos (tempos, setores, perdas por curva, pneus), para não estourar o plano.
 - RLS ligada em todas as tabelas; cada linha de dados do piloto tem `user_id`. Política base: `user_id = auth.uid()`. Exceção explícita: dados partilhados com a equipa (ver Histórico), com a pertença verificada **no momento da leitura**.
 - Migrações em `supabase/migrations/`, nunca alterações manuais no painel. Testar com `./scripts/test-supabase.sh` (Postgres local que imita o Supabase; testes da RLS e do Storage em `supabase/tests/`).
@@ -19,7 +20,7 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - Resumos da equipa: calculados a partir dos `progress_rollups` dos **membros atuais** (vista/função no servidor), nunca guardados com `team_id` nas linhas do piloto; quando alguém sai, deixa de entrar no cálculo.
 - RLS para colegas de equipa (só resumos e voltas, **nunca** `radio_messages`):
   `user_id = auth.uid() OR EXISTS (select 1 from team_members m1 join team_members m2 using (team_id) where m1.user_id = auth.uid() and m2.user_id = <tabela>.user_id and m1.left_at is null and m2.left_at is null)`.
-- Exportar e apagar (RGPD): cobre `sessions`, `laps`, ficheiros do Storage `laps/<user_id>/…`, `radio_messages`, `progress_rollups`, setups, licença e preferências; ao apagar, os resumos de equipa deixam de o incluir automaticamente (cálculo pelos membros atuais).
+- Exportar e apagar (RGPD): cobre `sessions`, `laps`, ficheiros do Storage `laps/<user_id>/…` e `telemetria/<user_id>/…`, `lap_extras`, `sessao_concorrentes`, `radio_messages`, `progress_rollups`, setups, licença e preferências; ao apagar, os resumos de equipa deixam de o incluir automaticamente (cálculo pelos membros atuais).
 
 ## Tabelas iniciais
 - `profiles` (id = auth.users.id, nome, apelido, data_nascimento, país, região, nome_público, plano) — obrigatórios no registo
