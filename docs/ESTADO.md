@@ -96,7 +96,6 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
   - tudo o que está em «Antes de começar» e a publicação;
   - gravar as frases novas do diretor de corrida e rever os textos novos em pt-BR, es-ES e en-GB;
   - ver o que os 300 MB aguentam com voltas reais (a conta foi feita com voltas simuladas);
-  - ao juntar os ramos `passo/chamada*` e `passo/conversa-*`: trazem uma **cópia antiga** da `20261220058000`, sem o interruptor. Fica a deste ramo; e somam-se as contagens do teste `520_admin_auditoria_metricas.sql`.
 - **Decisões do Diogo:**
   - guardar ou não os outros carros (o `PLANO.md` 4.11 dizia que não) e, se sim, gravar ou não o traçado de humanos com a telemetria "Restricted". Até lá fica desligado;
   - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos; cada piloto fica no máximo com um décimo;
@@ -192,42 +191,144 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
-## Conversa por voz com o engenheiro (desligada) (25/12/2026, ramo `passo/conversa-site`): servidor e site juntos, por publicar
+## Conversa por voz com o engenheiro (25/12/2026, ramo `passo/conversa-final`): por publicar, a seguir à 0.2.3
 
 O piloto carrega em "Falar com o engenheiro" no debrief, o microfone abre e conversam seguido; pode interromper, escrever a meio e continuar por escrito.
-Contrato completo, com o lado do site na secção 6, em [`CHAMADA.md`](CHAMADA.md). **Nada está em produção, nada foi publicado e não se usou nenhuma chave verdadeira.**
+Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). **Nada está em produção, nada foi publicado e não se usou nenhuma chave verdadeira.**
+Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
 
-- **Feito:** a base de dados (`20261220059000_chamada_debrief`: limites, reservas, acertos), as funções `chamada`, `chamada-modelo` e `chamada-fim`, a rota e o
-  ecrã no debrief, o que o engenheiro sabe da sessão, a página Super Admin → Conversa por voz, os gastos em Custos e Métricas e os textos nas 4 línguas.
-  Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
-- **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`).
-  **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato.
-- **A esclarecer:** numa prova local do ecrã, o browser tentou ligar-se 4 vezes ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
-  Voltou a acontecer a 25/12, numa só corrida de outra prova local (bilhete inventado, recusado): desviar o nome no Chromium (`--host-resolver-rules`) não chega. Numa prova destas, trocar primeiro o endereço no código servido à página e travar tudo o que não seja 127.0.0.1.
-- **Corrigido na revisão do ecrã:** o fim da conversa já não salta para o topo nem perde nada sem rede; diz-se quando a rede falha, o que ficou por guardar e porque não se pode falar;
-  o texto por enviar passa entre a escrita e a voz; com mais de 200 voltas as contas são de todas; a rota pede os Termos atuais e vê o 2FA pelo servidor. Pormenores na secção 6 do contrato.
-- **Fica para um passo próprio:** `exigirConta` (todas as páginas da conta) ainda vê o 2FA pelos fatores do cookie, e a rota `debrief/voz` não pede os Termos atuais.
+- **O ramo tem tudo junto:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
+  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o `main` com a 0.2.2 e o ramo `passo/app-0.2.3`. A app não muda: a pasta `agent/` é igual à da 0.2.3.
+  Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
+- **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
+  o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
+- **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
+  (`E2E_MIGRACOES_ATE=20261220058000`): o debrief escrito continua, o botão não aparece e a página do Super Admin diz que falta a base de dados.
+- **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato. Só uma conversa verdadeira as responde.
+- **A esclarecer:** em duas provas locais do ecrã (24 e 25/12) o browser tentou ligar-se ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
+  Desviar o nome no Chromium (`--host-resolver-rules`) não chega: usar só a voz a fingir do repositório.
+- **Fica para passos próprios:** `exigirConta` (todas as páginas da conta) ainda vê o 2FA pelos fatores do cookie; e a rota `debrief/voz` não pede os Termos atuais.
 
-**Que ordem é segura:** as duas, corridas de ponta a ponta. O site novo funciona sem as migrações 058000 e 059000 (o debrief escrito continua, a conversa não aparece e a página
-do Super Admin diz que falta a base de dados), e o site de hoje no `main` (#461) funciona com as duas já aplicadas. **Recomendada: primeiro a base de dados, depois as funções, e o site no fim**,
-para a página do Super Admin já ter com que trabalhar. Para voltar atrás no site não é preciso mexer na base.
+### Ordem de publicação da conversa (para quem publica)
 
-**Passos de publicação, por ordem:**
-1. **PR (coordenadora):** o #461 entrou no `main` num só commit e, juntando-o diretamente, há conflitos em 14 ficheiros. Juntar primeiro `passo/app-0.2.2-final` (entra sem conflitos e tem os mesmos
-   ficheiros que o #461) e só depois esse commit do `main`, ficando com a versão deste ramo (`git merge -s ours 771ad2e5`). `passo/extras-final` (0.2.3) dá conflito em `EM-CURSO.md`, `ESTADO.md` e na rota de exportar.
-   Voltar a correr tudo, revisão independente e GitHub Actions.
-2. **Migrações (coordenadora, com o OK do Diogo):** `20261220058000_telemetria_extras` (é da 0.2.3) e **a seguir** `20261220059000_chamada_debrief`, que depende dela. Uma a uma, conferidas por md5.
-3. **Funções (coordenadora, com o OK do Diogo):** `chamada`, `chamada-modelo` e `chamada-fim`, as três com `verify_jwt = false`. Usam o `SITE_SERVIDOR_TOKEN` que já lá está (tem de ter 32 caracteres ou mais).
-   Conferir com um POST vazio: `chamada-modelo` e `chamada-fim` dão 401, e `chamada/ronda` dá 204.
-4. **Site:** PR no `main`; a Vercel publica. Nunca pôr `CONVERSA_SIMULADA` na Vercel (a compilação recusa). Conferir que um piloto não vê nada de novo.
-5. **Configurar (só o Diogo, com o 2FA):** Super Admin → Conversa por voz, passos 1 a 4: data em que desligou o treino, chave da ElevenLabs, vozes, "Aplicar o agente". Esperar até 5 minutos pela ronda.
-6. **Ensaiar por texto (Diogo):** passo 5 da página. Gasta um pouco da IA e nenhuma voz.
-7. **Primeira conversa a sério (Diogo):** "Ligar só para mim" e falar sobre uma sessão dele. Gasta créditos da ElevenLabs. Responder às dúvidas da secção 5 do contrato, e experimentar Chrome, Safari, iPhone e Android.
-8. **Textos legais** nas 4 línguas: a voz passa pela ElevenLabs e a conversa pela IA, o que se guarda e quando se apaga (também com a conta apagada). Todos voltam a aceitar.
-9. **Abrir aos pilotos (Diogo):** só depois do 7 e do 8. "Desligar já" para tudo na resposta seguinte.
+Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o anterior conferido. A ordem é base de dados, funções, site, e só no fim se liga. Enquanto estiver desligada, nenhum piloto vê nada e nada gasta.
 
-**Só o Diogo pode:** pôr a chave da ElevenLabs (no Super Admin, nunca no chat); confirmar que o treino com os dados da conta está desligado, e desde quando; ouvir e aprovar a voz do engenheiro e as três dos
-especialistas (o plano dizia "só voz masculina" e uma das propostas é feminina); dar o OK a cada publicação e a gastar créditos; fazer a primeira conversa; mandar rever os textos legais por um jurista; decidir minutos e euros por mês, e quando abre aos pilotos.
+**Antes de começar**
+- A **0.2.3 publicada** pelo menos até ao passo 3 dela (a migração `20261220058000` é precisa: sem ela a 059000 dá erro e não muda nada).
+- Trazer para este ramo o que o `passo/app-0.2.3` tiver recebido depois de `73bc427e`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, há conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff` confirmar que ele e o ramo têm os mesmos ficheiros.
+- Revisão independente deste ramo e o PR aberto e verde. **Juntar o PR ao `main` publica o site:** só no passo 3.
+
+**1. Migração** — só esta, nunca com `supabase db push`: `apply_migration` com o nome `chamada_debrief` e o texto exato de `supabase/migrations/20261220059000_chamada_debrief.sql`.
+Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos_precos`, e muda cinco funções. Quatro mudam por troca de texto: se alguma não for a esperada, pára e não muda nada. A `custos_por_piloto` é escrita de novo por inteiro. Não pede cópia de segurança.
+- **Antes,** o md5 das cinco que mudam (só lê):
+
+  ```sql
+  select p.proname, left(md5(p.prosrc), 8) as md5 from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.proname in
+    ('admin_metricas', 'custos_por_piloto', 'exportar_meus_dados', 'guardar_debrief', 'pedir_debrief') order by 1;
+  ```
+
+  | Função | Antes | Depois |
+  |---|---|---|
+  | `admin_metricas` | 93a4a4ed | 0a3b2bea |
+  | `custos_por_piloto` | 9991431d | 8a6c6cd4 |
+  | `exportar_meus_dados` | 80731678 | 3965558e |
+  | `guardar_debrief` | 3506be89 | 76d9b27e |
+  | `pedir_debrief` | f6a8a01b | c9215183 |
+
+  As três primeiras são as que a 0.2.3 deixa. Se um md5 de antes for diferente, sobretudo o da `custos_por_piloto`, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles).
+- **Depois,** a mesma consulta e esta, que resume as funções novas:
+
+  ```sql
+  with f as (
+    select p.proname as nome, md5(p.prosrc) as corpo, has_function_privilege('anon', p.oid, 'execute') as anon,
+           has_function_privilege('authenticated', p.oid, 'execute') as piloto
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+     and (p.proname ~ 'chamad|conversa' or p.proname in ('frases_ouvidas', 'guardar_turno')))
+  select count(*) as funcoes, left(md5(string_agg(nome || corpo, ',' order by nome collate "C")), 8) as md5,
+         bool_or(anon) as anon, string_agg(nome, ', ' order by nome collate "C") filter (where piloto) as piloto from f;
+  ```
+
+  Tem de dar **26** funções, md5 **303051da**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
+- `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
+- As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
+- A ronda está marcada: `select schedule, active from cron.job where jobname = 'rever-chamadas';` → `*/5 * * * *`, `true`. Passados 5 minutos, `cron.job_run_details` diz `succeeded`. Se não houver linha, faltam `pg_cron` ou `pg_net`: parar aqui.
+- O debrief **escrito** de uma sessão responde como antes (as suas duas funções mudaram: contam só as mensagens escritas).
+- **Voltar atrás:** não é preciso. Desligada, esta parte não faz nada, e o site de hoje funciona com ela. Se for o debrief escrito a falhar, repor `pedir_debrief` e `guardar_debrief` com o corpo da `20261220005000_debrief.sql`.
+
+**2. Funções** — as três com o `verify_jwt` **desligado** (cada uma confirma quem chama), por esta ordem: `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy <nome> --no-verify-jwt --project-ref <projeto>`.
+
+| Função | `verify_jwt` | Quem a chama | Como se confirma | Ficheiros (em `supabase/functions/`) |
+|---|---|---|---|---|
+| `chamada-fim` | desligado | a ElevenLabs, no fim | assinatura do aviso | `chamada-fim/index.ts`, `chamada-fim/handler.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts` |
+| `chamada-modelo` | desligado | a ElevenLabs, a cada resposta | segredo do modelo | `chamada-modelo/index.ts`, `chamada-modelo/handler.ts`, `_shared/chamada-regras.ts`, `_shared/chamada-frases.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts`, `voz/falado.ts` |
+| `chamada` | desligado | o servidor do site, o Super Admin e a ronda | código do site, ou sessão com 2FA; a ronda não leva nem devolve nada | `chamada/index.ts`, `chamada/handler.ts`, `_shared/chamada-agente.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-frases.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts`, `voz/falado.ts` |
+
+- **Segredos:** nenhum novo para pôr à mão nas funções.
+  - `SITE_SERVIDOR_TOKEN`: já está no Supabase e na Vercel (Production). Tem de ser o mesmo nos dois e ter 32 caracteres ou mais.
+  - Os outros põem-se no Super Admin e ficam cifrados no Vault: a chave da ElevenLabs escreve-a o Diogo; o segredo do modelo e o do aviso cria-os sozinhos o "Aplicar o agente". A chave da IA é a que já está em Super Admin → IA do debrief.
+- **Conferir:** `list_edge_functions` mostra as três com `verify_jwt` desligado; `get_edge_function` dá os ficheiros da tabela com o md5 do ramo; e, com `B=https://<projeto>.supabase.co/functions/v1`:
+
+  | Pedido | Resposta |
+  |---|---|
+  | `curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/chamada-modelo` | 401 |
+  | o mesmo a `$B/chamada-fim` | 401 |
+  | o mesmo a `$B/chamada/ronda` | 204 |
+  | o mesmo a `$B/chamada` | 403 |
+  | `curl -s -X POST -H 'X-Piloto: x' -H 'Authorization: Bearer x' $B/chamada` | `sem_permissao`. Se der `falhou`, falta o `SITE_SERVIDOR_TOKEN` ou é curto |
+
+- **Voltar atrás:** publicar a versão anterior ou apagar a função. Desligada, ninguém as usa.
+
+**3. Site** — juntar o PR ao `main`; a Vercel publica. **Nunca pôr `CONVERSA_SIMULADA` na Vercel** (a compilação recusa-a).
+- **Conferir:** com uma conta de piloto, uma sessão e o debrief escrito estão como antes, sem botão novo; Super Admin → Conversa por voz abre e diz "Desligada", com a lista do que falta, e "Aplicar o agente" ainda não se pode carregar; Custos e Métricas abrem.
+- **Voltar atrás:** na Vercel, promover a publicação anterior. A base de dados e as funções ficam como estão.
+
+**4. Preparar e ligar só para o Diogo** — são os passos dele, mais abaixo. Depois de ele carregar em "Aplicar o agente", conferir (só lê, e nunca mostrar os segredos):
+- `select endereco, ronda_em, ligada, so_admin, agentes ? 'pt-PT' as agente, webhook_id is not null as aviso, public.chamada_falta() from chamada_config;` → o endereço da função `chamada`, uma hora dos últimos 5 minutos, `false`, `true`, `true`, `true` e uma lista vazia.
+- **Voltar atrás:** "Desligar já", no cimo da página. As conversas a decorrer acabam na resposta seguinte.
+
+**5. A primeira conversa a sério (só o Diogo)** — gasta créditos da ElevenLabs. Uns 10 minutos depois de acabar, conferir (só estados e números, sem abrir as falas):
+- `select estado, motivo_fim, segundos, custo_eur, estimado, tokens from debrief_chamadas order by criada_em desc limit 1;` → `liquidada`, com segundos e custo, `estimado` **false**, e `leitura` acima de zero nos tokens (a cache da IA pega).
+- `select estado, apagada_em is not null as apagada from chamada_conversas order by criada_em desc limit 1;` → `liquidada` e `true`: a transcrição já saiu da ElevenLabs.
+- Nos registos das três funções não há falas, ids nem segredos.
+- Responder às dúvidas da secção 5 do contrato e escrevê-las lá. Repetir em Chrome, Safari, iPhone e Android.
+
+**6. Textos legais** nas 4 línguas (`web/src/legal/`, com a `VERSAO_LEGAL` nova: todos voltam a aceitar). O texto em vigor diz que a ElevenLabs recebe só o texto a dizer; com a conversa recebe também a voz do piloto.
+Tem de dizer isso, que a conversa passa pela IA, o que se guarda e quando se apaga, também com a conta apagada (secção 1.5 do contrato).
+
+**7. Abrir aos pilotos** — só depois do 5 e do 6, e decide o Diogo. Antes, subir os 15 minutos por mês de todos.
+
+### Os passos do Diogo (sem termos técnicos)
+
+O Claude avisa-te quando os passos 1 a 3 de cima estiverem feitos. Até lá não há nada para fazeres. Conta com meia hora.
+
+**Tem à mão:** um computador com microfone e o Chrome; o telemóvel com os códigos do segundo passo; e a conta da ElevenLabs aberta noutro separador. A tua conta do LapsMate tem de ter plano pago (ou beta) e a tua data de nascimento.
+
+1. **Na ElevenLabs, desliga o treino.** Menu da conta → *Terms and Privacy* → *Data use* → desliga o uso dos teus conteúdos para treino. Aponta o dia e a hora.
+2. **Na ElevenLabs, cria uma chave nova** só para isto, com permissão para agentes, webhooks e leitura da conta. Copia-a. **Nunca a mandes no chat nem por e-mail:** só se cola na página do passo 4.
+3. **No LapsMate, abre Super Admin → Conversa por voz.** A página tem passos numerados e abre sozinha o que falta. No cimo diz "Desligada" e a lista do que falta.
+4. **Na página, por esta ordem:**
+   - **1, treino:** escreve o dia e a hora que apontaste → "Guardar a data".
+   - **2, chave:** cola a chave → "Guardar".
+   - **3, vozes:** ouve e escolhe quatro vozes diferentes, uma para o engenheiro e três para os especialistas → "Guardar as vozes". Ouvir gasta alguns créditos.
+   - **4, agente:** "Aplicar o agente" e espera até um minuto, sem fechar a página. Tem de dizer "Agente criado na ElevenLabs".
+   - Espera 5 minutos e recarrega a página. No cimo tem de dizer "Está tudo pronto".
+   - **5, ensaio:** escreve uma pergunta, por exemplo "Como foram os pneus?". Ele responde por escrito, sobre uma sessão inventada. Não gasta voz.
+   - **6 e 7, limites e línguas:** deixa como está. Dá para 15 minutos por mês, no máximo 10 de cada vez. Se a tua conta for beta ou oferta são 10 por mês: para teres mais, sobe "Minutos da beta e das ofertas" no 6.
+   - **8, ligar:** carrega em **"Ligar só para mim"**. **Não carregues em "Abrir aos pilotos".**
+5. **Fala com ele.** Abre uma sessão tua com voltas feitas → "Debrief com o engenheiro" → **"Falar com o engenheiro"**. Lê o aviso, carrega em "Começar a falar" e deixa o browser usar o microfone. Ele fala primeiro.
+   - Pergunta pelos pneus ou pela volta mais rápida. Interrompe-o a meio de uma frase. Combina uma coisa com ele ("fica combinado travar mais cedo na curva 4"). Fica uma vez calado uns 30 segundos.
+   - No fim diz mais uma frase e carrega logo em "Terminar conversa", sem esperar pela resposta.
+6. **Conta ao Claude o que viste:**
+   - Ele começou a falar sozinho? Percebeste quando falou outra pessoa da equipa? Calou-se quando o interrompeste?
+   - Os números que disse são os da tua sessão? Demorou a responder?
+   - Ficou tudo escrito no debrief, também a tua última frase (pode demorar uns minutos a aparecer)?
+   - Quanto gastou: Super Admin → Conversa por voz → "Este mês".
+7. **Repete no telemóvel** (iPhone e Android, se puderes). Dá para 3 conversas por hora e 6 por dia.
+
+**Se algo correr mal:** Super Admin → Conversa por voz → **"Desligar já"**. Pára tudo na resposta seguinte e o debrief escrito continua a funcionar.
+
+**O que só tu decides:** as quatro vozes (o plano dizia "só voz masculina" e uma das propostas é feminina); quanto queres gastar por mês; mandar rever os textos legais por um jurista; e quando abre aos pilotos.
 
 ## Produção (20/12/2026)
 
