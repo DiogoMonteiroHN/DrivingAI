@@ -10,7 +10,7 @@
 //! - a próxima renovação é aos 75 % da validade do access token, medida pelo relógio do
 //!   sistema (conta também o tempo em que o PC esteve suspenso);
 //! - "Esquecer" ou "Cancelar" a meio ganham sempre: uma resposta que chega depois é deitada
-//!   fora (`geracao`).
+//!   fora (`geracao`), e a sessão que ela trazia acaba também no servidor.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -176,10 +176,35 @@ impl Conta {
             .flatten()
     }
 
-    /// Guarda a sessão nova (memória sempre; cofre se der), se ninguém mudou nada entretanto.
+    /// Acaba com uma sessão que este PC já não usa (numa thread, sem prender ninguém), para o site
+    /// não o mostrar como ligado. Se não der, fica lá até o piloto o desligar no site.
+    fn terminar_no_servidor(&self, access_token: Option<String>, refresh_token: String) {
+        let Some(cfg) = self.cfg.clone() else { return };
+        let log = self.log.clone();
+        let _ = thread::Builder::new()
+            .name("conta-terminar".into())
+            .spawn(move || {
+                let https = Https::default();
+                let acabou = (0..3).any(|i| {
+                    thread::sleep(Duration::from_secs(i * 2));
+                    conta::terminar(&cfg, &https, access_token.as_deref(), &refresh_token)
+                });
+                if !acabou {
+                    log.info(
+                        "conta",
+                        "sessão por terminar no servidor (sem rede?): tira o PC no site",
+                    );
+                }
+            });
+    }
+
+    /// Guarda a sessão nova (memória sempre; cofre se der), se ninguém mudou nada entretanto. Se
+    /// mudou, não fica viva no servidor à toa.
     fn aplicar(&self, geracao: u64, s: Sessao) -> bool {
         let mut e = self.trancar();
         if e.geracao != geracao {
+            drop(e);
+            self.terminar_no_servidor(Some(s.access_token), s.refresh_token);
             return false;
         }
         let guardou = self.cofre.guardar(&s.refresh_token).is_ok();
@@ -382,21 +407,24 @@ impl Conta {
         self.acabar_espera(geracao, "O código expirou. Pede outro.");
     }
 
-    /// Cancela a espera, ou esquece a sessão neste PC. Para tirar o PC da conta de vez, o
-    /// piloto usa "Desligar" na lista de PCs do site.
+    /// Cancela a espera, ou esquece a sessão neste PC e acaba com ela no servidor (se houver rede).
+    /// O PC fica na lista do site como desligado, até o piloto o tirar de lá ou o ligar outra vez.
     pub fn desligar(&self) -> Vista {
         let mut e = self.trancar();
         self.cofre.apagar();
         let _ = std::fs::remove_file(ficheiro_piloto());
         e.piloto = None;
         e.geracao += 1;
-        e.access_token = None;
-        e.refresh_token = None;
+        let access_token = e.access_token.take();
+        let refresh_token = e.refresh_token.take();
         e.por_guardar = false;
         if e.vista != Vista::Indisponivel {
             e.vista = Vista::Desligada { erro: None };
         }
         drop(e);
+        if let Some(rt) = refresh_token {
+            self.terminar_no_servidor(access_token, rt);
+        }
         self.log.info("conta", "conta esquecida neste PC");
         self.vista()
     }
