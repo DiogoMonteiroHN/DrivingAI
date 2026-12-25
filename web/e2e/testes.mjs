@@ -6,7 +6,7 @@
 // Resultado: capturas a 2x em $E2E_RESULTADOS e relatorio.html com cada passo.
 
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import path from "node:path";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
@@ -750,12 +750,13 @@ await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => 
   await ctx.close();
 });
 
+let segredo = null;
 await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do Super Admin", async () => {
   verifica(CODIGO_ADMIN, "falta E2E_PRIMEIRO_ADMIN_CODIGO");
   await abrir(pa, "/pt/admin/primeiro");
   await captura(pa, "admin-primeiro");
   await pa.getByRole("button", { name: "Ativar o 2FA" }).click();
-  const segredo = (await pa.locator("code").first().innerText({ timeout: 10_000 })).trim();
+  segredo = (await pa.locator("code").first().innerText({ timeout: 10_000 })).trim();
   await captura(pa, "admin-2fa-qr");
   await pa.fill("input[name=codigo][inputmode=numeric]", totp(segredo));
   await pa.getByRole("button", { name: "Confirmar" }).click();
@@ -788,7 +789,333 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   // Um piloto normal não entra no Super Admin.
   await abrir(pb, "/pt/admin/relatorios", { estado: 404 });
   await captura(pb, "admin-recusado-piloto-b");
+}, { depende: ["registo"] });
 
+// ---------------------------------------------------------------------------------------
+// Dois passos: o ataque. Alguém com o e-mail (ou a palavra-passe) do piloto A, que tem 2FA, faz só
+// o primeiro passo, apaga os fatores do cookie, que está no browser dele, e tenta abrir a conta.
+// ---------------------------------------------------------------------------------------
+
+/** Um browser novo com o primeiro passo feito, por um link pedido ao Auth com a chave de serviço (o
+ *  site só envia 5 por hora a cada e-mail, e os outros passos já os gastam). */
+async function soPrimeiroPasso(email) {
+  const r = await fetch(`${SB}/auth/v1/admin/generate_link`, {
+    method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: JSON.stringify({ type: "magiclink", email }),
+  });
+  const { hashed_token: hash } = await r.json();
+  verifica(r.ok && hash, `generate_link: ${r.status}`);
+  const ctx = await novoContexto();
+  const p = await ctx.newPage();
+  await p.goto(`${SITE}/pt/auth/confirmar?token_hash=${hash}`, { waitUntil: "networkidle" });
+  await Promise.all([p.waitForURL((u) => !u.pathname.includes("/auth/confirmar")), p.click("button[type=submit]")]);
+  await p.close();
+  return ctx;
+}
+
+/** Outro browser com a sessão deste, com os fatores que se quiser escritos no cookie. */
+async function comFatores(ctx, factors) {
+  const sessao = await sessaoDosCookies(ctx);
+  const partes = (await ctx.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  const valor = `base64-${Buffer.from(JSON.stringify({ ...sessao, user: { ...sessao.user, factors } })).toString("base64url")}`;
+  const tamanho = Math.ceil(valor.length / partes.length);
+  const outro = await novoContexto();
+  await outro.addCookies(partes.map((c, i) => ({ ...c, value: valor.slice(i * tamanho, (i + 1) * tamanho) })));
+  verifica(JSON.stringify((await sessaoDosCookies(outro)).user.factors) === JSON.stringify(factors), "o cookie mexido não ficou como se queria");
+  return outro;
+}
+
+/** O primeiro pedido que a página faz ao servidor (uma ação do Next) ao fazer isto, sem o deixar sair, para
+ *  outro browser o repetir. Abrir uma página já faz um (dá o módulo por visto): abre-se antes. */
+async function gravarAcao(page, fazer) {
+  let gravado = null;
+  const apanhar = async (rota) => {
+    const q = rota.request();
+    if (!q.headers()["next-action"]) return rota.continue();
+    const { accept, "content-type": tipo, "next-action": acao, "next-router-state-tree": arvore } = q.headers();
+    gravado ??= { url: q.url(), headers: { accept, "content-type": tipo, "next-action": acao, ...(arvore ? { "next-router-state-tree": arvore } : {}), origin: SITE }, data: q.postDataBuffer() };
+    return rota.abort();
+  };
+  await page.route("**/*", apanhar);
+  await fazer();
+  for (let i = 0; i < 50 && !gravado; i++) await page.waitForTimeout(100);
+  await page.unroute("**/*", apanhar);
+  verifica(gravado, "a página não pediu nada ao servidor");
+  return gravado;
+}
+const repetir = (ctx, { url, headers, data }) => ctx.request.post(url, { headers, data, maxRedirects: 0 });
+/** Para onde uma ação mandou o browser ("/pt/…?x=1;push" → "/pt/…"). */
+const para = (r) => (r.headers()["x-action-redirect"] ?? r.headers().location ?? "").split(/[?;]/)[0];
+
+/** Junta tudo o que falhar num passo com muitas coisas para conferir, em vez de parar na primeira. */
+function conferencia() {
+  const maus = [];
+  return {
+    igual(onde, visto, certo) {
+      if (JSON.stringify(visto) !== JSON.stringify(certo)) maus.push(`${onde}: ${JSON.stringify(visto)} (devia ser ${JSON.stringify(certo)})`);
+    },
+    fim(titulo) {
+      maus.forEach((m) => nota(m));
+      verifica(maus.length === 0, `${titulo} (${maus.length}): ${maus.join(" | ")}`);
+    },
+  };
+}
+
+const api = async (token, metodo, caminho, corpo) => {
+  const r = await fetch(`${SB}/${caminho}`, {
+    method: metodo, headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  return { status: r.status, corpo: await r.json().catch(() => null) };
+};
+
+let mensagemVoz = null;
+let clipA = null;
+await passo("dois-passos-preparar", "Dois passos: o que o piloto A tem na conta (dados SINTÉTICOS)", async () => {
+  const { token, user: { id: eu } } = await tokenDaSessao(ctxA);
+  [{ id: mensagemVoz }] = await rest(SR, "POST", "debrief_mensagens", { session_id: sessaoA, user_id: eu, papel: "engenheiro", texto: "Trava mais cedo na curva 4." });
+  [{ id: clipA }] = await rest(SR, "POST", "clips", { user_id: eu, momento: "volta-recorde", tamanho_bytes: 16, duracao_ms: 1000, gravado_em: new Date().toISOString(), estado: "enviado", enviado_em: new Date().toISOString() });
+  const r = await fetch(`${SB}/storage/v1/object/clips/${eu}/${clipA}.mp4`, {
+    method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "video/mp4" }, body: Buffer.alloc(16),
+  });
+  verifica(r.ok, `Storage: ${r.status} ${await r.text()}`);
+  // O que a função resumo-sessao e a app escreveriam: a licença e o resumo por especialista.
+  await rest(SR, "POST", "licenses?on_conflict=user_id", { user_id: eu }, { Prefer: "resolution=merge-duplicates" });
+  const { equipa } = JSON.parse(readFileSync(new URL("../src/lib/equipa-exemplo.json", import.meta.url), "utf8"));
+  await rest(token, "POST", "sessao_equipa", { session_id: sessaoA, resumo: equipa }, { Prefer: "return=minimal" });
+}, { depende: ["sessao", "admin"] });
+
+await passo("dois-passos-paginas", "Dois passos: sem os fatores no cookie, nenhuma página nem rota da conta abre", async () => {
+  const primeiro = await soPrimeiroPasso(PILOTO_A.email);
+  const falso = await comFatores(primeiro, []);
+  const c = conferencia();
+  // Todas as páginas da conta (as que houver na pasta) e as outras que são de quem tem conta.
+  const paginas = readdirSync(new URL("../src/app/[lang]/conta/", import.meta.url), { recursive: true, encoding: "utf8" })
+    .filter((f) => /(^|\/)page\.tsx$/.test(f)).map((f) => `/pt/conta/${f.replace(/\/?page\.tsx$/, "")}`.replace(/\/$/, "").replace("[id]", sessaoA));
+  verifica(paginas.length >= 24, `só ${paginas.length} páginas da conta`);
+  for (const pg of [...paginas, "/pt/ligar", "/pt/aceitar-termos", "/pt/registo", "/pt/biblioteca/voltas"]) {
+    const r = await falso.request.get(SITE + pg, { maxRedirects: 0 });
+    c.igual(pg, [r.status(), (r.headers().location ?? "").split("?")[0]], [307, "/pt/entrar/2fa"]);
+    c.igual(`${pg} mostra o nome do piloto`, (await r.text()).includes(PILOTO_A.nome_publico), false);
+  }
+  // Públicas: abrem, mas como a quem não entrou (nada do piloto, e o caminho para fazer o código).
+  for (const pg of [`/pt/biblioteca/${setupId}`, "/pt/biblioteca/ficheiro", "/pt/biblioteca?nivel=meu"]) {
+    const html = await (await falso.request.get(SITE + pg)).text();
+    c.igual(pg, [html.includes("/pt/entrar/2fa?seguinte="), html.includes("Retirar da biblioteca")], [true, false]);
+  }
+  // O Super Admin não existe; e a moldura das páginas não diz de quem é a conta.
+  const admin = await falso.request.get(`${SITE}/pt/admin/relatorios`);
+  c.igual("/pt/admin/relatorios", [admin.status(), /"nome":"Teste"|>Teste</.test((await admin.text()).replaceAll("\\", ""))], [404, false]);
+  // As rotas: imagens e números que as páginas pedem.
+  const rota = async (caminho) => {
+    const r = await falso.request.get(SITE + caminho, { headers: { "sec-fetch-site": "same-origin" }, maxRedirects: 0 });
+    return [r.status(), (r.headers()["content-type"] ?? "").includes("json") ? (await r.json()).erro : null];
+  };
+  c.igual("cartão do convite", await rota("/pt/conta/convites/cartao/4x5"), [401, null]);
+  c.igual("cartão de um feito", await rota("/pt/conta/convites/feito/4x5?tipo=licenca&id=nivel"), [401, null]);
+  c.igual("cartão do desafio", await rota("/pt/conta/desafio-semanal/cartao/1"), [401, null]);
+  c.igual("modo avançado", await rota(`/pt/conta/sessoes/${sessaoA}/avancado`), [403, "2fa"]);
+  c.igual("voz do debrief", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/voz?m=${mensagemVoz}`), [403, "2fa"]);
+  c.igual("amostra da voz (Super Admin)", await rota("/pt/admin/voz/amostra?lingua=pt-PT&voz=AAAAAAAAAAAA"), [404, null]);
+  const exportar = await falso.request.post(`${SITE}/pt/conta/exportar/ficheiro`, { form: { formato: "json", parte: "conta", pagina: "0" }, headers: { Origin: SITE }, maxRedirects: 0 });
+  c.igual("exportar os dados", [exportar.status(), (exportar.headers().location ?? "").split("?")[0]], [303, "/pt/entrar/2fa"]);
+  // Nenhuma destas passa por a rota estar partida: com os dois passos, abrem.
+  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
+    c.igual(`${caminho} com os dois passos`, (await ctxA.request.get(SITE + caminho, { maxRedirects: 0 })).status(), certo);
+  }
+  c.fim("o segundo passo não foi pedido");
+
+  // A página do código aparece (sem andar às voltas), e fazê-lo abre a conta, mesmo com o cookie estragado.
+  const p = await falso.newPage();
+  vigiar(p);
+  await abrir(p, "/pt/entrar/2fa?seguinte=/pt/conta/perfil");
+  verifica(p.url().includes("/entrar/2fa"), `a página do código mandou para ${p.url()}`);
+  await captura(p, "dois-passos-pede-o-codigo");
+  await p.fill("input[name=codigo]", totp(segredo));
+  await Promise.all([p.waitForURL((u) => u.pathname === "/pt/conta/perfil", { timeout: 15_000 }), p.click("form button[type=submit]")]);
+  await p.waitForLoadState("networkidle");
+  verifica(await p.locator("input[name=apelido]").inputValue() === "Sintético Dois", "depois do código, o perfil não abriu");
+  verifica(await p.locator("header").getByText("Teste").count() > 0, "depois do código, a moldura ficou sem o nome");
+  await captura(p, "dois-passos-depois-do-codigo");
+  await falso.close();
+  await primeiro.close();
+}, { depende: ["admin", "sessao", "partilhar", "dois-passos-preparar"] });
+
+await passo("dois-passos-acoes", "Dois passos: sem os fatores no cookie, nenhuma ação da conta se faz", async () => {
+  const primeiro = await soPrimeiroPasso(PILOTO_A.email);
+  const falso = await comFatores(primeiro, []);
+  const { id: eu } = (await tokenDaSessao(ctxA)).user;
+  const c = conferencia();
+  // Cada uma grava-se na página, com os dois passos feitos, e repete-se com o cookie do ataque.
+  await abrir(pa, "/pt/conta/clips");
+  const favorito = await gravarAcao(pa, () => pa.locator("form:has(input[name=favorito]) button[type=submit]").first().click());
+  c.igual("marcar um clip", para(await repetir(falso, favorito)), "/pt/entrar/2fa");
+  c.igual("marcar um clip (na base de dados)", (await rest(SR, "GET", `clips?select=favorito&id=eq.${clipA}`))[0].favorito, false);
+
+  // Um PC a ligar-se: ver o código do pedido (com um carácter que não existe: antes de perguntar à base de dados).
+  await abrir(pa, "/pt/ligar");
+  const ligar = await gravarAcao(pa, async () => {
+    await pa.fill("input[name=codigo]", "ZZZZZZZZ");
+    await pa.getByRole("button", { name: "Continuar" }).click();
+  });
+  ligar.data = Buffer.from(ligar.data.toString("latin1").replace("ZZZZZZZZ", "ZZZZZZZ0"), "latin1");
+  c.igual("ligar um PC", /"erro":"(\w+)"/.exec(await (await repetir(falso, ligar)).text())?.[1], "precisa2fa");
+
+  // Os avisos por ler e o módulo aberto (o sino e o número no Hub) ficam como estavam.
+  const [{ id: aviso }] = await rest(SR, "POST", "avisos", { user_id: eu, tipo: "equipa_entrou", modulo: "equipa", dados: {} });
+  const visto = async () => (await rest(SR, "GET", `modulos_vistos?select=visto_em&modulo=eq.licenca&user_id=eq.${eu}`))[0]?.visto_em ?? null;
+  const modulo = await gravarAcao(pa, () => abrir(pa, "/pt/conta/licenca"));
+  const antes = await visto();
+  await repetir(falso, modulo);
+  c.igual("dar um módulo por visto", await visto(), antes);
+  await abrir(pa, "/pt/conta");
+  const sino = await gravarAcao(pa, () => pa.getByRole("button", { name: /^Avisos/ }).click());
+  await repetir(falso, sino);
+  c.igual("dar os avisos por lidos", (await rest(SR, "GET", `avisos?select=lido_em&id=eq.${aviso}`))[0].lido_em, null);
+
+  // Com os dois passos a mesma repetição faz-se: não era o pedido que estava estragado.
+  await repetir(ctxA, sino);
+  c.igual("os avisos, com os dois passos", (await rest(SR, "GET", `avisos?select=lido_em&id=eq.${aviso}`))[0].lido_em !== null, true);
+  c.igual("o clip, com os dois passos", para(await repetir(ctxA, favorito)), "/pt/conta/clips");
+  c.igual("o clip na base de dados", (await rest(SR, "GET", `clips?select=favorito&id=eq.${clipA}`))[0].favorito, true);
+  c.fim("ações feitas sem o segundo passo");
+  await falso.close();
+  await primeiro.close();
+}, { depende: ["admin", "sessao", "dois-passos-preparar"] });
+
+await passo("dois-passos-termos", "Voz do debrief: pede os Termos de agora, como as páginas", async () => {
+  const { id: eu } = (await tokenDaSessao(ctxA)).user;
+  const voz = async () => {
+    const r = await ctxA.request.get(`${SITE}/pt/conta/sessoes/${sessaoA}/debrief/voz?m=${mensagemVoz}`, { headers: { "sec-fetch-site": "same-origin" } });
+    return [r.status(), (await r.json()).erro];
+  };
+  const versao = async () => (await rest(SR, "GET", `profiles?select=termos_versao&id=eq.${eu}`))[0].termos_versao;
+  const atual = await versao();
+  await abrir(pa, `/pt/conta/sessoes/${sessaoA}`);
+  try {
+    // Sai uma versão nova dos Termos com a página aberta: aqui, a que ele aceitou passa a ser antiga.
+    await rest(SR, "PATCH", `profiles?id=eq.${eu}`, { termos_versao: "2020-01-01" });
+    const vista = await voz();
+    verifica(JSON.stringify(vista) === '[403,"termos"]', `a voz sem os Termos de agora: ${JSON.stringify(vista)}`);
+    await pa.getByRole("button", { name: "Ouvir a resposta 1 do engenheiro" }).click();
+    await pa.getByText("Primeiro aceita os novos Termos. Atualiza a página para os veres.").waitFor({ timeout: 10_000 });
+    await captura(pa, "voz-termos");
+    // Ao atualizar, a página dos Termos. Aceitá-los também é só com os dois passos.
+    await pa.reload({ waitUntil: "networkidle" });
+    verifica(pa.url().includes("/pt/aceitar-termos"), `atualizar mandou para ${pa.url()}`);
+    const aceitar = await gravarAcao(pa, async () => {
+      await pa.check("input[name=aceito]");
+      await pa.click("main form button[type=submit]");
+    });
+    const primeiro = await soPrimeiroPasso(PILOTO_A.email);
+    const falso = await comFatores(primeiro, []);
+    await repetir(falso, aceitar);
+    verifica(await versao() === "2020-01-01", "os Termos foram aceites sem o segundo passo");
+    await falso.close();
+    await primeiro.close();
+    await abrir(pa, `/pt/aceitar-termos?seguinte=/pt/conta/sessoes/${sessaoA}`);
+    await pa.check("input[name=aceito]");
+    await Promise.all([pa.waitForURL((u) => u.pathname.startsWith("/pt/conta/sessoes/"), { timeout: 15_000 }), pa.click("main form button[type=submit]")]);
+    verifica(await versao() === atual, `versão aceite: ${await versao()}`);
+    // Aceites, a voz volta a ser pedida (aqui sem ElevenLabs: a função diz que não está disponível).
+    const depois = await voz();
+    verifica(!["termos", "2fa", "sessao"].includes(depois[1]), `a voz com tudo feito: ${JSON.stringify(depois)}`);
+    nota(`voz com tudo feito: ${JSON.stringify(depois)}`);
+  } finally {
+    // Os passos seguintes usam o piloto A com os Termos aceites, mesmo que este falhe.
+    await rest(SR, "PATCH", `profiles?id=eq.${eu}`, { termos_versao: atual });
+  }
+}, { depende: ["admin", "equipa", "sessao", "dois-passos-preparar"] });
+
+await passo("dois-passos-sem-2fa", "Dois passos: quem não tem 2FA não fica preso", async () => {
+  // O piloto B, tal como está; e com fatores inventados no cookie, que o Auth não conhece.
+  for (const ctx of [ctxB, await comFatores(ctxB, [{ id: "inventado", factor_type: "totp", status: "verified" }])]) {
+    const p = await ctx.newPage();
+    for (const c of ["/pt/conta/perfil", "/pt/entrar/2fa?seguinte=/pt/conta/perfil"]) {
+      await abrir(p, c);
+      verifica(p.url() === `${SITE}/pt/conta/perfil`, `${c}: foi para ${p.url()}`);
+    }
+    await p.close();
+    if (ctx !== ctxB) await ctx.close();
+  }
+}, { depende: ["registo-b"] });
+
+await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage também os pedem; a app do PC não", async () => {
+  const { token: completo, user } = await tokenDaSessao(ctxA);
+  const primeiro = await soPrimeiroPasso(PILOTO_A.email);
+  const { token: meio } = await tokenDaSessao(primeiro);
+  await primeiro.close();
+  const nivel = (t) => JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString("utf8")).aal;
+  verifica(nivel(completo) === "aal2" && nivel(meio) === "aal1", `níveis: ${nivel(completo)} e ${nivel(meio)}`);
+  const c = conferencia();
+  const novaSessao = { jogo: "f1-25", ano_regras: 2025, pista: "pista:11", carro: "E2E sintético", tipo_sessao: "treino", condicoes: { sintetico: true } };
+  const ficheiroClip = `storage/v1/object/authenticated/clips/${user.id}/${clipA}.mp4`;
+  const quantas = async (token, tabela, colunas = "*") => {
+    const r = await api(token, "GET", `rest/v1/${tabela}?select=${colunas}&limit=5`);
+    return r.status === 200 && Array.isArray(r.corpo) ? r.corpo.length > 0 : r.status;
+  };
+  // Só com o primeiro passo não se lê nada do piloto nem da equipa, e não se escreve.
+  for (const t of ["profiles", "addresses", "sessions", "laps", "corner_metrics", "subscriptions", "teams", "team_members", "avisos", "debrief_mensagens", "clips", "sessao_equipa", "session_summaries"]) {
+    c.igual(`${t}: com os dois passos`, await quantas(completo, t), true);
+    c.igual(`${t}: só com o primeiro`, await quantas(meio, t), false);
+  }
+  c.igual("licenses: com os dois passos", await quantas(completo, "licenses", "nivel"), true);
+  c.igual("licenses: só com o primeiro", await quantas(meio, "licenses", "nivel"), false);
+  c.igual("public_setups: é de todos", await quantas(meio, "public_setups", "id"), true);
+  c.igual("criar uma sessão", (await api(meio, "POST", "rest/v1/sessions", novaSessao)).status, 403);
+  c.igual("mudar o perfil", (await api(meio, "PATCH", `rest/v1/profiles?id=eq.${user.id}`, { nome: "Outro" })).status, 204);
+  c.igual("o perfil ficou como estava", (await rest(SR, "GET", `profiles?select=nome&id=eq.${user.id}`))[0].nome, "Teste");
+  const estado = async (token, caminho) => (await fetch(`${SB}/${caminho}`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } })).status;
+  c.igual("um clip com os dois passos", await estado(completo, ficheiroClip), 200);
+  c.igual("um clip só com o primeiro", (await estado(meio, ficheiroClip)) >= 400, true);
+  c.igual("lista de ficheiros só com o primeiro", (await api(meio, "POST", "storage/v1/object/list/clips", { prefix: user.id })).corpo, []);
+
+  // A app do Windows: a sessão dela nasce só com o primeiro passo, mas foi preciso fazer os dois no site.
+  const ligarApp = (corpo) => api(ANON, "POST", "functions/v1/ligar-app", corpo);
+  const pedido = await ligarApp({ acao: "pedir", versao: "0.2.2" });
+  verifica(pedido.status === 201, `ligar-app: ${pedido.status}`);
+  await abrir(pa, "/pt/ligar");
+  await pa.fill("input[name=codigo]", pedido.corpo.user_code);
+  await pa.getByRole("button", { name: "Continuar" }).click();
+  await pa.getByRole("button", { name: "Sim, é o meu PC" }).click();
+  await pa.getByText("PC ligado. Já podes voltar à app.").waitFor({ timeout: 10_000 });
+  const pc = (await ligarApp({ acao: "verificar", device_code: pedido.corpo.device_code })).corpo;
+  verifica(pc?.access_token && nivel(pc.access_token) === "aal1", "a app não recebeu a sessão");
+  const usaPc = async (quando, token) => {
+    c.igual(`${quando}: lê as sessões`, await quantas(token, "sessions"), true);
+    const id = await criarSessao(token, [83_000, 82_500]);
+    const r = await fetch(`${SB}/storage/v1/object/laps/${user.id}/${id}/1.zst`, {
+      method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" }, body: ficheiro(simular({}), { numero: 1 }),
+    });
+    c.igual(`${quando}: envia a telemetria`, r.status, 200);
+  };
+  await usaPc("PC ligado", pc.access_token);
+  const renovar = () => api(ANON, "POST", "auth/v1/token?grant_type=refresh_token", { refresh_token: pc.refresh_token });
+  const renovada = await renovar();
+  verifica(renovada.status === 200, `renovar a sessão do PC: ${renovada.status}`);
+  Object.assign(pc, renovada.corpo);
+  await usaPc("PC com a sessão renovada", pc.access_token);
+
+  // "Desligar" pede os dois passos, e fica logo desligado: 401 (a app renova, vê que acabou e guarda as
+  // voltas por enviar), nunca uma recusa.
+  await abrir(pa, "/pt/conta/pcs");
+  const botao = pa.locator("main form:has(input[name=id]) button[type=submit]").first();
+  const desligar = await gravarAcao(pa, () => botao.click());
+  const outra = await soPrimeiroPasso(PILOTO_A.email);
+  const falso = await comFatores(outra, []);
+  c.igual("desligar um PC só com o primeiro passo", para(await repetir(falso, desligar)), "/pt/entrar/2fa");
+  await falso.close();
+  await outra.close();
+  await abrir(pa, "/pt/conta/pcs");
+  await Promise.all([pa.waitForURL(/desligado=1/), botao.click()]);
+  await captura(pa, "dois-passos-pc-desligado");
+  c.igual("PC desligado: ler", (await api(pc.access_token, "GET", "rest/v1/laps?select=id&limit=1")).status, 401);
+  c.igual("PC desligado: enviar", (await api(pc.access_token, "POST", "rest/v1/sessions", novaSessao)).status, 401);
+  c.igual("PC desligado: renovar", (await renovar()).status, 400);
+  c.fim("a base de dados não respondeu como devia");
+}, { depende: ["admin", "equipa", "sessao", "especialistas", "dois-passos-preparar"] });
+
+// No fim: fecha o segundo passo do piloto A.
+await passo("admin-2fa-por-fora", "Super Admin: o 2FA feito fora do site não dá acesso", async () => {
   // Com o e-mail do Super Admin (sessão só com o 1.º passo), o 2FA feito diretamente na API do Auth,
   // mesmo com um código certo, não dá acesso; e fecha o segundo passo no site.
   await ctxA.clearCookies();
@@ -820,7 +1147,7 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await pa.locator("#erro-2fa").waitFor({ timeout: 10_000 });
   verifica(pa.url().includes("/entrar/2fa"), "o código descoberto por fora serviu no site");
   await captura(pa, "admin-2fa-fechado");
-}, { depende: ["registo"] });
+}, { depende: ["admin"] });
 
 await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 }, locale: "pt-PT" });
