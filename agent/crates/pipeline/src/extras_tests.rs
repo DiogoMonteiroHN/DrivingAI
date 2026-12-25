@@ -709,3 +709,81 @@ fn um_erro_nos_extras_nao_liga_os_outros_carros() {
     b.acabar();
     assert!(b.quadros.is_empty() && b.ficheiro(3).rivais.is_empty());
 }
+
+/// Porque é que uma diferença abaixo de 5 m entre a volta do piloto (LMLAP) e a de um rival
+/// (LMEXT) não é real: na volta normal a velocidade vem do pacote anterior (o LapData chega antes
+/// do CarTelemetry do mesmo instante); nos extras é a do mesmo instante. Não se acerta a volta
+/// normal: as novas deixavam de se comparar com as que já estão guardadas.
+#[test]
+fn a_velocidade_da_volta_normal_vem_um_pacote_atras_e_a_dos_rivais_nao() {
+    for (hz, atraso_max_m) in [(60.0, 1.6), (20.0, 4.7)] {
+        let mut b = Banco::novo(Opcoes { hz, ..curta() });
+        // O que o jogo mandou em cada instante: (volta, distância, velocidade) de cada carro.
+        type Instante = [(u8, f32, f32); 24];
+        let visto: std::rc::Rc<std::cell::RefCell<Vec<Instante>>> = Default::default();
+        let v2 = visto.clone();
+        b.mexer = Box::new(move |_, d| {
+            let f32_de = |o: usize| f32::from_le_bytes(d[o..o + 4].try_into().unwrap());
+            match id(d) {
+                2 => v2.borrow_mut().push(std::array::from_fn(|i| {
+                    let o = CABECALHO + i * LAP_DATA;
+                    (d[o + NUMERO], f32_de(o + DISTANCIA), 0.0)
+                })),
+                6 => {
+                    let mut v = v2.borrow_mut();
+                    for (i, c) in v.last_mut().unwrap().iter_mut().enumerate() {
+                        let o = CABECALHO + i * 59;
+                        c.2 = f32::from(u16::from_le_bytes([d[o], d[o + 1]]));
+                    }
+                }
+                _ => {}
+            }
+            true
+        });
+        b.ate(4, 900.0);
+        let visto = visto.borrow();
+
+        // A volta normal: cada amostra tem a distância de um instante e a velocidade do anterior.
+        let volta = &b.voltas[2].lap;
+        assert_eq!(volta.number, 3);
+        let (mut atraso, mut diferentes) = (0.0f32, 0);
+        for s in volta.samples() {
+            let k = visto
+                .iter()
+                .position(|x| (x[0].0, x[0].1) == (3, s.distance_m))
+                .expect("é um instante do jogo");
+            let (antes, agora) = (visto[k - 1][0], visto[k][0]);
+            assert_eq!(s.speed_kmh, antes.2, "aos {} m", s.distance_m);
+            diferentes += usize::from(antes.2 != agora.2);
+            if antes.0 == 3 {
+                atraso = atraso.max(agora.1 - antes.1);
+            }
+        }
+        assert!(
+            diferentes > 100 && atraso > 1.0 && atraso < atraso_max_m,
+            "{atraso} m a {hz} Hz"
+        );
+
+        // Um rival: a velocidade em cada ponto é a que ele levava nesse sítio.
+        let r = &b.ficheiro(2).rivais[0];
+        let dele: Vec<_> = visto
+            .iter()
+            .map(|x| x[usize::from(r.carro)])
+            .filter(|x| x.0 == r.volta)
+            .collect();
+        let mut pontos = 0;
+        for (i, &v) in r.v.iter().enumerate() {
+            let d = i as f32 * 5.0;
+            let Some(w) = dele.windows(2).find(|w| w[0].1 <= d && d <= w[1].1) else {
+                continue;
+            };
+            let certa = w[0].2 + (w[1].2 - w[0].2) * (d - w[0].1) / (w[1].1 - w[0].1).max(1e-3);
+            assert!(
+                (f32::from(v) - certa).abs() <= 1.0,
+                "aos {d} m: {v} e não {certa}"
+            );
+            pontos += 1;
+        }
+        assert!(pontos > 390);
+    }
+}

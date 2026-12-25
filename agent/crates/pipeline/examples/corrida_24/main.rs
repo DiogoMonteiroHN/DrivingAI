@@ -2,7 +2,10 @@
 //! pacote, memória e tamanho dos extras por volta. O custo compara-se correndo o mesmo programa
 //! nas duas versões do código.
 //!
-//! `cargo run --release -p drivingai-pipeline --example corrida_24 -- [voltas] [pista em m]`
+//! `cargo run --release -p drivingai-pipeline --example corrida_24 -- [voltas] [pista em m] [rivais]`
+//!
+//! Com `rivais`, os dados dos outros carros estão ligados; sem ele estão desligados, como na app
+//! até o servidor dizer que os quer.
 
 mod simulador;
 
@@ -71,6 +74,7 @@ fn main() {
         ..Opcoes::default()
     });
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.set_rivals(std::env::args().nth(3).is_some_and(|a| a == "rivais"));
     let mut frame = Vec::new();
     let (mut pacotes, mut gasto, mut fechadas) = (0u64, 0u128, 0usize);
     let mut pior = 0u128;

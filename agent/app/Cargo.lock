@@ -2402,7 +2402,7 @@ dependencies = [
 
 [[package]]
 name = "lapsmate"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "drivingai-audio",
  "drivingai-clips",
