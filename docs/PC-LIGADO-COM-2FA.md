@@ -1,6 +1,6 @@
 # Um PC ligado continua ligado quando se entra com o código (2FA)
 
-**Por publicar.** Migração [`20261220061000_pc_ligado_com_2fa.sql`](../supabase/migrations/20261220061000_pc_ligado_com_2fa.sql), testes em [`660_pc_ligado_com_2fa.sql`](../supabase/tests/660_pc_ligado_com_2fa.sql) e no passo `pc-ligado-2fa` do e2e. Ordem e conferência em [`ESTADO.md`](ESTADO.md).
+**Base e site em produção desde 25/12/2026 (#470); falta a parte da app.** Migração [`20261220061000_pc_ligado_com_2fa.sql`](../supabase/migrations/20261220061000_pc_ligado_com_2fa.sql), testes em [`660_pc_ligado_com_2fa.sql`](../supabase/tests/660_pc_ligado_com_2fa.sql) e no passo `pc-ligado-2fa` do e2e. Ordem e conferência em [`ESTADO.md`](ESTADO.md).
 
 ## O problema
 

@@ -1,6 +1,6 @@
 # Dois passos (2FA) na base de dados
 
-**Decisão: foi com migração** — [`20261220060000_dois_passos_na_base.sql`](../supabase/migrations/20261220060000_dois_passos_na_base.sql), com testes em [`650_dois_passos_na_base.sql`](../supabase/tests/650_dois_passos_na_base.sql). **Ainda não está em produção.** Fecha as tabelas e o Storage. As funções da base de dados e as Edge Functions ficam para outro passo (ver "O que fica por fechar").
+**Decisão: foi com migração** — [`20261220060000_dois_passos_na_base.sql`](../supabase/migrations/20261220060000_dois_passos_na_base.sql), com testes em [`650_dois_passos_na_base.sql`](../supabase/tests/650_dois_passos_na_base.sql). **Em produção desde 25/12/2026.** Fecha as tabelas e o Storage. As funções da base de dados e as Edge Functions ficam para outro passo (ver "O que fica por fechar").
 
 Porque não só o estudo: a solução é uma regra igual em todas as tabelas, só tira acesso (nunca dá), não obriga a mudar a app nem o site, e desfaz-se com uma instrução por tabela.
 
@@ -35,7 +35,7 @@ Quem tem 2FA e só fez o primeiro passo (palavra-passe ou link do e-mail) já re
 
 **Desligar um PC.** Sem a linha, a sessão volta a contar como só com o primeiro passo, e o token que ficou no PC (dura até 1 hora) deixa logo de servir. A API REST responde **401** e não 403: com 401 a app tenta renovar, percebe que foi desligada e guarda as voltas por enviar; com 403 deitava-as fora. O Storage responde **500** (não passa o código do erro), e nesse caso a app também para e guarda as voltas. Isto só acontece a quem tem 2FA; aos outros o token morre no fim da hora, como até aqui.
 
-**Registo por acabar.** Uma conta com 2FA e sem perfil não conseguia passar o segundo passo no site: o desafio só ficava registado para quem já tem perfil. `sessoes_2fa` e `desafios_2fa` passam a apontar para `auth.users`, como os fatores. O site não espera pela migração: enquanto ela não estiver aplicada, `semPerfilPorRegistar` (`web/src/lib/segundo-passo.ts`) deixa seguir quem ainda não tem perfil depois de o Auth aceitar o código. Tira-se quando ela estiver em produção.
+**Registo por acabar.** Uma conta com 2FA e sem perfil não conseguia passar o segundo passo no site: o desafio só ficava registado para quem já tem perfil. `sessoes_2fa` e `desafios_2fa` passam a apontar para `auth.users`, como os fatores. O site não esperou pela migração: enquanto ela não estava aplicada, `semPerfilPorRegistar` (`web/src/lib/segundo-passo.ts`) deixava seguir quem ainda não tem perfil depois de o Auth aceitar o código. Já está em produção: falta tirar essa função do site.
 
 **Edge Functions.** As que usam a chave de serviço não passam pela RLS e não mudam. As que agem com o token do piloto (`corrigir-morada`, `registo`) passam a respeitar a regra.
 
