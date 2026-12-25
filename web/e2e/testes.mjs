@@ -7,7 +7,7 @@
 
 import { createRequire } from "node:module";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import path from "node:path";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
 
@@ -922,6 +922,36 @@ const api = async (token, metodo, caminho, corpo) => {
   return { status: r.status, corpo: await r.json().catch(() => null) };
 };
 
+const nivel = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")).aal;
+
+// Um PC como a app do Windows o liga e usa: o código escrito no site, e daí em diante só a sessão dele.
+/** Liga um PC à conta que está nesta página do site e devolve a sessão que a app recebeu. */
+async function ligarPc(page) {
+  const ligarApp = (corpo) => api(ANON, "POST", "functions/v1/ligar-app", corpo);
+  const pedido = await ligarApp({ acao: "pedir", versao: "0.2.2" });
+  verifica(pedido.status === 201, `ligar-app: ${pedido.status}`);
+  await abrir(page, "/pt/ligar");
+  await page.fill("input[name=codigo]", pedido.corpo.user_code);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Sim, é o meu PC" }).click();
+  await page.getByText("PC ligado. Já podes voltar à app.").waitFor({ timeout: 10_000 });
+  const sessao = (await ligarApp({ acao: "verificar", device_code: pedido.corpo.device_code })).corpo;
+  // A sessão da app nasce só com o primeiro passo, mas foi preciso fazer os dois no site.
+  verifica(sessao?.access_token && nivel(sessao.access_token) === "aal1", "a app não recebeu a sessão");
+  return sessao;
+}
+const renovarPc = (pc) => api(ANON, "POST", "auth/v1/token?grant_type=refresh_token", { refresh_token: pc.refresh_token });
+/** O PC lê as sessões do piloto e envia uma, com as voltas e o ficheiro da telemetria. */
+async function enviarDoPc({ access_token: token }, userId) {
+  const lidas = await api(token, "GET", "rest/v1/sessions?select=id&limit=1");
+  verifica(lidas.status === 200 && lidas.corpo.length === 1, `o PC não lê as sessões: ${lidas.status}`);
+  const id = await criarSessao(token, [83_000, 82_500]);
+  const r = await fetch(`${SB}/storage/v1/object/laps/${userId}/${id}/1.zst`, {
+    method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" }, body: ficheiro(simular({}), { numero: 1 }),
+  });
+  verifica(r.status === 200, `o PC não envia a telemetria: ${r.status}`);
+}
+
 let mensagemVoz = null;
 let clipA = null;
 await passo("dois-passos-preparar", "Dois passos: o que o piloto A tem na conta (dados SINTÉTICOS)", async () => {
@@ -1190,7 +1220,6 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   const primeiro = await soPrimeiroPasso(PILOTO_A.email);
   const { token: meio } = await tokenDaSessao(primeiro);
   await primeiro.close();
-  const nivel = (t) => JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString("utf8")).aal;
   verifica(nivel(completo) === "aal2" && nivel(meio) === "aal1", `níveis: ${nivel(completo)} e ${nivel(meio)}`);
   const c = conferencia();
   const novaSessao = { jogo: "f1-25", ano_regras: 2025, pista: "pista:11", carro: "E2E sintético", tipo_sessao: "treino", condicoes: { sintetico: true } };
@@ -1215,35 +1244,13 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   c.igual("um clip só com o primeiro", (await estado(meio, ficheiroClip)) >= 400, true);
   c.igual("lista de ficheiros só com o primeiro", (await api(meio, "POST", "storage/v1/object/list/clips", { prefix: user.id })).corpo, []);
 
-  // A app do Windows: a sessão dela nasce só com o primeiro passo, mas foi preciso fazer os dois no site.
-  const ligarApp = (corpo) => api(ANON, "POST", "functions/v1/ligar-app", corpo);
-  const ligarPc = async () => {
-    const pedido = await ligarApp({ acao: "pedir", versao: "0.2.2" });
-    verifica(pedido.status === 201, `ligar-app: ${pedido.status}`);
-    await abrir(pa, "/pt/ligar");
-    await pa.fill("input[name=codigo]", pedido.corpo.user_code);
-    await pa.getByRole("button", { name: "Continuar" }).click();
-    await pa.getByRole("button", { name: "Sim, é o meu PC" }).click();
-    await pa.getByText("PC ligado. Já podes voltar à app.").waitFor({ timeout: 10_000 });
-    const sessao = (await ligarApp({ acao: "verificar", device_code: pedido.corpo.device_code })).corpo;
-    verifica(sessao?.access_token && nivel(sessao.access_token) === "aal1", "a app não recebeu a sessão");
-    return sessao;
-  };
-  const pc = await ligarPc();
-  const usaPc = async (quando, token) => {
-    c.igual(`${quando}: lê as sessões`, await quantas(token, "sessions"), true);
-    const id = await criarSessao(token, [83_000, 82_500]);
-    const r = await fetch(`${SB}/storage/v1/object/laps/${user.id}/${id}/1.zst`, {
-      method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" }, body: ficheiro(simular({}), { numero: 1 }),
-    });
-    c.igual(`${quando}: envia a telemetria`, r.status, 200);
-  };
-  await usaPc("PC ligado", pc.access_token);
-  const renovar = (sessao = pc) => api(ANON, "POST", "auth/v1/token?grant_type=refresh_token", { refresh_token: sessao.refresh_token });
-  const renovada = await renovar();
+  // A app do Windows trabalha só com o primeiro passo, também depois de renovar a sessão.
+  const pc = await ligarPc(pa);
+  await enviarDoPc(pc, user.id);
+  const renovada = await renovarPc(pc);
   verifica(renovada.status === 200, `renovar a sessão do PC: ${renovada.status}`);
   Object.assign(pc, renovada.corpo);
-  await usaPc("PC com a sessão renovada", pc.access_token);
+  await enviarDoPc(pc, user.id);
 
   // "Desligar" pede os dois passos, e fica logo desligado: 401 (a app renova, vê que acabou e guarda as
   // voltas por enviar), nunca uma recusa.
@@ -1260,22 +1267,7 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   await captura(pa, "dois-passos-pc-desligado");
   c.igual("PC desligado: ler", (await api(pc.access_token, "GET", "rest/v1/laps?select=id&limit=1")).status, 401);
   c.igual("PC desligado: enviar", (await api(pc.access_token, "POST", "rest/v1/sessions", novaSessao)).status, 401);
-  c.igual("PC desligado: renovar", (await renovar()).status, 400);
-
-  // Outra entrada no site com o código: o Auth acaba com as outras sessões só com o primeiro passo, e a
-  // do PC é uma delas (docs/DOIS-PASSOS-NA-BASE.md, por resolver). Só se anota; o que tem de ser certo é
-  // que o token que sobra deixa logo de ler, mesmo com o PC ainda na lista.
-  const pc2 = await ligarPc();
-  const nova = await soPrimeiroPasso(PILOTO_A.email);
-  const p = await nova.newPage();
-  await abrir(p, "/pt/entrar/2fa?seguinte=/pt/conta/pcs");
-  await p.fill("input[name=codigo]", totp(segredo));
-  await Promise.all([p.waitForURL((u) => u.pathname === "/pt/conta/pcs", { timeout: 15_000 }), p.click("form button[type=submit]")]);
-  const depois = (await api(pc2.access_token, "GET", "rest/v1/profiles?select=id")).status;
-  const renova = (await renovar(pc2)).status;
-  c.igual("PC sem sessão no Auth: ler", depois, renova === 200 ? 200 : 401);
-  nota(`depois de outra entrada com o código, o PC: ler ${depois}, renovar ${renova}, PCs na lista ${await p.locator("main form:has(input[name=id])").count()}`);
-  await nova.close();
+  c.igual("PC desligado: renovar", (await renovarPc(pc)).status, 400);
   c.fim("a base de dados não respondeu como devia");
 }, { depende: ["admin", "equipa", "sessao", "especialistas", "dois-passos-preparar"] });
 
@@ -1347,6 +1339,123 @@ await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => 
   }
   await ctx.close();
 }, { depende: ["registo-b"] });
+
+// No fim: liga o 2FA do piloto B e acaba com as sessões dele.
+await passo("pc-ligado-2fa", "Os meus PCs: entrar no site com o código não desliga o PC, e a lista diz a verdade", async () => {
+  const { token, user } = await tokenDaSessao(ctxB);
+  const c = conferencia();
+  const ler = async (pc) => (await api(pc.access_token, "GET", "rest/v1/profiles?select=id")).status;
+  const desligado = async (quando, pc) => {
+    c.igual(`${quando}: ler`, await ler(pc), 401);
+    c.igual(`${quando}: enviar`, (await api(pc.access_token, "POST", "rest/v1/sessions", { jogo: "f1-25" })).status, 401);
+    c.igual(`${quando}: renovar`, (await renovarPc(pc)).status, 400);
+  };
+
+  // Ligado antes de haver 2FA: ativá-lo tira-o. (O 2FA liga-se na API do Auth: o site só o liga no Super Admin.)
+  const antigo = await ligarPc(pb);
+  await enviarDoPc(antigo, user.id);
+  // Sem 2FA, o token de um PC lê na tabela o que a página mostra, e não o id da sessão nem os fatores.
+  const daTabela = async (colunas) => (await api(antigo.access_token, "GET", `rest/v1/app_dispositivos?select=${colunas}`)).status;
+  c.igual("a tabela dos PCs pela API", [await daTabela("id,pais,versao_app,ligado_em"), await daTabela("session_id"), await daTabela("fatores"), await daTabela("*")], [200, 403, 403, 403]);
+  const fator = (await api(token, "POST", "auth/v1/factors", { factor_type: "totp", friendly_name: "e2e" })).corpo;
+  const desafio = (await api(token, "POST", `auth/v1/factors/${fator.id}/challenge`, {})).corpo;
+  const feito = await api(token, "POST", `auth/v1/factors/${fator.id}/verify`, { challenge_id: desafio.id, code: totp(fator.totp.secret) });
+  verifica(feito.status === 200, `ligar o 2FA: ${feito.status}`);
+  await desligado("PC de antes do 2FA", antigo);
+
+  /** Entra no site noutro browser, com o link e o código, e fica em "Os meus PCs". */
+  const entrarComCodigo = async () => {
+    const ctx = await soPrimeiroPasso(PILOTO_B.email);
+    const p = await ctx.newPage();
+    vigiar(p);
+    await abrir(p, "/pt/entrar/2fa?seguinte=/pt/conta/pcs");
+    await p.fill("input[name=codigo]", totp(fator.totp.secret));
+    await Promise.all([p.waitForURL((u) => u.pathname === "/pt/conta/pcs", { timeout: 15_000 }), p.click("form button[type=submit]")]);
+    await p.waitForLoadState("networkidle");
+    return p;
+  };
+  const lista = async (onde, p, ligados, desligados) => {
+    const botoes = (nome) => p.locator("main li").getByRole("button", { name: nome }).count();
+    c.igual(`${onde}: PCs na lista, ligados e desligados`, [await botoes(/^Desligar/), await botoes(/^Tirar da lista/)], [ligados, desligados]);
+    c.igual(`${onde}: explica o que fazer`, await p.locator("main li").getByText("abre a app nesse PC e liga outra vez").count(), desligados);
+    c.igual(`${onde}: diz quando viu os ligados`, await p.locator("main li").getByText("Visto pela última vez a").count(), ligados);
+    c.igual(`${onde}: e se a app não concordar com a lista`, await p.locator("main").getByText("A app pede para ligar outra vez, mas").count(), ligados ? 1 : 0);
+  };
+  let site = await entrarComCodigo();
+  await lista("depois de ativar o 2FA", site, 0, 1);
+  await captura(site, "pcs-de-antes-do-2fa");
+
+  // Ligado com os dois passos: outras entradas no site com o código não o tiram, e ele continua a enviar
+  // voltas com o que tinha e depois de renovar. Uma sessão do site só com o primeiro passo, essa, acaba.
+  const pc = await ligarPc(site);
+  await abrir(site, "/pt/conta/pcs");
+  await lista("ligar outra vez tira da lista o que não tinha sessão", site, 1, 0);
+  for (const vez of ["1.ª entrada", "2.ª entrada"]) {
+    const meia = await soPrimeiroPasso(PILOTO_B.email);
+    const daMeia = await sessaoDosCookies(meia);
+    await meia.close();
+    await site.context().close();
+    site = await entrarComCodigo();
+    await lista(vez, site, 1, 0);
+    c.igual(`${vez}: outra sessão do site, só com o primeiro passo`, (await renovarPc(daMeia)).status, 400);
+    await enviarDoPc(pc, user.id);
+    const renovada = await renovarPc(pc);
+    verifica(renovada.status === 200, `${vez}: o PC não renovou a sessão: ${renovada.status}`);
+    Object.assign(pc, renovada.corpo);
+    await enviarDoPc(pc, user.id);
+  }
+  await captura(site, "pcs-ligado-depois-do-codigo");
+
+  // "Desligar" tira-o mesmo, e outra entrada com o código não o traz de volta.
+  await Promise.all([site.waitForURL(/desligado=1/), site.getByRole("button", { name: /^Desligar/ }).click()]);
+  await desligado("PC desligado no site", pc);
+  await site.context().close();
+  site = await entrarComCodigo();
+  await desligado("PC desligado no site, depois de outra entrada", pc);
+  await lista("depois de desligar", site, 0, 0);
+
+  // Alguém copiou o token de renovação e o Auth deu por isso (um token antigo usado fora do intervalo de 10 s):
+  // o PC já não renova e a lista di-lo. O token de acesso que sobra morre na entrada seguinte com o código, e
+  // ligar outra vez (a seguir) tira-o da lista.
+  const copiado = await ligarPc(site);
+  let usado = copiado;
+  for (let n = 0; n < 2; n++) usado = (await renovarPc(usado)).corpo;
+  await site.waitForTimeout(11_000);
+  c.igual("token de renovação antigo, usado outra vez", (await renovarPc(copiado)).status, 400);
+  c.igual("PC com a sessão invalidada: ler antes do código", await ler(usado), 200);
+  await abrir(site, "/pt/conta/pcs");
+  await lista("sessão invalidada pelo Auth", site, 0, 1);
+  await site.context().close();
+  site = await entrarComCodigo();
+  await desligado("PC com a sessão invalidada, depois do código", usado);
+  await lista("sessão invalidada, depois do código", site, 0, 1);
+
+  // A app a esquecer a conta acaba com a sessão dela: fica na lista como desligado, nas 4 línguas.
+  const [esquecido, outro] = [await ligarPc(site), await ligarPc(site)];
+  c.igual("esquecer a conta no PC", (await api(esquecido.access_token, "POST", "auth/v1/logout?scope=local", {})).status, 204);
+  await desligado("conta esquecida no PC", esquecido);
+  for (const l of ["en", "es", "br", "pt"]) {
+    await abrir(site, `/${l}/conta/pcs`);
+    await captura(site, `pcs-um-desligado-${l}`);
+  }
+  await lista("um ligado e um desligado", site, 1, 1);
+
+  // Mudar a palavra-passe (só pela API do Auth: o site não as usa) desliga os PCs.
+  const mudar = await api((await tokenDaSessao(site.context())).token, "PUT", "auth/v1/user", { password: randomBytes(24).toString("hex") });
+  verifica(mudar.status === 200, `mudar a palavra-passe: ${mudar.status}`);
+  await desligado("palavra-passe mudada", outro);
+  await abrir(site, "/pt/conta/pcs");
+  await lista("depois de mudar a palavra-passe", site, 0, 2);
+  for (let n = 0; n < 2; n++) {
+    await abrir(site, "/pt/conta/pcs");
+    await Promise.all([site.waitForURL(/tirado=1/), site.getByRole("button", { name: /^Tirar da lista/ }).first().click()]);
+  }
+  await site.waitForLoadState("networkidle");
+  await lista("tirados da lista", site, 0, 0);
+  verifica(await site.getByText("PC tirado da lista.").isVisible(), "a página não diz que tirou o PC da lista");
+  await site.context().close();
+  c.fim("os PCs ligados não ficaram como deviam");
+}, { depende: ["registo-b", "equipa"] });
 
 const resultado = { quando: new Date().toISOString(), passos };
 writeFileSync(path.join(RES, "resultado.json"), JSON.stringify(resultado, null, 2));

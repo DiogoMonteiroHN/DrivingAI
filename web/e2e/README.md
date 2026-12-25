@@ -44,6 +44,7 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
 | `dois-passos-…` | a quem tem 2FA, só com o primeiro passo não abre nada da conta (páginas, rotas, ações, tabelas, Storage); a quem não tem 2FA nada muda; uma sessão que muda a meio do pedido não abre a conta de quem os tem; a app do PC lê e envia, e deixa de o fazer quando é desligada; com o registo por acabar, o código deixa continuá-lo |
 | `telemovel` | 10 páginas a 390 px sem scroll horizontal; uma sessão com 24 microssetores: a página não anda para o lado e as tabelas deslizam dentro da sua caixa até à última coluna |
+| `pc-ligado-2fa` | um PC ligado como a app o faz (função `ligar-app` e API, sem a app): ativar o 2FA tira o que estava ligado antes; com os dois passos, duas entradas novas no site com o código não o desligam, e ele continua a renovar e a enviar voltas e telemetria; "Desligar", esquecer a conta no PC e mudar a palavra-passe desligam-no (401 e sem renovar); um token de renovação antigo usado outra vez invalida a sessão, e a entrada seguinte com o código acaba com ela; pela API, a tabela só dá as quatro colunas que a página mostra; "Os meus PCs" mostra em cada momento quais estão ligados, nas 4 línguas |
 
 ## Limites (o que **não** está coberto, e porquê)
 
@@ -60,7 +61,7 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 - **HTTPS local:** um proxy (`proxy-tls.mjs`) põe HTTPS à frente do `next start`. Como o
   `next start` dá às rotas um `request.url` com a sua porta, o proxy ajusta o `Origin` das
   rotas (não das server actions) e os redirecionamentos absolutos. Na Vercel isto não existe.
-- **App do Windows, PCs ligados, clips, voz, debrief com IA,
+- **App do Windows (os PCs ligam-se pela API, como ela faz), clips, voz, debrief com IA,
   campeonatos/desafios com dados:** fora destes testes.
 - O passo `admin` cria o primeiro Super Admin: só passa numa base limpa (corrida completa).
 - **Rede:** o site, o proxy e as funções escutam só em 127.0.0.1, mas o supabase CLI publica
