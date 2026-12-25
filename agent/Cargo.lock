@@ -330,6 +330,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivingai-extras"
+version = "0.1.0"
+dependencies = [
+ "drivingai-session",
+ "drivingai-telemetry-f1",
+ "serde_json",
+ "zstd",
+]
+
+[[package]]
 name = "drivingai-gravador"
 version = "0.1.0"
 dependencies = [
@@ -365,6 +375,7 @@ version = "0.1.0"
 dependencies = [
  "drivingai-core",
  "drivingai-engineer",
+ "drivingai-extras",
  "drivingai-live",
  "drivingai-recording",
  "drivingai-session",

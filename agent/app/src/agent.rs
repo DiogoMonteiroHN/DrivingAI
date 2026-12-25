@@ -295,6 +295,11 @@ impl Agent {
         let curvas = s.pipe.take_late_corners();
         let resumos = s.pipe.take_licence_summaries();
         let equipas = s.pipe.take_team_summaries();
+        // Os extras (0.2.3): os das voltas vão dentro delas, o quadro dos concorrentes à parte.
+        let quadros = s.pipe.take_rivals();
+        if let Some(erro) = s.pipe.take_extras_error() {
+            self.log.warn("extras", erro);
+        }
         // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
         if !fechadas.is_empty()
             && let Some(c) = self
@@ -312,6 +317,7 @@ impl Agent {
             && curvas.is_empty()
             && resumos.is_empty()
             && equipas.is_empty()
+            && quadros.is_empty()
             && !acabou
         {
             return;
@@ -321,7 +327,8 @@ impl Agent {
         let mut acabadas: Vec<u32> = resumos.iter().map(|r| r.0).collect();
         acabadas.retain(|g| *g != atual);
         acabadas.extend(acabou.then_some(atual));
-        // Voltas, depois as medidas tardias, os resumos finais da licença e os da equipa virtual.
+        // Voltas, depois as medidas tardias, os resumos finais da licença, os da equipa virtual e
+        // o quadro dos concorrentes.
         let entregas = desfeitas
             .into_iter()
             .map(|(geracao, numero)| Entrega::Desfeita { geracao, numero })
@@ -340,6 +347,11 @@ impl Agent {
                 equipas
                     .into_iter()
                     .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
+            )
+            .chain(
+                quadros
+                    .into_iter()
+                    .map(|(geracao, quadro)| Entrega::Concorrentes { geracao, quadro }),
             )
             .chain(
                 acabadas

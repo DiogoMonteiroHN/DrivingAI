@@ -25,8 +25,10 @@ use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
 
+mod extras;
 pub mod licenca;
 mod painel;
+pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
@@ -182,6 +184,8 @@ pub struct Pipeline {
     licenca_fim: Vec<(u32, ResumoLicenca)>,
     /// Resumos da equipa virtual por ler (geração, o que cada especialista fez), um por sessão.
     equipa_fim: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
+    /// Canais do carro, traçado dos rivais e quadro dos concorrentes (0.2.3).
+    extras: extras::Extras,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
     /// Desde quando o plano está pronto à espera do estado e dos danos do carro (F1 25).
@@ -352,6 +356,8 @@ pub struct ClosedLap {
     /// Tempos dos setores 1, 2 e 3 (ms), se o jogo deu os dois primeiros e o tempo oficial da
     /// volta; o terceiro é o que falta para o tempo da volta.
     pub setores_ms: Option<[u32; 3]>,
+    /// Os extras da volta (0.2.3), se os há: seguem à parte e a falta deles não muda nada.
+    pub extras: Option<Box<ExtrasVolta>>,
 }
 
 /// Medidas por curva de voltas que saíram antes de haver com que as medir: (volta, curvas).
@@ -423,6 +429,8 @@ struct InicioVolta {
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
 const MAX_CLOSED_LAPS: usize = 64;
+/// Destas, quantas podem ter extras (as mais antigas perdem-nos; a volta fica).
+const MAX_COM_EXTRAS: usize = 4;
 
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
@@ -560,6 +568,7 @@ impl Pipeline {
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             equipa_fim: Vec::new(),
+            extras: extras::Extras::novo(),
             plano_feito: false,
             plano_espera_desde: None,
             arrancou: false,
@@ -1176,10 +1185,18 @@ impl Pipeline {
             self.new_session();
         }
         self.licenca.on_packet(packet);
-        if let Some(fb) = self.tracker.take_flashback() {
-            self.undo_emitted(&fb);
+        let flashback = self.tracker.take_flashback();
+        if let Some(fb) = &flashback {
+            self.undo_emitted(fb);
             self.undo_until(fb.lap, fb.distance_m);
         }
+        self.extras.ler(
+            self.source.game == Game::F1_25,
+            packet,
+            flashback.map(|f| (f.lap, f.distance_m)),
+            self.generation,
+            now_ms,
+        );
         if let Some(lap) = closed {
             self.lap_closed(lap, now_ms);
         }
@@ -1737,6 +1754,8 @@ impl Pipeline {
             setup: self.setup,
             consumo,
             setores_ms,
+            // Só quando a volta sai: até lá um flashback ainda a pode mudar.
+            extras: None,
         });
         self.lap_condition.retain(|&(n, _)| n != lap.number);
         self.lap_condition
@@ -1851,12 +1870,38 @@ impl Pipeline {
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
         self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
+        self.juntar_extras(&mut c);
         self.sem_tempo = c.lap.time_estimated.then(|| c.clone());
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
         self.closed_laps.push_back(c);
         self.measure_waiting(None, false);
+    }
+
+    /// Os extras da volta que sai agora. O gravador entrega cada volta uma vez só: se esta já tinha
+    /// saído sem o tempo oficial (ver `sem_tempo`), leva os dessa saída, agora com o tempo.
+    fn juntar_extras(&mut self, c: &mut ClosedLap) {
+        let oficial = (c.lap.time_ms > 0 && !c.lap.time_estimated).then_some(c.lap.time_ms);
+        match &mut c.extras {
+            Some(x) => {
+                if let Some(f) = &mut x.ficheiro {
+                    f.tempo_ms = oficial;
+                }
+            }
+            None => c.extras = self.extras.volta(c.lap.number, oficial),
+        }
+        self.extras.quadro(c.generation);
+        if c.extras.is_some() {
+            let mut antigas = self
+                .closed_laps
+                .iter_mut()
+                .rev()
+                .filter(|v| v.extras.is_some());
+            if let Some(v) = antigas.nth(MAX_COM_EXTRAS - 1) {
+                v.extras = None;
+            }
+        }
     }
 
     /// Fechou uma volta sem haver referência. Se passou a sê-lo, mede-se a ela própria (sem
@@ -2335,6 +2380,7 @@ impl Pipeline {
                 }
             }
         }
+        self.extras.quadro(self.generation);
         // Os três jogos contam a licença: o iRacing e o ACC traduzem os incidentes, as
         // penalizações e as voltas apagadas para os eventos do F1 (ver os tradutores).
         let r = self.licenca.resumo();
@@ -2359,6 +2405,21 @@ impl Pipeline {
     /// [`Self::take_licence_summaries`].
     pub fn take_team_summaries(&mut self) -> Vec<(u32, Vec<drivingai_engineer::TeamSummary>)> {
         std::mem::take(&mut self.equipa_fim)
+    }
+
+    /// Quadros dos concorrentes por ler (geração, quadro), como [`Self::take_team_summaries`].
+    pub fn take_rivals(&mut self) -> Vec<(u32, Box<Quadro>)> {
+        self.extras.tirar_quadros()
+    }
+
+    /// Porque é que os extras pararam nesta sessão, uma vez (para o registo da app).
+    pub fn take_extras_error(&mut self) -> Option<&'static str> {
+        self.extras.tirar_erro()
+    }
+
+    /// Memória reservada para os extras (bytes).
+    pub fn extras_bytes(&self) -> usize {
+        self.extras.bytes()
     }
 
     /// Medidas por curva, por ler, de voltas que já saíram (geração, voltas). Ler depois de
@@ -2410,6 +2471,7 @@ impl Pipeline {
         self.na_meta = None;
         self.setores = None;
         self.licenca = ContagemLicenca::new();
+        self.extras.nova_sessao();
         self.plano_feito = false;
         self.plano_espera_desde = None;
         self.arrancou = false;
@@ -2486,6 +2548,7 @@ impl Pipeline {
             return;
         }
         self.emitida = None;
+        self.extras.desfeita(n);
         self.sem_tempo = None;
         self.take_back(n);
         // As medidas tardias de outras voltas feitas contra ela fazem-se outra vez, quando houver
@@ -2791,3 +2854,6 @@ impl Pipeline {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod extras_tests;

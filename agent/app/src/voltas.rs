@@ -1,19 +1,22 @@
 //! Voltas para a cloud (passo 2.2, parte 4): cada volta fechada é comprimida e guardada numa
 //! fila no PC (só com a conta ligada) e enviada logo a seguir, com a sessão do piloto (quando:
 //! ver `drivingai_cloud::envio`). Duas threads à parte: nada disto atrasa a telemetria nem a
-//! voz.
+//! voz. Os extras da volta (canais do carro, rivais, quadro dos concorrentes) vão pelas mesmas
+//! threads, sempre depois da volta normal, e uma falha neles não lhe toca.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use drivingai_cloud::envio::{self, AoSair, Modo, Sinal, Tempos};
+use drivingai_cloud::envio::{self, AoSair, Largavel, Modo, Sinal, Tempos};
+use drivingai_cloud::extras::{self, ResumoExtras};
 use drivingai_cloud::voltas::{self, MetaVolta, NovaSessao};
 use drivingai_cloud::{Config, Https};
 use drivingai_engineer::Condition;
-use drivingai_pipeline::{ClosedLap, Game, ResumoLicenca};
+use drivingai_pipeline::{ClosedLap, ExtrasVolta, Game, Quadro, ResumoLicenca};
 use drivingai_telemetry_f1::{Formula, SessionKind};
 use serde_json::json;
 
@@ -31,6 +34,10 @@ const POR_VEZ: usize = 30;
 const FILA_MEMORIA: usize = 16;
 /// Espaço máximo da fila no disco (as sessões mais antigas saem primeiro).
 const MAX_FILA_BYTES: u64 = 500 * 1024 * 1024;
+/// Voltas com extras à espera de serem guardadas (a nova segue sem eles).
+const MAX_EXTRAS_EM_TRANSITO: usize = 4;
+/// Cada pedido dos extras (≈ 10 a 25 KB): curto, para não prender uma volta que chegue.
+const PRAZO_EXTRAS: Duration = Duration::from_secs(10);
 
 fn tipo_sessao(k: SessionKind) -> &'static str {
     match k {
@@ -109,7 +116,11 @@ fn ano_atual() -> u16 {
 }
 
 /// Voltas entregues à thread da fila e ainda por guardar (para esperar por elas ao sair).
-static EM_TRANSITO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static EM_TRANSITO: AtomicUsize = AtomicUsize::new(0);
+/// Destas, as que levam extras.
+static EXTRAS_EM_TRANSITO: AtomicUsize = AtomicUsize::new(0);
+/// A app vai fechar: não começa mais nenhum pedido dos extras, e o que for a meio larga-se.
+static A_FECHAR: AtomicBool = AtomicBool::new(false);
 
 /// O que segue para a thread da fila, por ordem: as voltas de uma sessão e, no fim dela, o
 /// resumo final da licença (pode haver contagens depois da última volta fechada).
@@ -130,6 +141,11 @@ pub enum Entrega {
         geracao: u32,
         linhas: Vec<drivingai_engineer::TeamSummary>,
     },
+    /// O quadro dos concorrentes da sessão, até agora.
+    Concorrentes {
+        geracao: u32,
+        quadro: Box<Quadro>,
+    },
     /// Um flashback apagou uma volta que já tinha seguido.
     Desfeita {
         geracao: u32,
@@ -142,13 +158,31 @@ pub enum Entrega {
 }
 
 /// Entrega algo à thread da fila, sem esperar. `false` se a fila parou.
-pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
-    use std::sync::atomic::Ordering;
-    EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
+pub fn entregar(tx: &SyncSender<Entrega>, mut v: Entrega) -> bool {
+    let espera = EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
+    // Com a fila atrasada, os extras cedem o lugar às voltas.
+    match &mut v {
+        Entrega::Volta(v) if v.extras.is_some() => {
+            if EXTRAS_EM_TRANSITO.load(Ordering::SeqCst) < MAX_EXTRAS_EM_TRANSITO {
+                EXTRAS_EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
+            } else {
+                v.extras = None;
+            }
+        }
+        Entrega::Concorrentes { .. } if espera >= FILA_MEMORIA / 2 => {
+            EM_TRANSITO.fetch_sub(1, Ordering::SeqCst);
+            return true;
+        }
+        _ => {}
+    }
     match tx.try_send(v) {
         Ok(()) => true,
         Err(e) => {
             EM_TRANSITO.fetch_sub(1, Ordering::SeqCst);
+            let (mpsc::TrySendError::Full(v) | mpsc::TrySendError::Disconnected(v)) = &e;
+            if matches!(v, Entrega::Volta(v) if v.extras.is_some()) {
+                EXTRAS_EM_TRANSITO.fetch_sub(1, Ordering::SeqCst);
+            }
             !matches!(e, mpsc::TrySendError::Disconnected(_))
         }
     }
@@ -157,6 +191,7 @@ pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
 /// A app vai fechar, a sair ou para instalar uma versão nova: a última volta segue para a fila,
 /// as preferências guardam-se e faz-se o último envio. Demora no máximo 3,3 s.
 pub fn ao_sair(agent: &crate::agent::Agent) {
+    A_FECHAR.store(true, Ordering::SeqCst);
     agent.flush_laps(true);
     agent.save_prefs_now();
     esperar_fila(Duration::from_millis(800));
@@ -166,9 +201,7 @@ pub fn ao_sair(agent: &crate::agent::Agent) {
 /// Ao fechar a app: espera (no máximo `prazo`) que as voltas entregues fiquem guardadas.
 fn esperar_fila(prazo: Duration) {
     let fim = std::time::Instant::now() + prazo;
-    while EM_TRANSITO.load(std::sync::atomic::Ordering::SeqCst) > 0
-        && std::time::Instant::now() < fim
-    {
+    while EM_TRANSITO.load(Ordering::SeqCst) > 0 && std::time::Instant::now() < fim {
         thread::sleep(Duration::from_millis(20));
     }
 }
@@ -243,7 +276,7 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
         struct Feita;
         impl Drop for Feita {
             fn drop(&mut self) {
-                EM_TRANSITO.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+                EM_TRANSITO.fetch_sub(1, Ordering::SeqCst);
             }
         }
         let _feita = Feita;
@@ -257,8 +290,17 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 })
                 .map(|(_, _, p)| p)
         };
-        let v = match e {
+        let mut v = match e {
             Entrega::Volta(v) => v,
+            Entrega::Concorrentes { geracao, quadro } => {
+                if let Some(p) = desta(geracao) {
+                    protegido(log, "quadro dos concorrentes", || match quadro.json() {
+                        Some(q) => extras::guardar_concorrentes(p, &q).map_err(|e| e.to_string()),
+                        None => Ok(()),
+                    });
+                }
+                continue;
+            }
             Entrega::Curvas {
                 geracao,
                 voltas: medidas,
@@ -315,6 +357,10 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 continue;
             }
         };
+        let dos_extras = v.extras.take();
+        if dos_extras.is_some() {
+            EXTRAS_EM_TRANSITO.fetch_sub(1, Ordering::SeqCst);
+        }
         // Sem conta ligada não se guarda telemetria no PC (nem enche o disco). A sessão fica
         // presa ao piloto: nunca vai para outra conta que se ligue depois.
         let piloto = conta.piloto();
@@ -385,7 +431,8 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                  sessão, mas o resumo da licença já tinha seguido e só conta até à pausa",
             );
         }
-        if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
+        let guardada = voltas::guardar_volta(&pasta, &meta, &ficheiro);
+        if let Err(e) = &guardada {
             log.warn(
                 "voltas",
                 format!("volta {} não guardada: {e}", v.lap.number),
@@ -397,7 +444,40 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
         }
         acordar_envio();
+        // No fim de tudo, com a volta já guardada: o envio só começa daqui a uns segundos.
+        if let Some(x) = dos_extras
+            && guardada.is_ok()
+        {
+            protegido(log, "extras da volta", || guardar_extras(&pasta, &x));
+        }
     }
+}
+
+/// Um passo dos extras: um erro, ou mesmo um *panic*, fica no registo e não chega à volta.
+fn protegido(log: &drivingai_diag::Log, o_que: &str, f: impl FnOnce() -> Result<(), String>) {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    if let Err(e) = r.unwrap_or_else(|_| Err("erro interno".into())) {
+        log.warn("extras", format!("{o_que} por guardar: {e}"));
+    }
+}
+
+/// Comprime os extras de uma volta e põe-nos na fila, ao lado dela.
+fn guardar_extras(pasta: &Path, x: &ExtrasVolta) -> Result<(), String> {
+    let ficheiro = match &x.ficheiro {
+        Some(f) => Some(drivingai_extras::formato::comprimir(f).map_err(|e| e.to_string())?),
+        None => None,
+    };
+    let carro = x.carro.json();
+    if ficheiro.is_none() && carro.is_none() {
+        return Ok(());
+    }
+    extras::guardar_extras(
+        pasta,
+        u16::from(x.numero),
+        carro.as_ref(),
+        ficheiro.as_deref(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// As medidas por curva do motor, com os nomes das colunas da cloud.
@@ -502,10 +582,76 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log, modo: Modo) ->
             conta.renovar();
             continue;
         }
-        return !r.parou && !r.sessao_expirada;
+        let correu_bem = !r.parou && !r.sessao_expirada;
+        // Com a fila normal toda entregue é que é a vez dos extras. O que lhes acontecer não
+        // muda a resposta: o ritmo do envio é o das voltas.
+        if correu_bem && r.enviadas + r.recusadas + r.curvas_tarde < POR_VEZ {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                enviar_extras(&fila, cfg, conta, log);
+            }));
+            if r.is_err() {
+                log.warn("extras", "o envio dos extras parou por um erro interno");
+            }
+        }
+        return correu_bem;
     }
     // Sem sessão, mesmo depois de a renovar.
     false
+}
+
+/// Uma ronda dos extras. Não devolve nada: só fica no registo.
+fn enviar_extras(fila: &Path, cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
+    let a_fechar = || A_FECHAR.load(Ordering::SeqCst);
+    // Um pedido que vá a meio quando a app fecha larga-se: o prazo de quem fecha é o da última
+    // volta.
+    let t = Largavel {
+        transporte: Arc::new(Https::com_prazo(PRAZO_EXTRAS)),
+        a_fechar: &a_fechar,
+    };
+    for tentativa in 0..2 {
+        let Some(token) = conta.access_token() else {
+            return;
+        };
+        let r = extras::enviar_extras(fila, cfg, &t, &token, &a_fechar);
+        registar_extras(log, &r);
+        // Ao fechar não se renova (ver `enviar`).
+        if r.sessao_expirada && tentativa == 0 && !a_fechar() {
+            conta.renovar();
+            continue;
+        }
+        if r.ha_mais {
+            acordar_envio();
+        }
+        return;
+    }
+}
+
+/// O que os extras fizeram, no registo. O mesmo motivo de espera (um servidor antigo responde o
+/// mesmo a cada ronda) só se escreve uma vez.
+fn registar_extras(log: &drivingai_diag::Log, r: &ResumoExtras) {
+    static ULTIMO: Mutex<Option<String>> = Mutex::new(None);
+    let mut ultimo = ULTIMO.lock().unwrap_or_else(PoisonError::into_inner);
+    let fez = r.linhas + r.ficheiros + r.quadros + r.desfeitas + r.fora > 0;
+    if !fez && (r.adiado.is_none() || *ultimo == r.adiado) {
+        return;
+    }
+    ultimo.clone_from(&r.adiado);
+    log.info(
+        "extras",
+        format!(
+            "extras das voltas: {} linhas, {} ficheiros e {} quadros enviados; {} desfeitos, {} \
+             recusados{}",
+            r.linhas,
+            r.ficheiros,
+            r.quadros,
+            r.desfeitas,
+            r.fora,
+            r.adiado
+                .as_deref()
+                .map(|m| format!("; o resto fica para depois ({m})"))
+                .unwrap_or_default()
+        ),
+    );
 }
 
 fn registar(log: &drivingai_diag::Log, r: &voltas::ResumoVoltas) {
@@ -580,3 +726,7 @@ mod tests {
         assert_eq!(ano_regras(Game::Acc, None), ano_atual());
     }
 }
+
+#[cfg(test)]
+#[path = "extras_tests.rs"]
+mod extras_tests;

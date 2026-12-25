@@ -17,6 +17,7 @@ drivingai-telemetry-f1 = { path = "../telemetry-f1" }
 drivingai-session = { path = "../session" }
 drivingai-engineer = { path = "../engineer" }
 drivingai-live = { path = "../live" }
+drivingai-extras = { path = "../extras" }
 
 [dev-dependencies]
 drivingai-recording = { path = "../recording" }

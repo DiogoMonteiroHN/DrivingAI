@@ -2,7 +2,9 @@
 //! fica apontado nos registos quando falta.
 
 use super::*;
-use drivingai_telemetry_f1::{LapHistory, MAX_HISTORY_LAPS, PacketSessionHistory};
+use drivingai_telemetry_f1::{
+    LapHistory, MAX_HISTORY_LAPS, MAX_HISTORY_STINTS, PacketSessionHistory, TyreStint,
+};
 
 /// O F1 25 na volta 1 (1000 m a 16 ms/m, 16 000 ms), com um último pacote ainda com o número
 /// dela: `(distância, relógio)`.
@@ -150,7 +152,9 @@ pub(super) fn history(car: u8, times: &[u32], running: bool) -> Packet {
         header: header(11, UID),
         car_idx: car,
         num_laps: times.len() as u8 + u8::from(running),
+        num_tyre_stints: 0,
         laps,
+        stints: [TyreStint::default(); MAX_HISTORY_STINTS],
     }))
 }
 
