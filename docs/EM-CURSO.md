@@ -22,7 +22,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - App 0.2.3: o engenheiro fala quando ajuda, e motor, caixa, pneus e travões volta a volta, com o servidor e o site juntos (outros carros desligados até o Diogo decidir) — ramo `passo/app-0.2.3-voz`, migração `20261220058000` (25/12). Revista (14 achados tratados, e depois mais 6: 5 na voz e 1 na aceitação do texto novo); os dados do carro só ficam no servidor depois de o piloto aceitar o texto novo (já escrito no ramo). Falta o revisor confirmar as correções, o sim do Diogo ao texto e publicar pela ordem do `ESTADO.md`
 - Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/conversa-final` (servidor e site, por cima da 0.2.3), migração `20261220059000` (25/12). Falta publicar pela ordem do `ESTADO.md`, depois da 0.2.3
-- Dois passos (2FA) da conta, no site e na base de dados — ramo `passo/dois-passos-conta`, migração `20261220060000` (25/12). **Para as duas contas:** a partir dela, cada tabela nova com dados do piloto precisa da política `"dois passos: all"` (o texto está no fim da migração; o teste `650` falha se faltar)
+- Dois passos (2FA) na base de dados: aplicar a migração `20261220060000` depois da `058000` e da `059000` (o código já está no `main`, #469). **Para as duas contas:** a partir dela, cada tabela nova com dados do piloto precisa da política `"dois passos: all"` (o texto está no fim da migração; o teste `650` falha se faltar)
+- "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)
 

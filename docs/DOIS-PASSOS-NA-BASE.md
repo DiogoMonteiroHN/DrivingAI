@@ -24,14 +24,14 @@ Quem tem 2FA e só fez o primeiro passo (palavra-passe ou link do e-mail) já re
 |---|---|
 | Piloto sem 2FA | Nada. |
 | Piloto com 2FA, no site | Nada: o site já lhe pede o código, e depois dele o token é `aal2`. |
-| App do Windows | Nada com esta migração, enquanto a sessão do PC existir. Mas o Auth acaba com ela quando o piloto volta a escrever o código no site (ver abaixo). |
+| App do Windows | Nada com esta migração, enquanto a sessão do PC existir. Sem a migração `061000`, o Auth acaba com ela quando o piloto volta a escrever o código no site (ver abaixo). |
 | Quem só tem o primeiro passo | Não lê nem escreve nas tabelas do piloto e no Storage. As RPC e as Edge Functions ficam por fechar (ver o fim). |
 
 **A app do Windows.** A app nunca faz 2FA: a sessão dela nasce na função `ligar-app` e é sempre `aal1`. Por isso exigir `aal2` a toda a gente partia a app a quem tem 2FA. Mas, com o 2FA ativo, só se liga um PC depois de fazer os dois passos no site (`piloto_pode_ligar`), e essa sessão fica escrita em `app_dispositivos`. É essa linha que a regra aceita, e só enquanto a sessão existir; o piloto não a consegue criar pela API.
 
 **PCs ligados antes de haver 2FA.** Ao ativar o 2FA, o Auth apaga as outras sessões da conta, mas a linha em `app_dispositivos` fica. Por isso a regra vê primeiro se a sessão ainda existe: o token que sobra nesse PC (até 1 hora) deixa logo de servir.
 
-**Voltar a entrar com o código desliga o PC (por resolver).** Quando o piloto escreve o código numa entrada nova, o Auth acaba com todas as outras sessões `aal1` da conta, e a do PC é sempre `aal1`. A app deixa de conseguir renovar e pede para ligar outra vez; as voltas por enviar ficam guardadas. "Os meus PCs" continua a mostrar esse PC como ligado. É o servidor de Auth que faz isto, com ou sem esta migração, por isso já deve acontecer em produção (visto no e2e local, passo `dois-passos-base`; não foi confirmado em produção). Precisa de um passo próprio: pelo menos, tirar da lista os PCs cuja sessão já não existe e avisar o piloto.
+**Voltar a entrar com o código desligava o PC.** Quando o piloto escreve o código numa entrada nova, o Auth acaba com todas as outras sessões `aal1` da conta, e a do PC é sempre `aal1`. Resolve-se com a migração `20261220061000`, que deixa ficar a do PC só nesse momento, e a página "Os meus PCs" passa a dizer quais estão mesmo ligados. Porquê e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
 
 **Desligar um PC.** Sem a linha, a sessão volta a contar como só com o primeiro passo, e o token que ficou no PC (dura até 1 hora) deixa logo de servir. A API REST responde **401** e não 403: com 401 a app tenta renovar, percebe que foi desligada e guarda as voltas por enviar; com 403 deitava-as fora. O Storage responde **500** (não passa o código do erro), e nesse caso a app também para e guarda as voltas. Isto só acontece a quem tem 2FA; aos outros o token morre no fim da hora, como até aqui.
 
@@ -67,7 +67,7 @@ except select polrelid::regclass from regras where not polpermissive and polname
 E à mão, com uma conta de teste com 2FA:
 
 1. A app envia uma volta; "Desligar" para-a; ligar outra vez envia o que ficou por enviar.
-2. Com o PC ligado, sair do site, entrar outra vez e escrever o código. Ver a app: o esperado é pedir para ligar outra vez, sem perder voltas.
+2. Com o PC ligado, sair do site, entrar outra vez e escrever o código. Com a `061000`, a app continua ligada e a enviar. Sem ela, pede para ligar outra vez, sem perder voltas.
 
 ## No site
 

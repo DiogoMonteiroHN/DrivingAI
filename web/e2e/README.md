@@ -54,6 +54,7 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `admin-2fa-por-fora` | o segundo passo feito diretamente na API do Auth, mesmo com o código certo, não dá Super Admin e fecha o segundo passo no site |
 | `dois-passos-…` | a quem tem 2FA, só com o primeiro passo não abre nada da conta (páginas, rotas, a da conversa por voz incluída, ações, tabelas, Storage; as tabelas e o Storage só com a `20261220060000`, por isso esse passo não corre com `E2E_MIGRACOES_ATE` antes dela); a quem não tem 2FA nada muda; uma sessão que muda a meio do pedido não abre a conta de quem os tem; a app do PC lê e envia, e deixa de o fazer quando é desligada; com o registo por acabar, o código deixa continuá-lo |
 | `telemovel` | 10 páginas a 390 px sem scroll horizontal; uma sessão com 24 microssetores: a página não anda para o lado e as tabelas deslizam dentro da sua caixa até à última coluna |
+| `pc-ligado-2fa` | um PC ligado como a app o faz (função `ligar-app` e API, sem a app): ativar o 2FA tira o que estava ligado antes; com os dois passos, duas entradas novas no site com o código não o desligam, e ele continua a renovar e a enviar voltas e telemetria; "Desligar", esquecer a conta no PC e mudar a palavra-passe desligam-no (401 e sem renovar); um token de renovação antigo usado outra vez invalida a sessão, e a entrada seguinte com o código acaba com ela; pela API, a tabela só dá as quatro colunas que a página mostra; "Os meus PCs" mostra em cada momento quais estão ligados, nas 4 línguas |
 
 ## Limites (o que **não** está coberto, e porquê)
 
@@ -74,7 +75,8 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
   ElevenLabs e a IA são a fingir: não se prova como se comportam a sério
   ([`docs/CHAMADA.md`](../../docs/CHAMADA.md), secção 5). A ronda do pg_cron chama-se à mão.
 - **Debrief com IA:** só as respostas a fingir de `conversa-verdadeira` e `conversa-sem-migracao`.
-- **App do Windows, PCs ligados, clips, voz, campeonatos/desafios com dados:** fora destes testes.
+- **App do Windows (os PCs ligam-se pela API, como ela faz), clips, voz,
+  campeonatos/desafios com dados:** fora destes testes.
 - **Aviso dos 70 % dos extras no Super Admin:** a conta tem testes de unidade e de SQL; encher 210 MB aqui não se faz.
 - O passo `admin` cria o primeiro Super Admin (e `conversa-verdadeira` parte de tudo por configurar): só passa numa base limpa (corrida completa).
 - **Rede:** o site, o proxy e as funções escutam só em 127.0.0.1, mas o supabase CLI publica

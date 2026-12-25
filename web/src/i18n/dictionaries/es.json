@@ -173,6 +173,12 @@
       "verPcs": "Ver mis PC",
       "desligarEste": "Desvincular el PC vinculado el {data}",
       "erroLista": "No se han podido mostrar tus PC. Inténtalo de nuevo.",
+      "visto": "Visto por última vez el {data}.",
+      "pedeOutraVez": "¿La app te pide vincular otra vez, pero el PC aparece aquí como vinculado? Desvincúlalo aquí primero y después vincúlalo otra vez.",
+      "semSessao": "Desvinculado. Para volver a enviar tus vueltas, abre la app en ese PC y vincúlalo otra vez.",
+      "tirar": "Quitar de la lista",
+      "tirarEste": "Quitar de la lista el PC vinculado el {data}",
+      "tirado": "PC quitado de la lista.",
       "app": {
         "titulo": "La app LapsMate para Windows",
         "descarregar": "Descargar",
