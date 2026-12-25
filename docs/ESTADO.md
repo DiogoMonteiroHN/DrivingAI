@@ -11,7 +11,6 @@
 ## App 0.2.2 (publicada a 25/12/2026, #461)
 
 - **Publicada a 25/12 às 00:34 UTC** (assinatura aprovada pelo Diogo; workflow `release-app` sobre o `main` 771ad2e5): release `app-v0.2.2` com o instalador, a assinatura e o `latest.json`. Conferido pela coordenadora com o que está publicado: o `latest.json` aponta para o instalador da 0.2.2 e a assinatura dele bate certo com a chave pública da app; o site oferece a 0.2.2. **Falta:** o Diogo confirmar que o aviso aparece na app dele e que a atualização instala.
-
 - **Já em produção (24/12, pela coordenadora, com o OK do Diogo):** as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`), e a função `volta-aberta` (versão 9, que já lê os ficheiros da app: 14 bytes por amostra). O `main` (site) e o release da app seguiram a 25/12. A função `voz` não muda: a que está no ar (versão 11, publicada a 24/12, com os números por palavras) já é a do `main`. Um tempo por palavras gasta cerca do dobro dos caracteres; os tetos ficaram como estavam (1000 por pedido e 10 000 por dia e piloto). O Diogo ouviu quatro vozes para o português de Portugal e escolheu manter a atual (Chris). A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
 - **O que entra:**
   - cada volta segue para o site logo que acaba, com os setores; o resumo da última sessão já não espera pela seguinte; um flashback desfaz a volta que já tinha seguido, com as medidas dela;
