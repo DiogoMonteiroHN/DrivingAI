@@ -71,6 +71,7 @@ function nota(t) {
 function verifica(cond, msg) {
   if (!cond) throw new Error(msg);
 }
+const igual = (visto, certo, msg) => verifica(JSON.stringify(visto) === JSON.stringify(certo), `${msg}: ${JSON.stringify(visto)}`);
 
 /** O token do link do e-mail nunca fica no relatório nem no resultado.json. */
 const semToken = (t) => String(t).replace(/token_hash=[^&\s"']+/g, "token_hash=…");
@@ -1481,7 +1482,6 @@ const rota = (page, sessao, { q = "", corpo } = {}) => page.evaluate(async ([u, 
   const r = await fetch(u, c ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) } : {});
   return { status: r.status, corpo: await r.json() };
 }, [`/pt/conta/sessoes/${sessao}/debrief/conversa${q}`, corpo]);
-const igual = (visto, certo, msg) => verifica(JSON.stringify(visto) === JSON.stringify(certo), `${msg}: ${JSON.stringify(visto)}`);
 // O site publicado antes da migração da conversa (E2E_MIGRACOES_ATE): tudo o resto funciona na mesma.
 const TEM_CONVERSA = (await fetch(`${SB}/rest/v1/rpc/config_chamada_servidor`, {
   method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: "{}",
