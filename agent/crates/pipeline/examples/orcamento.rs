@@ -45,6 +45,8 @@ fn main() {
     let t = Instant::now();
     for _ in 0..ROUNDS {
         let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        // O pior caso: com os dados dos outros carros ligados.
+        p.set_rivals(true);
         for r in &records {
             said += p.on_datagram(&r.data, r.offset_us / 1000).len();
         }

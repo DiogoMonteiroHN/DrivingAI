@@ -40,6 +40,9 @@ export type LeiturasEquipa = {
   resumo: ResumoSessao | null | undefined;
   consumo: ConsumoFactos[] | undefined;
   setups: SetupFactos[] | undefined;
+  /** A sessão tem os extras da volta (`lap_extras`, app 0.2.3): pneus, bateria, combustível e danos
+   *  estão no separador Carro do modo avançado, mesmo quando daqui não sai facto nenhum. */
+  extras: boolean | undefined;
 };
 export type DadosEquipa = LeiturasEquipa & {
   jogo: string; tipo_sessao: string; condicoes: unknown; voltas: VoltaFactos[];
@@ -89,8 +92,10 @@ const MAX_SETUP = 3;
 /** Compostos visuais do F1 25 com nome no dicionário (`conta.estilo.compostos`). */
 const COMPOSTOS = new Set([7, 8, 15, 16, 17, 18, 19, 20, 21, 22]);
 const DE_CHUVA = new Set([7, 8, 15]);
-/** Frases de pista que, lidas depois, não dizem nada ("Livre.", "Bandeira de xadrez."). */
-const RUIDO = /^(spot\.(?!car_stopped$|slow_car$)|flag\.(green|track_clear|chequered)$)/;
+/** Frases de pista que, lidas depois, não dizem nada: só valiam naquele instante ("Livre.",
+ *  "Bandeira azul", a distância para o carro da frente, as voltas que o combustível ainda dava) ou
+ *  são um elogio. */
+const RUIDO = /^(spot\.(?!car_stopped$|slow_car$)|flag\.(green|track_clear|chequered|blue|safety_car_in|vsc_ending)$|gap\.|fuel\.laps\.|praise\.|fatigue\.in_rhythm$)/;
 
 const numero = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 /** O 0 não é uma medida da condução: é o desgaste ou o combustível desligados no jogo. */
@@ -176,6 +181,9 @@ type Junta = (e: IdEspecialista, c: ChaveFacto, v: Facto["valores"], medidas: nu
 function semFactos(id: IdEspecialista, d: DadosEquipa): "nada" | "dados" | null {
   // Sem dados é certo quando o jogo não os manda; senão, sem leitura não se afirma nada.
   const nada = VE[d.jogo]?.includes(id) ? "nada" : "dados";
+  // Com os extras da volta há dados do carro guardados: "sem dados" seria mentira (e sem os
+  // conseguir ler, não se afirma).
+  const semCarro = d.extras === false ? "dados" : null;
   switch (id) {
     case "performance":
       return d.voltas.some((v) => (v.corner_metrics ?? []).length > 0) ? null : "dados";
@@ -184,21 +192,22 @@ function semFactos(id: IdEspecialista, d: DadosEquipa): "nada" | "dados" | null 
       return d.resumo === undefined ? null : d.resumo ? nada : "dados";
     case "pneus":
       // Medidas de vários pneus sem nome: há dados, mas não uma média que se possa dizer.
-      return d.consumo === undefined || desgastes(d).size > 0 ? null : "dados";
+      return d.consumo === undefined || desgastes(d).size > 0 ? null : semCarro;
     case "energia":
-      return d.consumo === undefined ? null : "dados";
+      return d.consumo === undefined ? null : semCarro;
     case "setup":
       // Com o setup de uma só volta não se sabe se mudou.
       return d.setups === undefined ? null : setupsLidos(d.setups).length > 1 ? "nada" : "dados";
     case "estratega":
       // Em corrida, não ver uma troca não prova que não houve paragem (o mesmo composto não se
       // distingue, e há voltas por medir).
-      if (eCorrida(d)) return d.consumo === undefined ? null : "dados";
+      if (eCorrida(d)) return d.consumo === undefined ? null : semCarro;
       break;
   }
   // Na equipa que a app guarda só vem quem observou alguma coisa: quem observou e ficou sem
   // frase não está "sem nada", está sem dados guardados.
-  return d.equipa === undefined ? null : d.equipa && !d.equipa.some((l) => l.id === id) ? nada : "dados";
+  const estado = d.equipa === undefined ? null : d.equipa && !d.equipa.some((l) => l.id === id) ? nada : "dados";
+  return id === "sistemas" && estado === "dados" ? semCarro : estado;
 }
 
 function performance(voltas: VoltaFactos[], junta: Junta) {

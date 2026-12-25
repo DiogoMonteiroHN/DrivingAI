@@ -204,7 +204,7 @@ fn virgula(l: Lingua) -> &'static str {
     }
 }
 
-fn feminino(n: u32, l: Lingua) -> String {
+pub(crate) fn feminino(n: u32, l: Lingua) -> String {
     let m = extenso(n, l);
     let troca = |de: &str, para: &str| m.strip_suffix(de).map(|r| format!("{r}{para}"));
     match l {
@@ -216,7 +216,7 @@ fn feminino(n: u32, l: Lingua) -> String {
 }
 
 /// Número por extenso, de 0 a 99, como no catálogo das vozes (`scripts/voz/numeros.py`).
-fn extenso(n: u32, l: Lingua) -> String {
+pub(crate) fn extenso(n: u32, l: Lingua) -> String {
     const PT: [&str; 20] = [
         "zero",
         "um",

@@ -976,6 +976,7 @@ dependencies = [
 name = "drivingai-cloud"
 version = "0.1.0"
 dependencies = [
+ "drivingai-extras",
  "keyring",
  "rustls",
  "serde_json",
@@ -1002,6 +1003,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivingai-extras"
+version = "0.1.0"
+dependencies = [
+ "drivingai-telemetry-f1",
+ "serde_json",
+ "zstd",
+]
+
+[[package]]
 name = "drivingai-lapfile"
 version = "0.1.0"
 dependencies = [
@@ -1023,6 +1033,7 @@ version = "0.1.0"
 dependencies = [
  "drivingai-core",
  "drivingai-engineer",
+ "drivingai-extras",
  "drivingai-live",
  "drivingai-session",
  "drivingai-telemetry-f1",
@@ -2391,7 +2402,7 @@ dependencies = [
 
 [[package]]
 name = "lapsmate"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "drivingai-audio",
  "drivingai-clips",
@@ -2399,6 +2410,7 @@ dependencies = [
  "drivingai-core",
  "drivingai-diag",
  "drivingai-engineer",
+ "drivingai-extras",
  "drivingai-lapfile",
  "drivingai-live",
  "drivingai-pipeline",

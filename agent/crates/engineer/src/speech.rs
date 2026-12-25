@@ -53,6 +53,8 @@ pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Opti
 /// algum): uma voz que lê português (`voz_le_pt`, PT-BR) diz o texto original; ES e EN não
 /// dizem nada (nunca uma voz estrangeira a ler português). Um tempo de volta fica com as
 /// milésimas, como em PT-PT ("Target lap for today: 1:23.456."): os pedaços só dizem a décima.
+/// As observações do diretor desportivo que não têm gravação trazem a tradução escrita: são só
+/// para o ecrã ([`Recorded`] não as deixa dizer).
 pub fn advice_in(
     text: &str,
     lingua: crate::Lingua,
@@ -62,7 +64,8 @@ pub fn advice_in(
     if lingua == crate::Lingua::PtPt {
         return Some(text.to_string());
     }
-    com_tempo(text, lingua, texto_de)
+    crate::steward::noutra_lingua(text, lingua)
+        .or_else(|| com_tempo(text, lingua, texto_de))
         .or_else(|| translated(text, texto_de))
         .or_else(|| voz_le_pt.then(|| text.to_string()))
 }
@@ -94,6 +97,7 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         .chain(crate::steward::PHRASES.iter())
         .chain(crate::tyres::PHRASES.iter())
         .chain(crate::car_health::PHRASES.iter())
+        .chain(crate::stint::PHRASES.iter())
         .find(|(t, _)| *t == text)
     {
         vec![id.to_string()]
@@ -102,6 +106,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
     } else if let Some(&(_, id)) = crate::target::PHRASES.iter().find(|(t, _)| *t == text) {
         vec![id.to_string()]
     } else if let Some(p) = crate::target::pieces(text) {
+        p
+    } else if let Some(p) = crate::stint::pieces(text) {
         p
     } else if let Some(p) = crate::voice_request::best_lap_pieces(text) {
         p
@@ -120,7 +126,7 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
 
 /// Frases inteiras gravadas como um só pedaço: as respostas aos pedidos por voz
 /// (`prefs::DriverPrefs::apply_command`).
-const FIXED: [(&str, &str); 31] = [
+const FIXED: [(&str, &str); 33] = [
     (
         "Entendido, digo-te antes de cada curva.",
         "prefs.before_corner",
@@ -162,6 +168,9 @@ const FIXED: [(&str, &str); 31] = [
     ("A pista está a secar.", "rain.drying"),
     ("Com esta chuva, trava mais cedo.", "rain.brake_earlier"),
     ("Evita as zebras e a linha pintada.", "rain.avoid_kerbs"),
+    // Elogios (`praise`).
+    (crate::praise::GOOD_LAP, "praise.good_lap"),
+    (crate::praise::IN_RHYTHM, "fatigue.in_rhythm"),
 ];
 
 /// Briefing do programa de treino do dia (passo 3.4), dito parado nas boxes no início de um
@@ -293,9 +302,10 @@ pub fn in_catalog(id: &str) -> bool {
         || crate::steward::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::tyres::PHRASES.iter().any(|(_, f)| *f == id)
         || crate::car_health::PHRASES.iter().any(|(_, f)| *f == id)
+        || crate::stint::PHRASES.iter().any(|(_, f)| *f == id)
         || PROGRAMA.iter().any(|(_, f)| *f == id)
         || crate::target::PHRASES.iter().any(|(_, f)| *f == id)
-        || id == "target.today"
+        || matches!(id, "target.today" | "gap.start")
     {
         return true;
     }
@@ -316,6 +326,9 @@ pub fn in_catalog(id: &str) -> bool {
         "fatigue.var" => step(3, 30, 1),
         // Duelo: décimas de 0,1 a 3,0 s (`duel::duel_call`).
         "duel.gain" => step(crate::duel::MIN_TENTHS, crate::duel::MAX_TENTHS, 1),
+        // Voltas de combustível e distâncias em décimas (`stint`).
+        "fuel.laps" => step(1, 60, 1),
+        "gap.ahead" | "gap.behind" => step(1, 100, 1),
         "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
         // Tempo de volta dito (volta-alvo): minutos 1 a 9, segundos 0 a 59, algarismos.
         "time.min" => step(1, 9, 1),
@@ -731,7 +744,13 @@ mod tests {
                 .chain((0..=59).map(|n| format!("time.sec.{n}")))
                 .chain((0..=9).flat_map(|n| [format!("time.dig.{n}"), format!("time.end.{n}")]))
                 // A resposta a "qual é a minha melhor volta?" (`voice_request`).
-                .chain((1..=120).map(|n| format!("summary.best_lap.{n}")));
+                .chain((1..=120).map(|n| format!("summary.best_lap.{n}")))
+                // Pneus, combustível e distâncias em corrida (`stint`).
+                .chain(crate::stint::PHRASES.iter().map(|(_, id)| id.to_string()))
+                .chain(["gap.start".to_string()])
+                .chain((1..=60).map(|n| format!("fuel.laps.{n}")))
+                .chain((1..=100).map(|n| format!("gap.ahead.{n}")))
+                .chain((1..=100).map(|n| format!("gap.behind.{n}")));
             for id in tempos {
                 assert!(
                     m.contains(&format!("\"{id}\": {{")),

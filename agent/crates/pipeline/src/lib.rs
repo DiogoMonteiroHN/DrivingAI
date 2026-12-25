@@ -10,12 +10,16 @@
 use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
-use drivingai_engineer::car_health::{CarHealth, HealthCall};
+use drivingai_engineer::car_health::{CarHealth, FuelNow, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
+use drivingai_engineer::live::too_late_for;
 use drivingai_engineer::speech::Recorded;
-use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
-use drivingai_engineer::steward::{Counters, Steward, StewardCall};
+use drivingai_engineer::spotter::{
+    BLUE_KEY, CHEQUERED_KEY, COMING_IN_KEY, CarLap, CarPose, GRID_ROLL_MS, RED_KEY, Radio,
+    SIDE_KEY, SpotCall, Spotter, TRACK_CLEAR_KEY, YELLOW_KEYS,
+};
+use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
@@ -23,14 +27,24 @@ use drivingai_engineer::{
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
+use drivingai_telemetry_f1::{
+    Event, Formula, Header, Packet, PacketId, SessionKind, buttons, parse,
+};
 
+mod especialistas;
+mod extras;
 pub mod licenca;
 mod painel;
+pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
 const HEALTH_TTL_MS: u64 = 30_000;
+
+/// Até tantos metros depois da meta ainda se conta o combustível como o do início da volta. O
+/// jogo manda o estado do carro pelo menos 10 vezes por segundo; mais longe do que isto, não se
+/// viu a volta começar.
+const INICIO_VOLTA_M: f32 = 100.0;
 
 /// Validade dos avisos dos pneus (ms): uma reta a seguir, ou já não servem.
 const TYRES_TTL_MS: u64 = 20_000;
@@ -182,6 +196,8 @@ pub struct Pipeline {
     licenca_fim: Vec<(u32, ResumoLicenca)>,
     /// Resumos da equipa virtual por ler (geração, o que cada especialista fez), um por sessão.
     equipa_fim: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
+    /// Canais do carro, traçado dos rivais e quadro dos concorrentes (0.2.3).
+    extras: extras::Extras,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
     /// Desde quando o plano está pronto à espera do estado e dos danos do carro (F1 25).
@@ -195,6 +211,10 @@ pub struct Pipeline {
     velocidade_lida: bool,
     /// Volta em que o jogo diz que o piloto está (`m_currentLapNum`).
     volta_jogo: Option<u8>,
+    /// A que distância da meta vai nessa volta (`m_lapDistance`).
+    distancia_volta: f32,
+    /// Viu-se o número da volta passar para esta, vindo da anterior.
+    viu_a_meta: bool,
     /// O plano foi a última coisa entregue à voz (para o cortar se a partida começar).
     plano_a_falar: bool,
     /// Cortar a voz da conversa já (o plano estava a falar e a partida começou).
@@ -225,6 +245,28 @@ pub struct Pipeline {
     /// Id da sessão do jogo do último pacote das voltas (o estado do carro só vale se for
     /// da mesma).
     uid_voltas: Option<u64>,
+    /// Quando chegou o último pacote com o id da sessão (ver [`Self::sem_sessao`]).
+    com_id_ms: Option<u64>,
+    /// Sessão e número da imagem do último pacote de cada tipo (ver [`Self::fora_de_ordem`]).
+    imagens: [(u64, u32); 6],
+    /// Quando se entregou cada aviso de segurança: (chave da frase, relógio da sessão).
+    avisos: Vec<(&'static str, f32)>,
+    /// O relógio da sessão no último pacote, e no último das voltas.
+    sessao_s: f32,
+    voltas_s: f32,
+    /// O jogo voltou atrás e o pacote das voltas, que diz para onde, ainda não chegou (ver
+    /// [`Self::ler_relogio`]).
+    a_voltar_atras: bool,
+    /// O relógio da sessão quando as luzes se apagaram.
+    luzes_s: Option<f32>,
+    /// Voltas com Safety Car (ou virtual) em parte delas: (volta, onde se viu primeiro).
+    neutras: Vec<(u8, f32)>,
+    /// O que espera pela vez para se repetir: a chave da frase que se repete.
+    a_repetir: String,
+    /// Há uma frase nova sobre o estado da pista ([`e_da_pista`]) que ainda não se ouviu.
+    pista_por_dizer: bool,
+    /// A distância medida na meta já não é essa.
+    distancia_mudou: bool,
     /// O piloto está em ritmo (PLANO §4.19): não se interrompe com conselhos pequenos.
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
@@ -237,6 +279,8 @@ pub struct Pipeline {
     seguir_plano: drivingai_engineer::RaceFollow,
     /// Pneus, tempo, combustível, bateria e danos para o ecrã ao vivo.
     painel: painel::Recolha,
+    /// O que dizem os pneus, a energia, o estratega e os elogios.
+    especialistas: especialistas::Especialistas,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -352,6 +396,8 @@ pub struct ClosedLap {
     /// Tempos dos setores 1, 2 e 3 (ms), se o jogo deu os dois primeiros e o tempo oficial da
     /// volta; o terceiro é o que falta para o tempo da volta.
     pub setores_ms: Option<[u32; 3]>,
+    /// Os extras da volta (0.2.3), se os há: seguem à parte e a falta deles não muda nada.
+    pub extras: Option<Box<ExtrasVolta>>,
 }
 
 /// Medidas por curva de voltas que saíram antes de haver com que as medir: (volta, curvas).
@@ -423,6 +469,8 @@ struct InicioVolta {
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
 const MAX_CLOSED_LAPS: usize = 64;
+/// Destas, quantas podem ter extras (as mais antigas perdem-nos; a volta fica).
+const MAX_COM_EXTRAS: usize = 4;
 
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
@@ -447,8 +495,19 @@ pub const DEFAULT_TALK_ACTION: u8 = 1;
 const REPEAT_TTL_MS: u64 = 15_000;
 /// Quanto tempo um aviso de Safety Car ou bandeira pode esperar (ms): depois já não serve.
 const FLAG_TTL_MS: u64 = 10_000;
+/// Chave dos avisos de Safety Car e bandeira verde, e a dos avisos de chuva.
+const BANDEIRA: &str = "condicoes-bandeira";
+const CHUVA: &str = "condicoes-chuva";
+/// Chave da frase que o piloto pediu para repetir.
+const REPETE: &str = "repeat";
+/// Os pacotes sem o id da sessão não contam até este tempo (ms) depois de um que o traga.
+const SEM_ID_MS: u64 = 5_000;
 /// Quanto tempo um aviso de chuva espera por uma reta (ms).
 const RAIN_TTL_MS: u64 = 45_000;
+/// Chaves das chamadas do plano para parar nas boxes.
+const PLANO_JANELA: &str = "plano-janela";
+const PLANO_ULTIMA: &str = "plano-ultima-volta";
+const PLANO_SC: &str = "plano-safety-car";
 /// Uma chamada do plano em pista ("para nesta volta") só serve nesta volta (cerca de 1 min).
 const PLAN_TTL_MS: u64 = 30_000;
 /// A frase do duelo vale pouco tempo (é sobre a volta que acabou).
@@ -464,6 +523,8 @@ type PathPoint = (f32, f32, f32);
 /// Uma frase dita pelo engenheiro, com o sítio onde foi dita (para um flashback a apagar).
 #[derive(Debug, Clone)]
 struct Said {
+    /// Chave da mensagem (de uma repetição, a da frase que se repetiu).
+    key: String,
     lap: u8,
     distance_m: f32,
     corner: Option<u8>,
@@ -472,6 +533,68 @@ struct Said {
     conversa: bool,
     /// Tema da frase, para aprender com o uso (não há nas respostas do próprio engenheiro).
     topic: Option<Topic>,
+}
+
+/// Um pacote com um número de imagem até tantas (meio segundo a 60 Hz) abaixo do último do mesmo
+/// tipo chegou fora de ordem.
+const IMAGENS_TROCADAS: u32 = 30;
+/// Um pacote com o relógio da sessão mais do que isto (s) atrás do último das voltas é de depois de
+/// um flashback; menos, só chegou fora de ordem.
+const RECUO_S: f32 = 0.5;
+/// O jogo só dá o estado da sessão (o Safety Car, as amarelas) duas vezes por segundo: um aviso dado
+/// até tanto tempo (s) depois do momento para onde se voltou pode já ser de antes dele.
+const ATRASO_SESSAO_S: f32 = 1.0;
+
+/// Frases sobre o estado da pista: a mais nova desmente as de antes.
+fn e_da_pista(chave: &str) -> bool {
+    YELLOW_KEYS.contains(&chave)
+        || [
+            BANDEIRA,
+            TRACK_CLEAR_KEY,
+            RED_KEY,
+            CHEQUERED_KEY,
+            COMING_IN_KEY,
+        ]
+        .contains(&chave)
+}
+
+/// O que há agora, para saber se uma frase que espera (ou que se pede outra vez) ainda serve.
+#[derive(Debug, Clone, Copy)]
+struct Agora {
+    /// Safety Car em pista (ou virtual), numa corrida.
+    neutra: bool,
+    /// O Safety Car (não o virtual) em pista.
+    safety_car: bool,
+    boxes: bool,
+    distancia_mudou: bool,
+    azul: bool,
+    amarela: bool,
+}
+
+impl Agora {
+    /// Informação que deixou de servir enquanto esperava: uma distância que já não é essa
+    /// (alguém trocou de lugar, há Safety Car ou o piloto entrou nas boxes), poupar uns pneus que
+    /// vão mudar, os conselhos das curvas com Safety Car ou nas boxes, e parar quando o Safety
+    /// Car já recolheu ou o piloto já está a parar.
+    fn ja_nao_serve(self, chave: &str) -> bool {
+        match chave {
+            especialistas::DISTANCIA => self.distancia_mudou || self.neutra || self.boxes,
+            PLANO_SC => self.boxes || !self.safety_car,
+            especialistas::STINT | PLANO_ULTIMA | PLANO_JANELA => self.boxes,
+            k => k.starts_with("corner.") && (self.neutra || self.boxes),
+        }
+    }
+
+    /// O mesmo para uma frase já dita que se pede outra vez. Um conselho de curva não é sobre
+    /// agora: repete-se sempre.
+    fn repetida_mentia(self, chave: &str) -> bool {
+        match chave {
+            BLUE_KEY => !self.azul,
+            TRACK_CLEAR_KEY => self.amarela,
+            k if YELLOW_KEYS.contains(&k) => !self.amarela,
+            k => !k.starts_with("corner.") && self.ja_nao_serve(k),
+        }
+    }
 }
 
 /// Máximo de frases guardadas na transcrição de uma sessão.
@@ -560,12 +683,15 @@ impl Pipeline {
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             equipa_fim: Vec::new(),
+            extras: extras::Extras::novo(),
             plano_feito: false,
             plano_espera_desde: None,
             arrancou: false,
             plano_info: None,
             velocidade_lida: false,
             volta_jogo: None,
+            distancia_volta: f32::NAN,
+            viu_a_meta: false,
             plano_a_falar: false,
             cortar_conversa: false,
             setup: None,
@@ -577,12 +703,24 @@ impl Pipeline {
             car_status: None,
             car_damage: None,
             uid_voltas: None,
+            com_id_ms: None,
+            imagens: Default::default(),
+            avisos: Vec::new(),
+            sessao_s: 0.0,
+            voltas_s: 0.0,
+            a_voltar_atras: false,
+            luzes_s: None,
+            neutras: Vec::new(),
+            a_repetir: String::new(),
+            pista_por_dizer: false,
+            distancia_mudou: false,
             em_ritmo: false,
             briefing: Vec::new(),
             repetir_conversa: None,
             corrida: drivingai_engineer::RaceNow::default(),
             seguir_plano: drivingai_engineer::RaceFollow::new(),
             painel: painel::Recolha::default(),
+            especialistas: Default::default(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -825,6 +963,13 @@ impl Pipeline {
     /// jogo para os mesmos tipos (iRacing, ACC). Devolve o que o rádio deve dizer agora.
     pub fn on_packet(&mut self, packet: &Packet, now_ms: u64) -> Vec<Decision> {
         self.clock_ms = now_ms;
+        let vazio = self
+            .sem_sessao(packet, now_ms)
+            .or_else(|| self.fora_de_ordem(packet));
+        if vazio.is_none() {
+            self.ler_relogio(packet);
+        }
+        let packet = vazio.as_ref().unwrap_or(packet);
         match packet {
             Packet::Motion(m) => {
                 if let Some(i) = m.header.player_index() {
@@ -842,7 +987,10 @@ impl Pipeline {
                             right: c.right_dir,
                         })
                         .collect();
-                    let calls = self.spotter.on_motion(i, &poses, &self.spot_laps, now_ms);
+                    let radio = Radio::of(&self.arbiter);
+                    let calls = self
+                        .spotter
+                        .on_motion(i, &poses, &self.spot_laps, radio, now_ms);
                     self.push_spot(calls, now_ms);
                 }
             }
@@ -878,35 +1026,6 @@ impl Pipeline {
                         // novo. Com o relógio a andar é só a meta, antes do número da volta.
                         self.setores = None;
                     }
-                    for call in self.steward.on_lap_data(Counters {
-                        track_limits: me.corner_cutting_warnings,
-                        penalties_s: me.penalties_s,
-                        drive_throughs: me.unserved_drive_through,
-                    }) {
-                        // Cada penalização com a sua chave: duas seguidas dizem-se as duas;
-                        // os avisos de limites substituem-se ("três" substitui "dois").
-                        let (key, text) = match call {
-                            StewardCall::TrackLimits(t) => ("diretor.limites", t),
-                            StewardCall::Penalty(t) => (
-                                match t {
-                                    drivingai_engineer::steward::PENALTY_5S => "diretor.pen.5s",
-                                    drivingai_engineer::steward::PENALTY_10S => "diretor.pen.10s",
-                                    _ => "diretor.pen.boxes",
-                                },
-                                t,
-                            ),
-                        };
-                        let msg = Message::new(
-                            key,
-                            Topic::TrackLimits,
-                            Priority::High,
-                            text,
-                            now_ms,
-                            STEWARD_TTL_MS,
-                        )
-                        .by(Specialist::Steward);
-                        self.arbiter.push(msg, &self.prefs);
-                    }
                     let len = self.tracker.track_length_m().unwrap_or(0.0);
                     let reference = self.coach.reference();
                     let ref_speed = |d: f32| {
@@ -935,10 +1054,17 @@ impl Pipeline {
                             .car_status()
                             .map(|st| (n, *st, self.car_damage().copied()));
                     }
-                    self.volta_jogo = Some(volta);
+                    self.distancia_volta = l.cars[i].lap_distance_m;
+                    let antes = self.volta_jogo.replace(volta);
+                    if antes != Some(volta) {
+                        self.viu_a_meta = antes.is_some_and(|n| volta == n.wrapping_add(1));
+                        self.especialistas.na_meta(&l.cars, i);
+                    }
                     self.corrida.lap = l.cars[i].current_lap_num;
                     self.corrida.pit_stops = l.cars[i].num_pit_stops;
                     self.corrida.in_pits = l.cars[i].pit_status != 0;
+                    self.distancia_mudou = self.especialistas.distancia_mudou(&l.cars, i);
+                    self.o_que_ja_nao_serve();
                 }
             }
             Packet::CarSetups(c) => {
@@ -957,14 +1083,27 @@ impl Pipeline {
                     .map(|i| (c.header.session_uid, c.cars[i]));
                 if let Some(i) = c.header.player_index() {
                     let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
-                    let call = self.car_health.on_status(
-                        c.cars[i].fuel_in_tank,
-                        self.corrida.lap,
-                        self.corrida.total_laps,
-                        self.session_kind == SessionKind::Race,
-                        nas_boxes,
-                    );
+                    // O primeiro pacote de uma volta pode ainda trazer a distância do fim da
+                    // anterior.
+                    let fim = self.tracker.track_length_m().unwrap_or(f32::INFINITY);
+                    let at_start = self.distancia_volta <= INICIO_VOLTA_M
+                        || self.viu_a_meta && self.distancia_volta >= fim - INICIO_VOLTA_M;
+                    let call = self.car_health.on_status(&FuelNow {
+                        fuel_kg: c.cars[i].fuel_in_tank,
+                        lap: self.corrida.lap,
+                        total_laps: self.corrida.total_laps,
+                        race: self.session_kind == SessionKind::Race,
+                        at_start,
+                        odd: nas_boxes || self.corrida.safety_car != 0,
+                    });
                     self.push_health(call.into_iter().collect(), now_ms);
+                    self.especialistas_na_volta(call.is_some(), now_ms);
+                    let bandeira = c.cars[i].vehicle_fia_flags;
+                    if bandeira != 2 && self.arbiter.withdraw(|m| m.key == BLUE_KEY) {
+                        self.spotter.blue_unheard();
+                    }
+                    let azul = self.spotter.own_flag(bandeira, now_ms);
+                    self.push_spot(azul.into_iter().collect(), now_ms);
                 }
             }
             Packet::CarDamage(c) => {
@@ -1057,22 +1196,17 @@ impl Pipeline {
             {
                 let msg = match aviso {
                     Aviso::Critico(t) => Message::new(
-                        "condicoes-bandeira",
+                        BANDEIRA,
                         Topic::Safety,
                         Priority::Critical,
                         t,
                         now_ms,
                         FLAG_TTL_MS,
                     ),
-                    Aviso::Importante(t) => Message::new(
-                        "condicoes-chuva",
-                        Topic::Safety,
-                        Priority::High,
-                        t,
-                        now_ms,
-                        RAIN_TTL_MS,
-                    )
-                    .by(Specialist::Weather),
+                    Aviso::Importante(t) => {
+                        Message::new(CHUVA, Topic::Safety, Priority::High, t, now_ms, RAIN_TTL_MS)
+                            .by(Specialist::Weather)
+                    }
                     Aviso::Conselho(t) => Message::new(
                         "condicoes-conselho",
                         Topic::Safety,
@@ -1085,6 +1219,10 @@ impl Pipeline {
                     )
                     .by(Specialist::Weather),
                 };
+                if msg.key == BANDEIRA {
+                    self.nova_da_pista();
+                    self.anotar_aviso(BANDEIRA);
+                }
                 self.arbiter.push(msg, &self.prefs);
             }
             // Primeiro as zonas, com o Safety Car de antes: se o Safety Car acaba no mesmo
@@ -1097,6 +1235,12 @@ impl Pipeline {
             self.push_spot(calls, now_ms);
             self.spotter
                 .set_safety_car(matches!(s.safety_car_status, 1 | 2));
+            // A amarela voltou antes de se dizer "Pista livre.".
+            if self.spotter.track_is_yellow() && self.arbiter.withdraw(|m| m.key == TRACK_CLEAR_KEY)
+            {
+                self.spotter.track_clear_unheard();
+                self.pista_por_dizer = false;
+            }
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -1121,6 +1265,12 @@ impl Pipeline {
         }
         if let Packet::Session(s) = packet {
             self.follow_race_plan(s, now_ms);
+            if self.pista_neutra()
+                && let Some(n) = self.volta_jogo
+                && !self.volta_neutra(n)
+            {
+                self.neutras.push((n, self.distancia_volta));
+            }
         }
         // Semáforos acesos ou apagados: a partida começou, o plano já não se diz.
         if let Packet::Event(e) = packet
@@ -1128,6 +1278,9 @@ impl Pipeline {
         {
             if matches!(e.event, Event::LightsOut) {
                 self.arrancou = true;
+                self.luzes_s = Some(self.sessao_s);
+                // Também numa segunda partida, depois de uma bandeira vermelha.
+                self.spotter.lights_out(now_ms);
             }
             self.plano_feito = true;
             self.plano_info = None;
@@ -1135,11 +1288,18 @@ impl Pipeline {
             self.repetir_conversa = None;
             self.cut_plan_if_speaking(now_ms);
         }
-        // Bandeira vermelha e de xadrez (eventos do jogo): o spotter avisa.
+        // Bandeiras e Safety Car a recolher (eventos do jogo): o spotter avisa.
         if let Packet::Event(e) = packet {
             let call = match e.event {
-                Event::RedFlag => Some(self.spotter.red_flag()),
+                Event::RedFlag => {
+                    self.car_health.lap_is_odd();
+                    Some(self.spotter.red_flag())
+                }
                 Event::ChequeredFlag => Some(self.spotter.chequered()),
+                Event::SafetyCar {
+                    safety_car_type,
+                    event_type,
+                } => self.spotter.safety_car_event(safety_car_type, event_type),
                 _ => None,
             };
             self.push_spot(call.into_iter().collect(), now_ms);
@@ -1176,10 +1336,24 @@ impl Pipeline {
             self.new_session();
         }
         self.licenca.on_packet(packet);
-        if let Some(fb) = self.tracker.take_flashback() {
-            self.undo_emitted(&fb);
-            self.undo_until(fb.lap, fb.distance_m);
+        let flashback = self.tracker.take_flashback();
+        if let Some(fb) = &flashback {
+            self.undo_emitted(fb);
+            let relogio = match packet {
+                Packet::LapData(l) => l.header.session_time,
+                _ => f32::NEG_INFINITY,
+            };
+            self.undo_until(fb.lap, fb.distance_m, relogio, now_ms);
         }
+        // Depois do flashback: o que este pacote traz de novo já não se perde com ele.
+        self.diretor(packet, now_ms);
+        self.extras.ler(
+            self.source.game == Game::F1_25,
+            packet,
+            flashback.map(|f| (f.lap, f.distance_m)),
+            self.generation,
+            now_ms,
+        );
         if let Some(lap) = closed {
             self.lap_closed(lap, now_ms);
         }
@@ -1201,10 +1375,16 @@ impl Pipeline {
             self.emit_closed(h);
         }
         if matches!(packet, Packet::LapData(_)) {
-            let calls = self
-                .coach
-                .on_progress(self.tracker.current_samples(), &self.prefs);
-            for call in calls {
+            let (neutra, boxes) = (self.pista_neutra(), self.corrida.in_pits);
+            let amostras = self.tracker.current_samples();
+            if let Some(s) = amostras.last().filter(|_| neutra || boxes) {
+                self.coach.not_racing(s.distance_m);
+            }
+            let calls = self.coach.on_progress(amostras, &self.prefs);
+            if neutra {
+                self.coach.forget_tips();
+            }
+            for call in calls.into_iter().filter(|_| !neutra && !boxes) {
                 if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
                     continue;
                 }
@@ -1232,25 +1412,53 @@ impl Pipeline {
             self.speaking_until_ms = 0;
             self.speaking_topic = None;
         }
+        // Um conselho para antes de uma curva já não serve em cima dela, nem depois.
+        let len = self.tracker.track_length_m().unwrap_or(0.0);
+        self.arbiter
+            .withdraw(|m| m.before_m.is_some_and(|b| too_late_for(b, d, len)));
         let mut out = Vec::new();
-        if let Some(dec) = self.arbiter.poll(
-            DrivingState {
-                now_ms,
-                in_corner: in_corner(self.coach.braking_zones(), d),
-                speaking,
-                // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
-                driver_talking: self.ptt.blocks_engineer(),
-            },
-            &self.prefs,
-        ) {
+        if !self.a_voltar_atras
+            && let Some(dec) = self.arbiter.poll(
+                DrivingState {
+                    now_ms,
+                    in_corner: in_corner(self.coach.braking_zones(), d),
+                    speaking,
+                    // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
+                    driver_talking: self.ptt.blocks_engineer(),
+                    alongside: self.spotter.alongside(),
+                },
+                &self.prefs,
+            )
+        {
             let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
+            self.spotter
+                .on_air(m, matches!(dec, Decision::Interrupt(_)), now_ms);
             let text = m.text.clone();
             // Aprender com o uso: o que o engenheiro diz, por tema (a repetição pedida e as
             // respostas dele próprio não contam).
             let learn_topic =
-                (m.from != Specialist::Engineer && m.key != "repeat").then_some(m.topic);
-            if let Some(t) = learn_topic {
+                (m.from != Specialist::Engineer && m.key != REPETE).then_some(m.topic);
+            // Uma repetição é a frase que repete.
+            let key = if m.key == REPETE {
+                self.a_repetir.clone()
+            } else {
+                m.key.clone()
+            };
+            if e_da_pista(&m.key) {
+                self.pista_por_dizer = false;
+            }
+            let repetida = m
+                .is_repeat()
+                .then(|| self.said.iter().rposition(|s| s.text == text))
+                .flatten();
+            if let Some(i) = repetida {
+                // Foi cortada e diz-se do princípio: é a mesma, não conta duas vezes.
+                self.said.remove(i);
+            } else if let Some(t) = learn_topic.filter(|_| !m.is_repeat()) {
                 self.usage.said(t);
+            }
+            if m.key == BANDEIRA {
+                self.conditions.bandeira_ouvida();
             }
             self.speaking_topic = learn_topic;
             let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
@@ -1259,6 +1467,7 @@ impl Pipeline {
                 self.said.drain(..MAX_SAID / 10);
             }
             self.said.push(Said {
+                key,
                 lap: self.tracker.current_lap().unwrap_or(0),
                 distance_m: if d.is_finite() { d } else { 0.0 },
                 corner,
@@ -1289,6 +1498,94 @@ impl Pipeline {
             self.plano_a_falar = false;
         }
         out
+    }
+
+    /// Um pacote sem o id da sessão (UID 0) no meio de uma: pode trazer os campos a zero (bug
+    /// visto no F1 25). Lido como os outros, parecia um flashback para a volta 0 e apagava as
+    /// voltas, a fila do rádio e o carro que está ao lado. Fica sem conteúdo, e o resto (a
+    /// voz, o botão) segue. Os eventos leem-se: os botões vêm muitas vezes assim. Sem nenhum
+    /// pacote com id há [`SEM_ID_MS`], é o jogo que não o dá, e lê-se tudo.
+    fn sem_sessao(&mut self, packet: &Packet, now_ms: u64) -> Option<Packet> {
+        let header = match packet {
+            Packet::Event(_) => return None,
+            p => p.header()?,
+        };
+        if header.session_uid != 0 {
+            self.com_id_ms = Some(now_ms);
+            return None;
+        }
+        self.com_id_ms
+            .filter(|&t| now_ms.saturating_sub(t) < SEM_ID_MS)
+            .map(|_| Packet::Other {
+                header: *header,
+                // Um tipo que aqui ninguém lê.
+                id: PacketId::LobbyInfo,
+            })
+    }
+
+    /// Um pacote que chegou depois de outro mais novo do mesmo tipo (a rede trocou-os). Lido como
+    /// os outros, o das voltas parecia um flashback: cortava a frase de segurança a meio, esvaziava
+    /// a fila do rádio (a bandeira vermelha só se dá uma vez) e apagava amostras da volta. Fica sem
+    /// conteúdo. Pelo número da imagem que, na especificação da EA, não volta atrás com um
+    /// flashback (`m_overallFrameIdentifier`; ⚠️ por confirmar no jogo): se voltasse, um flashback
+    /// recua muito mais do que [`IMAGENS_TROCADAS`], e lia-se na mesma.
+    fn fora_de_ordem(&mut self, packet: &Packet) -> Option<Packet> {
+        let tipo = match packet {
+            Packet::Motion(_) => 0,
+            Packet::Session(_) => 1,
+            Packet::LapData(_) => 2,
+            Packet::CarTelemetry(_) => 3,
+            Packet::CarStatus(_) => 4,
+            Packet::CarDamage(_) => 5,
+            _ => return None,
+        };
+        let header = *packet.header()?;
+        let (sessao, ultima) = self.imagens[tipo];
+        let imagem = header.overall_frame_identifier;
+        if sessao == header.session_uid
+            && (1..=IMAGENS_TROCADAS).contains(&ultima.saturating_sub(imagem))
+        {
+            return Some(Packet::Other {
+                header,
+                id: PacketId::LobbyInfo,
+            });
+        }
+        self.imagens[tipo] = (header.session_uid, imagem);
+        None
+    }
+
+    /// O relógio da sessão, e se o jogo acabou de voltar atrás: pelo evento do flashback ou por um
+    /// pacote com o relógio atrasado. Até ao pacote das voltas, que diz para onde, não se começa a
+    /// dizer nada: uma bandeira que esperava pela vez pode já não ter acontecido.
+    fn ler_relogio(&mut self, packet: &Packet) {
+        let Some(h) = packet.header() else {
+            return;
+        };
+        // Os eventos vêm às vezes com o cabeçalho a zeros.
+        if h.session_uid != 0 || !matches!(packet, Packet::Event(_)) {
+            let antes = std::mem::replace(&mut self.sessao_s, h.session_time);
+            // Um flashback para antes das luzes: apagam-se outra vez quando o relógio lá chegar (não
+            // se sabe se o jogo volta a mandar o evento).
+            if self
+                .luzes_s
+                .is_some_and(|l| antes < l && l <= self.sessao_s)
+            {
+                self.spotter.lights_out(self.clock_ms);
+            }
+        }
+        match packet {
+            Packet::LapData(_) => {
+                self.voltas_s = h.session_time;
+                self.a_voltar_atras = false;
+            }
+            Packet::Event(e) => {
+                self.a_voltar_atras |= matches!(e.event, Event::Flashback { .. });
+            }
+            _ => {
+                self.a_voltar_atras |= self.uid_voltas == Some(h.session_uid)
+                    && h.session_time + RECUO_S < self.voltas_s;
+            }
+        }
     }
 
     /// O que o engenheiro aprendeu com o uso (para guardar no PC).
@@ -1359,9 +1656,58 @@ impl Pipeline {
     /// Entrega ao árbitro o que o spotter tem a dizer (segurança: não se silencia).
     fn push_spot(&mut self, calls: Vec<SpotCall>, now_ms: u64) {
         for c in calls {
-            let msg = Message::new(c.key, Topic::Safety, c.priority, c.text, now_ms, c.ttl_ms)
-                .by(Specialist::Spotter);
-            self.arbiter.push(msg, &self.prefs);
+            if c.key == SIDE_KEY && !c.text.is_empty() {
+                // Com carros ao lado, a distância medida na meta já não é essa.
+                self.arbiter.withdraw(|m| m.key == especialistas::DISTANCIA);
+            }
+            if e_da_pista(c.key) && !c.text.is_empty() {
+                self.nova_da_pista();
+            }
+            self.anotar_aviso(c.key);
+            self.arbiter.push(c.message(now_ms), &self.prefs);
+        }
+    }
+
+    /// Este aviso de segurança entregou-se agora (para um flashback saber se é de antes dele).
+    fn anotar_aviso(&mut self, chave: &'static str) {
+        self.avisos.retain(|(k, _)| *k != chave);
+        self.avisos.push((chave, self.sessao_s));
+    }
+
+    /// Safety Car em pista (ou virtual), numa corrida.
+    fn pista_neutra(&self) -> bool {
+        matches!(self.corrida.safety_car, 1 | 2)
+    }
+
+    /// Houve Safety Car (ou virtual) em parte desta volta?
+    fn volta_neutra(&self, n: u8) -> bool {
+        self.neutras.iter().any(|&(v, _)| v == n)
+    }
+
+    fn agora(&self) -> Agora {
+        Agora {
+            neutra: self.pista_neutra(),
+            safety_car: self.corrida.safety_car == 1,
+            boxes: self.corrida.in_pits,
+            distancia_mudou: self.distancia_mudou,
+            azul: self.car_status().is_some_and(|c| c.vehicle_fia_flags == 2),
+            amarela: self.spotter.track_is_yellow(),
+        }
+    }
+
+    /// Tira da fila o que deixou de servir enquanto esperava ([`Agora`]).
+    fn o_que_ja_nao_serve(&mut self) {
+        let (agora, repetida) = (self.agora(), &self.a_repetir);
+        self.arbiter.withdraw(|m| {
+            agora.ja_nao_serve(&m.key) || m.key == REPETE && agora.repetida_mentia(repetida)
+        });
+    }
+
+    /// Há uma frase nova sobre o estado da pista: repetir a de antes era mentira.
+    fn nova_da_pista(&mut self) {
+        self.pista_por_dizer = true;
+        if e_da_pista(&self.a_repetir) {
+            self.arbiter.withdraw(|m| m.key == REPETE);
         }
     }
 
@@ -1574,7 +1920,8 @@ impl Pipeline {
         std::mem::take(&mut self.cortar_conversa)
     }
 
-    /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez.
+    /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
+    /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora.
     fn repeat_last(&mut self, now_ms: u64) {
         let Some(last) = self.said.last() else {
             // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
@@ -1585,10 +1932,15 @@ impl Pipeline {
         }
         if last.conversa {
             self.repetir_conversa = Some(last.text.clone());
-        } else {
+        } else if last.key == SIDE_KEY {
+            self.spotter.ask_again(now_ms);
+        } else if !(self.agora().repetida_mentia(&last.key)
+            || self.pista_por_dizer && e_da_pista(&last.key))
+        {
+            self.a_repetir.clone_from(&last.key);
             // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
             let msg = Message::new(
-                "repeat",
+                REPETE,
                 Topic::Safety,
                 Priority::High,
                 last.text.clone(),
@@ -1675,8 +2027,13 @@ impl Pipeline {
                 }
             }
             PttEvent::TalkEnd { .. } => {
-                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal.
-                self.arbiter.finished_speaking(now_ms);
+                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal. Um
+                // aviso crítico que ainda se está a dizer não acabou: ninguém o pode cortar.
+                if self.arbiter.current_priority() != Some(Priority::Critical)
+                    || now_ms >= self.speaking_until_ms
+                {
+                    self.arbiter.finished_speaking(now_ms);
+                }
             }
             PttEvent::Repeat => {
                 if self.said.is_empty() {
@@ -1737,6 +2094,8 @@ impl Pipeline {
             setup: self.setup,
             consumo,
             setores_ms,
+            // Só quando a volta sai: até lá um flashback ainda a pode mudar.
+            extras: None,
         });
         self.lap_condition.retain(|&(n, _)| n != lap.number);
         self.lap_condition
@@ -1744,7 +2103,20 @@ impl Pipeline {
         // O ritmo já com esta volta: a volta que tira (ou põe) o piloto em ritmo é julgada
         // com o estado novo.
         self.update_rhythm();
-        for call in self.coach.on_lap_closed(&lap, &self.prefs) {
+        // Atrás do Safety Car anda-se devagar de propósito: não se diz como fazer essas curvas,
+        // nem a volta serve de medida às outras. Se ele saiu já depois dela, a volta conta, mas
+        // não é altura de falar de curvas.
+        let calls = if self.volta_neutra(lap.number) {
+            self.coach.on_slow_lap();
+            Vec::new()
+        } else {
+            self.coach.on_lap_closed(&lap, &self.prefs)
+        };
+        let calar = self.pista_neutra() || self.corrida.in_pits;
+        if self.pista_neutra() {
+            self.coach.forget_tips();
+        }
+        for call in calls.into_iter().filter(|_| !calar) {
             if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
                 continue;
             }
@@ -1764,6 +2136,7 @@ impl Pipeline {
         self.maybe_update_map(&lap);
         self.check_fatigue(now_ms);
         self.check_duel(&lap, now_ms);
+        self.elogia(now_ms);
         self.check_target_beaten(&lap, now_ms);
     }
 
@@ -1812,7 +2185,7 @@ impl Pipeline {
             .lap_condition
             .iter()
             .any(|&(v, c)| v == n && c == self.coach.condition());
-        if mesma_condicao && self.coach.on_lap_completed(&lap) {
+        if mesma_condicao && !self.volta_neutra(n) && self.coach.on_lap_completed(&lap) {
             // A referência mudou a meio da volta: nada sobre curvas já passadas.
             let agora = self.tracker.current_lap();
             let calls = self
@@ -1824,6 +2197,7 @@ impl Pipeline {
             self.coach.resume_at(d.map_or(0.0, |s| s.distance_m), calls);
         }
         self.check_duel(&lap, now_ms);
+        self.elogia(now_ms);
         self.check_target_beaten(&lap, now_ms);
     }
 
@@ -1851,12 +2225,38 @@ impl Pipeline {
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
         self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
+        self.juntar_extras(&mut c);
         self.sem_tempo = c.lap.time_estimated.then(|| c.clone());
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
         self.closed_laps.push_back(c);
         self.measure_waiting(None, false);
+    }
+
+    /// Os extras da volta que sai agora. O gravador entrega cada volta uma vez só: se esta já tinha
+    /// saído sem o tempo oficial (ver `sem_tempo`), leva os dessa saída, agora com o tempo.
+    fn juntar_extras(&mut self, c: &mut ClosedLap) {
+        let oficial = (c.lap.time_ms > 0 && !c.lap.time_estimated).then_some(c.lap.time_ms);
+        match &mut c.extras {
+            Some(x) => {
+                if let Some(f) = &mut x.ficheiro {
+                    f.tempo_ms = oficial;
+                }
+            }
+            None => c.extras = self.extras.volta(c.lap.number, oficial),
+        }
+        self.extras.quadro(c.generation);
+        if c.extras.is_some() {
+            let mut antigas = self
+                .closed_laps
+                .iter_mut()
+                .rev()
+                .filter(|v| v.extras.is_some());
+            if let Some(v) = antigas.nth(MAX_COM_EXTRAS - 1) {
+                v.extras = None;
+            }
+        }
     }
 
     /// Fechou uma volta sem haver referência. Se passou a sê-lo, mede-se a ela própria (sem
@@ -2008,6 +2408,7 @@ impl Pipeline {
                 self.said.drain(..MAX_SAID / 10);
             }
             self.said.push(Said {
+                key: String::new(),
                 lap: self.tracker.current_lap().unwrap_or(0),
                 distance_m: 0.0,
                 corner: None,
@@ -2019,15 +2420,15 @@ impl Pipeline {
         r
     }
 
-    /// Voltas que contam para o cansaço e o ritmo: completas e com tempo oficial, na
-    /// condição de agora (seco, chuva…).
+    /// Voltas que contam para o ritmo e os elogios: completas, com tempo oficial, sem Safety Car
+    /// e na condição de agora (seco, chuva…).
     fn laps_que_contam(&self) -> Vec<&drivingai_core::Lap> {
         let agora = self.coach.condition();
         self.tracker
             .laps()
             .laps()
             .iter()
-            .filter(|l| l.usable() && !l.time_estimated)
+            .filter(|l| l.usable() && !l.time_estimated && !self.volta_neutra(l.number))
             .filter(|l| {
                 self.lap_condition
                     .iter()
@@ -2047,7 +2448,7 @@ impl Pipeline {
         let seguidas = todas.len() >= n
             && todas[todas.len() - n..]
                 .iter()
-                .all(|l| l.usable() && !l.time_estimated);
+                .all(|l| l.usable() && !l.time_estimated && !self.volta_neutra(l.number));
         self.em_ritmo = seguidas && drivingai_engineer::in_rhythm(&self.laps_que_contam());
     }
 
@@ -2297,10 +2698,10 @@ impl Pipeline {
                 continue;
             }
             let (id, priority) = match text {
-                rf::WINDOW_LAST => ("plano-ultima-volta", Priority::High),
-                rf::SC_PIT => ("plano-safety-car", Priority::High),
+                rf::WINDOW_LAST => (PLANO_ULTIMA, Priority::High),
+                rf::SC_PIT => (PLANO_SC, Priority::High),
                 rf::RAIN_INTERS => ("plano-chuva", Priority::High),
-                _ => ("plano-janela", Priority::Normal),
+                _ => (PLANO_JANELA, Priority::Normal),
             };
             self.arbiter.push(
                 Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS)
@@ -2335,6 +2736,7 @@ impl Pipeline {
                 }
             }
         }
+        self.extras.quadro(self.generation);
         // Os três jogos contam a licença: o iRacing e o ACC traduzem os incidentes, as
         // penalizações e as voltas apagadas para os eventos do F1 (ver os tradutores).
         let r = self.licenca.resumo();
@@ -2359,6 +2761,36 @@ impl Pipeline {
     /// [`Self::take_licence_summaries`].
     pub fn take_team_summaries(&mut self) -> Vec<(u32, Vec<drivingai_engineer::TeamSummary>)> {
         std::mem::take(&mut self.equipa_fim)
+    }
+
+    /// Liga ou desliga os dados dos **outros** carros nos extras: o traçado dos rivais no ficheiro
+    /// da volta e o quadro dos concorrentes ([`Self::take_rivals`]). Desligado por omissão. O
+    /// motor, a caixa, os pneus e os travões do piloto seguem sempre.
+    ///
+    /// Desligar tira-os também das voltas que ainda não saíram daqui.
+    pub fn set_rivals(&mut self, ligado: bool) {
+        self.extras.com_concorrentes(ligado);
+        if !ligado {
+            let a_espera = self.closed_laps.iter_mut().chain(&mut self.sem_tempo);
+            for x in a_espera.filter_map(|c| c.extras.as_deref_mut()) {
+                x.sem_rivais();
+            }
+        }
+    }
+
+    /// Quadros dos concorrentes por ler (geração, quadro), como [`Self::take_team_summaries`].
+    pub fn take_rivals(&mut self) -> Vec<(u32, Box<Quadro>)> {
+        self.extras.tirar_quadros()
+    }
+
+    /// Porque é que os extras pararam nesta sessão, uma vez (para o registo da app).
+    pub fn take_extras_error(&mut self) -> Option<&'static str> {
+        self.extras.tirar_erro()
+    }
+
+    /// Memória reservada para os extras (bytes).
+    pub fn extras_bytes(&self) -> usize {
+        self.extras.bytes()
     }
 
     /// Medidas por curva, por ler, de voltas que já saíram (geração, voltas). Ler depois de
@@ -2409,7 +2841,14 @@ impl Pipeline {
         self.inicio_volta = None;
         self.na_meta = None;
         self.setores = None;
+        self.avisos.clear();
+        self.voltas_s = 0.0;
+        self.a_voltar_atras = false;
+        self.luzes_s = None;
+        self.neutras.clear();
+        self.pista_por_dizer = false;
         self.licenca = ContagemLicenca::new();
+        self.extras.nova_sessao();
         self.plano_feito = false;
         self.plano_espera_desde = None;
         self.arrancou = false;
@@ -2457,6 +2896,7 @@ impl Pipeline {
         self.car_status = None;
         self.car_damage = None;
         self.painel.limpar();
+        self.especialistas = Default::default();
         self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
@@ -2486,6 +2926,7 @@ impl Pipeline {
             return;
         }
         self.emitida = None;
+        self.extras.desfeita(n);
         self.sem_tempo = None;
         self.take_back(n);
         // As medidas tardias de outras voltas feitas contra ela fazem-se outra vez, quando houver
@@ -2494,8 +2935,66 @@ impl Pipeline {
             .extend(self.por_confirmar.drain(..).map(|(v, c, _)| (v, c)));
     }
 
+    /// O diretor desportivo: os contadores do pacote das voltas e o evento `PENA` do F1 25. No
+    /// iRacing e no ACC o evento é traduzido para a licença e não diz ao certo que penalização
+    /// é (a bandeira preta do iRacing tanto pode ser uma passagem como uma paragem): fica de fora.
+    fn diretor(&mut self, packet: &Packet, now_ms: u64) {
+        let quando = |h: &Header| Quando {
+            sessao_s: h.session_time,
+            pc_ms: now_ms,
+        };
+        // Sem o id da sessão os campos podem vir a 0 (bug do F1 25): os contadores iam a zero e
+        // voltavam, e dizia-se tudo outra vez.
+        let sem_sessao = |h: &Header| h.session_uid == 0;
+        let calls: Vec<StewardCall> = match packet {
+            Packet::LapData(l) if sem_sessao(&l.header) => return,
+            Packet::Event(e) if sem_sessao(&e.header) => return,
+            Packet::LapData(l) => {
+                let Some(i) = l.header.player_index() else {
+                    return;
+                };
+                let eu = &l.cars[i];
+                let agora = Counters {
+                    track_limits: eu.corner_cutting_warnings,
+                    penalties_s: eu.penalties_s,
+                    drive_throughs: eu.unserved_drive_through,
+                    stop_gos: eu.unserved_stop_go,
+                };
+                self.steward.on_lap_data(agora, quando(&l.header))
+            }
+            Packet::Event(e) if self.source.game == Game::F1_25 => match e.event {
+                Event::Penalty {
+                    penalty_type,
+                    vehicle_idx,
+                    time,
+                    ..
+                } if e.header.player_index() == Some(usize::from(vehicle_idx)) => {
+                    let c = self
+                        .steward
+                        .on_penalty(penalty_type, time, quando(&e.header));
+                    c.into_iter().collect()
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        for c in calls {
+            // O que não está gravado fica no painel da equipa, sem se dizer (o árbitro trata).
+            let msg = Message::new(
+                c.key,
+                Topic::TrackLimits,
+                Priority::High,
+                c.text,
+                now_ms,
+                STEWARD_TTL_MS,
+            )
+            .by(Specialist::Steward);
+            self.arbiter.push(msg, &self.prefs);
+        }
+    }
+
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
-    fn undo_until(&mut self, lap: u8, distance_m: f32) {
+    fn undo_until(&mut self, lap: u8, distance_m: f32, sessao_s: f32, now_ms: u64) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
         // As voltas que o flashback apagou já não contam como saídas de pista.
         self.saidas.retain(|&(n, _, _)| lap_before(n, lap));
@@ -2526,16 +3025,56 @@ impl Pipeline {
         if self.said.len() != before {
             self.radio.clear();
         }
-        // Nada do que estava para ser dito se diz.
-        self.arbiter.clear();
+        self.neutras.retain(|&(n, d)| !after(n, d));
+        // Nada do que estava para ser dito se diz, a não ser uma penalização ou uma bandeira de
+        // antes desse momento, que continuam a contar e o jogo não volta a dar. O diretor não se
+        // zera: ele sabe o que valia nesse momento, e zerá-lo engolia a penalização do pacote
+        // seguinte.
+        let (diretor, avisos) = (&self.steward, &self.avisos);
+        let de_antes = |m: &Message, ate_s: f32| {
+            let dado = avisos.iter().find(|(k, _)| m.key == *k);
+            dado.map(|&(_, s)| s <= ate_s)
+        };
+        let uma_vez = [RED_KEY, CHEQUERED_KEY, COMING_IN_KEY];
+        let por_ouvir = self.arbiter.clear_except(
+            |m| {
+                m.from == Specialist::Steward && diretor.ainda_vale(m.created_ms, &m.text, sessao_s)
+                    || uma_vez.contains(&m.key.as_str()) && de_antes(m, sessao_s) == Some(true)
+            },
+            |m| de_antes(m, sessao_s + ATRASO_SESSAO_S) != Some(false),
+        );
+        self.pista_por_dizer = false;
+        // O resto volta a medir-se. O que se avisa uma só vez e ficou por ouvir tem de poder
+        // avisar-se outra vez, se ainda for verdade.
+        for m in por_ouvir {
+            match m.key.as_str() {
+                BANDEIRA => self.conditions.bandeira_por_ouvir(),
+                CHUVA => self.conditions.chuva_por_ouvir(),
+                _ => {
+                    if let Some(c) = HealthCall::from_text(&m.text) {
+                        self.car_health.unheard(c);
+                    }
+                }
+            }
+        }
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
-        self.steward.reset();
+        // De volta à partida: um carro da grelha pode ainda não ter tido tempo de arrancar. Se for
+        // para antes das luzes, conta quando o relógio voltar a passar por elas (`ler_relogio`).
+        if let Some(luzes) = self.luzes_s.filter(|&l| l <= sessao_s) {
+            let ha_ms = ((sessao_s - luzes) * 1_000.0) as u64;
+            if ha_ms < GRID_ROLL_MS {
+                self.spotter.lights_out(now_ms.saturating_sub(ha_ms));
+            }
+        }
         self.tyres.on_flashback();
-        self.car_health.on_flashback();
-        self.speaking_until_ms = 0;
-        self.speaking_topic = None;
+        self.car_health.on_flashback(lap);
+        self.especialistas.on_flashback(lap);
+        if self.arbiter.current_priority().is_none() {
+            self.speaking_until_ms = 0;
+            self.speaking_topic = None;
+        }
         // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a
         // melhor que sobra nessa condição; sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
@@ -2548,6 +3087,7 @@ impl Pipeline {
                 .iter()
                 .filter(|l| {
                     l.usable()
+                        && !self.volta_neutra(l.number)
                         && self
                             .lap_condition
                             .iter()
@@ -2791,3 +3331,6 @@ impl Pipeline {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod extras_tests;

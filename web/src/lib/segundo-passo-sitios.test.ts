@@ -73,13 +73,14 @@ function lerPecas({ f, texto }: Fonte): Peca[] {
   return pecas;
 }
 
-const GUARDAS = ["exigirConta", "exigirSessao", "sessaoCompleta", "exigirSuperAdmin"];
+const GUARDAS = ["exigirConta", "exigirSessao", "sessaoCompleta", "exigirSuperAdmin", "exigirAvancado"];
 /** O que o Next corre de uma página e de uma rota ("*": exporta o que houver noutro ficheiro). */
 const DA_PAGINA = ["default", "*"];
 const DA_ROTA = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "*"];
 const id = (p: Peca) => `${p.f}#${p.nome}`;
 
-const guarda = (p: Peca) => GUARDAS.some((g) => p.usa.has(g));
+/** Usa uma das guardas? O próprio nome não conta: cada guarda também tem de verificar. */
+const guarda = (p: Peca) => GUARDAS.some((g) => g !== p.nome && p.usa.has(g));
 /** `sessaoDoPedido` só diz quem é: quem a chama tem de olhar para `falta` (ou pedir o Super Admin). */
 const veFalta = (p: Peca) => p.usa.has("falta") || p.usa.has("eSuperAdmin");
 /** Esta peça, ou alguma do mesmo ficheiro que ela use, verifica o segundo passo? As ações verificam-se a
@@ -165,6 +166,7 @@ test("as formas de escapar são apanhadas, seja como for que se escrevam", () =>
   const maus: [string, string, string][] = [
     ["rota que não olha para falta", rota, `${CONTA}export async function GET() { const s = await sessaoDoPedido(); ${LE} }`],
     ["o mesmo fora da conta", "app/[lang]/biblioteca/x/route.ts", `${CONTA}export async function GET() { const s = await sessaoDoPedido(); ${LE} }`],
+    ["guarda que não olha para falta", "app/[lang]/conta/x/guarda.ts", `${CONTA}export async function exigirAvancado() { const s = await sessaoDoPedido(); ${LE} }`],
     ["rota em export const", rota, `export const GET = async () => Response.json(await ler());`],
     ["rota exportada no fim", rota, `const ler = async () => Response.json(1);\nexport { ler as GET };`],
     ["página que não é async", pagina, `export default function P() { return <Tudo />; }`],

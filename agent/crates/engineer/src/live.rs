@@ -3,18 +3,30 @@
 
 use drivingai_core::{Lap, Sample};
 
-use crate::corners::{
-    Corner, CornerAdvice, Finding, advise, compare, corner_brief, detect_corners,
-};
+use crate::corners::{Corner, CornerAdvice, Finding, advise, compare, corner_brief};
 use crate::official::{OfficialCorner, number_corners};
 use crate::prefs::{CallTiming, DriverPrefs, Topic};
 use crate::speech::Recorded;
+use crate::zones::Zones;
 use std::collections::BTreeMap;
 
 /// Perda mínima (ms) numa curva para valer a pena falar.
 pub const MIN_LOSS_MS: f32 = 80.0;
 /// Antecedência (m) do aviso "antes da curva", contada a partir do início da travagem.
 pub const BEFORE_CORNER_M: f32 = 350.0;
+/// Até tantos metros antes da travagem se pode começar a dizê-lo: mais perto já não há tempo.
+pub const BEFORE_CORNER_MIN_M: f32 = 100.0;
+
+/// O carro está em `d` (m, numa volta de `len` metros): já é tarde para começar a dizer o
+/// conselho de uma curva que se trava em `brake_m` (perto demais, ou já passou).
+pub fn too_late_for(brake_m: f32, d: f32, len: f32) -> bool {
+    if !(d.is_finite() && len.is_finite() && len > 0.0) {
+        return false;
+    }
+    // Uma curva logo a seguir à meta diz-se no fim da volta anterior.
+    let ahead = (brake_m - d).rem_euclid(len);
+    !(BEFORE_CORNER_MIN_M..=BEFORE_CORNER_M + 50.0).contains(&ahead)
+}
 
 /// Condições da pista. Cada uma tem a sua volta de referência: nunca se compara uma volta à
 /// chuva com uma volta em seco.
@@ -56,6 +68,9 @@ pub struct Call {
     pub topic: Topic,
     pub loss_ms: f32,
     pub text: String,
+    /// Para dizer antes da curva: onde ela se trava (m na volta). Mais tarde já não serve
+    /// ([`too_late_for`]).
+    pub before_m: Option<f32>,
 }
 
 #[derive(Debug, Default)]
@@ -64,14 +79,14 @@ pub struct LiveCoach {
     reference: Option<Lap>,
     corners: Vec<Corner>,
     /// Todas as travagens da referência, também as que ficaram sem número oficial: em nenhuma
-    /// delas se fala.
-    zones: Vec<Corner>,
+    /// delas se fala. Uma referência nova não as estraga (ver [`crate::zones`]).
+    zones: Zones,
     /// Curvas oficiais da pista (vazio: numeração da app, pela ordem das travagens).
     official: Vec<OfficialCorner>,
     /// Zonas já numeradas nesta sessão com números oficiais: uma zona não muda de número.
     numbered: Vec<Corner>,
     /// Referências das outras condições, guardadas para quando o tempo voltar.
-    others: BTreeMap<Condition, (Lap, Vec<Corner>)>,
+    others: BTreeMap<Condition, (Lap, Vec<Corner>, Zones)>,
     /// Próxima curva a avaliar na volta em curso.
     next: usize,
     /// Conselhos guardados para dizer antes da curva, na volta seguinte.
@@ -79,6 +94,8 @@ pub struct LiveCoach {
     /// Conselhos "antes da curva" já ditos nesta volta (por índice de curva).
     said_before: Vec<bool>,
     calls_this_lap: usize,
+    /// Até onde (m) se andou devagar de propósito nesta volta ([`Self::not_racing`]).
+    slow_until: f32,
     recorded: Recorded,
 }
 
@@ -104,17 +121,23 @@ impl LiveCoach {
             return false;
         }
         if let Some(r) = self.reference.take() {
-            self.others
-                .insert(self.condition, (r, std::mem::take(&mut self.corners)));
+            let (corners, zones) = (
+                std::mem::take(&mut self.corners),
+                std::mem::take(&mut self.zones),
+            );
+            self.others.insert(self.condition, (r, corners, zones));
         }
         self.condition = c;
-        let (r, corners) = self
-            .others
-            .remove(&c)
-            .map_or((None, Vec::new()), |(r, k)| (Some(r), k));
-        self.zones = r.as_ref().map(detect_corners).unwrap_or_default();
-        self.reference = r;
-        self.corners = corners;
+        match self.others.remove(&c) {
+            Some((r, corners, zones)) => {
+                self.reference = Some(r);
+                (self.corners, self.zones) = (corners, zones);
+            }
+            None => {
+                self.corners.clear();
+                self.zones.clear();
+            }
+        }
         self.next = 0;
         self.pending_before.clear();
         self.said_before = vec![false; self.corners.len()];
@@ -132,7 +155,7 @@ impl LiveCoach {
     /// Todas as travagens da referência, com ou sem número (para saber se o carro está numa
     /// curva; os números são os de [`Self::corners`]).
     pub fn braking_zones(&self) -> &[Corner] {
-        &self.zones
+        self.zones.corners()
     }
 
     /// A pista tem numeração oficial: daqui em diante as curvas levam esses números. Só
@@ -153,7 +176,7 @@ impl LiveCoach {
         if c == self.condition {
             return self.reference.as_ref().map(|r| (r, &self.corners[..]));
         }
-        self.others.get(&c).map(|(r, k)| (r, &k[..]))
+        self.others.get(&c).map(|(r, k, _)| (r, &k[..]))
     }
 
     /// Um flashback apagou as voltas com número `>= n`: esquece as referências que eram
@@ -162,7 +185,7 @@ impl LiveCoach {
     pub fn forget_laps_from(&mut self, n: u8) -> Vec<Condition> {
         let gone = |l: &Lap| l.number.wrapping_sub(n) < 100;
         let mut forgotten = Vec::new();
-        self.others.retain(|c, (r, _)| {
+        self.others.retain(|c, (r, ..)| {
             if gone(r) {
                 forgotten.push(*c);
             }
@@ -215,9 +238,9 @@ impl LiveCoach {
         if !lap.usable() {
             return false;
         }
-        let zones = detect_corners(&lap);
-        let corners = self.number(&zones);
-        self.others.insert(c, (lap, corners));
+        let zones = Zones::default().with_reference(&lap);
+        let corners = self.number(zones.corners());
+        self.others.insert(c, (lap, corners, zones));
         true
     }
 
@@ -240,8 +263,8 @@ impl LiveCoach {
         if !lap.usable() {
             return false;
         }
-        let zones = detect_corners(&lap);
-        self.corners = self.number(&zones);
+        let zones = self.zones.with_reference(&lap);
+        self.corners = self.number(zones.corners());
         self.zones = zones;
         self.reference = Some(lap);
         self.said_before = vec![false; self.corners.len()];
@@ -257,16 +280,40 @@ impl LiveCoach {
         true
     }
 
+    /// Esquece os conselhos guardados para a volta seguinte: com Safety Car anda-se devagar, e
+    /// o que se mediu (ou se ia dizer) não é a condução normal do piloto.
+    pub fn forget_tips(&mut self) {
+        self.pending_before.clear();
+    }
+
+    /// A `d` metros da volta não se vai ao ritmo normal (Safety Car, boxes): o que se fizer nas
+    /// curvas que já começaram não se compara com a referência. Chama-se antes de
+    /// [`Self::on_progress`], enquanto durar.
+    pub fn not_racing(&mut self, d: f32) {
+        self.slow_until = d;
+    }
+
+    /// Fechou uma volta feita, em parte, atrás do Safety Car: não ensina nada (nem referência,
+    /// nem onde se trava) e não há nada a dizer sobre ela.
+    pub fn on_slow_lap(&mut self) {
+        self.forget_tips();
+        self.next = 0;
+        self.calls_this_lap = 0;
+        self.said_before.iter_mut().for_each(|s| *s = false);
+    }
+
     /// Briefing antes de sair: placa, mudança e velocidade de cada curva.
     pub fn briefing(&self) -> Vec<String> {
         self.corners.iter().map(corner_brief).collect()
     }
 
     /// Fim de volta: atualiza a referência se for a melhor e devolve o resumo da volta
-    /// (as curvas onde mais se perdeu), já filtrado pelas preferências.
+    /// (as curvas onde mais se perdeu), já filtrado pelas preferências. De uma volta com
+    /// passagem pelas boxes não se diz nada: há limitador.
     pub fn on_lap_closed(&mut self, lap: &Lap, prefs: &DriverPrefs) -> Vec<Call> {
         // Curvas que ficaram por avaliar durante a volta (ex.: a última antes da meta).
         if prefs.timing == CallTiming::BeforeCorner
+            && !lap.pit
             && let Some(r) = &self.reference
         {
             for c in self.corners.iter().skip(self.next) {
@@ -280,11 +327,18 @@ impl LiveCoach {
         self.calls_this_lap = 0;
         self.said_before.iter_mut().for_each(|s| *s = false);
         let summary = match &self.reference {
-            Some(r) if r.number != lap.number || r.time_ms != lap.time_ms => {
+            Some(r) if !lap.pit && (r.number != lap.number || r.time_ms != lap.time_ms) => {
                 compare(lap, r, &self.corners, MIN_LOSS_MS)
             }
             _ => Vec::new(),
         };
+        if lap.is_complete() && !lap.pit && self.zones.on_lap(lap) {
+            // Outra volta confirmou que esta curva agora se faz de outra maneira.
+            let zones = std::mem::take(&mut self.zones);
+            self.corners = self.number(zones.corners());
+            self.zones = zones;
+            self.said_before = vec![false; self.corners.len()];
+        }
         if self.is_better(lap) {
             self.install(lap.clone(), true);
         }
@@ -327,6 +381,10 @@ impl LiveCoach {
             return Vec::new();
         };
         let d = now.distance_m;
+        // Volta nova, ou um flashback para antes disso.
+        if d < self.slow_until {
+            self.slow_until = 0.0;
+        }
         // Flashback: volta para trás nas curvas já avaliadas.
         while self.next > 0
             && self
@@ -358,7 +416,10 @@ impl LiveCoach {
                         && let Some(call) = to_call(a, prefs, &self.recorded)
                     {
                         self.calls_this_lap += 1;
-                        out.push(call);
+                        out.push(Call {
+                            before_m: Some(c.brake_m),
+                            ..call
+                        });
                     }
                 }
             }
@@ -370,6 +431,9 @@ impl LiveCoach {
                 break;
             }
             self.next += 1;
+            if c.window_m.0 < self.slow_until {
+                continue;
+            }
             let Some(a) = advise(samples, reference, c, MIN_LOSS_MS) else {
                 continue;
             };
@@ -396,7 +460,7 @@ impl LiveCoach {
 /// o aviso é dito no fim da volta anterior.
 fn before_window(c: &Corner, len: f32) -> (f32, f32) {
     let from = c.brake_m - BEFORE_CORNER_M;
-    let to = c.brake_m - 100.0;
+    let to = c.brake_m - BEFORE_CORNER_MIN_M;
     if to >= 50.0 {
         (from.max(0.0), to)
     } else {
@@ -428,6 +492,7 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<
             topic,
             loss_ms: a.loss_ms,
             text: a.message,
+            before_m: None,
         });
     }
     let (f, text) = a.findings.iter().zip(a.messages).find(|(f, text)| {
@@ -438,6 +503,7 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<
         topic: topic_of(Some(f)),
         loss_ms: a.loss_ms,
         text,
+        before_m: None,
     })
 }
 

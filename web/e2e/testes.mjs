@@ -9,6 +9,8 @@ import { createRequire } from "node:module";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { ficheiroExtras, linhaDoCarro, quadro, seguraMudanca } from "./extras-sinteticos.mjs";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
 
 const require = createRequire(import.meta.url);
@@ -81,7 +83,19 @@ async function captura(page, nome) {
 }
 
 /** Abre e confere que não é uma página de erro (500 ou "não encontrado"). */
+// O modo avançado só aceita 40 pedidos por minuto de cada piloto (avancado/guarda.ts). Um piloto não chega
+// lá, estes passos seguidos chegam: antes de abrir outra sessão, espera-se até haver lugar para os dela.
+const [PEDIDOS_MAX, POR_SESSAO, JANELA_MS] = [40, 12, 60_000];
+const aoAvancado = [];
+const contarAvancado = (url) => /\/avancado(\/extras)?(\?|$)/.test(url) && aoAvancado.push(Date.now());
+async function lugarNoAvancado() {
+  const recentes = aoAvancado.filter((t) => t > Date.now() - JANELA_MS);
+  const aMais = recentes.length + POR_SESSAO - PEDIDOS_MAX;
+  if (aMais > 0) await new Promise((ok) => setTimeout(ok, recentes[aMais - 1] + JANELA_MS + 500 - Date.now()));
+}
+
 async function abrir(page, caminho, { estado = 200 } = {}) {
+  if (/\/conta\/sessoes\/[0-9a-f-]{36}$/.test(caminho)) await lugarNoAvancado();
   const r = await page.goto(`${SITE}${caminho}`, { waitUntil: "networkidle" });
   verifica(r, `sem resposta: ${caminho}`);
   verifica(r.status() === estado, `${caminho}: HTTP ${r.status()} (esperado ${estado})`);
@@ -206,12 +220,30 @@ async function preencherRegisto(page, p, pais = "PT") {
   await page.check("input[name=aceito]");
 }
 
+/** Uma página aberta antes de o texto legal mudar: o formulário traz a versão de então, ou nenhuma
+ *  (sem `versao`; as páginas de antes de o campo existir). */
+async function comPaginaAntiga(page, versao = null) {
+  await page.evaluate((v) => {
+    const campo = document.querySelector("main form input[name=versao_legal]");
+    if (!campo) return;
+    if (v === null) campo.disabled = true;
+    else campo.value = v;
+  }, versao);
+}
+
 // =======================================================================================
 const browser = await chromium.launch();
 const novoContexto = () =>
   browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, locale: "pt-PT" });
 
 const ctxA = await novoContexto();
+ctxA.on("request", (r) => contarAvancado(r.url()));
+// Os pedidos feitos por fora da página não dão esse evento.
+const getA = ctxA.request.get.bind(ctxA.request);
+ctxA.request.get = (url, opcoes) => {
+  contarAvancado(url);
+  return getA(url, opcoes);
+};
 const pa = await ctxA.newPage();
 vigiar(pa);
 
@@ -324,10 +356,19 @@ const ctxB = await novoContexto();
 await ctxB.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
 const pb = await ctxB.newPage();
 vigiar(pb);
-await passo("registo-b", "Criar conta (piloto B)", async () => {
+await passo("registo-b", "Criar conta (piloto B) numa página aberta antes de o texto legal mudar: a conta fica feita e o painel pede para aceitar o novo", async () => {
   await entrarComLink(pb, "pt", PILOTO_B.email, "registo");
   await preencherRegisto(pb, PILOTO_B);
-  await Promise.all([pb.waitForURL(/\/conta\//, { timeout: 30_000 }), pb.click("form button[type=submit]")]);
+  await comPaginaAntiga(pb);
+  await Promise.all([pb.waitForURL((u) => !u.pathname.endsWith("/registo"), { timeout: 30_000 }), pb.click("form button[type=submit]")]);
+  await pb.waitForLoadState("networkidle");
+  const { token, user } = await tokenDaSessao(ctxB);
+  const [perfil] = await rest(token, "GET", `profiles?id=eq.${user.id}&select=termos_versao`);
+  verifica(perfil.termos_versao === null, `ficou aceite uma versão que não viu: ${perfil.termos_versao}`);
+  await abrir(pb, "/pt/conta/sessoes");
+  verifica(new URL(pb.url()).pathname === "/pt/aceitar-termos", `não pediu para aceitar: ${pb.url()}`);
+  await pb.check("input[name=aceito]");
+  await Promise.all([pb.waitForURL((u) => u.pathname === "/pt/conta/sessoes", { timeout: 30_000 }), pb.click("main form button[type=submit]")]);
 });
 
 /** A lista da biblioteca com estes filtros mostra (ou não) o setup? Recusa a página de erro. */
@@ -786,6 +827,241 @@ await passo("categoria", "Tabelas: F1 2026 só com a categoria confirmada em tod
   await confere("F1 2026", "Categoria por confirmar", "confirmada");
 }, { depende: ["registo", "registo-b", "equipa", "avancado-oficiais"] });
 
+/** O interruptor dos dados dos outros carros (nasce desligado); o do Super Admin prova-se no passo dele. */
+const ligarConcorrentes = (sim) => rest(process.env.E2E_SERVICE_ROLE_KEY, "PATCH", "extras_config?id=eq.true", { concorrentes: sim });
+
+/** Uma corrida SINTÉTICA de 5 voltas com os extras como a app 0.2.3 os envia: motor, caixa, pneus,
+ *  travões e bateria, o traçado de dois rivais na volta 2 e o quadro. A volta 4 só tem a linha do
+ *  carro e trocou de pneus a meio, e a 5 não tem extras. */
+async function sessaoComExtras(ctx) {
+  const opcoes = [{}, { mexer: { 8: { antes: 14, kmh: -4, tarde: 16 } } }, { motor: 1.004 }, { motor: 1.008 }, { motor: 1.012 }];
+  const s = await sessaoComTelemetria(ctx, opcoes);
+  const { user } = await tokenDaSessao(ctx);
+  const enviar = async (caminho, corpo) => {
+    const r = await fetch(`${SB}/storage/v1/object/telemetria/${caminho}`, {
+      method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s.token}`, "Content-Type": "application/zstd", "x-upsert": "false" }, body: corpo,
+    });
+    return { ok: r.ok, texto: `${r.status} ${await r.text()}` };
+  };
+  const rivais = [
+    { carro: 2, volta: 2, papeis: 1 | 4, estado: 0, de: simular({ motor: 1.006, mexer: { 8: { antes: -9, kmh: 3 }, 1: { antes: 3 } } }) },
+    { carro: 1, volta: 2, papeis: 2, estado: 0, de: simular({ motor: 0.994, mexer: { 4: { antes: 11, kmh: -3 } } }) },
+  ];
+  const voltas = opcoes.map((o, i) => (i === 1 ? seguraMudanca(simular(o)) : simular(o)));
+  for (const n of [1, 2, 3]) {
+    const r = await enviar(`${user.id}/${s.id}/${n}.zst`, ficheiroExtras(voltas[n - 1], { numero: n, calor: n * 2, rivais: n === 2 ? rivais : [] }));
+    verifica(r.ok, `Storage dos extras: ${r.texto}`);
+  }
+  await rest(s.token, "POST", "lap_extras?on_conflict=session_id,numero", [1, 2, 3, 4].map((n) => (
+    { session_id: s.id, numero: n, carro: linhaDoCarro(voltas[n - 1], { numero: n, calor: n * 2, dano: n > 1 ? 12 : 0, trocou: n === 4 }) })), { Prefer: "resolution=ignore-duplicates,return=minimal" });
+  const corpo = { session_id: s.id, dados: quadro({ meus: voltas.map((v) => v.tempoMs) }) };
+  return { ...s, user, enviarQuadro: (extra = {}) => fetch(`${SB}/rest/v1/sessao_concorrentes?on_conflict=session_id`, {
+    method: "POST", body: JSON.stringify({ ...corpo, ...extra }),
+    headers: { apikey: ANON, Authorization: `Bearer ${s.token}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+  }).then((r) => r.status) };
+}
+
+const A_CHEGAR = "Os dados do carro desta sessão podem ainda estar a chegar do teu PC";
+
+await passo("aceitar-extras", "Texto de privacidade novo: até o piloto o aceitar, os extras ficam no PC; ao aceitar, entram logo", async () => {
+  const SERVICO = process.env.E2E_SERVICE_ROLE_KEY;
+  const s = await sessaoComTelemetria(ctxA, [{}, { motor: 1.01 }]);
+  const { user } = await tokenDaSessao(ctxA);
+  const volta = simular({});
+  // Os três pedidos da app 0.2.3, com o token que ela já tinha antes de o texto mudar.
+  const pedir = async (caminho, tipo, prefer, body) => {
+    const r = await fetch(`${SB}/${caminho}`, { method: "POST", body, headers: { apikey: ANON, Authorization: `Bearer ${s.token}`, "Content-Type": tipo, Prefer: prefer } });
+    return `${r.status} ${await r.text()}`;
+  };
+  const extras = async (n) => [
+    await pedir(`storage/v1/object/telemetria/${user.id}/${s.id}/${n}.zst`, "application/zstd", "", ficheiroExtras(volta, { numero: n, calor: 1, rivais: [] })),
+    await pedir("rest/v1/lap_extras?on_conflict=session_id,numero", "application/json", "resolution=ignore-duplicates,return=minimal",
+      JSON.stringify({ session_id: s.id, numero: n, carro: linhaDoCarro(volta, { numero: n, calor: 1 }) })),
+    await pedir("rest/v1/sessao_concorrentes?on_conflict=session_id", "application/json", "resolution=merge-duplicates,return=minimal",
+      JSON.stringify({ session_id: s.id, dados: quadro({ meus: [volta.tempoMs] }) })),
+  ];
+  const codigos = (r) => r.map((x) => x.slice(0, 3)).join(" ");
+
+  // Quem aceitou só o texto anterior. Os outros carros estão desligados, como em produção: mesmo
+  // assim o quadro leva "mais tarde" (429) e não a recusa definitiva (403).
+  await ligarConcorrentes(false);
+  await rest(SERVICO, "PATCH", `profiles?id=eq.${user.id}`, { termos_versao: "2026-12-22" });
+  const antes = await extras(1);
+  nota(`por aceitar: ${antes.join(" | ")}`);
+  verifica(codigos(antes) === "500 429 429", `por aceitar, a app tem de guardar para mais tarde: ${antes.join(" | ")}`);
+  verifica(antes[0].includes("PT429") && antes.slice(1).every((x) => x.includes("limite_envio")), `respostas: ${antes.join(" | ")}`);
+  // As voltas normais não esperam por nada (as de cima já entraram; mais uma, agora).
+  await rest(s.token, "POST", "laps", { session_id: s.id, numero: 3, tempo_ms: volta.tempoMs, valida: true });
+
+  // O site pede para aceitar antes de abrir a sessão, e diz numa frase o que mudou.
+  for (const [l, frase] of [["en", "What changed: "], ["es", "Qué ha cambiado: "], ["br", "O que mudou: "], ["pt", "O que mudou: "]]) {
+    await abrir(pa, `/${l}/conta/sessoes/${s.id}`);
+    verifica(new URL(pa.url()).pathname === `/${l}/aceitar-termos`, `${l}: não pediu para aceitar: ${pa.url()}`);
+    verifica((await pa.locator("main").innerText()).includes(frase), `${l}: não diz o que mudou`);
+  }
+  await captura(pa, "aceitar-o-que-mudou");
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await captura(pa, "aceitar-o-que-mudou-390");
+  await pa.setViewportSize({ width: 1280, height: 800 });
+  // Numa página aberta antes de o texto mudar, aceitar não conta: mostra-se o novo.
+  for (const versao of [null, "2026-12-22"]) {
+    await abrir(pa, `/pt/conta/sessoes/${s.id}`);
+    await comPaginaAntiga(pa, versao);
+    await pa.check("input[name=aceito]");
+    const resposta = pa.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/pt/aceitar-termos");
+    await pa.click("main form button[type=submit]");
+    await resposta;
+    await pa.waitForLoadState("networkidle");
+    const [perfil] = await rest(s.token, "GET", `profiles?id=eq.${user.id}&select=termos_versao`);
+    verifica(perfil.termos_versao === "2026-12-22", `página com a versão ${versao}: ficou aceite ${perfil.termos_versao}`);
+    verifica(new URL(pa.url()).pathname === "/pt/aceitar-termos" && (await pa.locator("main").innerText()).includes("O que mudou: "),
+      `página com a versão ${versao}: não voltou ao texto novo: ${pa.url()}`);
+  }
+  await abrir(pa, `/pt/conta/sessoes/${s.id}`);
+  await pa.check("input[name=aceito]");
+  await pa.click("main form button[type=submit]");
+  await pa.waitForURL((u) => u.pathname === `/pt/conta/sessoes/${s.id}`);
+  await pa.waitForLoadState("networkidle");
+
+  // A sessão abre antes de os dados do carro chegarem: não se diz que não existem.
+  const equipa = pa.locator("section[aria-labelledby=equipa-titulo]");
+  verifica((await equipa.innerText()).includes(A_CHEGAR), `a equipa não diz que podem estar a chegar: ${(await equipa.innerText()).slice(-400)}`);
+  if (await pa.locator("section[aria-labelledby=avancado-engenheiro]").count() === 0) await pa.getByRole("button", { name: "Avançado", exact: true }).click();
+  await pa.locator("section[aria-labelledby=avancado-engenheiro]").waitFor({ timeout: 20_000 });
+  verifica(await pa.getByText(A_CHEGAR).count() === 2, "o modo avançado não diz que podem estar a chegar");
+  verifica(await pa.getByText("Esta sessão não tem por volta").count() === 0, "o modo avançado diz que a sessão não tem os dados do carro");
+  await captura(pa, "extras-a-chegar");
+
+  // A app, sem reabrir nem renovar o token: o pedido seguinte já entra (o quadro continua desligado).
+  const depois = await extras(1);
+  nota(`depois de aceitar: ${depois.join(" | ")}`);
+  verifica(codigos(depois) === "200 201 403", `depois de aceitar: ${depois.join(" | ")}`);
+  await pa.reload({ waitUntil: "networkidle" });
+  await pa.getByRole("tab", { name: "Carro", exact: true }).click();
+  // A volta 2 ainda vem a caminho: também não se diz que não tem dados, sem mais.
+  await pa.getByLabel("Volta que estás a ver").selectOption(s.voltas.find((v) => v.numero === 2).id);
+  await pa.getByText(`Esta volta não tem dados do carro. Escolhe outra. ${A_CHEGAR}`).waitFor({ timeout: 10_000 });
+}, { depende: ["registo"] });
+
+await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os outros carros desligados e ligados", async () => {
+  const simples = await sessaoComTelemetria(ctxA, [{}, { motor: 1.01 }]);
+  const s = await sessaoComExtras(ctxA);
+  const url = `/pt/conta/sessoes/${s.id}`;
+  const dados = `${SITE}${url}/avancado`;
+  const separador = (nome) => pa.getByRole("tab", { name: nome, exact: true });
+  const parte = (id) => pa.locator(`section[aria-labelledby=avancado-${id}]`);
+  const abrirAvancado = async (caminho) => {
+    await abrir(pa, caminho);
+    if (await parte("engenheiro").count() === 0) await pa.getByRole("button", { name: "Avançado", exact: true }).click();
+    await parte("engenheiro").waitFor({ timeout: 20_000 });
+  };
+  const semLargura = async (onde) => {
+    const [conteudo, ecra] = await pa.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    verifica(conteudo <= ecra, `${onde}: a página anda para o lado (${conteudo} > ${ecra})`);
+  };
+
+  // Sem extras: o modo avançado de sempre, sem separadores nem pedidos a mais.
+  await abrirAvancado(`/pt/conta/sessoes/${simples.id}`);
+  verifica(await pa.getByRole("tablist").count() === 0, "há separadores numa sessão sem extras");
+  // A equipa só diz que não há dados dos pneus, da energia e dos sistemas a quem não tem os extras.
+  const semDados = async () => /Sem dados guardados desta sessão: [^.]*/.exec(await pa.locator("section[aria-labelledby=equipa-titulo]").innerText())?.[0] ?? "";
+  verifica(/Pneus.*Energia.*Sistemas/.test(await semDados()), `sem extras, falta a linha dos sem dados: ${await semDados()}`);
+  verifica(await pa.getByText(A_CHEGAR).count() === 2, "numa sessão recente, não diz que os dados do carro podem estar a chegar");
+  // Passados os 14 dias que a app os guarda, já não vêm: aí diz-se que a sessão não os tem.
+  await rest(process.env.E2E_SERVICE_ROLE_KEY, "PATCH", `sessions?id=eq.${simples.id}`, { created_at: new Date(Date.now() - 15 * 24 * 3600 * 1000).toISOString() });
+  await abrirAvancado(`/pt/conta/sessoes/${simples.id}`);
+  verifica(await pa.getByText(A_CHEGAR).count() === 0 && await pa.getByText("Esta sessão não tem por volta").count() === 1, "uma sessão antiga ainda espera pelos dados do carro");
+
+  // Outros carros desligados (é como nasce, ver supabase/tests/630): o servidor recusa o quadro e o site não mostra os rivais que
+  // o ficheiro traga; o carro do piloto aparece todo.
+  await ligarConcorrentes(false);
+  verifica(await s.enviarQuadro() === 403, "desligado, o servidor devia recusar o quadro");
+  await ligarConcorrentes(true);
+  verifica(await s.enviarQuadro() === 201, "ligado, o servidor devia aceitar o quadro");
+  await ligarConcorrentes(false);
+  let pedidos = 0;
+  const contar = (r) => r.url().includes("/avancado/extras") && pedidos++;
+  pa.on("request", contar);
+  await abrirAvancado(url);
+  verifica(pedidos === 0, "os extras vieram antes de se abrir o separador");
+  verifica(await separador("Concorrentes").count() === 0, "desligado, há separador dos concorrentes");
+  verifica(/Setup/.test(await semDados()) && !/Pneus|Energia|Estratega|Sistemas/.test(await semDados()), `com extras, a equipa diz que não há dados que o separador mostra: ${await semDados()}`);
+  const volta2 = s.voltas.find((v) => v.numero === 2).id;
+  const cru = async () => gunzipSync(await (await ctxA.request.get(`${dados}/extras?volta=${volta2}`)).body());
+  verifica((await cru())[17] === 0, "desligado, o ficheiro saiu com os rivais");
+  verifica((await ctxA.request.get(`${dados}?a=${volta2}&b=r:2-2`)).status() === 404, "desligado, o traçado do rival saiu");
+  verifica((await (await ctxA.request.get(`${dados}/extras`)).json()).quadro === null, "desligado, o quadro saiu");
+
+  await separador("Carro").click();
+  await parte("caixa").waitFor({ timeout: 20_000 });
+  const escolha = pa.getByLabel("Volta que estás a ver");
+  await escolha.selectOption(volta2);
+  await parte("subidas").getByText("4.ª → 5.ª").waitFor({ timeout: 10_000 }).catch(() => {});
+  await captura(pa, "extras-carro");
+  pa.off("request", contar);
+  for (const id of ["caixa", "subidas", "pneus", "bateria", "danos"]) verifica(await parte(id).isVisible(), `falta a parte ${id}`);
+  const texto = async (id) => (await parte(id).innerText()).replace(/\s+/g, " ");
+  verifica((await texto("caixa")).includes("Vezes no limitador 1"), `limitador: ${(await texto("caixa")).slice(0, 200)}`);
+  verifica((await texto("danos")).includes("Asa da frente, lado esquerdo"), "falta o dano da asa");
+  verifica(!/undefined|NaN|\bnull\b/.test(await pa.locator("main").innerText()), "há valores por preencher no separador do carro");
+  verifica((await texto("pneus")).includes("Gasto na volta (%) 1,6 1,6 1,3 1,4"), `gasto na volta: ${(await texto("pneus")).slice(-700)}`);
+  // Trocou de pneus a meio da volta 4: vê-se o princípio e o fim, e nenhum gasto (dava negativo).
+  await escolha.selectOption(s.voltas.find((v) => v.numero === 4).id);
+  await pa.getByText("Desta volta só há os números do início e do fim.").waitFor({ timeout: 10_000 });
+  verifica((await texto("pneus")).includes("Desgaste no fim (%)") && !(await texto("pneus")).includes("Gasto na volta"), "uma volta com troca de pneus mostra um gasto");
+  await escolha.selectOption(volta2);
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await semLargura("Carro a 390 px");
+  await captura(pa, "extras-carro-390");
+  await pa.setViewportSize({ width: 1280, height: 900 });
+
+  // Ligados: o quadro, volta a volta e o traçado do rival contra o do piloto.
+  await ligarConcorrentes(true);
+  await abrirAvancado(url);
+  await separador("Pilotagem").focus();
+  await pa.keyboard.press("End");
+  await parte("quadro").waitFor({ timeout: 20_000 });
+  verifica(await separador("Concorrentes").getAttribute("aria-selected") === "true", "as setas não mudam de separador");
+  await parte("rival").locator("select").first().selectOption(volta2);
+  const rival = parte("rival").locator("select").nth(1);
+  await rival.waitFor({ timeout: 10_000 });
+  await pa.locator("#avancado-graficos").waitFor({ timeout: 20_000 });
+  await captura(pa, "extras-concorrentes");
+  verifica(await parte("quadro").locator("tbody tr").count() === 20, "o quadro não tem os 20 carros");
+  verifica((await texto("quadro")).includes("Tu Red Bull"), "o quadro não diz qual é o carro do piloto");
+  verifica(!/undefined|NaN|\bnull\b/.test(await pa.locator("main").innerText()), "há valores por preencher nos concorrentes");
+  verifica((await cru())[17] === 2, "ligado, o ficheiro saiu sem os rivais");
+  await rival.selectOption("1-2");
+  await parte("engenheiro").getByText(/carro 2/i).first().waitFor({ timeout: 10_000 });
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await semLargura("Concorrentes a 390 px");
+  await captura(pa, "extras-concorrentes-390");
+  await pa.setViewportSize({ width: 1280, height: 900 });
+
+  // O quadro cabe inteiro num ecrã de 1280 px, em todas as línguas (os cabeçalhos mudam de tamanho).
+  for (const l of ["pt", "br", "es", "en"]) {
+    await abrir(pa, `/${l}/conta/sessoes/${s.id}`);
+    await pa.getByRole("tab").nth(2).click();
+    const caixa = parte("quadro").getByRole("group");
+    await caixa.waitFor({ timeout: 20_000 });
+    const [conteudo, largura] = await caixa.evaluate((e) => [e.scrollWidth, e.clientWidth]);
+    verifica(conteudo <= largura, `${l}: o quadro não cabe a 1280 px (${conteudo} > ${largura})`);
+  }
+
+  // Só o dono; e os extras saem com o "Exportar os meus dados", mesmo com os outros carros desligados outra vez.
+  await ligarConcorrentes(false);
+  verifica((await ctxB.request.get(`${dados}/extras`)).status() === 404, "outro piloto leu os extras");
+  verifica((await ctxB.request.get(`${dados}/extras?volta=${volta2}`)).status() === 404, "outro piloto leu o ficheiro dos extras");
+  const exporta = async (formato, qual) => {
+    const r = await ctxA.request.post(`${SITE}/pt/conta/exportar/ficheiro`, { form: { formato, parte: qual, pagina: "0" }, headers: { Origin: SITE } });
+    return { estado: r.status(), corpo: await r.text() };
+  };
+  const [linhas, quadros, links] = [await exporta("json", "voltas"), await exporta("json", "conversas"), await exporta("links", "ficheiros")];
+  verifica(linhas.corpo.includes('"rpm_max"'), `a linha do carro não saiu na exportação (${linhas.estado})`);
+  verifica(quadros.corpo.includes('"sessao_concorrentes"') && quadros.corpo.includes('"grelha"'), `o quadro não saiu na exportação (${quadros.estado})`);
+  verifica(links.corpo.includes(`/telemetria/${s.user.id}/${s.id}/2.zst`), `o ficheiro dos extras não saiu nos links (${links.estado})`);
+}, { depende: ["registo", "registo-b"] });
+
 await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => {
   const ctx = await novoContexto();
   const p = await ctx.newPage();
@@ -835,11 +1111,23 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await captura(pa, "admin-2fa-errado");
   await pa.fill("input[name=codigo]", totp(segredo));
   await Promise.all([pa.waitForURL((u) => !u.pathname.includes("/2fa"), { timeout: 15_000 }), pa.click("form button[type=submit]")]);
-  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia"]) {
+  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "extras", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia"]) {
     await abrir(pa, `/pt/admin/${pg}`);
     verifica(pa.url().includes(`/admin/${pg}`), `/admin/${pg}: foi para ${pa.url()}`);
     await captura(pa, `admin-${pg}`);
   }
+  // O interruptor dos dados dos outros carros: nasce desligado e só liga com a caixa marcada.
+  await abrir(pa, "/pt/admin/extras");
+  const [ligar, desligar] = ["Ligar", "Desligar"].map((name) => pa.getByRole("button", { name, exact: true }));
+  await ligar.click();
+  verifica(await desligar.count() === 0, "ligou sem confirmar a política de privacidade");
+  await pa.locator("input[name=confirmo]").check();
+  await ligar.click();
+  await desligar.waitFor({ timeout: 10_000 });
+  await captura(pa, "admin-extras-ligado");
+  await desligar.click();
+  await ligar.waitFor({ timeout: 10_000 });
+  await abrir(pa, "/pt/admin/auditoria");
   // Um piloto normal não entra no Super Admin.
   await abrir(pb, "/pt/admin/relatorios", { estado: 404 });
   await captura(pb, "admin-recusado-piloto-b");
@@ -998,12 +1286,13 @@ await passo("dois-passos-paginas", "Dois passos: sem os fatores no cookie, nenhu
   c.igual("cartão de um feito", await rota("/pt/conta/convites/feito/4x5?tipo=licenca&id=nivel"), [401, null]);
   c.igual("cartão do desafio", await rota("/pt/conta/desafio-semanal/cartao/1"), [401, null]);
   c.igual("modo avançado", await rota(`/pt/conta/sessoes/${sessaoA}/avancado`), [403, "2fa"]);
+  c.igual("extras da volta", await rota(`/pt/conta/sessoes/${sessaoA}/avancado/extras`), [403, "2fa"]);
   c.igual("voz do debrief", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/voz?m=${mensagemVoz}`), [403, "2fa"]);
   c.igual("amostra da voz (Super Admin)", await rota("/pt/admin/voz/amostra?lingua=pt-PT&voz=AAAAAAAAAAAA"), [404, null]);
   const exportar = await falso.request.post(`${SITE}/pt/conta/exportar/ficheiro`, { form: { formato: "json", parte: "conta", pagina: "0" }, headers: { Origin: SITE }, maxRedirects: 0 });
   c.igual("exportar os dados", [exportar.status(), (exportar.headers().location ?? "").split("?")[0]], [303, "/pt/entrar/2fa"]);
   // Nenhuma destas passa por a rota estar partida: com os dois passos, abrem.
-  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
+  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}/avancado/extras`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
     c.igual(`${caminho} com os dois passos`, (await ctxA.request.get(SITE + caminho, { maxRedirects: 0 })).status(), certo);
   }
   c.fim("o segundo passo não foi pedido");

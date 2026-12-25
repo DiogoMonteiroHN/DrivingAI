@@ -1,7 +1,7 @@
 import { hasLocale } from "@/i18n/config";
 import { voltasDeCategoriaCerta } from "@/lib/carros-dados";
-import { erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
 import { sessaoDoPedido } from "@/lib/conta";
+import { BUCKETS, corpoJson, erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
 import { ondeEntrar } from "@/lib/segundo-passo";
 import { supabaseConfigurado } from "@/lib/supabase-cliente";
 
@@ -36,7 +36,7 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
   let corpo: string;
   let tipo: string;
   if (p.formato === "json") {
-    corpo = JSON.stringify(tudo, null, 1);
+    corpo = corpoJson(tudo);
     tipo = "application/json; charset=utf-8";
   } else if (p.formato === "csv") {
     // A função não diz de que versão da app é cada sessão: vê-se nas próprias voltas.
@@ -48,7 +48,7 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
     // Se um lote falhar, não se entrega uma lista a meio sem aviso.
     const linhas: string[] = [];
     const ficheiros = ficheirosDoPiloto(tudo, s.user.id);
-    for (const bucket of ["laps", "clips"] as const) {
+    for (const bucket of BUCKETS) {
       const caminhos = ficheiros.filter((x) => x.bucket === bucket).map((x) => x.caminho);
       for (let i = 0; i < caminhos.length; i += 500) {
         const { data: links, error: e } = await supabase.storage.from(bucket)

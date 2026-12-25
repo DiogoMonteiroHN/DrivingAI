@@ -1,0 +1,20 @@
+[package]
+name = "drivingai-extras"
+description = "Extras da volta: canais do carro, traçado dos rivais e quadro dos concorrentes (docs/formatos/EXTRAS-DA-VOLTA.md)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+drivingai-telemetry-f1 = { path = "../telemetry-f1" }
+serde_json = "1"
+zstd = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+drivingai-session = { path = "../session" }

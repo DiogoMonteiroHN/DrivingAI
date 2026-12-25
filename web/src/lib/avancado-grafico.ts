@@ -67,8 +67,9 @@ export type NumerosVolta = {
 };
 
 /** De que lado vem a volta de comparação: s = esta sessão, m = outra sessão minha, e = colega de
- *  equipa, o = volta aberta para estudo de outro piloto. */
-export type Origem = "s" | "m" | "e" | "o";
+ *  equipa, o = volta aberta para estudo de outro piloto, r = um carro da mesma sessão, do ficheiro de
+ *  extras da volta escolhida (`id`: "<carro>-<volta dele>"). */
+export type Origem = "s" | "m" | "e" | "o" | "r";
 export type Referencia = { origem: Origem; id: string };
 
 export type LadoVolta = {
@@ -154,17 +155,24 @@ export type Arranque = {
   osm: { contribuidores: string; dados: string; dadosCurvas: string } | null;
   /** `null`: não foi possível ler (não quer dizer que não haja). */
   consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] } | null;
+  /** Que separadores a mais há nesta sessão. Os dados deles só se pedem ao abrir cada um. */
+  extras: { carro: boolean; concorrentes: boolean };
+  /** Os dados do carro que faltam podem ainda vir do PC do piloto. */
+  podemChegar: boolean;
 } & RespostaPar;
 export type RespostaPar = { par: Par | null; erro: ErroPar | null; mapa: MapaAvancado | null };
 
 type Dicionario = typeof import("../i18n/dictionaries/pt.json")["conta"]["avancado"];
 /** Os textos que o ecrã usa (as frases e os avisos já vêm escritos do servidor). */
-export type TextosAvancado = Pick<Dicionario, "comparar" | "engenheiro" | "graficos" | "curvas" | "numeros" | "consumo" | "falta">;
+export type TextosAvancado = Pick<Dicionario, "separadores" | "comparar" | "engenheiro" | "graficos" | "curvas" | "numeros" | "consumo" | "falta" | "aChegar">;
 
 /** 290 ms → "0,29": chega para dizer quanto custa (as milésimas estão na tabela). */
 export const centesimas = (ms: number, sep: Sep) => (Math.abs(ms) / 1000).toFixed(2).replace(".", sep);
 /** Com sinal, para os botões das curvas: "+0,29", "−0,08"; menos de 0,02 s é igual: "±0,01". */
 export const difCurta = (ms: number, sep: Sep) => `${Math.abs(ms) < IGUAL_MS ? "±" : ms > 0 ? "+" : "−"}${centesimas(ms, sep)}`;
+/** Contra um rival, uma travagem ou uma aceleração a menos metros do que isto conta como igual: a volta
+ *  do piloto anda um pacote do jogo atrás (até 4 m) e a do rival vem de 5 em 5 m. */
+export const IGUAL_RIVAL_M = 5;
 /** Abaixo disto (ms, para um lado ou outro) conta como igual: o mesmo do Duelo e da tabela simples. */
 export const IGUAL_MS = 20;
 

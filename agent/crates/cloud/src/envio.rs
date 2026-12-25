@@ -11,7 +11,9 @@
 //!
 //! Corre numa thread só dele: nunca toca no agente nem na voz.
 
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::{Pedido, Transport};
@@ -160,10 +162,68 @@ impl Transport for AoSair<'_> {
     }
 }
 
+/// De quanto em quanto tempo se vê se a app vai fechar, com um pedido a caminho.
+const ESPREITAR: Duration = Duration::from_millis(50);
+
+/// O transporte dos extras: cada pedido corre numa thread dele e, se a app for fechar, larga-se a
+/// meio em vez de se esperar pela resposta (o prazo de quem fecha é o da última volta). O pedido
+/// largado conta como falhado, e repeti-lo no arranque seguinte não duplica nada.
+pub struct Largavel<'a, T> {
+    pub transporte: Arc<T>,
+    pub a_fechar: &'a dyn Fn() -> bool,
+}
+
+impl<T: Transport + Send + Sync + 'static> Transport for Largavel<'_, T> {
+    fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+        let fechar = || Err("a app está a fechar".to_string());
+        if (self.a_fechar)() {
+            return fechar();
+        }
+        let t = self.transporte.clone();
+        let (metodo, url, tipo) = (p.metodo.to_string(), p.url.to_string(), p.tipo.to_string());
+        let (bearer, apikey) = (p.bearer.map(str::to_string), p.apikey.to_string());
+        let cabecalhos: Vec<(String, String)> = p
+            .cabecalhos
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let corpo = p.corpo.to_vec();
+        let (tx, rx) = mpsc::channel();
+        thread::Builder::new()
+            .name("extras-pedido".into())
+            .spawn(move || {
+                let cabecalhos: Vec<(&str, &str)> = cabecalhos
+                    .iter()
+                    .map(|(k, v)| (k.as_str(), v.as_str()))
+                    .collect();
+                let _ = tx.send(t.enviar(&Pedido {
+                    metodo: &metodo,
+                    url: &url,
+                    bearer: bearer.as_deref(),
+                    apikey: &apikey,
+                    tipo: &tipo,
+                    cabecalhos: &cabecalhos,
+                    corpo: &corpo,
+                }));
+            })
+            .map_err(|_| "não foi possível fazer o pedido".to_string())?;
+        loop {
+            match rx.recv_timeout(ESPREITAR) {
+                Ok(r) => return r,
+                Err(RecvTimeoutError::Timeout) if (self.a_fechar)() => return fechar(),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Err("erro interno".into()),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use super::*;
-    use std::sync::mpsc;
 
     const S: fn(u64) -> Duration = Duration::from_secs;
 
@@ -267,6 +327,73 @@ mod tests {
         acabou.recv_timeout(S(30)).expect("avisa logo");
         th.join().unwrap();
         assert!(feito_rx.try_recv().is_err(), "nem tenta o último envio");
+    }
+
+    /// Um servidor que recebe o pedido e nunca responde até o soltarem.
+    struct Preso {
+        chegou: Mutex<mpsc::Sender<(String, Vec<u8>)>>,
+        soltar: Mutex<mpsc::Receiver<()>>,
+    }
+
+    impl Transport for Preso {
+        fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+            let quem = format!("{} {} {:?} {:?}", p.metodo, p.url, p.bearer, p.cabecalhos);
+            let _ = self.chegou.lock().unwrap().send((quem, p.corpo.to_vec()));
+            let _ = self.soltar.lock().unwrap().recv();
+            Ok((201, "feito".into()))
+        }
+    }
+
+    #[test]
+    fn um_pedido_dos_extras_larga_se_quando_a_app_vai_fechar() {
+        let (chegou, rx) = mpsc::channel();
+        let (soltar_tx, soltar) = mpsc::channel::<()>();
+        let preso = Arc::new(Preso {
+            chegou: Mutex::new(chegou),
+            soltar: Mutex::new(soltar),
+        });
+        let fechar = AtomicBool::new(false);
+        let a_fechar = || fechar.load(Ordering::SeqCst);
+        let t = Largavel {
+            transporte: preso,
+            a_fechar: &a_fechar,
+        };
+        let pedido = Pedido {
+            metodo: "POST",
+            url: "https://x/1",
+            bearer: Some("token"),
+            apikey: "chave",
+            tipo: "application/zstd",
+            cabecalhos: &[("x-upsert", "false")],
+            corpo: b"abc",
+        };
+        // Sem nada a fechar espera pela resposta, e o pedido chega como se fez.
+        soltar_tx.send(()).unwrap();
+        assert_eq!(t.enviar(&pedido), Ok((201, "feito".into())));
+        let (quem, corpo) = rx.recv_timeout(S(30)).unwrap();
+        assert_eq!(
+            quem,
+            r#"POST https://x/1 Some("token") [("x-upsert", "false")]"#
+        );
+        assert_eq!(corpo, b"abc");
+        // O servidor não responde e a app vai fechar: larga-o muito antes do prazo do pedido.
+        thread::scope(|s| {
+            let envio = s.spawn(|| {
+                let t = Largavel {
+                    transporte: t.transporte.clone(),
+                    a_fechar: &|| fechar.load(Ordering::SeqCst),
+                };
+                t.enviar(&pedido)
+            });
+            rx.recv_timeout(S(30)).expect("o pedido saiu");
+            let inicio = Instant::now();
+            fechar.store(true, Ordering::SeqCst);
+            assert_eq!(envio.join().unwrap(), Err("a app está a fechar".into()));
+            assert!(inicio.elapsed() < Duration::from_millis(1_500));
+        });
+        // E já não começa mais nenhum.
+        assert!(t.enviar(&pedido).is_err());
+        assert!(rx.try_recv().is_err());
     }
 
     #[test]

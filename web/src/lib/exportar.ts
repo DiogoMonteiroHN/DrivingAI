@@ -6,6 +6,10 @@ import { nomeCarroCerto } from "./carros.ts";
 /** Validade dos links dos ficheiros (telemetria e clips), em segundos. */
 export const VALIDADE_LINKS_S = 15 * 60;
 
+/** Os buckets com ficheiros do piloto: as voltas, a telemetria completa delas e os clips. */
+export const BUCKETS = ["laps", "telemetria", "clips"] as const;
+export type FicheiroDoPiloto = { bucket: (typeof BUCKETS)[number]; caminho: string };
+
 export const FORMATOS = ["json", "csv", "links"] as const;
 export type Formato = (typeof FORMATOS)[number];
 
@@ -53,15 +57,26 @@ export function voltasCsv(dados: Linha, certas: ReadonlySet<string> = new Set())
   return "\uFEFF" + [COLUNAS.join(","), ...linhas].join("\r\n") + "\r\n";
 }
 
-/** Ficheiros do próprio no Storage (parte 'ficheiros': caminhos das voltas e ids dos clips
- *  enviados). Só os da pasta dele. */
-export function ficheirosDoPiloto(dados: Linha, uid: string): { bucket: "laps" | "clips"; caminho: string }[] {
+/** Uma resposta da Vercel tem no máximo 4,5 MB: acima de 4 MB o JSON vai sem espaços. */
+export const MAX_LEGIVEL = 4_000_000;
+
+/** O JSON a descarregar: legível (uma linha por valor) enquanto couber. O quadro dos concorrentes
+ *  tem perto de 20 000 números por corrida comprida, e com um por linha 20 delas não cabiam. */
+export function corpoJson(dados: unknown, max = MAX_LEGIVEL): string {
+  const legivel = JSON.stringify(dados, null, 1);
+  return Buffer.byteLength(legivel) <= max ? legivel : JSON.stringify(dados);
+}
+
+/** Ficheiros do próprio no Storage (parte 'ficheiros': caminhos das voltas e da telemetria
+ *  completa, com o bucket à frente, e ids dos clips enviados). Só os da pasta dele. */
+export function ficheirosDoPiloto(dados: Linha, uid: string): FicheiroDoPiloto[] {
   const pasta = `${uid}/`;
   const ok = (c: string) => c.startsWith(pasta) && !c.includes("..") && c.length <= 300;
   const textos = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  const voltas = textos(dados.laps)
-    .map((c) => (c.startsWith("laps/") ? c.slice(5) : ""))
-    .filter(ok).map((caminho) => ({ bucket: "laps" as const, caminho }));
+  // Uma base de dados sem a telemetria completa não manda a lista `telemetria`.
+  const voltas = (["laps", "telemetria"] as const).flatMap((bucket) => textos(dados[bucket])
+    .map((c) => (c.startsWith(`${bucket}/`) ? c.slice(bucket.length + 1) : ""))
+    .filter(ok).map((caminho) => ({ bucket, caminho })));
   const clips = textos(dados.clips)
     .map((id) => (/^[0-9a-f-]{36}$/.test(id) ? `${uid}/${id}.mp4` : ""))
     .filter(ok).map((caminho) => ({ bucket: "clips" as const, caminho }));

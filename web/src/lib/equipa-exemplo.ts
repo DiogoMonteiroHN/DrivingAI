@@ -33,4 +33,4 @@ const setups: SetupFactos[] = monza.laps.map(({ numero }) => {
   return { numero, setup };
 });
 export const equipaCrua = x.equipa;
-export const leiturasMonza: LeiturasEquipa = { equipa: lerEquipa(x.equipa), resumo: x.resumo, consumo, setups };
+export const leiturasMonza: LeiturasEquipa = { equipa: lerEquipa(x.equipa), resumo: x.resumo, consumo, setups, extras: false };

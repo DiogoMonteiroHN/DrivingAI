@@ -12,6 +12,8 @@ export type TextosLegais = {
   privacidade: Documento;
   cookies: Documento;
   versao: string;
+  /** O que mudou em VERSAO_LEGAL, numa frase: lê-a quem tem de voltar a aceitar (/aceitar-termos). */
+  mudou: string;
   /** Marcadores para os campos ainda por preencher. */
   marcadores: Record<CampoEmpresa, string>;
   /** Ligações entre as páginas e no rodapé. */
@@ -23,8 +25,19 @@ export type CampoEmpresa = (typeof CAMPOS_EMPRESA)[number];
 export type DadosEmpresa = Partial<Record<CampoEmpresa, string>>;
 
 /** Versão dos textos (data). Muda quando os Termos ou a Privacidade mudam de forma importante;
- *  é a que fica guardada na conta de quem aceita. */
-export const VERSAO_LEGAL = "2026-12-22";
+ *  é a que fica guardada na conta de quem aceita, e quem tem outra volta a aceitar ao entrar.
+ *  Ao mudá-la, escrever também `mudou` nas 4 línguas. O servidor só guarda os extras da volta de
+ *  quem aceitou a versão de `extras_versao_minima()` (supabase/migrations) ou uma mais nova. */
+export const VERSAO_LEGAL = "2026-12-26";
+
+/** O campo escondido dos formulários em que se aceita, com a versão que a página mostrou. */
+export const CAMPO_VERSAO = "versao_legal";
+
+/** Quem aceitou viu mesmo a versão atual? Numa página aberta antes de o texto mudar, não: o campo
+ *  traz a versão anterior, ou falta (nas páginas de antes de ele existir). */
+export function viuVersaoAtual(dados: FormData): boolean {
+  return dados.get(CAMPO_VERSAO) === VERSAO_LEGAL;
+}
 
 /** Troca os campos {X} pelos dados da empresa, ou pelo marcador visível se faltarem. */
 export function preencher(texto: string, dados: DadosEmpresa, marcadores: Record<CampoEmpresa, string>): string {

@@ -104,7 +104,7 @@ export function PainelAvancado() {
 type Avisar = (faltam: readonly Peca[]) => void;
 
 /** Um erro a desenhar os gráficos fica aqui dentro: o resto da sessão continua a ver-se. */
-class Protecao extends Component<{ falha: ReactNode; children: ReactNode }, { erro: boolean }> {
+export class Protecao extends Component<{ falha: ReactNode; children: ReactNode }, { erro: boolean }> {
   state = { erro: false };
   static getDerivedStateFromError() {
     return { erro: true };
