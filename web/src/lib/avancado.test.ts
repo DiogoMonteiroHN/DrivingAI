@@ -554,6 +554,9 @@ test("pedidos: ids validados", () => {
   assert.equal(idDeVolta("1; drop table laps"), null);
   assert.deepEqual(lerReferencia(`e:${id}`), { origem: "e", id });
   for (const x of [null, "", id, `x:${id}`, `s:${id}0`, `s:${id.slice(1)}`]) assert.equal(lerReferencia(x), null);
+  // Um rival da mesma volta: o carro (0 a 23) e a volta dele.
+  assert.deepEqual(lerReferencia("r:6-12"), { origem: "r", id: "6-12" });
+  for (const x of ["r:", "r:6", "r:24-1", "r:6-256", "r:6-1-2", "r:-1-2", `r:${id}`]) assert.equal(lerReferencia(x), null);
 });
 
 test("limite: 2 pedidos por segundo a cada piloto, e quanto falta para o seguinte", () => {

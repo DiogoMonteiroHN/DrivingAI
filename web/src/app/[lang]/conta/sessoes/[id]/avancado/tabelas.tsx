@@ -4,7 +4,8 @@ import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown, LineChart } from "lucide-react";
 import { type Arranque, type CurvaAvancada, IGUAL_MS, type LadoCurva, nomeDaCurva, type NumerosVolta, type Par, type TextosAvancado } from "@/lib/avancado-grafico";
 import { deltaMs, segundosSemSinal, tempoVolta, type Sep } from "@/lib/tempos";
-import { Marca, Traco } from "./graficos";
+import { Traco } from "./graficos";
+import { Marca } from "./palco";
 
 type Comum = { sep: Sep };
 const valor = (v: number | null, f: (x: number) => string = String) => (v === null ? "—" : f(v));
@@ -23,21 +24,26 @@ function Diferenca({ ms, sep, t }: { ms: number | null; sep: Sep; t: TextosAvanc
 }
 
 /** As medidas de cada curva nas duas voltas, ordenáveis pela perda. No telemóvel ficam a curva e
- *  a diferença; o resto abre por baixo. `oficiais`: os números são os do circuito. */
-export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficiais: boolean; t: TextosAvancado["curvas"]; ver: (c: CurvaAvancada) => void } & Comum) {
+ *  a diferença; o resto abre por baixo. `oficiais`: os números são os do circuito. `igualM`: abaixo
+ *  destes metros, travagem e acelerador contam como iguais (contra um rival, a medida não dá mais). */
+export function CurvasDetalhe({ par, oficiais, t, sep, ver, igualM = 0, nota }: {
+  par: Par; oficiais: boolean; t: TextosAvancado["curvas"]; ver: (c: CurvaAvancada) => void; igualM?: number; nota?: string;
+} & Comum) {
   const [ordem, setOrdem] = useState<"perda" | "pista">("perda");
   const [aberta, setAberta] = useState<number | null>(null);
   const comB = !!par.b;
   if (par.curvas.length === 0) return <p>{t.nenhuma}</p>;
   const curvas = ordem === "perda" && comB
     ? [...par.curvas].sort((a, b) => (b.difMs ?? -Infinity) - (a.difMs ?? -Infinity)) : par.curvas;
-  const colunas: [string, (l: LadoCurva) => string][] = [
-    [`${t.travagem} (m)`, (l) => (l.pedal === "levanta" ? t.levanta.replace("{m}", l.travagemM === null ? "" : String(l.travagemM)).trim() : valor(l.travagemM))],
-    [`${t.semFundo} (m)`, (l) => valor(l.semFundoM)],
+  const perto = (x: number | null, y: number | null | undefined) => x !== null && y != null && Math.abs(x - y) < igualM;
+  const colunas: [string, (l: LadoCurva, a?: LadoCurva) => string][] = [
+    [`${t.travagem} (m)`, (l, a) => (l.pedal === a?.pedal && perto(l.travagemM, a?.travagemM) ? t.igual
+      : l.pedal === "levanta" ? t.levanta.replace("{m}", l.travagemM === null ? "" : String(l.travagemM)).trim() : valor(l.travagemM))],
+    [`${t.semFundo} (m)`, (l, a) => (perto(l.semFundoM, a?.semFundoM) ? t.igual : valor(l.semFundoM))],
     [`${t.entrada} (km/h)`, (l) => valor(l.entradaKmh)],
     [`${t.vmin} (km/h)`, (l) => valor(l.vminKmh)],
     [`${t.saida} (km/h)`, (l) => valor(l.saidaKmh)],
-    [`${t.aceleracao} (m)`, (l) => (l.pedal === "fundo" ? t.sempre : valor(l.aceleracaoM))],
+    [`${t.aceleracao} (m)`, (l, a) => (l.pedal === "fundo" ? t.sempre : perto(l.aceleracaoM, a?.aceleracaoM) ? t.igual : valor(l.aceleracaoM))],
     [t.mudanca, (l) => valor(l.mudanca)],
     [`${t.tempo} (s)`, (l) => valor(l.ms, (x) => segundosSemSinal(x, sep))],
   ];
@@ -86,7 +92,7 @@ export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficia
                   {colunas.map(([nome, f]) => (
                     <td key={nome} className={`p-2 text-right leading-snug whitespace-nowrap ${largo(nome)}`}>
                       <span className="block">{daVolta(par.a.nome)}{f(c.a)}</span>
-                      {c.b && <span className="block text-sm text-cobre">{daVolta(par.b?.nome)}{f(c.b)}</span>}
+                      {c.b && <span className="block text-sm text-cobre">{daVolta(par.b?.nome)}{f(c.b, c.a)}</span>}
                     </td>
                   ))}
                   <td className="text-right @4xl:hidden">
@@ -105,7 +111,7 @@ export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficia
                           <div key={nome} className="contents">
                             <dt className="text-texto-2">{nome}</dt>
                             <dd className="text-right font-semibold">{daVolta(par.a.nome)}{f(c.a)}</dd>
-                            <dd className="min-w-12 text-right text-cobre">{c.b && <>{daVolta(par.b?.nome)}{f(c.b)}</>}</dd>
+                            <dd className="min-w-12 text-right text-cobre">{c.b && <>{daVolta(par.b?.nome)}{f(c.b, c.a)}</>}</dd>
                           </div>
                         ))}
                       </dl>
@@ -133,7 +139,7 @@ export function CurvasDetalhe({ par, oficiais, t, sep, ver }: { par: Par; oficia
           )}
         </table>
       </div>
-      <p className="max-w-prose text-sm text-texto-3">{t.nota}{par.numeracaoDaSessao ? (oficiais && ` ${t.oficiais}`) : ` ${t.numeracao}`}{juntas && ` ${t.juntas}`}</p>
+      <p className="max-w-prose text-sm text-texto-3">{t.nota}{par.numeracaoDaSessao ? (oficiais && ` ${t.oficiais}`) : ` ${t.numeracao}`}{juntas && ` ${t.juntas}`}{nota && ` ${nota}`}</p>
     </>
   );
 }

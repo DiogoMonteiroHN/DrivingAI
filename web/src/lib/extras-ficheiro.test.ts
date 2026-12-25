@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as zlib from "node:zlib";
-import { lerExtras, lerExtrasDescomprimidos, MAX_EXTRAS_DESCOMPRIMIDO, MAX_FICHEIRO_EXTRAS, saoDaVolta } from "./extras-ficheiro.ts";
+import { lerExtras, MAX_FICHEIRO_EXTRAS } from "./extras-ficheiro.ts";
+import { lerExtrasDescomprimidos, MAX_EXTRAS_DESCOMPRIMIDO, saoDaVolta, semRivais } from "./extras-formato.ts";
 
 const { zstdCompressSync } = zlib as unknown as { zstdCompressSync: (b: Uint8Array) => Buffer };
 
@@ -231,4 +232,19 @@ test("só serve para a volta que tem o mesmo número e o mesmo tempo", () => {
   assert.equal(saoDaVolta(e, { numero: 3, tempo_ms: null }), false);
   const semTempo = lerExtrasDescomprimidos(com({ 7: 0, 8: 0, 9: 0, 10: 0 }))!;
   assert.equal(saoDaVolta(semTempo, { numero: 3, tempo_ms: null }), true, "0 no ficheiro = null na volta");
+});
+
+test("sem os rivais: os canais do piloto ficam iguais e nada dos outros carros sai do servidor", () => {
+  const so = semRivais(EXEMPLO);
+  assert.ok(so);
+  assert.equal(so.byteLength, 69);
+  assert.deepEqual(lerExtrasDescomprimidos(so), { ...ESPERADO, rivais: [] });
+  assert.equal(semRivais(so), so, "já não tinha rivais");
+  assert.equal(EXEMPLO[17], 1, "o original não muda");
+  // Só rivais, ou estragado: não há nada para mostrar.
+  const soRival = Buffer.concat([EXEMPLO.subarray(0, 18), EXEMPLO.subarray(69)]);
+  soRival.writeUInt16LE(0, 15);
+  assert.equal(lerExtrasDescomprimidos(soRival)?.rivais.length, 1);
+  assert.equal(semRivais(soRival), null);
+  assert.equal(semRivais(EXEMPLO.subarray(0, 60)), null);
 });
