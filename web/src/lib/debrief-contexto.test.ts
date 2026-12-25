@@ -52,6 +52,13 @@ test("as leituras da equipa: tudo da própria sessão e do próprio piloto", asy
   }
 });
 
+test("os extras da sessão: há, não há, ou não se conseguiu ler (servidor sem a tabela)", async () => {
+  const com = (r: Resposta) => falso((p) => (p.tabela === "lap_extras" ? r : respostas(p))).supabase;
+  assert.equal((await lerLeiturasEquipa(com({ data: [{ numero: 1 }] }), "eu", "s1")).extras, true);
+  assert.equal((await lerLeiturasEquipa(com({ data: [] }), "eu", "s1")).extras, false);
+  assert.equal((await lerLeiturasEquipa(com({ error: { code: "PGRST205" } }), "eu", "s1")).extras, undefined);
+});
+
 test("contexto de Monza: o que já tinha, os factos da equipa e os programas", async () => {
   const { supabase } = falso(respostas);
   const r = await montarContexto(supabase, "eu", "s1", monza, dep);

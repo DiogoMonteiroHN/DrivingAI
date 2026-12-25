@@ -9,7 +9,7 @@ const pt = frases("pt-PT");
 const base: DadosEquipa = { ...monza, voltas: monza.laps, frases: pt, ...leiturasMonza };
 /** Uma sessão sem nada: nem voltas, nem resumo, nem equipa. */
 const vazia: DadosEquipa = {
-  jogo: "f1-25", tipo_sessao: "treino", condicoes: null, voltas: [], frases: pt, equipa: null, resumo: null, consumo: [], setups: [],
+  jogo: "f1-25", tipo_sessao: "treino", condicoes: null, voltas: [], frases: pt, equipa: null, resumo: null, consumo: [], setups: [], extras: false,
 };
 const textos = (l = "pt") => {
   const d = dicionario(l);
@@ -55,9 +55,29 @@ test("sessão antiga (só voltas): a performance fala, os outros não têm dados
 });
 
 test("leitura que falha: desse especialista não se diz que não há dados nem que não há nada", () => {
-  const e = factosEquipa({ ...base, equipa: undefined, resumo: undefined, consumo: undefined, setups: undefined });
+  const e = factosEquipa({ ...base, equipa: undefined, resumo: undefined, consumo: undefined, setups: undefined, extras: undefined });
   assert.deepEqual([...new Set(e.factos.map((f) => f.especialista))], ["performance", "meteorologia"]);
   assert.deepEqual([e.semNada, e.semDados], [[], []]);
+});
+
+test("com os extras da volta, os pneus, a energia e os sistemas não estão 'sem dados': estão no separador Carro", () => {
+  // Um contrarrelógio da 0.2.3: o jogo não gasta pneus nem combustível, e o separador mostra o resto.
+  const d: DadosEquipa = { ...vazia, tipo_sessao: "contra-relogio", voltas: [volta(1, 80_000)], consumo: [{ numero: 1, combustivel_kg: 0, desgaste_pct: 0, composto: 16 }] };
+  const tres = ["pneus", "energia", "sistemas"] as const;
+  assert.deepEqual(tres.map((id) => estado(d, id)), ["dados", "dados", "dados"]);
+  assert.deepEqual(tres.map((id) => estado({ ...d, extras: true }, id)), [null, null, null]);
+  // Nem se diz ao engenheiro do debrief que não há; os outros continuam como estavam.
+  const modelo = factosParaModelo(factosEquipa({ ...d, extras: true }));
+  assert.match(modelo, /No data recorded: /);
+  assert.doesNotMatch(modelo, /No data recorded: [^\n]*(tyres|fuel|car systems)/);
+  assert.deepEqual(factosEquipa({ ...d, extras: true }).semDados, ["spotter", "diretor", "estratega", "meteorologia", "setup"]);
+  // A leitura falhou: não se afirma. E o que se mediu diz-se na mesma.
+  assert.equal(estado({ ...d, extras: undefined }, "pneus"), null);
+  assert.deepEqual(factosEquipa({ ...base, extras: true }), factosEquipa(base));
+  assert.equal(estado({ ...vazia, equipa: [linha("spotter")], extras: true }, "sistemas"), "nada");
+  // Em corrida, as paragens e os pneus de cada volta também lá estão: o estratega cala-se.
+  assert.equal(estado({ ...d, tipo_sessao: "corrida" }, "estratega"), "dados");
+  assert.equal(estado({ ...d, tipo_sessao: "corrida", extras: true }, "estratega"), null);
 });
 
 test("performance: empate é da primeira volta, volta inválida não conta, uma só volta di-lo", () => {

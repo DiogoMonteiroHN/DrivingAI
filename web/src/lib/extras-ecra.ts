@@ -184,9 +184,26 @@ export function porRoda(l: Quatro | undefined): Quatro | null {
   const v = l && RODAS.map((r) => l[r.i] ?? null);
   return v?.some((x) => x !== null) ? v : null;
 }
-/** Quanto subiu em cada roda, onde se mediram as duas pontas. */
-export const diferencaRodas = (a: Quatro | null, b: Quatro | null): Quatro | null =>
-  a && b ? a.map((x, i) => (x === null || b[i] === null ? null : (b[i] as number) - x)) : null;
+/** Quanto se gastou de cada pneu na volta, onde se mediram as duas pontas. `null`: não há, ou o carro
+ *  entrou e saiu das boxes nela e trocou de pneus: o princípio é de um jogo e o fim é de outro. */
+export function gastoNaVolta(c: CarroDaVolta | undefined): Quatro | null {
+  const { ini, fim } = c ?? {};
+  const [a, b] = [porRoda(ini?.desg), porRoda(fim?.desg)];
+  const gasto = a && b && a.map((x, i) => { const y = b[i]; return x === null || y === null ? null : y - x; });
+  if (!gasto?.some((x) => x !== null)) return null;
+  const mudou = (k: "comp" | "comp_real") => ini?.[k] !== undefined && fim?.[k] !== undefined && ini[k] !== fim[k];
+  // O mesmo jogo só envelhece uma volta de cada vez, e nenhum pneu desgasta para menos.
+  const voltas = ini?.idade === undefined || fim?.idade === undefined ? 0 : fim.idade - ini.idade;
+  const outroJogo = mudou("comp") || mudou("comp_real") || voltas < 0 || (!!c?.boxes && voltas > 1) || gasto.some((x) => x !== null && x < 0);
+  return outroJogo ? null : gasto;
+}
+
+/** Escreve números na língua do piloto, com o sinal menos a sério. O que arredonda para zero não leva
+ *  sinal: −0,1 kW sem casas é "0", nunca "−0". */
+export function escritor(lingua: string): (v: number, casas?: number) => string {
+  const f = [0, 1, 2].map((n) => new Intl.NumberFormat(lingua, { minimumFractionDigits: n, maximumFractionDigits: n }));
+  return (v, casas = 0) => f[casas].format(Number(v.toFixed(casas)) || 0).replace("-", "−");
+}
 
 /* ---------- Concorrentes ---------- */
 

@@ -1530,7 +1530,7 @@
       "entra": [
         "La cuenta y el perfil: correo, fecha de creación de la cuenta, último acceso, si tienes verificación en dos pasos, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
         "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
-        "Los extras de cada vuelta: motor, caja de cambios, neumáticos, frenos, batería y daños de tu coche. Si los datos de los demás coches están activados, también el cuadro de la sesión, sin el nombre ni el número de carrera de las demás personas.",
+        "Los extras de cada vuelta: motor, caja de cambios, neumáticos, frenos, batería y daños de tu coche. Si hay datos guardados de los demás coches, también el cuadro de la sesión, sin el nombre ni el número de carrera de las demás personas.",
         "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
         "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
         "La suscripción, tu identificador de cliente en Stripe y los pagos con Multibanco y MB WAY. Las facturas de los pagos con tarjeta se descargan en el portal de pagos, en Mi plan.",

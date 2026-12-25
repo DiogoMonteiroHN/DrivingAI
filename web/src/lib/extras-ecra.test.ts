@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  componentes, danos, diferencaRodas, distanciaAoLider, escala, escalaRodas, ligado, linhasDoQuadro, passagens, pontas, porRoda, ritmoLadoALado, subidas,
+  componentes, danos, distanciaAoLider, escala, escalaRodas, escritor, gastoNaVolta, ligado, linhasDoQuadro, passagens, pontas, porRoda, ritmoLadoALado,
+  subidas,
   toquesNoLimitador, voltasDoCarro, type CarroDaVolta, type CarroQuadro,
 } from "./extras-ecra.ts";
 
@@ -68,8 +69,39 @@ test("rodas: pela ordem do ecrã (frente primeiro), com o que falta por saber", 
   assert.deepEqual(porRoda([1, 2, 3, null]), [3, null, 1, 2]);
   assert.equal(porRoda([null, null, null, null]), null);
   assert.equal(porRoda(undefined), null);
-  assert.deepEqual(diferencaRodas([1, 2, null, 4], [2, 5, 6, null]), [1, 3, null, null]);
-  assert.equal(diferencaRodas(null, [1, 1, 1, 1]), null);
+});
+
+test("gasto na volta: só com o mesmo jogo de pneus no princípio e no fim", () => {
+  const ini = { comp: 17, comp_real: 20, idade: 14, desg: [30, 31, 40, 41] };
+  const fim = { comp: 17, comp_real: 20, idade: 15, desg: [32, 33.5, 43, 42] };
+  const gasto = (i: object | undefined, f: object | undefined, boxes = false) => gastoNaVolta({ boxes, ini: i as never, fim: f as never });
+  assert.deepEqual(gasto(ini, fim), [3, 1, 2, 2.5]);
+  assert.deepEqual(gasto({ desg: [3, null, 1, 2] }, { desg: [null, 6, 2, 5] }), [1, 3, null, null]);
+  assert.equal(gasto(undefined, fim), null);
+  assert.equal(gasto(ini, undefined), null);
+  assert.equal(gastoNaVolta(undefined), null);
+  // Entrou e saiu das boxes na mesma volta: o fim é de outro jogo, e a diferença não é gasto nenhum.
+  assert.equal(gasto(ini, { comp: 17, comp_real: 20, idade: 1, desg: [1, 1, 2, 2] }, true), null);
+  // Jogo usado mais gasto do que o que saiu, com outra idade ou de outro composto.
+  assert.equal(gasto({ ...ini, idade: 2, desg: [3, 3, 4, 4] }, { ...ini, idade: 9, desg: [20, 20, 25, 25] }, true), null);
+  assert.equal(gasto({ ...ini, desg: [3, 3, 4, 4] }, { ...fim, comp: 16 }, true), null);
+  assert.equal(gasto({ ...ini, desg: [3, 3, 4, 4] }, { ...fim, comp_real: 19 }, true), null);
+  // Sem idade nem composto, um pneu que "desgastou" para menos diz que é outro jogo.
+  assert.equal(gasto({ desg: [30, 31, 40, 41] }, { desg: [31, 32, 41, 5] }), null);
+  // Passou pelas boxes e não trocou (um "drive-through"): é o mesmo jogo.
+  assert.deepEqual(gasto(ini, fim, true), [3, 1, 2, 2.5]);
+});
+
+test("números na língua do piloto: vírgula, menos a sério e nunca menos zero", () => {
+  const pt = escritor("pt-PT");
+  assert.equal(pt(-0.1), "0");
+  assert.equal(pt(-0), "0");
+  assert.equal(pt(-0.04, 1), "0,0");
+  assert.equal(pt(-0.4), "0");
+  assert.equal(pt(-0.6), "−1");
+  assert.equal(pt(-12.34, 1), "−12,3");
+  assert.equal(pt(3.35, 2), "3,35");
+  assert.equal(escritor("en-GB")(12480), "12,480");
 });
 
 test("danos: os que há, sem danos, ou nada se o jogo não disse", () => {

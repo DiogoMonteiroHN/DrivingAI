@@ -1530,7 +1530,7 @@
       "entra": [
         "Your account and profile: email, when you created the account, last sign-in, whether you use two-step verification, first name, surname, date of birth, public name, language, address and billing details.",
         "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
-        "The extras of each lap: your car's engine, gearbox, tyres, brakes, battery and damage. If data about the other cars is turned on, also the session board, without other people's names or race numbers.",
+        "The extras of each lap: your car's engine, gearbox, tyres, brakes, battery and damage. If we have saved data about the other cars, also the session board, without other people's names or race numbers.",
         "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
         "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
         "Your subscription, your Stripe customer ID and your Multibanco and MB WAY payments. Invoices for card payments can be downloaded from the payment portal, in My plan.",
