@@ -8,6 +8,7 @@ use crate::corners::{
 };
 use crate::official::{OfficialCorner, number_corners};
 use crate::prefs::{CallTiming, DriverPrefs, Topic};
+use crate::speech::Recorded;
 use std::collections::BTreeMap;
 
 /// Perda mínima (ms) numa curva para valer a pena falar.
@@ -78,11 +79,17 @@ pub struct LiveCoach {
     /// Conselhos "antes da curva" já ditos nesta volta (por índice de curva).
     said_before: Vec<bool>,
     calls_this_lap: usize,
+    recorded: Recorded,
 }
 
 impl LiveCoach {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// As frases que a voz tem gravadas: só dessas se fazem conselhos.
+    pub fn set_recorded(&mut self, recorded: Recorded) {
+        self.recorded = recorded;
     }
 
     pub fn condition(&self) -> Condition {
@@ -278,19 +285,40 @@ impl LiveCoach {
             }
             _ => Vec::new(),
         };
-        let better = lap.usable()
-            && self
-                .reference
-                .as_ref()
-                .is_none_or(|r| lap.time_ms < r.time_ms);
-        if better {
+        if self.is_better(lap) {
             self.install(lap.clone(), true);
         }
         summary
             .into_iter()
-            .filter_map(|a| to_call(a, prefs))
+            .filter_map(|a| to_call(a, prefs, &self.recorded))
             .take(prefs.max_corner_calls_per_lap())
             .collect()
+    }
+
+    /// O tempo oficial da última volta chegou já depois de ela fechar com uma estimativa
+    /// ([`Self::on_lap_closed`]). Se ela era a referência, fica com o tempo certo; senão passa a
+    /// sê-lo, se for a melhor. Devolve se a referência passou a ser outra (quem chama retoma a
+    /// volta em curso com [`Self::resume_at`]).
+    pub fn on_lap_completed(&mut self, lap: &Lap) -> bool {
+        if let Some(r) = self
+            .reference
+            .as_mut()
+            .filter(|r| r.number == lap.number && r.time_estimated)
+        {
+            *r = lap.clone();
+            return false;
+        }
+        self.is_better(lap) && self.install(lap.clone(), true)
+    }
+
+    /// Melhor do que a referência de agora? Um tempo estimado só serve de referência enquanto
+    /// não houver um oficial.
+    fn is_better(&self, lap: &Lap) -> bool {
+        lap.usable()
+            && self
+                .reference
+                .as_ref()
+                .is_none_or(|r| (lap.time_estimated, lap.time_ms) < (r.time_estimated, r.time_ms))
     }
 
     /// Durante a volta, com as amostras até agora. Devolve o que dizer neste momento.
@@ -327,7 +355,7 @@ impl LiveCoach {
                 {
                     let a = self.pending_before.remove(pos);
                     if self.calls_this_lap < prefs.max_corner_calls_per_lap()
-                        && let Some(call) = to_call(a, prefs)
+                        && let Some(call) = to_call(a, prefs, &self.recorded)
                     {
                         self.calls_this_lap += 1;
                         out.push(call);
@@ -348,7 +376,7 @@ impl LiveCoach {
             match prefs.timing {
                 CallTiming::AfterCorner => {
                     if self.calls_this_lap < prefs.max_corner_calls_per_lap()
-                        && let Some(call) = to_call(a, prefs)
+                        && let Some(call) = to_call(a, prefs, &self.recorded)
                     {
                         self.calls_this_lap += 1;
                         out.push(call);
@@ -387,32 +415,29 @@ fn topic_of(f: Option<&Finding>) -> Topic {
     }
 }
 
-/// O primeiro problema da curva que o modo de condução quer e cujo tema o piloto não
-/// silenciou.
-fn to_call(a: CornerAdvice, prefs: &DriverPrefs) -> Option<Call> {
+/// O primeiro problema da curva que o modo de condução quer, cujo tema o piloto não silenciou e
+/// cuja frase está gravada.
+fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<Call> {
     if a.loss_ms < prefs.mode.min_loss_ms() {
         return None;
     }
     if a.findings.is_empty() {
         let topic = topic_of(None);
-        return (!prefs.is_muted(topic)).then_some(Call {
+        return (!prefs.is_muted(topic) && recorded.has(&a.message)).then_some(Call {
             corner: a.corner,
             topic,
             loss_ms: a.loss_ms,
             text: a.message,
         });
     }
-    let (i, topic) = a
-        .findings
-        .iter()
-        .enumerate()
-        .find(|(_, f)| prefs.mode.wants(f) && !prefs.is_muted(topic_of(Some(f))))
-        .map(|(i, f)| (i, topic_of(Some(f))))?;
+    let (f, text) = a.findings.iter().zip(a.messages).find(|(f, text)| {
+        prefs.mode.wants(f) && !prefs.is_muted(topic_of(Some(f))) && recorded.has(text)
+    })?;
     Some(Call {
         corner: a.corner,
-        topic,
+        topic: topic_of(Some(f)),
         loss_ms: a.loss_ms,
-        text: a.messages.get(i).cloned().unwrap_or(a.message),
+        text,
     })
 }
 

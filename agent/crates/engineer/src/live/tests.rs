@@ -368,3 +368,72 @@ fn a_braking_zone_without_an_official_number_is_still_a_corner_for_the_voice() {
     assert_eq!(coach.forget_laps_from(1), [Condition::Dry]);
     assert!(!meio(&coach));
 }
+
+#[test]
+fn an_estimated_lap_is_a_reference_only_until_there_is_an_official_one() {
+    let mut coach = LiveCoach::new();
+    let prefs = DriverPrefs::default();
+    let sem_tempo = |n: u8, menos_ms: u32| {
+        let mut l = make_lap(n, &track());
+        l.time_estimated = true;
+        l.time_ms -= menos_ms;
+        l
+    };
+    // Sem mais nenhuma, serve para mostrar as curvas ao piloto.
+    coach.on_lap_closed(&sem_tempo(1, 0), &prefs);
+    assert_eq!(coach.reference().map(|r| r.number), Some(1));
+    // Com tempo oficial, mesmo mais lenta, substitui a estimada.
+    coach.on_lap_closed(&slow_turn1(), &prefs);
+    assert_eq!(coach.reference().map(|r| r.number), Some(2));
+    // Uma estimada nunca tira o lugar a uma oficial, por mais rápida que pareça.
+    coach.on_lap_closed(&sem_tempo(3, 1), &prefs);
+    assert_eq!(coach.reference().map(|r| r.number), Some(2));
+    // Quando o tempo oficial dela chega, já conta como as outras.
+    assert!(coach.on_lap_completed(&make_lap(3, &track())));
+    assert_eq!(coach.reference().map(|r| r.number), Some(3));
+    // A estimada que já era a referência fica só com o tempo certo.
+    let mut coach = LiveCoach::new();
+    coach.on_lap_closed(&sem_tempo(1, 0), &prefs);
+    let mut certa = make_lap(1, &track());
+    certa.time_ms += 7;
+    assert!(!coach.on_lap_completed(&certa));
+    assert_eq!(
+        coach.reference().map(|r| (r.time_ms, r.time_estimated)),
+        Some((certa.time_ms, false))
+    );
+}
+
+#[test]
+fn a_phrase_that_is_not_recorded_gives_its_turn_to_the_next_one() {
+    // Curva 1: trava cedo e passa mais devagar. Curva 3: mais devagar.
+    let mut t = track();
+    t[0].decel = 30.0;
+    t[0].vmin_kmh = 70.0;
+    t[2].vmin_kmh = 100.0;
+    let lap = make_lap(2, &t);
+    let mut prefs = DriverPrefs::default();
+    prefs.detail = crate::Detail::Minimal; // um conselho por volta
+    let calls = |recorded: Recorded| {
+        let mut coach = LiveCoach::new();
+        coach.set_recorded(recorded);
+        assert!(coach.set_reference(make_lap(1, &track())));
+        let live = drive(&mut coach, &lap, &prefs);
+        let end = coach.on_lap_closed(&lap, &prefs);
+        (live.into_iter().map(|(_, c)| c).collect::<Vec<_>>(), end)
+    };
+    let (live, end) = calls(Recorded::default());
+    assert_eq!((live[0].corner, live[0].topic), (1, Topic::Braking));
+    assert_eq!((live.len(), end.len()), (1, 1));
+    // Sem a frase da travagem: o problema seguinte da mesma curva.
+    let (live, end) = calls(Recorded::new(|t| !t.contains("rava")));
+    assert_eq!((live[0].corner, live[0].topic), (1, Topic::CornerSpeed));
+    assert_eq!((live.len(), end.len()), (1, 1));
+    assert_ne!(end[0].topic, Topic::Braking);
+    // Sem nenhuma da curva 1: não gasta o conselho da volta, que fica para a curva 3.
+    let (live, end) = calls(Recorded::new(|t| !t.starts_with("Curva 1:")));
+    assert_eq!(live.iter().map(|c| c.corner).collect::<Vec<_>>(), [3]);
+    assert_eq!(end.iter().map(|c| c.corner).collect::<Vec<_>>(), [3]);
+    // Sem gravações, não há conselhos.
+    let (live, end) = calls(Recorded::new(|_| false));
+    assert!(live.is_empty() && end.is_empty());
+}

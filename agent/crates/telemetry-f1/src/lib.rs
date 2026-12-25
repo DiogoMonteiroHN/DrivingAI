@@ -23,6 +23,7 @@ pub use packets::{
     lap_data::{LapData, PacketLapData},
     motion::{CarMotion, PacketMotion},
     session::{AeroZone, Formula, MarshalZone, PacketSession, SessionKind, WeatherForecast},
+    session_history::{LapHistory, MAX_HISTORY_LAPS, PacketSessionHistory},
 };
 
 /// Porta UDP por defeito onde o jogo envia a telemetria.
@@ -137,6 +138,7 @@ impl PacketId {
             PacketId::CarSetups => Some(1233),
             PacketId::CarStatus => Some(1445),
             PacketId::CarDamage => Some(1133),
+            PacketId::SessionHistory => Some(1460),
             _ => None,
         }
     }
@@ -195,6 +197,7 @@ pub enum Packet {
     CarSetups(Box<PacketCarSetups>),
     CarStatus(Box<PacketCarStatus>),
     CarDamage(Box<PacketCarDamage>),
+    SessionHistory(Box<PacketSessionHistory>),
     /// Condições da pista de outro jogo (nunca vem do F1 25: ver [`Ambiente`]).
     Ambiente(Ambiente),
     Other {
@@ -243,6 +246,9 @@ pub fn parse(buf: &[u8]) -> Result<Packet, ParseError> {
         }
         PacketId::CarDamage => {
             Packet::CarDamage(Box::new(packets::car_damage::read(header, &mut r)?))
+        }
+        PacketId::SessionHistory => {
+            Packet::SessionHistory(Box::new(packets::session_history::read(header, &mut r)?))
         }
         other => Packet::Other { header, id: other },
     })
@@ -349,9 +355,9 @@ mod tests {
     #[test]
     fn other_packets_are_passed_through() {
         let mut w = Writer::default();
-        w.header(PacketId::SessionHistory as u8, 0);
+        w.header(PacketId::TyreSets as u8, 0);
         match parse(w.bytes()).unwrap() {
-            Packet::Other { id, .. } => assert_eq!(id, PacketId::SessionHistory),
+            Packet::Other { id, .. } => assert_eq!(id, PacketId::TyreSets),
             p => panic!("esperado Other, veio {p:?}"),
         }
     }

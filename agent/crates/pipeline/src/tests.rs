@@ -4,6 +4,8 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod meta;
+
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
 
@@ -1250,11 +1252,12 @@ fn two_laps_with_exactly_the_same_time_are_both_official() {
         assert!(last == 0 || last == t, "as duas voltas têm o mesmo tempo");
         last = t;
     }
-    // O jogo manda sempre o mesmo valor: não há como ver que mudou, só que já teve tempo.
+    // O jogo manda sempre o mesmo valor: não há como ver que mudou. Diz-o o histórico da sessão.
     for k in 0..70u32 {
         now += 17;
         p.on_datagram(&lap_data(3, k as f32, k * 17, last), now);
     }
+    p.on_datagram(&meta::historico(0, &[last, last]), now);
     p.flush_closed_laps();
     let voltas = p.take_closed_laps();
     let v: Vec<_> = voltas
@@ -2444,6 +2447,40 @@ fn the_steward_calls_track_limits_and_penalties() {
     let team = p.snapshot().team;
     let d = team.iter().find(|l| l.id == "diretor").unwrap();
     assert_eq!(d.text, "Penalização de passagem pelas boxes.");
+}
+
+#[test]
+fn an_advice_that_is_not_recorded_is_never_counted_as_said() {
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2
+    let conduz = |gravadas: Option<Recorded>| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        if let Some(g) = gravadas {
+            p.set_recorded(g);
+        }
+        // A sessão começa depois de se saber o que está gravado: não se esquece.
+        p.on_datagram(&session(0, 30), 0);
+        let (mut now, mut last, mut ditas) = (0, 0, 0);
+        for (i, c) in [TRACK, slow, TRACK].iter().enumerate() {
+            let (packets, t) = lap(i as u8 + 1, c, last, now);
+            for (ts, b) in packets {
+                ditas += p.on_datagram(&b, ts).len();
+                now = ts;
+            }
+            last = t + i as u32;
+        }
+        p.flush_closed_laps();
+        let equipa = p.take_team_summaries();
+        let equipa: u32 = equipa.iter().flat_map(|e| &e.1).map(|t| t.said).sum();
+        let aprendeu = *p.usage() != UsageLog::new();
+        (ditas, p.transcript().len(), equipa as usize, aprendeu)
+    };
+    let (ditas, transcricao, equipa, aprendeu) = conduz(None);
+    assert!(ditas > 0 && aprendeu);
+    assert_eq!((transcricao, equipa), (ditas, ditas));
+    // Sem a frase gravada: nem dita, nem na transcrição, nem na equipa, nem no que se aprende.
+    let nada = Recorded::new(|_| false);
+    assert_eq!(conduz(Some(nada)), (0, 0, 0, false));
 }
 
 #[test]

@@ -678,6 +678,41 @@ fn crossing_the_line_before_the_lap_counter_is_not_a_flashback() {
 }
 
 #[test]
+fn the_time_shown_before_the_lap_counter_never_goes_to_the_lap_before() {
+    // Em cada meta, a posição, o relógio e o `iLastTime` mudam uma amostra antes do contador (a
+    // confirmar no jogo). As voltas podem ficar estimadas, nunca com o tempo oficial de outra.
+    let secs = [110.0f32, 108.5, 109.25, 107.9, 111.0];
+    let mut pg = Pages::new();
+    let mut src = AccSource::new();
+    let mut tracker = F1SessionTracker::new();
+    for (k, &s) in secs.iter().enumerate() {
+        for i in 0..(s * 60.0) as i32 {
+            let t = i as f32 / 60.0;
+            pg.g_i32(G_COMPLETED_LAPS, k as i32 - i32::from(k > 0 && i == 0));
+            pg.g_f32(G_NORMALIZED_POS, t / s);
+            pg.g_i32(G_I_CURRENT_TIME, (t * 1000.0) as i32 + 5);
+            let last = k.checked_sub(1).map(|k| (secs[k] * 1000.0) as i32);
+            pg.g_i32(G_I_LAST_TIME, last.unwrap_or(i32::MAX));
+            pg.p_f32(P_SPEED_KMH, LEN / s * 3.6);
+            for p in pg.poll(&mut src) {
+                tracker.push(&p);
+            }
+        }
+    }
+    let laps = tracker.laps().laps();
+    assert_eq!(laps.len(), 4);
+    for l in laps {
+        let certo = (secs[usize::from(l.number) - 1] * 1000.0) as u32;
+        assert!(
+            l.time_estimated || l.time_ms == certo,
+            "volta {}: {} em vez de {certo}",
+            l.number,
+            l.time_ms
+        );
+    }
+}
+
+#[test]
 fn a_new_session_starts_from_zero() {
     let mut pg = Pages::new();
     let mut src = AccSource::new();

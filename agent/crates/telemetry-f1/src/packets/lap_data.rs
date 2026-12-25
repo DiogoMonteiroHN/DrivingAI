@@ -49,21 +49,15 @@ pub struct PacketLapData {
     pub time_trial_rival_car_idx: u8,
 }
 
-fn min_ms(r: &mut Reader<'_>) -> Result<u32, ParseError> {
-    let ms = u32::from(r.u16()?);
-    let min = u32::from(r.u8()?);
-    Ok(min * 60_000 + ms)
-}
-
 pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketLapData, ParseError> {
     let mut cars = [LapData::default(); MAX_CARS];
     for c in cars.iter_mut() {
         c.last_lap_time_ms = r.u32()?;
         c.current_lap_time_ms = r.u32()?;
-        c.sector1_time_ms = min_ms(r)?;
-        c.sector2_time_ms = min_ms(r)?;
-        c.delta_to_car_in_front_ms = min_ms(r)?;
-        c.delta_to_race_leader_ms = min_ms(r)?;
+        c.sector1_time_ms = r.min_ms()?;
+        c.sector2_time_ms = r.min_ms()?;
+        c.delta_to_car_in_front_ms = r.min_ms()?;
+        c.delta_to_race_leader_ms = r.min_ms()?;
         c.lap_distance_m = r.f32()?;
         c.total_distance_m = r.f32()?;
         c.safety_car_delta_s = r.f32()?;

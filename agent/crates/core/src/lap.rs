@@ -92,9 +92,25 @@ impl Lap {
         }
     }
 
-    /// Conta para a melhor volta e para a volta ideal: válida, completa e sem boxes.
+    /// Volta que serve para comparar: válida, completa e sem boxes. O tempo pode ser estimado:
+    /// para a melhor volta e para a volta ideal, ver [`Self::counts`].
     pub fn usable(&self) -> bool {
         self.valid && !self.pit && self.is_complete()
+    }
+
+    /// Conta para a melhor volta e para a volta ideal: [`Self::usable`] e com o tempo oficial.
+    pub fn counts(&self) -> bool {
+        self.usable() && !self.time_estimated
+    }
+
+    /// O jogo disse o tempo oficial desta volta. As últimas amostras com o relógio para lá dele
+    /// (lidas já depois da meta) saem: não são desta volta.
+    pub fn set_official_time(&mut self, time_ms: u32) {
+        while self.samples.last().is_some_and(|s| s.time_ms > time_ms) {
+            self.samples.pop();
+        }
+        self.time_ms = time_ms;
+        self.time_estimated = false;
     }
 
     pub fn samples(&self) -> &[Sample] {
@@ -320,7 +336,7 @@ impl SessionLaps {
         self.laps
             .iter()
             .enumerate()
-            .filter(|(_, l)| l.usable())
+            .filter(|(_, l)| l.counts())
             .min_by_key(|(_, l)| l.time_ms)
             .map(|(i, _)| i)
     }
@@ -329,13 +345,25 @@ impl SessionLaps {
         &self.laps
     }
 
-    fn usable(&self) -> impl Iterator<Item = &Lap> {
-        self.laps.iter().filter(|l| l.usable())
+    /// O tempo oficial da última volta fechada chegou depois de ela fechar com uma estimativa.
+    /// Só mexe na volta `number`, e só se for mesmo a última e estiver sem tempo oficial.
+    pub fn complete_last(&mut self, number: u8, time_ms: u32) -> Option<&Lap> {
+        let l = self
+            .laps
+            .last_mut()
+            .filter(|l| l.number == number && l.time_estimated)?;
+        l.set_official_time(time_ms);
+        self.best_cache = std::cell::OnceCell::new();
+        self.laps.last()
     }
 
-    /// Melhor volta válida e completa.
+    fn counting(&self) -> impl Iterator<Item = &Lap> {
+        self.laps.iter().filter(|l| l.counts())
+    }
+
+    /// Melhor volta válida e completa, com o tempo oficial.
     pub fn best_lap(&self) -> Option<&Lap> {
-        self.usable().min_by_key(|l| l.time_ms)
+        self.counting().min_by_key(|l| l.time_ms)
     }
 
     /// Melhor tempo de cada microsetor entre todas as voltas válidas, e a volta de onde veio.
@@ -347,7 +375,7 @@ impl SessionLaps {
 
     fn compute_best_microsectors(&self) -> Option<Vec<(f32, u8)>> {
         let mut best: Option<Vec<(f32, u8)>> = None;
-        for lap in self.usable() {
+        for lap in self.counting() {
             let Some(times) = lap.microsector_times(self.microsectors) else {
                 continue;
             };
@@ -649,6 +677,42 @@ mod tests {
         assert_eq!(s.best_lap().unwrap().number, 2);
         let ideal = s.ideal_lap_ms().unwrap();
         assert!((ideal - s.best_lap().unwrap().time_ms as f32).abs() < 1.0);
+    }
+
+    #[test]
+    fn an_estimated_time_is_never_the_best_lap_nor_the_ideal() {
+        let mut s = SessionLaps::new(24);
+        let mut rapida = synthetic_lap(1, 5000.0, None, 0.0);
+        rapida.time_estimated = true;
+        s.push(rapida);
+        assert!(s.best_lap().is_none());
+        assert_eq!(s.ideal_lap_ms(), None);
+        s.push(synthetic_lap(2, 5000.0, Some((100.0, 900.0)), 500.0));
+        assert_eq!(s.best_lap().unwrap().number, 2);
+        let ideal = s.ideal_lap_ms().unwrap();
+        assert!((ideal - s.best_lap().unwrap().time_ms as f32).abs() < 1.0);
+    }
+
+    #[test]
+    fn the_official_time_that_comes_late_completes_only_the_last_lap() {
+        let mut s = SessionLaps::new(24);
+        let base = synthetic_lap(1, 5000.0, None, 0.0);
+        for n in [1, 2] {
+            let mut l = synthetic_lap(n, 5000.0, None, 0.0);
+            l.time_estimated = true;
+            l.time_ms += 40;
+            s.push(l);
+        }
+        assert_eq!(s.best_microsectors(), None);
+        assert!(s.complete_last(1, base.time_ms).is_none());
+        // Um pouco abaixo da última amostra: essa já é da volta seguinte.
+        let fim = base.samples().last().unwrap().time_ms;
+        let l = s.complete_last(2, fim - 5).unwrap();
+        assert_eq!((l.time_ms, l.time_estimated), (fim - 5, false));
+        assert!(l.is_complete() && l.samples().len() + 1 == base.samples().len());
+        assert!(s.complete_last(2, fim).is_none(), "já tem o tempo oficial");
+        assert_eq!(s.best_lap().unwrap().number, 2);
+        assert!(s.best_microsectors().is_some());
     }
 
     #[test]
