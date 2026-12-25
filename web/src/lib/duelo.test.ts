@@ -142,6 +142,26 @@ test("a melhor volta sem medidas usa os números das curvas da sessão, nunca 1,
   assert.deepEqual(trocosDaSessao([], [[], []], 5412), []);
 });
 
+test("uma travagem mal medida não encolhe o troço da curva (dados sintéticos)", () => {
+  // Numa chicane, a volta 640 mediu a segunda travagem; as outras travam por volta dos 500 m.
+  const medida = (travagem_m: number, vmin_kmh = 90) => ({ curva: 1, travagem_m, vmin_kmh, aceleracao_m: 720 });
+  const outras = [498, 500, 502].map((x) => [medida(x)]);
+  assert.deepEqual(trocosDaSessao([medida(640)], outras, 5000), [{ curva: 1, w0: 450, w1: 820 }]);
+  // O mesmo quando a volta não tem medidas e servem as de outra, que pode ser a mal medida.
+  assert.equal(trocosDaSessao([], [[medida(640)], ...outras], 5000)[0].w0, 450);
+  // Se o resto da curva também mudou, ou sem voltas que cheguem, ficam as medidas da volta.
+  assert.equal(trocosDaSessao([medida(640, 130)], outras, 5000)[0].w0, 590);
+  assert.equal(trocosDaSessao([medida(640)], outras.slice(1), 5000)[0].w0, 590);
+});
+
+test("duelo: com 100 m ou mais entre as travagens não se diz quem trava mais tarde", () => {
+  const lado = (travagemM: number) => ({ travagemM, vminKmh: 90, aceleracaoM: 720, trocoMs: 9000 });
+  const c = (eu: number, colega: number) => ({ curva: 1, eu: lado(eu), colega: lado(colega), perdaMs: 0 });
+  assert.equal(travaMaisTarde(c(500, 599)), 99);
+  assert.equal(travaMaisTarde(c(500, 600)), null);
+  assert.equal(travaMaisTarde(c(600, 500)), null);
+});
+
 test("encontra a curva na volta como a app", () => {
   const t = trocosDetetados(volta(), 1000);
   assert.equal(t.length, 1);
