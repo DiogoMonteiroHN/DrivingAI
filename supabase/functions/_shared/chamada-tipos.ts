@@ -264,10 +264,11 @@ export type LeituraConversa = {
   segundos: number;
   /** metadata.cost_fiat, em USD; null se ainda não vier. */
   custo_usd: number | null;
-  /** O que se ouviu da última fala do agente, se foi interrompida; senão null. */
+  /** O que se ouviu da última resposta, se foi interrompida; senão null. */
   ouvido: string | null;
   /** O que o piloto disse depois disso, sem ninguém lhe responder; null se não disse nada. */
   fala: string | null;
-  /** Com `fala`: a última fala do agente antes dela, como se ouviu (null se não houve nenhuma). */
+  /** A última resposta que está na transcrição, como se ouviu: "" se não há lá nenhuma, null se não há
+   *  transcrição. A base de dados pode ter outra depois dessa: o piloto não a ouviu. */
   antes: string | null;
 };

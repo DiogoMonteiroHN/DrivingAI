@@ -335,7 +335,7 @@
         "aPreparar": "Preparando la conversación…",
         "aviso": {
           "ia": "Vas a hablar con una inteligencia artificial, no con una persona.",
-          "voz": "ElevenLabs pasa tu voz a texto y guarda la conversación escrita hasta 1 día.",
+          "voz": "ElevenLabs pasa tu voz a texto. Le pedimos que borre la conversación escrita en 1 día como máximo.",
           "texto": "Anthropic procesa el texto, para que el ingeniero te responda.",
           "nos": "Nosotros guardamos la conversación escrita, no el audio.",
           "pessoais": "No digas datos personales."

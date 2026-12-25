@@ -105,6 +105,7 @@ begin
   end loop;
   -- Ninguém.
   foreach tabela in array array['chamada_falta()', 'chamada_disponivel(uuid,text)', 'frases_ouvidas(jsonb,text)', 'palavras_chamada(text)', 'chamada_falas(jsonb,int)',
+    'chamada_apagada(uuid)', 'chamada_resposta_no_debrief(debrief_chamadas,chamada_turnos)', 'chamada_decisoes_no_debrief(debrief_chamadas,jsonb)',
     'fechar_chamada(uuid,text)', 'acertar_chamada(uuid)', 'chamadas_a_fechar()', 'conversas_a_ver()',
     'fim_da_conversa(debrief_chamadas,text,text,text,text)'] loop
     foreach papel in array array['anon', 'authenticated', 'service_role'] loop
@@ -543,7 +544,9 @@ begin
   assert public.terminar_chamada(b, ch, 'piloto') = '{"estado": "terminada"}' and (pg_temp.c(ch)).motivo_fim = 'despedida', 'terminar outra vez não muda nada';
   assert pg_temp.uso(b) = '600 1.1000 | 600 1.1000', 'até ao acerto fica a reserva';
 
-  -- O aviso final: a última fala foi interrompida e o debrief corrige-se.
+  -- O aviso final: a última fala foi interrompida e o debrief corrige-se. (A despedida que ninguém acabou, lá atrás, já
+  -- passou de 1 minuto: não se espera por ela.)
+  update public.chamada_turnos x set pedido_em = now() - interval '61 seconds' where x.chamada_id = ch and x.lugares is not null;
   assert public.liquidar_conversa(k, 312, 0.416, 'Bom trabalho. Até à') = '{"ok": true, "repetida": false, "estado": "liquidada"}';
   assert pg_temp.mensagens(ch) -> -1 = '["engenheiro", null, "Bom trabalho."]', pg_temp.mensagens(ch)::text;
   -- 0,416 USD de voz + os tokens dos 9 pedidos ao modelo (0,0113 USD cada), a 1,0695 USD por euro.
@@ -745,14 +748,14 @@ begin
           assert pg_temp.mensagens(ch) = (rtrim(inicio, ', ') || ']')::jsonb, pg_temp.mensagens(ch)::text;
         when 6 then
           -- Sem se reconhecer o que ouviu antes, contam as palavras.
-          perform pg_temp.turno(k, 4, 'Acho que sim, gostei', 'Percebido.');
+          perform pg_temp.diz(pg_temp.turno(k, 4, 'Acho que sim, gostei', 'Percebido.'), jsonb_build_array(pg_temp.frase('Ainda bem.')));
           perform public.terminar_chamada(b, ch, 'piloto');
           perform public.liquidar_conversa(k, 60, 0.08, null, 'Gostei.', 'Outra coisa');
-          assert pg_temp.mensagens(ch) -> -1 ->> 2 = 'Acho que sim, gostei' and jsonb_array_length(pg_temp.mensagens(ch)) = 4, pg_temp.mensagens(ch)::text;
+          assert pg_temp.mensagens(ch) -> -2 ->> 2 = 'Acho que sim, gostei' and jsonb_array_length(pg_temp.mensagens(ch)) = 5, pg_temp.mensagens(ch)::text;
         when 7 then
           perform pg_temp.turno(k, 4, 'Acho que sim', 'Percebido.');
           perform public.terminar_chamada(b, ch, 'piloto');
-          perform public.liquidar_conversa(k, 60, 0.08, null, 'Vou jantar.', null);
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Vou jantar.', '');
           assert pg_temp.mensagens(ch) -> -2 ->> 2 = 'Acho que sim' and pg_temp.mensagens(ch) -> -1 ->> 2 = 'Vou jantar.', pg_temp.mensagens(ch)::text;
         when 8 then
           -- Duas respostas iguais, a última por ouvir: contam as palavras da fala, e fica só a que ouviu.
@@ -851,11 +854,11 @@ begin
   perform public.terminar_chamada(b, ch, 'piloto');
   assert pg_temp.mensagens(ch) = '[]';
   begin
-    assert public.liquidar_conversa(k, 5, 0.01, null, '…', null) ->> 'ok' = 'true' and pg_temp.mensagens(ch) = '[]', 'só pontuação não é uma fala';
+    assert public.liquidar_conversa(k, 5, 0.01, null, '…', '') ->> 'ok' = 'true' and pg_temp.mensagens(ch) = '[]', 'só pontuação não é uma fala';
     raise exception 'desfazer' using errcode = 'UNDO0';
   exception when sqlstate 'UNDO0' then null;
   end;
-  perform public.liquidar_conversa(k, 5, 0.01, null, 'Afinal agora não posso.', null);
+  perform public.liquidar_conversa(k, 5, 0.01, null, 'Afinal agora não posso.', '');
   assert pg_temp.mensagens(ch) = '[["piloto", null, "Afinal agora não posso."]]', pg_temp.mensagens(ch)::text;
 end $$;
 rollback to savepoint fala_final;
@@ -883,11 +886,11 @@ begin
     ('interrompe a abertura antes de uma frase, diz uma coisa e termina',
       '[]', 'O', 'Afinal agora não posso.', 'O', 'P: Afinal agora não posso.'),
     ('o mesmo, sem a abertura na transcrição',
-      '[]', null, 'Afinal agora não posso.', null, 'P: Afinal agora não posso.'),
+      '[]', null, 'Afinal agora não posso.', '', 'P: Afinal agora não posso.'),
     ('não ouve a abertura, e o pedido também não a traz',
-      '[[1, "E os travões?", null, "Os travões aguentaram bem."]]', null, 'E os travões?', null, 'P: E os travões?'),
+      '[[1, "E os travões?", null, "Os travões aguentaram bem."]]', null, 'E os travões?', '', 'P: E os travões?'),
     ('o mesmo, com a abertura vazia no pedido',
-      '[[2, "E os travões?", "", "Os travões aguentaram bem."]]', null, 'E os travões?', null, 'P: E os travões?'),
+      '[[2, "E os travões?", "", "Os travões aguentaram bem."]]', null, 'E os travões?', '', 'P: E os travões?'),
     ('duas respostas que começam igual: a segunda não vem na transcrição, e ele disse mais uma frase',
       format('[[2, "E os travões?", %s, %s], [4, "E a outra curva?", "Certo.", %s]]', to_json(abre), to_json(travoes), to_json(outra)),
       'Certo.', 'E a outra curva? E o motor?', 'Certo.', 'E: ' || abre || ' | P: E os travões? | E: Certo. | P: E a outra curva? E o motor?'),
@@ -915,7 +918,27 @@ begin
       'Certo.', null, null, 'E: ' || abre || ' | P: E os travões? | E: ' || travoes || ' | P: E a curva 4?'),
     ('a mesma resposta duas vezes, mas a do meio foi outra: ouviu a última',
       format('[[2, "Não", %s, "Já vi."], [4, "E os travões?", "Já vi.", %s], [6, "Não", %s, "Já vi."]]', to_json(abre), to_json(travoes), to_json(travoes)),
-      null, 'Não travei tarde', 'Já vi.', 'E: ' || abre || ' | P: Não | E: Já vi. | P: E os travões? | E: ' || travoes || ' | P: Não | E: Já vi. | P: Não travei tarde')
+      null, 'Não travei tarde', 'Já vi.', 'E: ' || abre || ' | P: Não | E: Já vi. | P: E os travões? | E: ' || travoes || ' | P: Não | E: Já vi. | P: Não travei tarde'),
+    -- Calado no fim: a transcrição diz na mesma qual foi a última resposta que ele ouviu.
+    ('abre e desliga logo, sem ouvir a abertura',
+      '[]', null, null, '', null),
+    ('nem a abertura nem o "Estou aqui"',
+      '[[1, null, null, "Estou aqui."]]', null, null, '', null),
+    ('desliga antes de ouvir o "Estou aqui"',
+      '[[1, null, null, "Estou aqui."]]', null, null, abre, 'E: ' || abre),
+    ('desliga antes de ouvir a resposta, e a transcrição não traz nem a pergunta',
+      format('[[2, "E os travões?", %s, "Os travões aguentaram bem."]]', to_json(abre)), null, null, abre, 'E: ' || abre || ' | P: E os travões?'),
+    ('ouve tudo até ao fim',
+      format('[[2, "E os travões?", %s, "Os travões aguentaram bem."]]', to_json(abre)),
+      null, null, 'Os travões aguentaram bem.', 'E: ' || abre || ' | P: E os travões? | E: Os travões aguentaram bem.'),
+    ('não se reconhece o que a transcrição traz: fica tudo',
+      format('[[2, "E os travões?", %s, "Os travões aguentaram bem."]]', to_json(abre)),
+      null, null, 'Deixa-me ver. Os travões aguentaram bem.', 'E: ' || abre || ' | P: E os travões? | E: Os travões aguentaram bem.'),
+    ('a transcrição vem vazia, mas um pedido já tinha dito que ele ouviu: não se acredita nela',
+      format('[[2, "E os travões?", %s, "Os travões aguentaram bem."]]', to_json(abre)),
+      null, null, '', 'E: ' || abre || ' | P: E os travões? | E: Os travões aguentaram bem.'),
+    ('sem transcrição: fica tudo',
+      '[[1, null, null, "Estou aqui."]]', null, null, null, 'E: ' || abre || ' | E: Estou aqui.')
   ) x (nome, turnos, ouvido, fala, antes, fica) loop
     foreach ordem in array array['terminar,liquidar', 'liquidar,terminar'] loop
       begin
@@ -934,7 +957,10 @@ begin
           end if;
         end loop;
         ficou := (select string_agg(upper(left(m ->> 0, 1)) || ': ' || (m ->> 2), ' | ' order by i) from jsonb_array_elements(pg_temp.mensagens(ch)) with ordinality x (m, i));
-        assert ficou = caso.fica and (pg_temp.c(ch)).estado = 'liquidada', format('%s (%s): %s', caso.nome, ordem, ficou);
+        -- Com uma resposta por acabar, o acerto espera por ela até 1 minuto.
+        perform pg_temp.passa(ch, interval '61 seconds');
+        perform public.chamadas_por_acertar();
+        assert ficou is not distinct from caso.fica and (pg_temp.c(ch)).estado = 'liquidada', format('%s (%s): %s', caso.nome, ordem, ficou);
         raise exception 'desfazer' using errcode = 'UNDO0';
       exception when sqlstate 'UNDO0' then null;
       end;
@@ -951,6 +977,200 @@ begin
     = abre || ' | E os travões? | Certo. | Deixa.', pg_temp.mensagens(ch)::text;
 end $$;
 rollback to savepoint formas_do_fim;
+
+-- O piloto termina com a resposta ainda a ser escrita: a resposta, o fim e o aviso podem chegar por qualquer ordem, e o
+-- debrief fica igual: o que ele ouviu dela, no seu lugar, e a decisão uma só vez.
+savepoint resposta_tarde;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  k constant text := 'conv_sintetica0023';
+  k2 constant text := 'conv_sintetica0024';
+  abre constant text := 'Olá. Começamos pelos pneus?';
+  ate_aqui constant text := 'E: Olá. Começamos pelos pneus? | P: Onde perco tempo?';
+  resposta constant jsonb := jsonb_build_array(pg_temp.frase('Perdes na curva 4.'), pg_temp.frase('Travas cedo.', 'pneus'), pg_temp.frase('Trava mais tarde.'));
+  decisao constant jsonb := '[{"tipo": "treino", "texto": "Travar mais tarde na curva 4."}]';
+  caso record;
+  ordem text;
+  passo text;
+  ch uuid;
+  t jsonb;
+  ficou text;
+begin
+  for caso in select * from (values
+    ('ouve o princípio', 'Perdes na curva 4. Tra', null, 'Perdes na curva 4. Tra', ' | E: Perdes na curva 4.'),
+    ('ouve tudo', null, null, 'Perdes na curva 4. <Pneus>Travas cedo.</Pneus> Trava mais tarde.', ' | E: Perdes na curva 4. | E(pneus): Travas cedo. | E: Trava mais tarde.'),
+    ('ouve o princípio, sem a transcrição dizer que foi interrompida', null, null, 'Perdes na curva 4. Tra', ' | E: Perdes na curva 4.'),
+    ('ouve o princípio e ainda diz outra coisa', 'Perdes na curva 4. Tra', 'Está bem, vou jantar.', 'Perdes na curva 4. Tra', ' | E: Perdes na curva 4. | P: Está bem, vou jantar.'),
+    ('ouve tudo e volta a perguntar', null, 'Onde perco tempo? Diz outra vez.', 'Perdes na curva 4. <Pneus>Travas cedo.</Pneus> Trava mais tarde.',
+      ' | E: Perdes na curva 4. | E(pneus): Travas cedo. | E: Trava mais tarde. | P: Onde perco tempo? Diz outra vez.'),
+    ('não ouve nada, e a transcrição acaba na pergunta', null, 'Onde perco tempo?', abre, ''),
+    ('não ouve nada, e vem vazia', '', null, '', ''),
+    ('não ouve nada, e a transcrição não traz nem a pergunta', null, null, abre, '')
+  ) x (nome, ouvido, fala, antes, fica) loop
+    foreach ordem in array array['guardar,terminar,liquidar', 'guardar,liquidar,terminar', 'terminar,guardar,liquidar', 'terminar,liquidar,guardar',
+      'liquidar,guardar,terminar', 'liquidar,terminar,guardar', 'terminar,guardar,guardar,liquidar'] loop
+      begin
+        ch := pg_temp.abre(b, sb, k);
+        t := pg_temp.turno(k, 2, 'Onde perco tempo?', abre);
+        foreach passo in array string_to_array(ordem, ',') loop
+          case passo
+            when 'guardar' then perform pg_temp.diz(t, resposta, decisoes => decisao);
+            when 'terminar' then
+              perform public.terminar_chamada(b, ch, 'piloto');
+              insert into public.debrief_mensagens (session_id, user_id, papel, texto) values (sb, b, 'piloto', 'Agora por escrito.');
+            when 'liquidar' then perform public.liquidar_conversa(k, 60, 0.08, caso.ouvido, caso.fala, caso.antes);
+          end case;
+        end loop;
+        perform public.chamadas_por_acertar();
+        ficou := (select string_agg(case when m.papel = 'piloto' then 'P' else 'E' || coalesce('(' || m.especialista || ')', '') end || ': ' || m.texto, ' | ' order by m.id)
+                    from public.debrief_mensagens m where m.session_id = sb);
+        assert ficou = ate_aqui || caso.fica || ' | P: Agora por escrito.', format('%s (%s): %s', caso.nome, ordem, ficou);
+        assert (select array_agg(d.texto) from public.debrief_decisoes d where d.session_id = sb) = '{Travar mais tarde na curva 4.}', format('a decisão: %s (%s)', caso.nome, ordem);
+        assert (pg_temp.c(ch)).estado = 'liquidada' and (pg_temp.c(ch)).tokens ->> 'saida' = case when ordem like '%guardar,guardar%' then '1200' else '800' end,
+          format('%s (%s): %s', caso.nome, ordem, pg_temp.c(ch));
+        raise exception 'desfazer' using errcode = 'UNDO0';
+      exception when sqlstate 'UNDO0' then null;
+      end;
+    end loop;
+  end loop;
+
+  -- Um pedido que veio depois já tinha dito o que ele ouviu dela: não espera pela transcrição.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    t := pg_temp.turno(k, 2, 'Onde perco tempo?', abre);
+    perform pg_temp.turno(k, 4, 'Espera.', 'Perdes na curva 4. Tra');
+    perform public.terminar_chamada(b, ch, 'piloto');
+    perform pg_temp.diz(t, resposta);
+    assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "Onde perco tempo?"], ["engenheiro", null, "Perdes na curva 4."], ["piloto", null, "Espera."]]',
+      pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- A resposta de antes ainda por escrever, e a transcrição conta-a com um espaço a mais: é a mesma, e a última ele não a ouviu.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    t := pg_temp.turno(k, 2, 'Onde perco tempo?', abre);
+    perform pg_temp.diz(pg_temp.turno(k, 4, 'E o fim?', 'Perdes na curva 4.'), jsonb_build_array(pg_temp.frase('Correu bem.')));
+    perform public.terminar_chamada(b, ch, 'piloto');
+    perform public.liquidar_conversa(k, 60, 0.08, 'Perdes na curva 4. ', 'E o fim?', 'Perdes na curva 4. ');
+    perform pg_temp.diz(t, resposta);
+    assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "Onde perco tempo?"], ["engenheiro", null, "Perdes na curva 4."], ["piloto", null, "E o fim?"]]',
+      pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- Calado, e corta a resposta logo na primeira letra: não é a abertura, que ele ouviu toda, mesmo se começa igual.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    perform pg_temp.turno(k, 1, null, abre);
+    perform public.terminar_chamada(b, ch, 'piloto');
+    perform public.liquidar_conversa(k, 60, 0.08, 'O', 'Adeus.', 'O');
+    assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "Adeus."]]', pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- Calado, fala por cima da resposta que ainda se estava a escrever, e continua a falar: essa ele não a ouviu.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    t := pg_temp.turno(k, 1, null, abre);
+    perform pg_temp.turno(k, 2, 'Ainda', abre);
+    perform pg_temp.turno(k, 2, 'Ainda cá estou.', abre);
+    perform pg_temp.diz(t, jsonb_build_array(pg_temp.frase('Estou aqui.')));
+    perform public.terminar_chamada(b, ch, 'piloto');
+    assert pg_temp.mensagens(ch) = '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "Ainda cá estou."]]', pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- A resposta que nunca chega (a função morreu): o acerto não espera por ela mais de 1 minuto.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    t := pg_temp.turno(k, 2, 'Onde perco tempo?', abre);
+    perform public.terminar_chamada(b, ch, 'piloto');
+    assert public.liquidar_conversa(k, 60, 0.08, 'Perdes na', null, 'Perdes na') ->> 'estado' = 'terminada';
+    assert pg_temp.uso(b) like '600 %', 'a reserva fica até ao acerto: ' || pg_temp.uso(b);
+    perform public.chamadas_por_acertar();
+    assert (pg_temp.c(ch)).estado = 'terminada';
+    perform pg_temp.passa(ch, interval '61 seconds');
+    perform public.chamadas_por_acertar();
+    assert (pg_temp.c(ch)).estado = 'liquidada' and pg_temp.uso(b) like '60 %' and not exists (select 1 from public.chamada_turnos), pg_temp.c(ch)::text;
+    assert pg_temp.diz(t, resposta) = '{"guardado": false, "motivo": "desconhecido"}';
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- O piloto apagou o debrief entretanto: não volta nada, nem a resposta nem a decisão. E, sem a sessão, também não.
+  foreach passo in array array['mensagens', 'sessão'] loop
+    begin
+      ch := pg_temp.abre(b, sb, k);
+      t := pg_temp.turno(k, 2, 'Onde perco tempo?', abre);
+      perform public.terminar_chamada(b, ch, 'piloto');
+      if passo = 'mensagens' then
+        delete from public.debrief_mensagens m where m.session_id = sb;
+      else
+        delete from public.sessions s where s.id = sb;
+      end if;
+      assert pg_temp.diz(t, resposta, decisoes => decisao) = '{"guardado": false, "motivo": "terminada"}';
+      perform public.liquidar_conversa(k, 60, 0.08, 'Perdes na curva 4. Tra', 'Está bem.', 'Perdes na curva 4. Tra');
+      assert not exists (select 1 from public.debrief_mensagens m where m.user_id = b) and not exists (select 1 from public.debrief_decisoes d where d.user_id = b),
+        passo || ' apagadas, e voltou: ' || pg_temp.mensagens(ch)::text;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+  end loop;
+
+  -- O mesmo se o último turno não tinha nada no debrief (calado, e a resposta por escrever).
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    perform pg_temp.turno(k, 1);
+    perform public.terminar_chamada(b, ch, 'piloto');
+    delete from public.debrief_mensagens m where m.session_id = sb;
+    perform public.liquidar_conversa(k, 60, 0.08, null, 'Queria perguntar uma coisa.', abre);
+    assert pg_temp.mensagens(ch) = '[]', 'voltou: ' || pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- Também se o que ele apagou só lá chegou com a transcrição da primeira ligação (com a chamada aberta ou já fechada).
+  foreach passo in array array['antes', 'depois'] loop
+    begin
+      ch := (pg_temp.pede(b, sb) ->> 'chamada')::uuid;
+      perform public.ligar_conversa(ch, k);
+      perform pg_temp.turno(k, 0);
+      if passo = 'antes' then perform public.liquidar_conversa(k, 5, 0.01, null, 'Está aí alguém?', ''); end if;
+      perform public.ligar_conversa(ch, k2);
+      perform pg_temp.turno(k2, 0);
+      perform public.terminar_chamada(b, ch, 'piloto');
+      if passo = 'depois' then perform public.liquidar_conversa(k, 5, 0.01, null, 'Está aí alguém?', ''); end if;
+      assert pg_temp.mensagens(ch) = '[["piloto", null, "Está aí alguém?"]]', pg_temp.mensagens(ch)::text;
+      delete from public.debrief_mensagens m where m.session_id = sb;
+      perform public.liquidar_conversa(k2, 5, 0.01, null, 'Então adeus.', '');
+      assert pg_temp.mensagens(ch) = '[]', 'voltou: ' || pg_temp.mensagens(ch)::text;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+  end loop;
+
+  -- Mas o que saiu por ele não o ter ouvido não conta como apagado: o que disse na ligação seguinte fica.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    perform public.ligar_conversa(ch, k2);
+    perform pg_temp.turno(k2, 0);
+    perform public.terminar_chamada(b, ch, 'piloto');
+    perform public.liquidar_conversa(k, 5, 0.01, null, null, '');
+    assert pg_temp.mensagens(ch) = '[]', 'não ouviu a abertura: ' || pg_temp.mensagens(ch)::text;
+    perform public.liquidar_conversa(k2, 5, 0.01, null, 'Afinal não posso.', '');
+    assert pg_temp.mensagens(ch) = '[["piloto", null, "Afinal não posso."]]', 'perdeu-se: ' || pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+end $$;
+rollback to savepoint resposta_tarde;
 
 -- A ElevenLabs manda um histórico mais curto: uma fala nova é nova, venha na posição que vier.
 savepoint curto;
@@ -1582,13 +1802,19 @@ begin
   perform teste_dblink.dblink_exec('l4', 'set lock_timeout = ''20s''');
   perform teste_dblink.dblink_exec('l1', 'commit');
 
-  -- d) O piloto termina no mesmo instante em que chega o aviso final, e outro aviso igual: acerta-se uma vez.
+  -- d) O piloto termina no mesmo instante em que chegam o aviso final, outro aviso igual e a resposta que se estava a
+  --    escrever: acerta-se uma vez, e o que ele ouviu fica no debrief uma só vez.
   perform teste_dblink.dblink_exec('l1', 'begin');
   assert pg_temp.agora('l1', format('select public.terminar_chamada(%L, %L, ''piloto'')::text', '00000000-0000-4000-8000-00000064a001', c)) ->> 'estado' = 'terminada';
-  perform pg_temp.espera_por('l2', 'select public.liquidar_conversa(''conv_paralela0001'', 40, 0.05, null)::text');
-  perform pg_temp.espera_por('l3', 'select public.liquidar_conversa(''conv_paralela0001'', 40, 0.05, null)::text');
+  perform pg_temp.espera_por('l2', 'select public.liquidar_conversa(''conv_paralela0001'', 40, 0.05, null, null, ''Olá.'')::text');
+  perform pg_temp.espera_por('l3', 'select public.liquidar_conversa(''conv_paralela0001'', 40, 0.05, null, null, ''Olá.'')::text');
+  perform pg_temp.espera_por('l4', format('select public.guardar_turno(%s, ''abertura'', %L, ''[]'', ''{"entrada": 0, "escrita": 0, "leitura": 0, "saida": 0}'', null)::text',
+    (select id from public.chamada_turnos where chamada_id = c), jsonb_build_array(pg_temp.frase('Olá.'))));
   perform teste_dblink.dblink_exec('l1', 'commit');
   assert (select array_agg(x order by x) from unnest(array[pg_temp.resposta('l2') ->> 'repetida', pg_temp.resposta('l3') ->> 'repetida']) x) = '{false,true}';
+  assert pg_temp.resposta('l4') ->> 'motivo' = 'terminada';
+  perform pg_temp.agora('l1', 'select public.chamadas_por_acertar()::text');  -- se o aviso chegou antes da resposta
+  assert pg_temp.mensagens(c) = '[["engenheiro", null, "Olá."]]', pg_temp.mensagens(c)::text;
   assert (select estado from public.debrief_chamadas where id = c) = 'liquidada' and (select segundos from public.uso_chamada_total) = 40
      and (select segundos from public.uso_chamada where user_id = '00000000-0000-4000-8000-00000064a001') = 40;
 end $$;

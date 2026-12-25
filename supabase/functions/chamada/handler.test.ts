@@ -463,7 +463,7 @@ const LEITURA = `GET /v1/convai/conversations/${CONVERSA}`;
 
 test("ronda: uma chamada perdida acerta-se com o que a ElevenLabs diz", async () => {
   const { b } = await ronda([LER]);
-  assert.deepEqual(b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 312, p_custo_usd: 0.416, p_ouvido: null, p_fala: null, p_antes: null }]);
+  assert.deepEqual(b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 312, p_custo_usd: 0.416, p_ouvido: null, p_fala: null, p_antes: "O nosso tempo acabou." }]);
   assert.equal(b.estado, "liquidada");
   assert.equal(b.reservado, 0);
   assert.equal(b.gasto, 312);

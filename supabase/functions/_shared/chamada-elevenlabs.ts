@@ -68,11 +68,11 @@ export function lerConversa(dados: unknown): LeituraConversa | null {
   if (!ESTADOS.includes(d.status)) return null;
   if (!inteiro(segundos) || segundos < 0 || segundos > 3600) return null;
   if (custo !== null && (typeof custo !== "number" || !(custo >= 0 && custo <= 50))) return null;
-  // A última fala do agente. As que só chamam uma ferramenta não têm texto.
+  // A última resposta. As entradas que só chamam uma ferramenta não têm texto; vazia e interrompida, o piloto não a ouviu.
   const falas = (Array.isArray(d.transcript) ? d.transcript : []).map(objeto);
-  const ultima = falas.findLastIndex((f) => f.role === "agent" && typeof f.message === "string");
+  const ultima = falas.findLastIndex((f) => f.role === "agent" && typeof f.message === "string" && (f.interrupted === true || COM_LETRAS.test(f.message)));
   // O Postgres não aceita o carácter nulo.
-  const dito = ultima < 0 ? null : (falas[ultima].message as string).replaceAll("\0", "").slice(0, 12_000).toWellFormed();
+  const dito = ultima < 0 ? "" : (falas[ultima].message as string).replaceAll("\0", "").slice(0, 12_000).toWellFormed();
   const fala = juntarFalas(falas.slice(ultima + 1).map((f) => f.role === "user" && typeof f.message === "string" ? f.message : ""));
   return {
     conversa: d.conversation_id,
@@ -82,7 +82,7 @@ export function lerConversa(dados: unknown): LeituraConversa | null {
     // Interrompida: `message` é o que se ouviu.
     ouvido: falas[ultima]?.interrupted === true ? dito : null,
     fala,
-    antes: fala === null ? null : dito,
+    antes: Array.isArray(d.transcript) ? dito : null,
   };
 }
 

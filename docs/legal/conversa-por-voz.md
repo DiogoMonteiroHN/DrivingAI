@@ -22,14 +22,14 @@
 |---|---|---|---|
 | **ElevenLabs** | a voz do piloto enquanto o microfone está aberto e o que ele escrever a meio da conversa; o texto que o engenheiro diz. O browser liga-se diretamente a ela, por isso vê também o endereço IP | passar a voz a texto e dizer as respostas | o som: pedimos que não o grave **[confirmar 1]**. A conversa escrita: pedimos que a apague quando acertamos os minutos, normalmente em poucos minutos, e em todo o caso ao fim de 1 dia **[confirmar 2]** |
 | **Anthropic** | a conversa, já em texto; os números da sessão; o que se combinou em debriefs anteriores na mesma pista com o mesmo carro; os programas de treino | escrever as respostas do engenheiro | não se sabe: não está no nosso código **[confirmar 3]** |
-| **Nós (Supabase, em Paris)** | a conversa escrita, como as outras mensagens do debrief, e as decisões; de cada conversa, a data, a duração, a língua, como acabou, quanto custou e que versão do aviso se leu | mostrar o debrief e controlar os minutos e os custos | enquanto a conta existir. O som nunca cá chega |
+| **Nós (Supabase, em Paris)** | a conversa escrita, como as outras mensagens do debrief, e as decisões; de cada conversa, a data, a duração, a língua, como acabou, que especialistas podiam falar, quantas respostas houve, quanto texto a IA tratou, quanto custou e que versão do aviso se leu | mostrar o debrief e controlar os minutos e os custos | enquanto a conta existir. O som nunca cá chega |
 
 - Não mandamos à ElevenLabs nem à Anthropic o nome, o e-mail nem o id da conta. Se o piloto os disser, vão na conversa:
   o aviso antes de começar pede que não diga dados pessoais.
 - Enquanto a conversa não está acertada guardamos também os números que preparámos para ela. Saem no acerto, uns minutos
   depois de acabar; se a ElevenLabs não responder, ao fim de 1 dia.
-- **Conta apagada:** sai tudo o que é nosso. Uma conversa acabada de fazer sai da ElevenLabs em até 1 dia. O total de
-  minutos e de euros do mês, de todos os pilotos juntos, fica, sem ligação a ninguém.
+- **Conta apagada:** sai tudo o que é nosso. Uma conversa acabada de fazer, pedimos à ElevenLabs que a apague em até 1 dia
+  **[confirmar 2]**. O total de minutos e de euros do mês, de todos os pilotos juntos, fica, sem ligação a ninguém.
 
 ## Onde entra
 
@@ -45,14 +45,14 @@
 | Termos | 6. O engenheiro com inteligência artificial | um parágrafo novo (texto 9) |
 | Ecrã de aceitar | `mudou`, em cada língua | uma frase (texto 10) |
 
-O aviso que se lê antes de falar já está no site e diz o mesmo, mais curto. Se um destes textos mudar, muda-se também o
-aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
+O aviso que se lê antes de falar já está no código do site e diz o mesmo, mais curto. Se um destes textos mudar, muda-se
+também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 ## Português (PT)
 
 **1. Debrief (substitui o ponto de hoje)**
 
-> Debrief: as mensagens que escreves ao engenheiro, as respostas dele e as decisões combinadas. Se falares com ele por voz, guardamos também, em texto, o que disseste e o que ele respondeu e, de cada conversa, a data, a duração, a língua, como acabou, quanto custou e a versão do aviso que leste. O som não.
+> Debrief: as mensagens que escreves ao engenheiro, as respostas dele e as decisões combinadas. Se falares com ele por voz, guardamos também, em texto, o que disseste e o que ele respondeu e, de cada conversa, a data, a duração, a língua, como acabou, que especialistas podiam falar, quantas respostas houve, quanto texto a IA tratou, quanto custou e a versão do aviso que leste. O som não.
 
 **2. No último parágrafo da secção 2 (em vez de «Não gravamos a tua voz.»)**
 
@@ -72,7 +72,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **6. Durante quanto tempo (ponto novo)**
 
-> Conversas por voz com o engenheiro: o texto fica no teu debrief enquanto a conta existir. A cópia da ElevenLabs é apagada depois de a conversa acabar, no máximo ao fim de 1 dia, mesmo que apagues a conta entretanto.
+> Conversas por voz com o engenheiro: o texto fica no teu debrief enquanto a conta existir. Pedimos à ElevenLabs que apague a cópia dela depois de a conversa acabar, no máximo ao fim de 1 dia, mesmo que apagues a conta entretanto.
 
 **7. Os teus direitos (ponto novo)**
 
@@ -94,7 +94,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **1. Debrief (substitui o ponto de hoje)**
 
-> Debrief: as mensagens que você escreve ao engenheiro, as respostas dele e as decisões combinadas. Se você falar com ele por voz, guardamos também, em texto, o que você disse e o que ele respondeu e, de cada conversa, a data, a duração, o idioma, como terminou, quanto custou e a versão do aviso que você leu. O áudio não.
+> Debrief: as mensagens que você escreve ao engenheiro, as respostas dele e as decisões combinadas. Se você falar com ele por voz, guardamos também, em texto, o que você disse e o que ele respondeu e, de cada conversa, a data, a duração, o idioma, como terminou, quais especialistas podiam falar, quantas respostas houve, quanto texto a IA processou, quanto custou e a versão do aviso que você leu. O áudio não.
 
 **2. No último parágrafo da seção 2 (em vez de «Não gravamos a sua voz.»)**
 
@@ -114,7 +114,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **6. Por quanto tempo (ponto novo)**
 
-> Conversas por voz com o engenheiro: o texto fica no seu debrief enquanto a conta existir. A cópia da ElevenLabs é apagada depois que a conversa termina, no máximo em 1 dia, mesmo que você apague a conta nesse meio-tempo.
+> Conversas por voz com o engenheiro: o texto fica no seu debrief enquanto a conta existir. Pedimos à ElevenLabs que apague a cópia dela depois que a conversa terminar, no máximo em 1 dia, mesmo que você apague a conta nesse meio-tempo.
 
 **7. Os seus direitos (ponto novo)**
 
@@ -136,7 +136,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **1. Debrief (sustituye el punto de hoy)**
 
-> Debrief: los mensajes que escribes al ingeniero, sus respuestas y las decisiones acordadas. Si hablas con él por voz, guardamos también, en texto, lo que dijiste y lo que te respondió y, de cada conversación, la fecha, la duración, el idioma, cómo terminó, cuánto costó y la versión del aviso que leíste. El audio no.
+> Debrief: los mensajes que escribes al ingeniero, sus respuestas y las decisiones acordadas. Si hablas con él por voz, guardamos también, en texto, lo que dijiste y lo que te respondió y, de cada conversación, la fecha, la duración, el idioma, cómo terminó, qué especialistas podían hablar, cuántas respuestas hubo, cuánto texto procesó la IA, cuánto costó y la versión del aviso que leíste. El audio no.
 
 **2. En el último párrafo de la sección 2 (en lugar de «No grabamos tu voz.»)**
 
@@ -156,7 +156,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **6. Durante cuánto tiempo (punto nuevo)**
 
-> Conversaciones por voz con el ingeniero: el texto queda en tu debrief mientras exista la cuenta. La copia de ElevenLabs se borra cuando termina la conversación, como máximo al cabo de 1 día, aunque elimines la cuenta entretanto.
+> Conversaciones por voz con el ingeniero: el texto queda en tu debrief mientras exista la cuenta. Pedimos a ElevenLabs que borre su copia cuando termine la conversación, como máximo al cabo de 1 día, aunque elimines la cuenta entretanto.
 
 **7. Tus derechos (punto nuevo)**
 
@@ -178,7 +178,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **1. Debrief (replaces today's point)**
 
-> Debrief: the messages you write to your engineer, its replies and the decisions agreed. If you talk to it by voice, we also keep, in writing, what you said and what it answered and, for each conversation, the date, length, language, how it ended, what it cost and the version of the notice you read. Not the audio.
+> Debrief: the messages you write to your engineer, its replies and the decisions agreed. If you talk to it by voice, we also keep, in writing, what you said and what it answered and, for each conversation, the date, length, language, how it ended, which specialists could speak, how many replies there were, how much text the AI processed, what it cost and the version of the notice you read. Not the audio.
 
 **2. In the last paragraph of section 2 (instead of "We don't record your voice.")**
 
@@ -198,7 +198,7 @@ aviso e a versão dele (`AVISO_CONVERSA`), para todos o lerem outra vez.
 
 **6. How long we keep it (new point)**
 
-> Voice conversations with your engineer: the text stays in your debrief for as long as your account exists. The ElevenLabs copy is deleted once the conversation ends, within 1 day at most, even if you delete your account in the meantime.
+> Voice conversations with your engineer: the text stays in your debrief for as long as your account exists. We ask ElevenLabs to delete its copy once the conversation ends, within 1 day at most, even if you delete your account in the meantime.
 
 **7. Your rights (new point)**
 
@@ -223,7 +223,7 @@ Os textos em pt-BR, es-ES e en-GB ainda não foram lidos por um falante.
 | | O que não se prova com o nosso código | Como se confirma |
 |---|---|---|
 | **[confirmar 1]** | que a ElevenLabs não grava mesmo o som. O agente é criado com a gravação desligada, mas nunca houve uma conversa a sério | na primeira conversa do Diogo, ver na conta da ElevenLabs que ela não tem áudio |
-| **[confirmar 2]** | que a conversa escrita desaparece mesmo ao fim de 1 dia, e se ficam cópias de segurança ou registos do lado deles | a mesma conversa, no dia seguinte; e o contrato de tratamento de dados da ElevenLabs |
+| **[confirmar 2]** | que a conversa escrita desaparece mesmo ao fim de 1 dia, e se ficam cópias de segurança ou registos do lado deles. Até lá os textos 3 e 6 e o aviso só dizem o que pedimos | a mesma conversa, no dia seguinte; e o contrato de tratamento de dados da ElevenLabs |
 | **[confirmar 3]** | quanto tempo a Anthropic guarda o texto, e onde | o contrato e a política deles. Vale também para o debrief escrito, que já está no ar |
 | **[confirmar 4]** | em que países a ElevenLabs trata a voz, e que empresas usa por baixo | o contrato e a lista de subcontratantes deles. O endereço a que o browser se liga é `livekit.rtc.elevenlabs.io` |
 | **[confirmar 5]** | que a nossa conta da ElevenLabs está fora do uso para treino. A conversa não se consegue ligar sem o Diogo escrever a data em que o desligou, mas é a palavra dele: o código não o vê. Por isso o texto não o promete | o Diogo, na conta (é o passo 1 dele) |

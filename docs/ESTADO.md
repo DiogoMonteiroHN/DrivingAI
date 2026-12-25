@@ -309,7 +309,8 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
   o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala;
-  no debrief não fica uma resposta que o piloto não chegou a ouvir, venha ela vazia, cortada ou nem venha no que a ElevenLabs conta; uma fala a que ninguém respondeu a tempo não desaparece se a conversa seguir em frente; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
+  no debrief não fica uma resposta que o piloto não chegou a ouvir, venha ela vazia, cortada ou nem venha no que a ElevenLabs conta, também se ele ficou calado (só fica se o texto que ela conta não se reconhecer);
+  se terminar com a resposta a meio, fica o que ouviu dela e a decisão; o que ele apagou do debrief não volta com a transcrição; uma fala a que ninguém respondeu a tempo não desaparece se a conversa seguir em frente; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
   Com a #467: também sabe a curva onde o piloto mais variou e o ritmo que perdeu no mesmo jogo de pneus.
 - **O que diz dos dados do carro (0.2.3).** Só chegam ao servidor depois de o piloto aceitar o texto novo, por isso há três casos, na conversa e no debrief escrito:
   - já chegaram: diz que não os tem ali e que estão no modo Avançado, no separador Carro;
@@ -370,7 +371,7 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
          bool_or(anon) as anon, string_agg(nome, ', ' order by nome collate "C") filter (where piloto) as piloto from f;
   ```
 
-  Tem de dar **27** funções, md5 **f626d385**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
+  Tem de dar **30** funções, md5 **d8f9b924**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
 - `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
 - As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
 - **Se a `060000` já lá estava:** repeti-la agora, também com `apply_migration`. A pergunta de «Aplicar e conferir» do [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md) dá uma linha antes (`debrief_chamadas`, por causa desta migração; mais, se faltava alguma da 0.2.3) e **zero** depois.

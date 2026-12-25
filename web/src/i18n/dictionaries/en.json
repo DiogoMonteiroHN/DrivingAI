@@ -335,7 +335,7 @@
         "aPreparar": "Getting the conversation ready…",
         "aviso": {
           "ia": "You'll be talking to an artificial intelligence, not a person.",
-          "voz": "ElevenLabs turns your voice into text and keeps the written conversation for up to 1 day.",
+          "voz": "ElevenLabs turns your voice into text. We ask it to delete the written conversation within 1 day.",
           "texto": "Anthropic processes the text so your engineer can answer you.",
           "nos": "We keep the written conversation, not the audio.",
           "pessoais": "Don't share personal details."

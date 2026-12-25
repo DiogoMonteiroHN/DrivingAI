@@ -14,8 +14,8 @@ import { ADMIN, ANON, CHAVE_ELEVENLABS, type Conversa, jwtDe, ler, Nuvem, PROJET
 
 const TOKEN_SITE = "segredo-sintetico-do-site-000000000000";
 const VOZES = { engenheiro: "vozSintetica00", voz1: "vozSintetica01", voz2: "vozSintetica02", voz3: "vozSintetica03" };
-const piloto = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const sessao = (n: number) => `00000000-0000-4000-8000-00000000010${n}`;
+const piloto = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
+const sessao = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
 
 const nuvem = new Nuvem();
 let deno: ChildProcess;
@@ -103,6 +103,14 @@ const custo = (usd: number, n: number) => {
 };
 /** Uma porta fechada, para a IA parar a meio, e o que a abre. */
 const porta = () => Promise.withResolvers<void>();
+/** Espera que as respostas desta chamada fiquem guardadas: a função acaba-as mesmo com a ligação fechada. */
+async function guardadas(chamada: string): Promise<void> {
+  for (let i = 0; i < 250; i++) {
+    if (await ler(`select not exists (select 1 from public.chamada_turnos where chamada_id = '${chamada}' and feito_em is null)`)) return;
+    await new Promise((ok) => setTimeout(ok, 20));
+  }
+  throw new Error("a resposta não ficou guardada");
+}
 /** Nada por acertar nem por apagar: nem cá, nem na ElevenLabs, nem na ronda seguinte. */
 async function nadaPorFazer(): Promise<void> {
   await passar("3 minutes");
@@ -314,6 +322,7 @@ test("o piloto desliga antes de lhe responderem: a última fala fica no debrief,
   const falas = [["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"], ["piloto", null, "Pronto, vou jantar."]];
   assert.deepEqual(await mensagens(r.chamada), falas);
   p.resolve();
+  await guardadas(r.chamada);
   c.desligar("Pronto,  vou jantar");
   c.acabar(20, 0.0267);
   assert.equal(await c.avisar(), 200);
@@ -346,6 +355,7 @@ test("o piloto desliga com a resposta a chegar, e a transcrição traz essa vazi
   await c.largar("Pronto, vou jantar.", 0);
   assert.deepEqual((await site(4, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
   p.resolve();
+  await guardadas(r.chamada);
   const falas = await mensagens(r.chamada);
   assert.deepEqual(falas.slice(1), [["piloto", null, "E os travões?"], ["engenheiro", null, "Os travões aguentaram bem."], ["piloto", null, "Pronto, vou jantar."]]);
   c.desligar("Pronto, vou jantar.");
@@ -355,6 +365,43 @@ test("o piloto desliga com a resposta a chegar, e a transcrição traz essa vazi
   assert.equal((await ficha(r.chamada)).estado, "liquidada");
   assert.deepEqual(await mensagens(r.chamada), falas);
   await nadaPorFazer();
+});
+
+test("o piloto termina com a resposta a meio: fica o que ele ouviu dela, e a decisão, chegue primeiro o aviso ou a resposta", async () => {
+  await passar("61 minutes");  // só se liga 10 vezes por hora, entre todos
+  for (const primeiro of ["resposta", "aviso"]) {
+    const { r, c } = await ligar(10);
+    await c.falar();
+    const p = porta();
+    nuvem.guiao.push({
+      texto: "Fica combinado. Travamos mais tarde na primeira curva.", pausa: [16, p.promise],
+      ferramentas: [["registar_decisao", { tipo: "treino", texto: "Travar mais tarde na primeira curva." }]],
+    });
+    await c.largar("Travo mais tarde, então?", 1);
+    assert.deepEqual((await site(10, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
+    const ate = [["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"], ["piloto", null, "Travo mais tarde, então?"]];
+    assert.deepEqual(await mensagens(r.chamada), ate, "ainda não se sabe o que ele ouviu");
+    c.mensagens.push({ role: "user", content: "Travo mais tarde, então?" }, { role: "assistant", content: "" });
+    c.interromper("Fica combinado. Trava");
+    c.acabar(14, 0.0187);
+    if (primeiro === "resposta") {
+      p.resolve();
+      await guardadas(r.chamada);
+      assert.equal(await c.avisar(), 200);
+    } else {
+      assert.equal(await c.avisar(), 200);
+      assert.equal((await ficha(r.chamada)).estado, "terminada", "espera pela resposta");
+      p.resolve();
+      await guardadas(r.chamada);
+      await passar("3 minutes");
+      await ronda();
+    }
+    assert.deepEqual([(await ficha(r.chamada)).estado, (await ficha(r.chamada)).custo_eur], ["liquidada", custo(0.0187, 1)], primeiro);
+    assert.deepEqual(await mensagens(r.chamada), [...ate, ["engenheiro", null, "Fica combinado."]], primeiro);
+    assert.deepEqual(await ler(`select jsonb_agg(texto) from public.debrief_decisoes where session_id = '${sessao(10)}'`), ["Travar mais tarde na primeira curva."]);
+    await sql(`delete from public.debrief_decisoes where session_id = '${sessao(10)}'`);
+    await nadaPorFazer();
+  }
 });
 
 test("o debrief fica com o que o piloto disse e ouviu, mesmo quando fala por cima do engenheiro", async () => {
@@ -374,6 +421,21 @@ test("o debrief fica com o que o piloto disse e ouviu, mesmo quando fala por cim
   c.interromper("O");
   c.desligar("Afinal agora não posso.");
   assert.deepEqual(await fechar(1, r.chamada, c), [["piloto", null, "Afinal agora não posso."]]);
+
+  // Abre e desliga logo: a transcrição vem sem nada, e a abertura que ele não ouviu sai do debrief.
+  await passar("61 minutes");
+  const { r: r0, c: c0 } = await ligar(11);
+  await c0.falar();
+  c0.naoOuvir();
+  assert.equal(await fechar(11, r0.chamada, c0), null);
+
+  // Calado, e desliga antes de ouvir a última: a transcrição acaba na anterior.
+  const { r: r4, c: c4 } = await ligar(11);
+  await c4.falar();
+  await passar("35 seconds");
+  assert.equal((await c4.falar()).pedacos.length > 0, true);
+  c4.naoOuvir();
+  assert.deepEqual(await fechar(11, r4.chamada, c4), [abertura]);
 
   // Duas respostas que começam igual, e a segunda não chegou a sair.
   const { r: r2, c: c2 } = await ligar(1);
