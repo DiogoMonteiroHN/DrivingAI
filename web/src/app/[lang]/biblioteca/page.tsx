@@ -6,7 +6,9 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { CONDICOES, lerFiltros, lerNivel, ORDENS, TIPOS } from "@/lib/biblioteca";
 import { nomeCarro } from "@/lib/carros";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar, type Sessao } from "@/lib/segundo-passo";
+import { criarClienteAnonimo } from "@/lib/supabase-cliente";
 import { tempoVolta } from "@/lib/tempos";
 
 // Biblioteca de setups da comunidade (passo 2.8, PLANO §4.12): página pública, sem conta.
@@ -32,16 +34,17 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
   const t = d.biblioteca;
   const q = await searchParams;
   const f = lerFiltros(q);
-  const supabase = await supabaseServidor();
+  const supabase = criarClienteAnonimo();
   // "Do meu nível": o nível da licença de quem está a ver (só com sessão iniciada).
   // "sem-conta" / "sem-licenca": o filtro não se aplica e a página diz porquê.
   let nivel: string | null = null;
   let semNivel: "sem-conta" | "sem-licenca" | null = null;
+  let sessao: Sessao | null = null;
   if (f.meuNivel && supabase) {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) semNivel = "sem-conta";
+    sessao = await sessaoDoPedido();
+    if (!sessao || sessao.falta) semNivel = "sem-conta";
     else {
-      const { data: lic } = await supabase.from("licenses").select("nivel").eq("user_id", u.user.id).maybeSingle();
+      const { data: lic } = await sessao.supabase.from("licenses").select("nivel").eq("user_id", sessao.user.id).maybeSingle();
       nivel = lerNivel((lic as { nivel?: unknown } | null)?.nivel);
       if (!nivel) semNivel = "sem-licenca";
     }
@@ -120,7 +123,7 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
       {nivel && <p className="text-sm text-texto-3">{t.meuNivelNota.replace("{nivel}", niveis[nivel] ?? nivel)}</p>}
       {semNivel === "sem-conta" && (
         <p role="status" className="border-l-4 border-cobre p-3">
-          {t.meuNivelSemConta} <Link href={`/${lang}/entrar?seguinte=${encodeURIComponent(`/${lang}/biblioteca`)}`} className="underline">{t.meuNivelEntrar}</Link>
+          {t.meuNivelSemConta} <Link href={ondeEntrar(lang, sessao, `/${lang}/biblioteca`)} className="underline">{t.meuNivelEntrar}</Link>
         </p>
       )}
       {semNivel === "sem-licenca" && <p role="status" className="border-l-4 border-cobre p-3">{t.meuNivelSemLicenca}</p>}

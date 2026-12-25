@@ -1,5 +1,6 @@
 import { Cartao } from "../../_painel/blocos";
 import { chamarFaturacao } from "@/lib/pagamentos";
+import type { ClienteConfirmado } from "@/lib/supabase-cliente";
 import { numeroFaturaCartao } from "./acoes";
 import { Emitir, type EstadoFatura, pelaApp } from "./emitir";
 
@@ -17,8 +18,8 @@ const MOTIVO: Record<string, string> = {
 const euros = (c: number) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(c / 100);
 const dia = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeZone: "Europe/Lisbon" });
 
-export async function FaturasCartao({ lang, programa }: { lang: string; programa: string | null }) {
-  const r = await chamarFaturacao({ acao: "cartao" });
+export async function FaturasCartao({ supabase, lang, programa }: { supabase: ClienteConfirmado; lang: string; programa: string | null }) {
+  const r = await chamarFaturacao(supabase, { acao: "cartao" });
   const lista = r.status === 200 && Array.isArray(r.corpo?.lista) ? r.corpo.lista as Linha[] : null;
   if (!lista) return <p role="alert" className="text-vermelho-dado">Não foi possível ler os pagamentos com cartão no Stripe. Vê-os lá e tenta outra vez.</p>;
   const outras = Number(r.corpo?.outras) || 0;

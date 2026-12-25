@@ -1,8 +1,7 @@
 import "server-only";
 import type { Decisao, Mensagem } from "./debrief";
-import type { supabaseServidor } from "./supabase";
+import type { ClienteConfirmado as Cliente } from "./supabase-cliente";
 
-type Cliente = NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>;
 
 /** A conversa e as decisões guardadas de uma sessão (RLS: só as do próprio). */
 export async function lerDebrief(supabase: Cliente, sessao: string): Promise<{ mensagens: Mensagem[]; decisoes: Decisao[] } | null> {

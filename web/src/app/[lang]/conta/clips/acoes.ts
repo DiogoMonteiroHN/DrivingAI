@@ -1,20 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { hasLocale } from "@/i18n/config";
+import { hasLocale, type Locale } from "@/i18n/config";
 import { caminhoClip, eUuid } from "@/lib/clips";
-import { supabaseServidor } from "@/lib/supabase";
+import { exigirSessao } from "@/lib/conta";
 
-async function contaOuSair(lang: string) {
-  const supabase = await supabaseServidor();
-  if (!supabase) redirect(`/${lang}/conta/clips?erro=1`);
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) redirect(`/${lang}/entrar?seguinte=/${lang}/conta/clips`);
-  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") {
-    redirect(`/${lang}/entrar/2fa?seguinte=/${lang}/conta/clips`);
-  }
-  return { supabase, userId: u.user.id };
+async function contaOuSair(lang: Locale) {
+  const s = await exigirSessao(lang, `/${lang}/conta/clips`);
+  if (!s) redirect(`/${lang}/conta/clips?erro=1`);
+  return { supabase: s.supabase, userId: s.user.id };
 }
 
 /** Apagar um clip: primeiro o ficheiro (só o próprio, pela regra do Storage), depois a linha

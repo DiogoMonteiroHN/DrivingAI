@@ -17,7 +17,7 @@ export default async function Hub({ params }: PageProps<"/[lang]/conta">) {
   const d = await getDictionary(lang);
   const conta = await exigirConta(lang, `/${lang}/conta`);
   const [superAdmin, pessoa, aval] = conta
-    ? await Promise.all([eSuperAdmin(conta.supabase), pessoaDoPedido(), conta.supabase.rpc("avaliacao_por_pedir")])
+    ? await Promise.all([eSuperAdmin(conta.supabase, conta.nivel), pessoaDoPedido(), conta.supabase.rpc("avaliacao_por_pedir")])
     : [false, null, null];
   // Avaliação após 30 dias (4.10): pede-se a todos, até responderem ou adiarem; nunca bloqueia.
   const pedirAvaliacao = aval?.data === true;

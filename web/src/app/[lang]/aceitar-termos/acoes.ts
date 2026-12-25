@@ -3,8 +3,8 @@
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { VERSAO_LEGAL } from "@/legal/tipos";
+import { exigirSessao } from "@/lib/conta";
 import { caminhoSeguinte } from "@/lib/seguinte";
-import { supabaseServidor } from "@/lib/supabase";
 
 /** Guarda a aceitação dos Termos e da Política de Privacidade (versão e data) e segue. */
 export async function aceitarTermos(dados: FormData): Promise<void> {
@@ -13,9 +13,9 @@ export async function aceitarTermos(dados: FormData): Promise<void> {
   const seguinte = caminhoSeguinte(lang, String(dados.get("seguinte") ?? ""));
   const volta = `/${lang}/aceitar-termos?seguinte=${encodeURIComponent(seguinte)}`;
   if (dados.get("aceito") !== "1") redirect(`${volta}&erro=falta`);
-  const supabase = await supabaseServidor();
-  if (!supabase) redirect(`${volta}&erro=guardar`);
-  const { error } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
+  const s = await exigirSessao(lang, `/${lang}/aceitar-termos`);
+  if (!s) redirect(`${volta}&erro=guardar`);
+  const { error } = await s.supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
   if (error) redirect(error.code === "42501" ? `/${lang}/entrar` : `${volta}&erro=guardar`);
   redirect(seguinte === `/${lang}` ? `/${lang}/conta` : seguinte);
 }

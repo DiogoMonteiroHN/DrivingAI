@@ -12,9 +12,10 @@ export async function apagarConta(dados: FormData): Promise<void> {
   const l = String(dados.get("lang") ?? "");
   const lang = hasLocale(l) ? l : "pt";
   const aqui = `/${lang}/conta/apagar`;
-  await exigirConta(lang, aqui);
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?erro=${erroApagar({ status: 503, corpo: null })}`);
   const confirmacao = String(dados.get("confirmacao") ?? "").slice(0, 80);
-  const r = await chamarApagarConta(confirmacao);
+  const r = await chamarApagarConta(conta.supabase, confirmacao);
   if (r.status === 200 && r.corpo?.ok === true) {
     // O utilizador já não existe: só se limpam os cookies deste browser.
     const supabase = await supabaseServidor();

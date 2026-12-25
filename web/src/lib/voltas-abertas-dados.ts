@@ -1,9 +1,8 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { compararCurvas, tracos, trocosDaSessao, trocosDetetados, type CurvaDuelo } from "./duelo";
 import { lerFicheiro, medidasDaSessao, oficiaisDaSessao } from "./duelo-dados";
 import { escolherMapa, type Mapa } from "./mapa";
-import { supabaseConfigurado } from "./supabase";
+import { type ClienteConfirmado, supabaseConfigurado } from "./supabase-cliente";
 import { lerVoltaDescomprimida, MAX_DESCOMPRIMIDO } from "./volta-ficheiro";
 
 /** Uma volta aberta para estudar, como a dão `voltas_abertas` / `volta_aberta` (sem ids de
@@ -31,15 +30,13 @@ const PRAZO_MS = 10_000;
 /** A telemetria de uma volta aberta, pela função `volta-aberta` do Supabase (o caminho do
  *  ficheiro nunca sai do servidor; vem descomprimida e sem o número de flashbacks). null se
  *  falhar ou a volta estiver fechada. */
-export async function ficheiroDaVoltaAberta(supabase: SupabaseClient, volta: string) {
+export async function ficheiroDaVoltaAberta(supabase: ClienteConfirmado, volta: string) {
   const cfg = supabaseConfigurado();
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!cfg || !token) return null;
+  if (!cfg) return null;
   try {
     const r = await fetch(`${cfg.url}/functions/v1/volta-aberta`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: cfg.chave, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${supabase.tokenConfirmado}`, apikey: cfg.chave, "Content-Type": "application/json" },
       body: JSON.stringify({ volta }),
       signal: AbortSignal.timeout(PRAZO_MS),
       cache: "no-store",
@@ -58,7 +55,7 @@ type MinhaVolta = { id: string; session_id: string; tempo_ms: number; ficheiro_s
  *  mesmo jogo), curva a curva, como o duelo da equipa. `semMinha`: não tenho volta com que
  *  comparar; `indisponivel`: falhou ler alguma das telemetrias. */
 export async function carregarComparacao(
-  supabase: SupabaseClient, userId: string, aberta: VoltaAberta,
+  supabase: ClienteConfirmado, userId: string, aberta: VoltaAberta,
 ): Promise<Comparacao | "semMinha" | "indisponivel"> {
   const { data, error } = await supabase
     .from("laps")

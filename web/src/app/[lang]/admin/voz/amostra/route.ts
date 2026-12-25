@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { supabaseServidor } from "@/lib/supabase";
+import { eSuperAdmin } from "@/lib/admin";
+import { sessaoDoPedido } from "@/lib/conta";
 import { FRASE_AMOSTRA, LINGUAS_VOZ, type LinguaVoz, pedirVozAdmin } from "@/lib/voz-admin";
 
 // Super Admin: a frase de comparação de uma língua na voz da ElevenLabs escolhida (MP3).
@@ -14,11 +15,9 @@ export async function GET(req: Request) {
   if (!(LINGUAS_VOZ as readonly string[]).includes(lingua) || !/^[A-Za-z0-9]{8,64}$/.test(voz)) {
     return new NextResponse(null, { status: 400 });
   }
-  const supabase = await supabaseServidor();
-  const { data: nivel } = supabase ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : { data: null };
-  const { data: admin } = supabase && nivel?.currentLevel === "aal2" ? await supabase.rpc("is_super_admin") : { data: false };
-  if (admin !== true) return new NextResponse(null, { status: 404 });
-  const r = await pedirVozAdmin({ acao: "amostra", voz, texto: FRASE_AMOSTRA[lingua as LinguaVoz] });
+  const s = await sessaoDoPedido();
+  if (!s || !(await eSuperAdmin(s.supabase, s.nivel))) return new NextResponse(null, { status: 404 });
+  const r = await pedirVozAdmin(s.supabase, { acao: "amostra", voz, texto: FRASE_AMOSTRA[lingua as LinguaVoz] });
   if (!r || !r.ok || r.headers.get("content-type") !== "audio/mpeg") return new NextResponse(null, { status: 502 });
   const som = await r.arrayBuffer();
   if (som.byteLength > 2 * 1024 * 1024) return new NextResponse(null, { status: 502 });

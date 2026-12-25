@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
+import { sessaoDoPedido } from "@/lib/conta";
 import { verificarCodigo2fa } from "@/lib/dois-passos";
 import { caminhoSeguinte } from "@/lib/seguinte";
 import { supabaseServidor } from "@/lib/supabase";
@@ -19,11 +20,11 @@ export async function verificar2fa(_antes: Estado2fa, dados: FormData): Promise<
   if (!/^\d{6}$/.test(codigo)) return { erro: "codigo" };
   const supabase = await supabaseServidor();
   if (!supabase) return { erro: "erro" };
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return { erro: "sessao" };
-  const fator = u.user.factors?.find((f) => f.factor_type === "totp" && f.status === "verified");
+  const s = await sessaoDoPedido();
+  if (!s) return { erro: "sessao" };
+  const fator = s.user.factors?.find((f) => f.factor_type === "totp" && f.status === "verified");
   if (!fator) return { erro: "semTotp" };
-  const r = await verificarCodigo2fa(supabase, u.user.id, fator.id, codigo);
+  const r = await verificarCodigo2fa(supabase, s, fator.id, codigo);
   if (r !== "ok") return { erro: r };
   redirect(caminhoSeguinte(lang, String(dados.get("seguinte") ?? "")));
 }

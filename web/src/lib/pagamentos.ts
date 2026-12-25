@@ -1,28 +1,24 @@
 // Pagamentos (passo 4.1): o servidor do site chama a função `pagamentos` do Supabase com o
 // JWT do piloto. As chaves do Stripe ficam só nos segredos dessa função; aqui não há nenhuma.
-import { supabaseServidor } from "./supabase";
+import type { ClienteConfirmado } from "./supabase-cliente";
 
 export type RespostaPagamentos = { status: number; corpo: Record<string, unknown> | null };
 
 /** Multibanco e MB WAY (função `pagamentos-referencia`; as chaves estão no Vault). */
-export const chamarReferencia = (corpo: Record<string, unknown>) => chamar("pagamentos-referencia", corpo);
-export const chamarPagamentos = (corpo: Record<string, unknown>) => chamar("pagamentos", corpo);
+export const chamarReferencia = (supabase: ClienteConfirmado, corpo: Record<string, unknown>) => chamar(supabase, "pagamentos-referencia", corpo);
+export const chamarPagamentos = (supabase: ClienteConfirmado, corpo: Record<string, unknown>) => chamar(supabase, "pagamentos", corpo);
 
 /** Faturas no Vendus ou no Moloni (só Super Admin). Demora mais: são vários pedidos ao programa. */
-export const chamarFaturacao = (corpo: Record<string, unknown>) => chamar("faturacao", corpo, 55_000);
+export const chamarFaturacao = (supabase: ClienteConfirmado, corpo: Record<string, unknown>) => chamar(supabase, "faturacao", corpo, 55_000);
 
-async function chamar(funcao: "pagamentos" | "pagamentos-referencia" | "faturacao", corpo: Record<string, unknown>, limite = 20_000): Promise<RespostaPagamentos> {
+async function chamar(supabase: ClienteConfirmado, funcao: "pagamentos" | "pagamentos-referencia" | "faturacao", corpo: Record<string, unknown>, limite = 20_000): Promise<RespostaPagamentos> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return { status: 503, corpo: null };
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return { status: 401, corpo: null };
+  if (!url || !anon) return { status: 503, corpo: null };
   try {
     const r = await fetch(`${url}/functions/v1/${funcao}`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${supabase.tokenConfirmado}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(limite),
       cache: "no-store",

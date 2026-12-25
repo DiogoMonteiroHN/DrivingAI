@@ -46,7 +46,7 @@ export default async function Plano({ params, searchParams }: PageProps<"/[lang]
     const [a, e, eq, bt, rc, op, pr, pp, cs, fa, rcc, cl] = await Promise.all([
       conta.supabase.from("subscriptions").select("fornecedor, plano, estado, periodo, renova_em, cancelar_no_fim")
         .eq("user_id", conta.user.id).maybeSingle(),
-      chamarPagamentos({ acao: "estado" }),
+      chamarPagamentos(conta.supabase, { acao: "estado" }),
       conta.supabase.rpc("meu_lugar_pago_equipa"),
       conta.supabase.rpc("minha_beta"),
       // Recompensas e prémios (dias de Pro grátis), dados pelo servidor.

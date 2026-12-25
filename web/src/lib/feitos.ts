@@ -6,9 +6,8 @@ import { idRonda } from "./feitos-id";
 import { grelhaMicrosetores } from "./microsetores";
 import { estadoProgramas, type IdPrograma } from "./programas";
 import { programasDaBase, sessoesParaProgramas } from "./programas-dados";
-import type { supabaseServidor } from "./supabase";
+import type { ClienteConfirmado as Cliente } from "./supabase-cliente";
 
-type Cliente = NonNullable<Awaited<ReturnType<typeof supabaseServidor>>>;
 
 export type FeitoDados =
   | { tipo: "licenca"; id: "nivel"; nivel: string }

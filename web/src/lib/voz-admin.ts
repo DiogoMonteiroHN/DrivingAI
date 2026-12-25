@@ -1,6 +1,6 @@
 import "server-only";
 import { type CodigoLingua, REGISTO_LINGUAS } from "@/i18n/linguas";
-import { supabaseServidor } from "./supabase";
+import type { ClienteConfirmado } from "./supabase-cliente";
 
 /** As línguas da voz (as do registo, `i18n/linguas.ts`) e a frase de comparação de cada uma
  *  (a mesma que a Conta B grava em web/public/vozes/amostras/<língua>.ogg, a partir da
@@ -18,18 +18,14 @@ export type VozInfo = { id: string; nome: string; etiquetas: string };
 
 /** Chama a função voz-admin com a sessão do Super Admin (o servidor volta a confirmar que é
  *  ele, com o 2FA). null se não der. */
-export async function pedirVozAdmin(corpo: object): Promise<Response | null> {
+export async function pedirVozAdmin(supabase: ClienteConfirmado, corpo: object): Promise<Response | null> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return null;
+  if (!url || !anon) return null;
   try {
     return await fetch(`${url}/functions/v1/voz-admin`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${supabase.tokenConfirmado}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(25_000),
       cache: "no-store",
@@ -39,8 +35,8 @@ export async function pedirVozAdmin(corpo: object): Promise<Response | null> {
   }
 }
 
-export async function listarVozes(): Promise<VozInfo[] | null> {
-  const r = await pedirVozAdmin({ acao: "vozes" });
+export async function listarVozes(supabase: ClienteConfirmado): Promise<VozInfo[] | null> {
+  const r = await pedirVozAdmin(supabase, { acao: "vozes" });
   if (!r || !r.ok) return null;
   const j = (await r.json().catch(() => null)) as { vozes?: VozInfo[] } | null;
   return Array.isArray(j?.vozes) ? j.vozes : null;
