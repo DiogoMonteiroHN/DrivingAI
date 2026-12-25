@@ -3,6 +3,7 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
+- 2026-12-25 — "Esquecer a conta neste PC" (por publicar): acaba também com a sessão no servidor, para "Os meus PCs" deixar de mostrar o PC como ligado; sem rede, só esquece neste PC, como até aqui
 - 2026-12-25 — App 0.2.3 (por publicar): extras de cada volta num ficheiro à parte (motor, caixa, pneus, travões, bateria e danos); o traçado e o quadro dos outros carros existem mas só se ligam no Super Admin, e estão desligados; o servidor só guarda estes dados depois de o piloto aceitar no site a Política de Privacidade que os descreve (até lá ficam no PC); pacotes sem o id da sessão no meio de uma sessão já não repetem avisos
 - 2026-12-19 — Passo 10 (parte 1): app LapsMate (Tauri 2) com janela pequena (estado do jogo, voz, botão do volante, verificação do PC, ecrã ao vivo) e ícone na bandeja; o engenheiro continua com a janela fechada; instalador NSIS gerado no GitHub Actions
 - 2026-12-19 — Passo 12 (parte 1): verificação do sistema antes de jogar (`drivingai-gravador verificar`): Windows 11, processador, memória, disco, porta da telemetria livre, se o jogo está a enviar dados e no formato 2026, porta do ecrã, voz e cloud — verde/amarelo/vermelho, o que fazer e o que fica desligado
@@ -24,9 +25,11 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
 
 ## Cloud e painel
+- 2026-12-25 — PC ligado com 2FA (por publicar): entrar no site com o código já não desliga os PCs confirmados com os dois passos, também com a app 0.2.2; ativar o 2FA, "Desligar", mudar a palavra-passe e terminar as sessões continuam a desligá-los (migração `20261220061000`, `docs/PC-LIGADO-COM-2FA.md`)
 - 2026-12-25 — Extras da volta (por publicar): bucket privado `telemetria`, tabelas `lap_extras` e `sessao_concorrentes`, interruptor dos outros carros no Super Admin (migração `20261220058000`); entram em «Exportar os meus dados» e saem com a conta
 
 ## Site
+- 2026-12-25 — Os meus PCs (por publicar): um PC cuja ligação acabou aparece como desligado, com o que fazer para o ligar outra vez, e pode tirar-se da lista
 - 2026-12-25 — Aceitar os Termos e a Privacidade (por publicar): só fica gravada a versão que a página mostrou; numa página aberta antes de o texto mudar, volta a perguntar com o texto novo
 - 2026-12-25 — Separador Carro na página da sessão (por publicar): caixa e motor, pneus e travões, bateria e danos de cada volta; o cartão «A tua equipa» deixa de mostrar frases que só valiam naquele instante
 

@@ -173,6 +173,10 @@
       "verPcs": "Ver os meus PCs",
       "desligarEste": "Desligar da conta o PC ligado a {data}",
       "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez.",
+      "semSessao": "Desligado. Para voltar a enviar as tuas voltas, abre a app nesse PC e liga outra vez.",
+      "tirar": "Tirar da lista",
+      "tirarEste": "Tirar da lista o PC ligado a {data}",
+      "tirado": "PC tirado da lista.",
       "app": {
         "titulo": "A app LapsMate para Windows",
         "descarregar": "Descarregar",
