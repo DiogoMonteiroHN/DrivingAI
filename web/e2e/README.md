@@ -42,7 +42,7 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `avancado-oficiais` | o mesmo com uma sessão como a app 0.2.2 a manda: todas as curvas do circuito com o número oficial e a atribuição do OpenStreetMap, "Anulada na curva 12" igual na tabela das voltas e no modo avançado, comparar só com o mesmo carro (F1 com F1, nunca com F2) |
 | `legais` | início, termos, privacidade e cookies em pt, br, es, en (título, `lang` do HTML, sem texto por preencher) |
 | `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
-| `dois-passos-…` | a quem tem 2FA, só com o primeiro passo não abre nada da conta (páginas, rotas, ações, tabelas, Storage); a quem não tem 2FA nada muda; a app do PC lê e envia, e deixa de o fazer quando é desligada; com o registo por acabar, o código deixa continuá-lo |
+| `dois-passos-…` | a quem tem 2FA, só com o primeiro passo não abre nada da conta (páginas, rotas, ações, tabelas, Storage); a quem não tem 2FA nada muda; uma sessão que muda a meio do pedido não abre a conta de quem os tem; a app do PC lê e envia, e deixa de o fazer quando é desligada; com o registo por acabar, o código deixa continuá-lo |
 | `telemovel` | 10 páginas a 390 px sem scroll horizontal; uma sessão com 24 microssetores: a página não anda para o lado e as tabelas deslizam dentro da sua caixa até à última coluna |
 
 ## Limites (o que **não** está coberto, e porquê)

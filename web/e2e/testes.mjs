@@ -99,11 +99,14 @@ function vigiar(page) {
 // ---------------------------------------------------------------------------------------
 // E-mail (Mailpit) e contas
 // ---------------------------------------------------------------------------------------
-async function linkDoEmail(email, depoisDe = 0) {
+const emailsDe = async (email) =>
+  (await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json()).messages ?? [];
+
+/** O link do e-mail novo: o que não estava em `jaLa`. Pela hora não dá: quem entra duas vezes em menos
+ *  de 2 segundos apanhava o e-mail anterior, com o link já gasto. */
+async function linkDoEmail(email, jaLa) {
   for (let i = 0; i < 60; i++) {
-    const r = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
-    const j = await r.json();
-    const m = (j.messages ?? []).find((x) => Date.parse(x.Created) > depoisDe);
+    const m = (await emailsDe(email)).find((x) => !jaLa.has(x.ID));
     if (m) {
       const msg = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
       const href = /href="([^"]+)"/.exec(msg.HTML ?? "")?.[1];
@@ -112,18 +115,18 @@ async function linkDoEmail(email, depoisDe = 0) {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error(`nenhum e-mail para ${email}`);
+  throw new Error(`nenhum e-mail novo para ${email}`);
 }
 
 /** Pede o link (em /entrar ou /registo), abre-o e carrega em Continuar. */
 async function entrarComLink(page, lang, email, onde = "entrar", nomeCaptura = null) {
-  const antes = Date.now() - 1000;
+  const jaLa = new Set((await emailsDe(email)).map((x) => x.ID));
   await abrir(page, `/${lang}/${onde}`);
   await page.fill("input[name=email]", email);
   await page.click("button[type=submit]");
   await page.waitForSelector("[role=status], .text-verde, p:has-text('@')", { timeout: 10_000 }).catch(() => {});
   if (nomeCaptura) await captura(page, `${nomeCaptura}-link-enviado`);
-  const link = await linkDoEmail(email, antes);
+  const link = await linkDoEmail(email, jaLa);
   verifica(link.startsWith(`${SITE}/${lang}/auth/confirmar`), `link inesperado: ${link.slice(0, 80)}`);
   await page.goto(link, { waitUntil: "networkidle" });
   if (nomeCaptura) await captura(page, `${nomeCaptura}-continuar`);
@@ -1032,6 +1035,71 @@ await passo("dois-passos-acoes", "Dois passos: sem os fatores no cookie, nenhuma
   await falso.close();
   await primeiro.close();
 }, { depende: ["admin", "sessao", "dois-passos-preparar"] });
+
+await passo("dois-passos-sessao-trocada", "Dois passos: a sessão que muda a meio do pedido não abre a conta de quem os tem", async () => {
+  // Quem ataca tem uma conta sua (o piloto B) e só o primeiro passo do piloto A. Põe no mesmo cookie o
+  // token da sua e o que renova a do A, a acabar mesmo a meio do pedido: a guarda confirma o B, e quem
+  // voltasse a ler o cookie depois dela renovava a sessão e seguia como A.
+  const primeiro = await soPrimeiroPasso(PILOTO_A.email);
+  const [doA, doB] = [await sessaoDosCookies(primeiro), await sessaoDosCookies(ctxB)];
+  const nomes = (await primeiro.cookies()).filter((x) => /^sb-.*-auth-token(\.\d+)?$/.test(x.name)).map((x) => x.name.replace(/\.\d+$/, ""));
+  /** Os cookies com esta sessão, em pedaços como os da biblioteca. */
+  const cookie = (sessao) => {
+    const v = `base64-${Buffer.from(JSON.stringify(sessao)).toString("base64url")}`;
+    return v.match(/.{1,3000}/g).map((p, i) => `${nomes[0]}.${i}=${p}`).join("; ");
+  };
+  const MARGEM_MS = 90_000; // a biblioteca do Supabase renova quando faltam menos de 90 s
+  const pedir = async (alvo, daquiA) => {
+    const c = cookie({ ...doB, refresh_token: doA.refresh_token, user: doA.user, expires_at: (Date.now() + MARGEM_MS + daquiA) / 1000 });
+    const r = await fetch(alvo.url, {
+      method: alvo.data ? "POST" : "GET", headers: { ...alvo.headers, cookie: c }, body: alvo.data, redirect: "manual",
+    });
+    return { texto: await r.text(), onde: (r.headers.get("x-action-redirect") ?? r.headers.get("location") ?? "").split(";")[0], status: r.status };
+  };
+
+  // O que só o piloto A vê (ou faz): o código de convite dele e o da equipa.
+  const { token: completo } = await tokenDaSessao(ctxA);
+  const codigoDoA = (await api(completo, "POST", "rest/v1/rpc/meu_convite", {})).corpo;
+  verifica(typeof codigoDoA === "string" && codigoDoA.length >= 6, `meu_convite: ${JSON.stringify(codigoDoA)}`);
+  const [{ id: equipaA }] = await rest(SR, "GET", `teams?select=id&owner_id=eq.${doA.user.id}`);
+  const convites = async () => (await rest(SR, "GET", `convites_equipa?select=codigo&team_id=eq.${equipaA}`)).map((x) => x.codigo);
+  await abrir(pa, "/pt/conta/minha-equipa");
+  const criar = await gravarAcao(pa, () => pa.getByRole("button", { name: "Criar convite" }).first().click());
+  const antes = await convites();
+
+  const c = conferencia();
+  const alvos = [
+    ["página com o código de convite", { url: `${SITE}/pt/conta/convites` }],
+    ["página da equipa", { url: `${SITE}/pt/conta/minha-equipa` }],
+    ["ação de criar um convite", criar],
+  ];
+  for (const [nome, alvo] of alvos) {
+    // Primeiro à larga (um pedido normal do B diz quanto demora), para saber em que altura do pedido se
+    // confirma a sessão; depois, de milissegundo em milissegundo a partir daí.
+    const t0 = Date.now();
+    await pedir(alvo, 3_600_000);
+    const ms = Date.now() - t0;
+    const vistos = { b: 0, codigo: 0, a: 0 };
+    let guarda = 0;
+    const ver = async (daquiA) => {
+      const r = await pedir(alvo, daquiA);
+      if (r.onde.includes("/entrar/2fa")) { // renovou antes da guarda: é o A, e falta-lhe o código
+        vistos.codigo++;
+        guarda = Math.max(guarda, daquiA);
+      } else if (r.texto.includes(codigoDoA) || antes.some((x) => r.texto.includes(x)) || r.onde.includes("ok=")) vistos.a++;
+      else vistos.b++;
+    };
+    for (let i = 0; i < 30; i++) await ver((i / 30) * (ms * 1.5 + 60));
+    for (let i = -5; i < 45; i++) await ver(guarda + i);
+    nota(`${nome} (${ms} ms): ${JSON.stringify(vistos)}`);
+    c.igual(`${nome}: respostas com a conta do A`, vistos.a, 0);
+    // Sem nenhum de cada lado, os pedidos não passaram pela altura que interessa.
+    c.igual(`${nome}: a sessão mudou antes e depois da guarda`, vistos.codigo > 0 && vistos.b > 0, true);
+  }
+  c.igual("convites da equipa do A", await convites(), antes);
+  c.fim("a sessão trocada a meio abriu a conta do piloto A");
+  await primeiro.close();
+}, { depende: ["admin", "equipa", "dois-passos-acoes"] });
 
 await passo("dois-passos-termos", "Voz do debrief: pede os Termos de agora, como as páginas", async () => {
   const { id: eu } = (await tokenDaSessao(ctxA)).user;
