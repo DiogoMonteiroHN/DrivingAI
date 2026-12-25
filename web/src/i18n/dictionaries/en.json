@@ -2016,7 +2016,8 @@
           "nota": "Braking and throttle: less than 5 m of difference counts as equal."
         }
       },
-      "falta": "This session does not have, per lap: tyre temperatures and pressures, engine and gearbox wear."
+      "falta": "This session does not have, per lap: tyre temperatures and pressures, engine and gearbox wear.",
+      "aChegar": "This session's car data may still be on its way from your PC (app 0.2.3 or newer). Leave the app open and check back in a few minutes."
     }
   },
   "painel": {

@@ -143,7 +143,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
             engenheiro recebe. A página espera por eles (leituras curtas): a entrar depois,
             empurravam o resto para baixo. */}
         <EquipaSessao supabase={conta.supabase} userId={conta.user.id} sessao={s} voltas={voltas} codigo={HTML_LANG[lang]} sep={sep}
-          t={t.equipa} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
+          t={t.equipa} aChegar={d.conta.avancado.aChegar} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} />

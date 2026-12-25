@@ -41,7 +41,7 @@ export default function Carro({ extras, leitor, modo, base, lang, sep, metros, v
       <Cartao>
         <div className="max-w-md">{escolherVolta(t.volta, (n) => !tem(n) && t.semDados)}</div>
         {estado}
-        {!tem(numero) && <p>{t.semVolta}</p>}
+        {!tem(numero) && <p>{t.semVolta}{base.podemChegar && ` ${base.textos.aChegar}`}</p>}
         {ficheiro === undefined && <p role="status" className="text-texto-2">{base.textos.separadores.aCarregar}</p>}
         {ficheiro === "falhou" && (
           <div role="alert" className="flex flex-col items-start gap-2"><p>{base.textos.separadores.falhou}</p><Tentar t={modo} onClick={tentar} /></div>

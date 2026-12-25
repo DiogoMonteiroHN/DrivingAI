@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  componentes, danos, distanciaAoLider, escala, escalaRodas, escritor, gastoNaVolta, ligado, linhasDoQuadro, passagens, pontas, porRoda, ritmoLadoALado,
+  componentes, danos, distanciaAoLider, escala, escalaRodas, escritor, gastoNaVolta, ligado, linhasDoQuadro, passagens, podemChegar, pontas, porRoda, ritmoLadoALado,
   subidas,
   toquesNoLimitador, voltasDoCarro, type CarroDaVolta, type CarroQuadro,
 } from "./extras-ecra.ts";
@@ -170,4 +170,16 @@ test("ritmo volta a volta: a escala não se estraga com uma ida às boxes", () =
   assert.deepEqual([soUma?.min, soUma?.max], [95000, 95000]);
   assert.equal(ritmoLadoALado([], []), null);
   assert.equal(ritmoLadoALado(voltasDoCarro(EU), [])?.voltas[0].difMs, null);
+});
+
+test("os dados do carro podem ainda vir do PC: só no F1 25 e enquanto a app os guarda (14 dias)", () => {
+  const agora = Date.parse("2026-12-26T12:00:00Z");
+  const sessao = (created_at: string, jogo = "f1-25") => ({ jogo, created_at });
+  assert.equal(podemChegar(sessao("2026-12-26T11:59:00.123456+00:00"), agora), true);
+  assert.equal(podemChegar(sessao("2026-12-12T12:00:01Z"), agora), true);
+  assert.equal(podemChegar(sessao("2026-12-12T12:00:00Z"), agora), false, "a app já os deitou fora");
+  assert.equal(podemChegar(sessao("2026-12-26T11:59:00Z", "iracing"), agora), false, "os outros jogos não os têm");
+  // Uma data que não se lê, ou o relógio do servidor uns segundos à frente, não estraga a página.
+  assert.equal(podemChegar(sessao(""), agora), false);
+  assert.equal(podemChegar(sessao("2026-12-26T12:00:05Z"), agora), true);
 });

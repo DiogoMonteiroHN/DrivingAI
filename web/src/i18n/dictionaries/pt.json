@@ -2016,7 +2016,8 @@
           "nota": "Travagem e acelerador: menos de 5 m de diferença conta como igual."
         }
       },
-      "falta": "Esta sessão não tem por volta: temperaturas e pressões dos pneus, desgaste do motor e da caixa."
+      "falta": "Esta sessão não tem por volta: temperaturas e pressões dos pneus, desgaste do motor e da caixa.",
+      "aChegar": "Os dados do carro desta sessão podem ainda estar a chegar do teu PC (app 0.2.3 ou mais recente). Deixa a app aberta e volta aqui daqui a uns minutos."
     }
   },
   "painel": {

@@ -2016,7 +2016,8 @@
           "nota": "Frenada y acelerador: menos de 5 m de diferencia cuenta como igual."
         }
       },
-      "falta": "Esta sesión no tiene por vuelta: temperaturas y presiones de los neumáticos, desgaste del motor y de la caja de cambios."
+      "falta": "Esta sesión no tiene por vuelta: temperaturas y presiones de los neumáticos, desgaste del motor y de la caja de cambios.",
+      "aChegar": "Los datos del coche de esta sesión pueden estar llegando todavía desde tu PC (app 0.2.3 o más reciente). Deja la app abierta y vuelve en unos minutos."
     }
   },
   "painel": {

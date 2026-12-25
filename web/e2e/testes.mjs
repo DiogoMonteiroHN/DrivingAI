@@ -819,6 +819,73 @@ async function sessaoComExtras(ctx) {
   }).then((r) => r.status) };
 }
 
+const A_CHEGAR = "Os dados do carro desta sessão podem ainda estar a chegar do teu PC";
+
+await passo("aceitar-extras", "Texto de privacidade novo: até o piloto o aceitar, os extras ficam no PC; ao aceitar, entram logo", async () => {
+  const SERVICO = process.env.E2E_SERVICE_ROLE_KEY;
+  const s = await sessaoComTelemetria(ctxA, [{}, { motor: 1.01 }]);
+  const { user } = await tokenDaSessao(ctxA);
+  const volta = simular({});
+  // Os três pedidos da app 0.2.3, com o token que ela já tinha antes de o texto mudar.
+  const pedir = async (caminho, tipo, prefer, body) => {
+    const r = await fetch(`${SB}/${caminho}`, { method: "POST", body, headers: { apikey: ANON, Authorization: `Bearer ${s.token}`, "Content-Type": tipo, Prefer: prefer } });
+    return `${r.status} ${await r.text()}`;
+  };
+  const extras = async (n) => [
+    await pedir(`storage/v1/object/telemetria/${user.id}/${s.id}/${n}.zst`, "application/zstd", "", ficheiroExtras(volta, { numero: n, calor: 1, rivais: [] })),
+    await pedir("rest/v1/lap_extras?on_conflict=session_id,numero", "application/json", "resolution=ignore-duplicates,return=minimal",
+      JSON.stringify({ session_id: s.id, numero: n, carro: linhaDoCarro(volta, { numero: n, calor: 1 }) })),
+    await pedir("rest/v1/sessao_concorrentes?on_conflict=session_id", "application/json", "resolution=merge-duplicates,return=minimal",
+      JSON.stringify({ session_id: s.id, dados: quadro({ meus: [volta.tempoMs] }) })),
+  ];
+  const codigos = (r) => r.map((x) => x.slice(0, 3)).join(" ");
+
+  // Quem aceitou só o texto anterior. Os outros carros estão desligados, como em produção: mesmo
+  // assim o quadro leva "mais tarde" (429) e não a recusa definitiva (403).
+  await ligarConcorrentes(false);
+  await rest(SERVICO, "PATCH", `profiles?id=eq.${user.id}`, { termos_versao: "2026-12-22" });
+  const antes = await extras(1);
+  nota(`por aceitar: ${antes.join(" | ")}`);
+  verifica(codigos(antes) === "500 429 429", `por aceitar, a app tem de guardar para mais tarde: ${antes.join(" | ")}`);
+  verifica(antes[0].includes("PT429") && antes.slice(1).every((x) => x.includes("limite_envio")), `respostas: ${antes.join(" | ")}`);
+  // As voltas normais não esperam por nada (as de cima já entraram; mais uma, agora).
+  await rest(s.token, "POST", "laps", { session_id: s.id, numero: 3, tempo_ms: volta.tempoMs, valida: true });
+
+  // O site pede para aceitar antes de abrir a sessão, e diz numa frase o que mudou.
+  for (const [l, frase] of [["en", "What changed: "], ["es", "Qué ha cambiado: "], ["br", "O que mudou: "], ["pt", "O que mudou: "]]) {
+    await abrir(pa, `/${l}/conta/sessoes/${s.id}`);
+    verifica(new URL(pa.url()).pathname === `/${l}/aceitar-termos`, `${l}: não pediu para aceitar: ${pa.url()}`);
+    verifica((await pa.locator("main").innerText()).includes(frase), `${l}: não diz o que mudou`);
+  }
+  await captura(pa, "aceitar-o-que-mudou");
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await captura(pa, "aceitar-o-que-mudou-390");
+  await pa.setViewportSize({ width: 1280, height: 800 });
+  await pa.check("input[name=aceito]");
+  await pa.click("main form button[type=submit]");
+  await pa.waitForURL((u) => u.pathname === `/pt/conta/sessoes/${s.id}`);
+  await pa.waitForLoadState("networkidle");
+
+  // A sessão abre antes de os dados do carro chegarem: não se diz que não existem.
+  const equipa = pa.locator("section[aria-labelledby=equipa-titulo]");
+  verifica((await equipa.innerText()).includes(A_CHEGAR), `a equipa não diz que podem estar a chegar: ${(await equipa.innerText()).slice(-400)}`);
+  if (await pa.locator("section[aria-labelledby=avancado-engenheiro]").count() === 0) await pa.getByRole("button", { name: "Avançado", exact: true }).click();
+  await pa.locator("section[aria-labelledby=avancado-engenheiro]").waitFor({ timeout: 20_000 });
+  verifica(await pa.getByText(A_CHEGAR).count() === 2, "o modo avançado não diz que podem estar a chegar");
+  verifica(await pa.getByText("Esta sessão não tem por volta").count() === 0, "o modo avançado diz que a sessão não tem os dados do carro");
+  await captura(pa, "extras-a-chegar");
+
+  // A app, sem reabrir nem renovar o token: o pedido seguinte já entra (o quadro continua desligado).
+  const depois = await extras(1);
+  nota(`depois de aceitar: ${depois.join(" | ")}`);
+  verifica(codigos(depois) === "200 201 403", `depois de aceitar: ${depois.join(" | ")}`);
+  await pa.reload({ waitUntil: "networkidle" });
+  await pa.getByRole("tab", { name: "Carro", exact: true }).click();
+  // A volta 2 ainda vem a caminho: também não se diz que não tem dados, sem mais.
+  await pa.getByLabel("Volta que estás a ver").selectOption(s.voltas.find((v) => v.numero === 2).id);
+  await pa.getByText(`Esta volta não tem dados do carro. Escolhe outra. ${A_CHEGAR}`).waitFor({ timeout: 10_000 });
+}, { depende: ["registo"] });
+
 await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os outros carros desligados e ligados", async () => {
   const simples = await sessaoComTelemetria(ctxA, [{}, { motor: 1.01 }]);
   const s = await sessaoComExtras(ctxA);
@@ -842,6 +909,11 @@ await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os
   // A equipa só diz que não há dados dos pneus, da energia e dos sistemas a quem não tem os extras.
   const semDados = async () => /Sem dados guardados desta sessão: [^.]*/.exec(await pa.locator("section[aria-labelledby=equipa-titulo]").innerText())?.[0] ?? "";
   verifica(/Pneus.*Energia.*Sistemas/.test(await semDados()), `sem extras, falta a linha dos sem dados: ${await semDados()}`);
+  verifica(await pa.getByText(A_CHEGAR).count() === 2, "numa sessão recente, não diz que os dados do carro podem estar a chegar");
+  // Passados os 14 dias que a app os guarda, já não vêm: aí diz-se que a sessão não os tem.
+  await rest(process.env.E2E_SERVICE_ROLE_KEY, "PATCH", `sessions?id=eq.${simples.id}`, { created_at: new Date(Date.now() - 15 * 24 * 3600 * 1000).toISOString() });
+  await abrirAvancado(`/pt/conta/sessoes/${simples.id}`);
+  verifica(await pa.getByText(A_CHEGAR).count() === 0 && await pa.getByText("Esta sessão não tem por volta").count() === 1, "uma sessão antiga ainda espera pelos dados do carro");
 
   // Outros carros desligados (é como nasce, ver supabase/tests/630): o servidor recusa o quadro e o site não mostra os rivais que
   // o ficheiro traga; o carro do piloto aparece todo.

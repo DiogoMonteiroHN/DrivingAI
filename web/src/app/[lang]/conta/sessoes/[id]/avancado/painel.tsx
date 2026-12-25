@@ -148,9 +148,12 @@ function Aberto({ base, url, lang, modo, avisar }: {
     return () => avisar([]);
   }, [semMapa, semCurvas, avisar]);
 
+  // Uma sessão acabada de enviar: os separadores aparecem quando os dados do carro chegarem.
+  const aChegar = !base.extras.carro && base.podemChegar && <p className="text-texto-2">{t.aChegar}</p>;
   if (!base.voltas.some((v) => v.tele)) {
     return (
       <div className="flex flex-col gap-5">
+        {aChegar}
         <Cartao><p>{t.comparar.semVoltas}</p></Cartao>
         <Fim base={base} sep={sep} />
       </div>
@@ -188,7 +191,7 @@ function Aberto({ base, url, lang, modo, avisar }: {
   );
   const extras = (["carro", "concorrentes"] as const).filter((x) => base.extras[x]);
   // Sem extras nesta sessão não há separadores: fica só a pilotagem.
-  const comSeparadores = (dentro: ReactNode) => (extras.length === 0 ? dentro : (
+  const comSeparadores = (dentro: ReactNode) => (extras.length === 0 ? <div className="flex flex-col gap-5">{aChegar}{dentro}</div> : (
     <Separadores t={t.separadores} todos={["pilotagem", ...extras]} atual={separador} mudar={setSeparador}>{dentro}</Separadores>
   ));
   if (separador !== "pilotagem") {
@@ -266,7 +269,7 @@ function Fim({ base, sep }: { base: Arranque; sep: Sep }) {
       <Cartao titulo={t.consumo.titulo} idTitulo="avancado-consumo">
         <Consumo consumo={base.consumo} compostos={base.compostos} t={t.consumo} sep={sep} />
       </Cartao>
-      {!base.extras.carro && <p className="text-sm text-texto-3">{t.falta}</p>}
+      {!base.extras.carro && !base.podemChegar && <p className="text-sm text-texto-3">{t.falta}</p>}
     </>
   );
 }
