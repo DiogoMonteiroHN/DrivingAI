@@ -8,14 +8,17 @@ Quando o piloto escreve o código no site, o servidor de Auth apaga todas as out
 
 ## A solução
 
-Um gatilho em `auth.sessions` (`manter_pc_ligado`) não deixa apagar a sessão de um PC quando as duas coisas são verdade:
+Um gatilho em `auth.sessions` (`manter_pc_ligado`) não deixa apagar a sessão de um PC quando as três coisas são verdade:
 
 1. **É por causa do código.** Nesta mesma transação, o Auth aceitou um código desta conta. Ele aceita o código e apaga as sessões na mesma transação (lido no código do Auth e provado no e2e, versão 2.197.0). Mais nenhuma razão para apagar sessões tem esta marca.
 2. **O PC foi confirmado com os dois passos.** Cada PC guarda os fatores (apps de autenticação) que a conta tinha quando o piloto o confirmou no site. Pelo menos um ainda tem de ser da conta.
+3. **A sessão ainda se renova.** Se o Auth já a invalidou (um token antigo usado outra vez: há uma cópia), o PC já não volta com ela. Segurá-la só deixava quem copiou ler e escrever até o token de acesso acabar.
 
 Na dúvida ou com um erro, a sessão apaga-se: o PC pede para ligar outra vez, como até aqui.
 
-"Os meus PCs" passa a perguntar à base de dados (`meus_pcs()`) se a sessão de cada PC ainda se consegue renovar. Se não, diz "Desligado", explica o que fazer e deixa tirá-lo da lista. Ao ligar um PC, os que já não têm sessão saem da lista.
+"Os meus PCs" passa a perguntar à base de dados (`meus_pcs()`) se a sessão de cada PC ainda se consegue renovar. Se não, diz "Desligado", explica o que fazer e deixa tirá-lo da lista. Se sim, diz o dia em que o PC renovou a sessão pela última vez. Ao ligar um PC, os que já não se renovam saem da lista, e a sessão que ainda sobrar acaba.
+
+**"Ligado" é o que o servidor sabe.** Não sabe o que o PC tem guardado, por isso a lista pode dizer "ligado" a um PC que já não volta sozinho (casos na tabela). Aí a app pede para ligar outra vez. A página diz o que fazer: desligar o PC na lista primeiro, e só depois ligá-lo.
 
 Na app, "Esquecer a conta neste PC" passa também a acabar com a sessão no servidor, se houver rede.
 
@@ -40,14 +43,16 @@ O preço: o gatilho vive numa tabela do Auth. Se a base de dados for reposta nou
 | Mudar a palavra-passe, terminar as outras sessões ou terminar todas | Desliga os PCs. **Decisão:** quem faz isto pode suspeitar de alguém na conta, por isso o lado seguro é sair tudo. O site hoje não tem nenhuma destas opções; só a API do Auth. |
 | Recuperar a conta por e-mail | O link sozinho não apaga sessões, com ou sem isto. Se a palavra-passe mudar a seguir, aplica-se a linha de cima. |
 | Conta apagada | As sessões e as linhas vão com ela. |
-| Conta bloqueada ou suspensa no Auth | O Auth recusa renovar. O gatilho só evita apagar; não dá acesso nenhum. |
-| Token de renovação copiado de um PC | Como até aqui: o Auth troca-o em cada uso. Um token antigo usado fora de tempo invalida a sessão, para os dois. "Os meus PCs" mostra então o PC como desligado. |
-| Resposta perdida na rede, duas apps abertas, dois pedidos ao mesmo tempo | Como até aqui: o Auth aceita outra vez o último token trocado, e a app só faz uma renovação de cada vez. |
+| Conta bloqueada ou suspensa no Auth | O Auth recusa renovar. O gatilho só evita apagar; não dá acesso nenhum. **Limite:** se a app tentar renovar enquanto a conta está bloqueada, esquece-a. Depois de desbloquear, tem de se ligar outra vez, e até lá a lista diz "ligado". |
+| Token de renovação copiado de um PC, e o Auth dá por isso | Como até aqui: o Auth troca-o em cada uso, e um token antigo usado fora de tempo invalida a sessão, para os dois. A lista mostra o PC como desligado. Numa conta com 2FA, o token de acesso que sobra (até 1 hora) deixa de servir na entrada seguinte com o código, ou ao ligar um PC outra vez. |
+| Token de renovação copiado, e o Auth não dá por isso | **Pode acontecer.** Se a cópia renovar nos segundos a seguir (o Auth ainda aceita o último token durante o intervalo de repetição), fica ela com a sessão: o PC verdadeiro cai, a app pede para ligar outra vez e a lista continua a dizer "ligado". Se o PC e a cópia renovarem a par, podem até continuar os dois. É do Auth e já era assim, mas **muda uma coisa:** antes, a entrada seguinte com o código cortava a cópia por acaso; agora só "Desligar" a corta. Por isso, quem vir a app pedir para ligar outra vez sem razão deve desligar esse PC na lista antes de o ligar (na dúvida sobre qual é, todos). |
+| Resposta perdida na rede | Quase sempre o PC recupera sozinho: repetir o pedido, logo ou mais tarde, serve. **Limite:** o Auth pode limpar os tokens já trocados (no ensaio local, com a limpeza ligada, ao fim de um dia; em produção não está confirmado). Se a resposta se perder e o PC só voltar depois disso, tem de se ligar outra vez, e até lá a lista diz "ligado". |
+| Duas apps abertas, dois pedidos ao mesmo tempo | Como até aqui: o Auth aceita o mesmo token durante uns segundos, e a app só faz uma renovação de cada vez. |
 | Alguém só com o primeiro passo da conta | Não ganha nada: a sessão dele não é de um PC (só o servidor escreve em `app_dispositivos`) e apaga-se como sempre. |
-| Alguém com o token de um PC | Lê e envia voltas em nome do piloto, como até aqui. Não abre o site, não liga outros PCs e não vê a lista. **Muda uma coisa:** antes, entrar no site com o código cortava-lhe o acesso por acaso. Agora corta-se em "Desligar". |
+| Alguém com o token de um PC | Lê e envia voltas em nome do piloto, como até aqui. Não abre o site e não liga outros PCs. Com 2FA, também não vê a lista. Sem 2FA, lê na tabela o país, a versão da app e a data de cada PC do piloto, e nada mais. **Muda uma coisa:** antes, entrar no site com o código cortava-lhe o acesso por acaso. Agora corta-se em "Desligar". |
 | Código de outra conta, ou por aceitar | Não segura nada: tem de ser um código aceite, desta conta. |
 
-**Permissões.** O piloto não escreve em `app_dispositivos`. Das funções novas, só chama `meus_pcs()`, que devolve os PCs dele, pede os dois passos e só aceita uma sessão viva do site. As internas não se chamam de fora, nem com a chave de serviço. Não há tokens nem segredos novos, por isso também não há nada novo a esconder dos registos; o gatilho só regista o código do erro.
+**Permissões.** O piloto não escreve em `app_dispositivos`, e só lê as quatro colunas que a página mostra (`id`, `pais`, `versao_app`, `ligado_em`): nem o id da sessão, nem os fatores. Das funções novas, só chama `meus_pcs()`, que devolve os PCs dele, pede os dois passos e só aceita uma sessão viva do site. As internas não se chamam de fora, nem com a chave de serviço. Não há tokens nem segredos novos, por isso também não há nada novo a esconder dos registos; o gatilho só regista o código do erro.
 
 **Voltas por enviar.** Ficam na fila do PC, presas ao piloto. Nada disto lhe mexe: quem perde a sessão guarda-as e envia-as depois de ligar outra vez.
 
@@ -61,3 +66,4 @@ O preço: o gatilho vive numa tabela do Auth. Se a base de dados for reposta nou
 
 - Que a versão do Auth em produção faz as duas coisas na mesma transação. Prova-se depois de aplicar, com uma conta de teste (ver `ESTADO.md`).
 - Os limites de sessão do painel do Supabase (Authentication → Sessions). Se algum estiver ligado, o Auth acaba com a sessão do PC quando o prazo passa. A lista só o mostra quando a sessão tem o prazo escrito nela.
+- Se o Auth em produção guarda uma linha por token de renovação ou uma chave por sessão. As duas foram ensaiadas no ambiente local (a segunda com `GOTRUE_SECURITY_REFRESH_TOKEN_ALGORITHM_VERSION=2`) e em ambas o PC continua ligado depois do código. Com a chave, quando dá por uma cópia, o Auth apaga logo a sessão.

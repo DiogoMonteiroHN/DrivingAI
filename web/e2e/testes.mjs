@@ -1354,6 +1354,9 @@ await passo("pc-ligado-2fa", "Os meus PCs: entrar no site com o código não des
   // Ligado antes de haver 2FA: ativá-lo tira-o. (O 2FA liga-se na API do Auth: o site só o liga no Super Admin.)
   const antigo = await ligarPc(pb);
   await enviarDoPc(antigo, user.id);
+  // Sem 2FA, o token de um PC lê na tabela o que a página mostra, e não o id da sessão nem os fatores.
+  const daTabela = async (colunas) => (await api(antigo.access_token, "GET", `rest/v1/app_dispositivos?select=${colunas}`)).status;
+  c.igual("a tabela dos PCs pela API", [await daTabela("id,pais,versao_app,ligado_em"), await daTabela("session_id"), await daTabela("fatores"), await daTabela("*")], [200, 403, 403, 403]);
   const fator = (await api(token, "POST", "auth/v1/factors", { factor_type: "totp", friendly_name: "e2e" })).corpo;
   const desafio = (await api(token, "POST", `auth/v1/factors/${fator.id}/challenge`, {})).corpo;
   const feito = await api(token, "POST", `auth/v1/factors/${fator.id}/verify`, { challenge_id: desafio.id, code: totp(fator.totp.secret) });
@@ -1375,6 +1378,8 @@ await passo("pc-ligado-2fa", "Os meus PCs: entrar no site com o código não des
     const botoes = (nome) => p.locator("main li").getByRole("button", { name: nome }).count();
     c.igual(`${onde}: PCs na lista, ligados e desligados`, [await botoes(/^Desligar/), await botoes(/^Tirar da lista/)], [ligados, desligados]);
     c.igual(`${onde}: explica o que fazer`, await p.locator("main li").getByText("abre a app nesse PC e liga outra vez").count(), desligados);
+    c.igual(`${onde}: diz quando viu os ligados`, await p.locator("main li").getByText("Visto pela última vez a").count(), ligados);
+    c.igual(`${onde}: e se a app não concordar com a lista`, await p.locator("main").getByText("A app pede para ligar outra vez, mas").count(), ligados ? 1 : 0);
   };
   let site = await entrarComCodigo();
   await lista("depois de ativar o 2FA", site, 0, 1);
@@ -1408,6 +1413,22 @@ await passo("pc-ligado-2fa", "Os meus PCs: entrar no site com o código não des
   site = await entrarComCodigo();
   await desligado("PC desligado no site, depois de outra entrada", pc);
   await lista("depois de desligar", site, 0, 0);
+
+  // Alguém copiou o token de renovação e o Auth deu por isso (um token antigo usado fora do intervalo de 10 s):
+  // o PC já não renova e a lista di-lo. O token de acesso que sobra morre na entrada seguinte com o código, e
+  // ligar outra vez (a seguir) tira-o da lista.
+  const copiado = await ligarPc(site);
+  let usado = copiado;
+  for (let n = 0; n < 2; n++) usado = (await renovarPc(usado)).corpo;
+  await site.waitForTimeout(11_000);
+  c.igual("token de renovação antigo, usado outra vez", (await renovarPc(copiado)).status, 400);
+  c.igual("PC com a sessão invalidada: ler antes do código", await ler(usado), 200);
+  await abrir(site, "/pt/conta/pcs");
+  await lista("sessão invalidada pelo Auth", site, 0, 1);
+  await site.context().close();
+  site = await entrarComCodigo();
+  await desligado("PC com a sessão invalidada, depois do código", usado);
+  await lista("sessão invalidada, depois do código", site, 0, 1);
 
   // A app a esquecer a conta acaba com a sessão dela: fica na lista como desligado, nas 4 línguas.
   const [esquecido, outro] = [await ligarPc(site), await ligarPc(site)];

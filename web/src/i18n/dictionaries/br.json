@@ -173,6 +173,8 @@
       "verPcs": "Ver meus PCs",
       "desligarEste": "Desconectar o PC conectado em {data}",
       "erroLista": "Não deu para mostrar seus PCs. Tente de novo.",
+      "visto": "Visto pela última vez em {data}.",
+      "pedeOutraVez": "O app pede para conectar de novo, mas o PC aparece aqui como conectado? Desconecte-o aqui primeiro e só depois conecte de novo.",
       "semSessao": "Desconectado. Para voltar a enviar suas voltas, abra o app nesse PC e conecte de novo.",
       "tirar": "Tirar da lista",
       "tirarEste": "Tirar da lista o PC conectado em {data}",
