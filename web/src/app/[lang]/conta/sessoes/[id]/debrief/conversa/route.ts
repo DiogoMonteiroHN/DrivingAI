@@ -10,9 +10,9 @@ import { dependenciasContexto } from "@/lib/debrief-dependencias";
 import { origemDoSite } from "@/lib/exportar";
 import { supabaseServidor } from "@/lib/supabase";
 
-// Falar com o engenheiro, no debrief. GET: se pode falar agora ou, com `?chamada=`, a conversa até
-// aqui. POST: ligar, religar e fechar. O browser só escolhe a ação e a língua; o que o engenheiro
-// sabe da sessão monta-se aqui, com a sessão do piloto (RLS). A lógica está em
+// Falar com o engenheiro, no debrief. GET: se pode falar agora ou, com `?chamada=`, a conversa
+// desta sessão até aqui. POST: ligar, religar e fechar. O browser só escolhe a ação e a língua; o
+// que o engenheiro sabe da sessão monta-se aqui, com a sessão do piloto (RLS). A lógica está em
 // lib/conversa-servidor.ts e o que se diz em lib/chamada-valores.ts.
 
 export const maxDuration = 60;
@@ -40,6 +40,10 @@ async function dependencias(): Promise<Deps> {
     async estado(chamada, lingua) {
       const { data, error } = await supabase!.rpc("estado_chamada", { p_chamada: chamada, p_lingua: lingua });
       return { data, codigo: error ? error.code || "rede" : null };
+    },
+    async sessaoDe(chamada) {
+      const { data, error } = await supabase!.from("debrief_chamadas").select("session_id").eq("id", chamada).maybeSingle();
+      return { data: data?.session_id ?? null, codigo: error ? error.code || "rede" : null };
     },
     async preparar(piloto, sessao, lingua) {
       const lang = LOCALES.find((l) => HTML_LANG[l] === lingua)!;
@@ -71,10 +75,10 @@ async function comRede(fazer: () => Promise<Resposta>) {
 
 export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/debrief/conversa">) {
   if (!doSite(req)) return recusar(403, "sem_permissao");
-  const { lang } = await ctx.params;
+  const { lang, id } = await ctx.params;
   if (!hasLocale(lang)) return recusar(400, "pedido");
   const chamada = new URL(req.url).searchParams.get("chamada");
-  return comRede(async () => responderGet(chamada, HTML_LANG[lang], await dependencias()));
+  return comRede(async () => responderGet(chamada, id.toLowerCase(), HTML_LANG[lang], await dependencias()));
 }
 
 export async function POST(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/debrief/conversa">) {

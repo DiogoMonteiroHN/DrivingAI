@@ -283,6 +283,26 @@ test("as falas aparecem logo e trocam-se pelo texto do servidor, com algarismos 
   assert.equal(c.estado().falas.length, 4);
 });
 
+test("o servidor já tem a resposta quando o SDK a anuncia: não aparece duas vezes", async () => {
+  const { c, x, sdk, passar } = await aberta();
+  x.servidor!.falas = [eng("Boas. A tua melhor foi a volta 3: 1:22,455.")];
+  await passar(TEMPOS.confirmar);
+  sdk.emitir({ tipo: "fala", papel: "engenheiro", texto: "Boas. A tua melhor foi a volta três: um minuto e vinte e dois vírgula quatro cinco cinco." });
+  assert.deepEqual(c.estado().falas, x.servidor!.falas);
+  // A seguinte volta a aparecer logo.
+  sdk.emitir({ tipo: "fala", papel: "piloto", texto: "E os pneus?" });
+  sdk.emitir({ tipo: "fala", papel: "engenheiro", texto: "Aguentaram bem." });
+  assert.deepEqual(c.estado().falas, [...x.servidor!.falas, pil("E os pneus?"), eng("Aguentaram bem.")]);
+  x.servidor!.falas = c.estado().falas;
+  await passar(800);
+  // E uma resposta que só o servidor chegou a ter não esconde a que vem a seguir a outra pergunta.
+  x.servidor!.falas = [...x.servidor!.falas, eng("Estou aqui, quando quiseres.")];
+  await passar(TEMPOS.leitura);
+  sdk.emitir({ tipo: "fala", papel: "piloto", texto: "E a frente?" });
+  sdk.emitir({ tipo: "fala", papel: "engenheiro", texto: "Também." });
+  assert.deepEqual(c.estado().falas.slice(-2), [pil("E a frente?"), eng("Também.")]);
+});
+
 test("escrever a meio: vai pela mesma conversa, aparece logo e o eco do SDK não repete", async () => {
   const { c, x, sdk, passar } = await aberta();
   assert.equal(c.escrever("   "), false);
@@ -466,6 +486,13 @@ test("porConfirmar: sai o que o servidor já tem, fica o que ainda não, e nada 
   assert.deepEqual(porConfirmar(antes, [eng("Boas."), pil("E os pneus?"), eng("2,1%")], [p, r], 300), []);
   // Nada de novo: ficam as duas.
   assert.deepEqual(porConfirmar(antes, antes, [p, r], 300), [p, r]);
+  // Duas trocas entre duas leituras: a resposta do meio também já lá está, mesmo cortada.
+  const [p2, r2] = [im(pil("E a frente?"), 300), im(eng("três"), 400)];
+  const duas = [...antes, pil("E os pneus?"), eng("2,1%"), pil("E a frente?")];
+  assert.deepEqual(porConfirmar(antes, duas, [p, r, p2, r2], 500), [r2]);
+  assert.deepEqual(porConfirmar(antes, [...duas, eng("3")], [p, r, p2, r2], 500), []);
+  // A segunda pergunta ainda não chegou ao servidor: fica ela e o que vier depois.
+  assert.deepEqual(porConfirmar(antes, duas.slice(0, 3), [p, r, p2, r2], 500), [p2, r2]);
   // Uma fala que o servidor não guardou (o piloto continuou a falar) não fica pendurada.
   assert.deepEqual(porConfirmar(antes, antes, [p], 100 + TEMPOS.velha + 1), []);
 });

@@ -14,6 +14,7 @@ import { factosEquipa } from "./equipa-factos.ts";
 import { ESPECIALISTAS } from "./equipa-sessao.ts";
 
 const SESSAO = "00000000-0000-4000-8000-0000000000b1";
+const OUTRA_SESSAO = "00000000-0000-4000-8000-0000000000b2";
 const LIGAR = { acao: "ligar", lingua: "pt-PT", aviso: AVISO_CONVERSA };
 const ENV = { SUPABASE_URL: "https://projeto.example", SUPABASE_ANON_KEY: "anon-sintetica", SITE_SERVIDOR_TOKEN: TOKEN_SITE };
 const DISPONIVEL = { disponivel: true, minutos_restantes: 12, max_s: 600 };
@@ -36,6 +37,7 @@ function falsas(mudar: Partial<Deps> = {}, funcao: { status?: number; corpo?: un
   const deps: Deps = {
     piloto: async () => ({ id: PILOTO, jwt: JWT_PILOTO }),
     estado: async () => ({ data: DISPONIVEL, codigo: null }),
+    sessaoDe: async () => ({ data: SESSAO, codigo: null }),
     preparar: async (...a) => (preparadas.push(a), conversa),
     espera: () => 0,
     env: ENV,
@@ -185,23 +187,23 @@ test("fechar é leve: não prepara nada, não conta para o limite e uma conversa
 
 test("GET: se pode falar, e porque não", async (t) => {
   registos(t);
-  const pedir = (data: unknown, codigo: string | null = null) => responderGet(null, "pt-PT", falsas({ estado: async () => ({ data, codigo }) }).deps);
+  const pedir = (data: unknown, codigo: string | null = null) => responderGet(null, SESSAO, "pt-PT", falsas({ estado: async () => ({ data, codigo }) }).deps);
   assert.deepEqual(await pedir(DISPONIVEL), { status: 200, corpo: DISPONIVEL });
   assert.deepEqual((await pedir({ disponivel: false, motivo: "em_curso", minutos_restantes: 3, max_s: 0, chamada_por_terminar: CHAMADA, outra: 1 })).corpo,
     { disponivel: false, motivo: "em_curso", minutos_restantes: 3, max_s: 0, chamada_por_terminar: CHAMADA });
   const desligada = { status: 200, corpo: { disponivel: false, motivo: "desligada", minutos_restantes: 0, max_s: 0 } };
   assert.deepEqual(await pedir(null, "PGRST202"), desligada, "antes da migração: desligada, sem erros no ecrã");
-  assert.deepEqual(await responderGet(null, "pt-PT", falsas({ piloto: async () => null }).deps), desligada);
+  assert.deepEqual(await responderGet(null, SESSAO, "pt-PT", falsas({ piloto: async () => null }).deps), desligada);
   assert.deepEqual(await pedir(null, "57014"), { status: 502, corpo: { ok: false, erro: "falhou" } });
   assert.equal((await pedir({ disponivel: "sim" })).status, 502);
-  assert.equal((await responderGet(null, "pt-PT", falsas({ piloto: async () => "sessao" }).deps)).status, 401);
-  assert.equal((await responderGet(null, "pt-PT", falsas({ espera: () => 1 }).deps)).status, 429);
+  assert.equal((await responderGet(null, SESSAO, "pt-PT", falsas({ piloto: async () => "sessao" }).deps)).status, 401);
+  assert.equal((await responderGet(null, SESSAO, "pt-PT", falsas({ espera: () => 1 }).deps)).status, 429);
 });
 
 test("GET ?chamada=: a conversa até aqui; a de outro piloto responde como uma que não existe", async () => {
   const vistas: unknown[] = [];
   const pedir = (chamada: string, data: unknown, codigo: string | null = null) =>
-    responderGet(chamada, "en-GB", falsas({ estado: async (...a) => (vistas.push(a), { data, codigo }) }).deps);
+    responderGet(chamada, SESSAO, "en-GB", falsas({ estado: async (...a) => (vistas.push(a), { data, codigo }) }).deps);
   const estado = {
     estado: "aberta", resta_s: 412,
     falas: [{ papel: "piloto", especialista: null, texto: "olá" }, { papel: "engenheiro", especialista: "pneus", texto: "médios" }, { papel: "outro", texto: "x" }],
@@ -213,6 +215,27 @@ test("GET ?chamada=: a conversa até aqui; a de outro piloto responde como uma q
   assert.deepEqual(await pedir("x' or 1=1", estado), { status: 400, corpo: { ok: false, erro: "pedido" } });
   assert.equal(vistas.length, 2, "um id mal feito nem chega à base de dados");
   assert.deepEqual(await pedir(CHAMADA, null, "PGRST202"), { status: 503, corpo: { ok: false, erro: "desligada" } });
+});
+
+test("uma conversa de outra sessão não se vê nem se continua aqui, mas pode terminar-se", async (t) => {
+  const escrito = registos(t);
+  const estado = { estado: "aberta", resta_s: 412, falas: [{ papel: "piloto", especialista: null, texto: "fala de outra sessão" }], decisoes: [] };
+  const com = (data: unknown, codigo: string | null = null) => falsas({ estado: async () => ({ data: estado, codigo: null }), sessaoDe: async () => ({ data, codigo }) });
+  const religar = () => post({ acao: "religar", chamada: CHAMADA });
+  for (const [data, codigo, status, erro] of [
+    [OUTRA_SESSAO, null, 400, "pedido"], [null, null, 400, "pedido"], [null, "42P01", 503, "desligada"], [null, "PGRST205", 503, "desligada"], [null, "57014", 502, "falhou"],
+  ] as const) {
+    const x = com(data, codigo);
+    const resposta = { status, corpo: { ok: false, erro } };
+    assert.deepEqual(await responderGet(CHAMADA, SESSAO, "pt-PT", x.deps), resposta);
+    assert.deepEqual(await responderPost(religar(), SESSAO, x.deps), resposta);
+    assert.equal(x.pedidos.length, 0, "religar nem chega à função");
+    assert.equal((await responderPost(post({ acao: "fechar", chamada: CHAMADA }), SESSAO, x.deps)).status, 200);
+  }
+  assert.equal((await responderGet(CHAMADA, SESSAO, "pt-PT", com(SESSAO).deps)).status, 200);
+  assert.equal((await responderPost(religar(), SESSAO, com(SESSAO).deps)).status, 200);
+  assert.equal((await responderGet(null, "abc", "pt-PT", com(SESSAO).deps)).status, 400);
+  assert.doesNotMatch(escrito.join("\n"), new RegExp([CHAMADA, SESSAO, OUTRA_SESSAO, "fala de"].join("|")));
 });
 
 test("o que não tem a forma do contrato não passa", () => {

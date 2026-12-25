@@ -127,19 +127,25 @@ export function pedacos(texto: string, participantes: readonly IdEspecialista[])
 /** Uma fala do SDK ainda por confirmar pelo servidor. */
 export type Imediata = FalaConversa & { em: number };
 
-/** As que continuam por confirmar depois de o servidor responder. Os textos não batem certo (o SDK
- *  dá os números por extenso, o servidor com algarismos): conta-se o que chegou de novo. Passados
- *  uns segundos vale sempre o do servidor, mesmo que não tenha lá essa fala. */
-export function porConfirmar(antes: FalaConversa[], agora: FalaConversa[], imediatas: Imediata[], pedidoEm: number): Imediata[] {
+/** O que o servidor traz de novo: quantas falas do piloto, e se já responde à última. */
+export function novidades(antes: FalaConversa[], agora: FalaConversa[]): { doPiloto: number; respondeu: boolean } {
   let i = 0;
   while (i < antes.length && i < agora.length && antes[i].papel === agora[i].papel && antes[i].texto === agora[i].texto) i++;
-  let doPiloto = agora.slice(i).filter((f) => f.papel === "piloto").length;
-  const respondeu = i < agora.length && agora.at(-1)?.papel === "engenheiro";
-  return imediatas.filter((f) => {
-    if (pedidoEm - f.em > TEMPOS.velha) return false;
-    if (f.papel === "piloto") return doPiloto-- <= 0;
-    return !(respondeu && doPiloto <= 0);
-  });
+  return {
+    doPiloto: agora.slice(i).filter((f) => f.papel === "piloto").length,
+    respondeu: i < agora.length && agora.at(-1)?.papel === "engenheiro",
+  };
+}
+
+/** As que continuam por confirmar depois de o servidor responder. Os textos não batem certo (o SDK
+ *  dá os números por extenso, o servidor com algarismos): conta-se o que chegou de novo. Com uma
+ *  fala do piloto confirmada, está confirmado tudo o que se disse antes dela. Passados uns segundos
+ *  vale sempre o do servidor, mesmo que não tenha lá essa fala. */
+export function porConfirmar(antes: FalaConversa[], agora: FalaConversa[], imediatas: Imediata[], pedidoEm: number): Imediata[] {
+  const { doPiloto, respondeu } = novidades(antes, agora);
+  const pilotos = imediatas.flatMap((f, i) => (f.papel === "piloto" ? [i] : []));
+  const confirmadas = respondeu ? pilotos[doPiloto] ?? imediatas.length : (pilotos[Math.min(doPiloto, pilotos.length) - 1] ?? -1) + 1;
+  return imediatas.filter((f, i) => i >= confirmadas && pedidoEm - f.em <= TEMPOS.velha);
 }
 
 // ---- A máquina ----------------------------------------------------------------------------
@@ -167,6 +173,8 @@ export function criarConversa(m: Meios): Conversa {
   let participantes: ParticipanteConversa[] = [];
   let servidor: FalaConversa[] = [];
   let imediatas: Imediata[] = [];
+  /** O servidor já mostrou uma resposta que o SDK ainda não anunciou: não se mostra outra vez. */
+  let aFrente = false;
   let lidoEm = 0;
 
   function mudar(p: Partial<EstadoLigacao>) {
@@ -312,6 +320,7 @@ export function criarConversa(m: Meios): Conversa {
     if (!l.aDespedir) marcar(l, "leitura", imediatas.length ? TEMPOS.confirmar : TEMPOS.leitura, () => void ler(l));
   }
   function guardar(s: EstadoConversa, pedidoEm: number) {
+    if (novidades(servidor, s.falas).respondeu) aFrente = !imediatas.some((f) => f.papel === "engenheiro");
     imediatas = porConfirmar(servidor, s.falas, imediatas, pedidoEm);
     servidor = s.falas;
     lidoEm = pedidoEm;
@@ -321,6 +330,8 @@ export function criarConversa(m: Meios): Conversa {
 
   function juntar(l: Ligacao, papel: FalaConversa["papel"], partes: { especialista: IdEspecialista | null; texto: string }[]) {
     const em = m.agora();
+    if (papel === "engenheiro" && aFrente) partes = [];
+    aFrente = false;
     const vistas = [...servidor.filter((x) => x.papel === "piloto").slice(-1), ...imediatas];
     for (const p of partes) {
       // O SDK pode repetir o que o piloto escreveu.

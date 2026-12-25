@@ -20,11 +20,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Quem pede: o id e o JWT dele. "sessao": não entrou, ou falta-lhe o segundo passo. */
 export type Piloto = { id: string; jwt: string };
+type Leitura = { data: unknown; codigo: string | null };
 export type Deps = {
   /** null: o site está sem Supabase configurado. */
   piloto(): Promise<Piloto | "sessao" | null>;
   /** `estado_chamada` com a sessão do piloto; em erro, o código do PostgREST. */
-  estado(chamada: string | null, lingua: LinguaConversa): Promise<{ data: unknown; codigo: string | null }>;
+  estado(chamada: string | null, lingua: LinguaConversa): Promise<Leitura>;
+  /** O id da sessão desta conversa, lido com a sessão do piloto (RLS); null se não a há ou não é dele. */
+  sessaoDe(chamada: string): Promise<Leitura>;
   /** O que se manda da sessão. "falhou": não se conseguiu ler (ou não é deste piloto). */
   preparar(piloto: Piloto, sessao: string, lingua: LinguaConversa): Promise<ReturnType<typeof montarConversa> | "falhou">;
   /** Quanto falta (ms) para este piloto poder pedir outra vez; 0 = pode já. */
@@ -96,8 +99,8 @@ export function lerPedido(corpo: string | null): PedidoConversa | null {
 const MOTIVOS: readonly MotivoIndisponivel[] = ["desligada", "plano", "idade", "em_curso", "tentativas", "limite_piloto", "teto"];
 /** Enquanto a migração da conversa não estiver na base de dados, é como estar desligada. */
 const DESLIGADA: DisponibilidadeConversa = { disponivel: false, motivo: "desligada", minutos_restantes: 0, max_s: 0 };
-/** A função não existe: PostgREST (não a conhece) ou Postgres. */
-const SEM_FUNCAO = new Set(["PGRST202", "42883"]);
+/** A função ou a tabela não existem: PostgREST (não as conhece) ou Postgres. */
+const SEM_MIGRACAO = new Set(["PGRST202", "42883", "PGRST205", "42P01"]);
 
 export function lerDisponibilidade(x: unknown): DisponibilidadeConversa | null {
   const o = objeto(x);
@@ -181,16 +184,27 @@ async function chamar(d: Deps, piloto: Piloto, corpo: Record<string, unknown>, m
 
 // ---- As duas entradas ------------------------------------------------------------------------
 
-/** GET: se pode falar agora; com `?chamada=<uuid>`, a conversa até agora. */
-export async function responderGet(chamada: string | null, lingua: LinguaConversa, d: Deps): Promise<Resposta> {
-  if (chamada !== null && !uuid(chamada)) return recusa("pedido");
+/** Esta conversa é desta sessão? null = é. A de outra sessão (ou de outro piloto) responde como uma
+ *  que não existe: nesta página não se mostram nem se continuam falas de outro debrief. */
+async function foraDaSessao(chamada: string, sessao: string, d: Deps): Promise<Resposta | null> {
+  const { data, codigo } = await d.sessaoDe(chamada);
+  if (codigo === null) return data === sessao ? null : recusa("pedido");
+  if (SEM_MIGRACAO.has(codigo)) return recusa("desligada");
+  console.error("conversa: sessão da conversa indisponível", codigo);
+  return recusa("falhou");
+}
+
+/** GET: se pode falar agora; com `?chamada=<uuid>`, a conversa até agora (só as desta sessão). */
+export async function responderGet(chamada: string | null, sessao: string, lingua: LinguaConversa, d: Deps): Promise<Resposta> {
+  if (!uuid(sessao) || (chamada !== null && !uuid(chamada))) return recusa("pedido");
   const piloto = await d.piloto();
   if (piloto === null) return chamada === null ? { status: 200, corpo: DESLIGADA } : recusa("desligada");
   if (piloto === "sessao") return recusa("sessao");
   if (d.espera(piloto.id, "ler") > 0) return recusa("tentativas");
-  const { data, codigo } = await d.estado(chamada, lingua);
+  const [{ data, codigo }, fora] = await Promise.all([d.estado(chamada, lingua), chamada === null ? null : foraDaSessao(chamada, sessao, d)]);
+  if (fora) return fora;
   if (codigo !== null) {
-    if (SEM_FUNCAO.has(codigo)) return chamada === null ? { status: 200, corpo: DESLIGADA } : recusa("desligada");
+    if (SEM_MIGRACAO.has(codigo)) return chamada === null ? { status: 200, corpo: DESLIGADA } : recusa("desligada");
     console.error("conversa: estado indisponível", codigo);
     return recusa("falhou");
   }
@@ -212,7 +226,8 @@ export async function responderPost(req: Request, sessao: string, d: Deps): Prom
   if (piloto === null) return recusa("desligada");
   if (piloto === "sessao") return recusa("sessao");
 
-  // Fechar não espera por nada nem conta para o limite: pode vir do browser a sair da página.
+  // Fechar não espera por nada nem conta para o limite: pode vir do browser a sair da página. Serve
+  // também para uma conversa de outra sessão ("Terminar essa e começar outra"); a função confirma o dono.
   if (pedido.acao === "fechar") {
     const r = await chamar(d, piloto, { acao: "fechar", chamada: pedido.chamada }, 15_000);
     return r.ok ? { status: 200, corpo: { ok: true } } : r.r;
@@ -220,6 +235,8 @@ export async function responderPost(req: Request, sessao: string, d: Deps): Prom
   if (d.espera(piloto.id, "abrir") > 0) return recusa("tentativas");
   let corpo: Record<string, unknown>;
   if (pedido.acao === "religar") {
+    const fora = await foraDaSessao(pedido.chamada, sessao, d);
+    if (fora) return fora;
     corpo = { acao: "religar", chamada: pedido.chamada };
   } else {
     const s = await d.preparar(piloto, sessao, pedido.lingua);
