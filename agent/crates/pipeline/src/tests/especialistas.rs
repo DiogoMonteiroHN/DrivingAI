@@ -201,3 +201,171 @@ fn a_better_lap_after_a_few_is_praised() {
         .collect();
     assert_eq!(boas, [5], "logo a seguir à quarta: {ditas:?}");
 }
+
+/// Uma corrida em que o jogo diz o estado do carro a volta toda (4 vezes por segundo), e não só
+/// na meta.
+struct Continua {
+    voltas: u8,
+    /// Onde a app abre (volta, metros).
+    abre: (u8, f32),
+    /// Flashback: de onde e para onde (volta, metros).
+    flashback: Option<((u8, f32), (u8, f32))>,
+    /// Voltas com Safety Car, a gastar 40 % do normal.
+    safety_car: std::ops::Range<u8>,
+    /// O primeiro pacote de cada volta ainda traz a distância do fim da anterior.
+    atrasada: bool,
+}
+
+/// Consumo de uma volta normal e folga à partida (inventados).
+const KG: f32 = 2.0;
+const FOLGA: f32 = 0.6;
+
+impl Continua {
+    fn gasto(&self, volta: u8) -> f32 {
+        if self.safety_car.contains(&volta) {
+            KG * 0.4
+        } else {
+            KG
+        }
+    }
+
+    /// O depósito neste ponto da corrida.
+    fn deposito(&self, volta: u8, d: f32) -> f32 {
+        let antes: f32 = (1..volta).map(|v| self.gasto(v)).sum();
+        let tudo: f32 = (1..=self.voltas).map(|v| self.gasto(v)).sum();
+        tudo + FOLGA * KG - antes - self.gasto(volta) * d / LEN
+    }
+
+    /// (volta, voltas ditas, voltas que o depósito dá mesmo a ritmo normal).
+    fn combustivel(&self) -> Vec<(u8, u32, f32)> {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let (mut now, mut ditas) = (0u64, Vec::new());
+        p.on_datagram(&race_session(self.voltas, 0, 0), now);
+        p.on_datagram(&lights(b"LGOT"), now);
+        let mut falta = self.flashback;
+        let (mut volta, mut d) = self.abre;
+        while volta <= self.voltas {
+            while d < LEN {
+                if let Some((de, para)) = falta
+                    && volta == de.0
+                    && d >= de.1
+                {
+                    falta = None;
+                    (volta, d) = para;
+                    now += 4_000;
+                }
+                let sc = u8::from(self.safety_car.contains(&volta));
+                let sessao = race_session(self.voltas, 0, 0);
+                let diz = if self.atrasada && volta > 1 && d == 0.0 {
+                    LEN - 5.0
+                } else {
+                    d
+                };
+                for b in [
+                    radio::com_safety_car(sessao, sc),
+                    lap_data(volta, diz, (d * 12.5) as u32, 50_000 + u32::from(volta)),
+                    car_status_fuel(16, volta, 100.0, 0.0, self.deposito(volta, d)),
+                ] {
+                    for dec in p.on_datagram(&b, now) {
+                        let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                        p.set_speech_duration(now, Duration::from_millis(1_500));
+                        let dito = (1..=60u8)
+                            .find(|&n| drivingai_engineer::StintCall::FuelLaps(n).text() == m.text);
+                        if let Some(n) = dito {
+                            ditas.push((volta, n.into(), self.deposito(volta, d) / KG));
+                        }
+                    }
+                }
+                d += 20.0;
+                now += 250;
+            }
+            (volta, d) = (volta + 1, 0.0);
+        }
+        ditas
+    }
+}
+
+const CONTINUA: Continua = Continua {
+    voltas: 20,
+    abre: (1, 0.0),
+    flashback: None,
+    safety_car: 0..0,
+    atrasada: false,
+};
+
+/// "Tens combustível para mais N voltas." nunca promete mais do que há no depósito, nem mais do
+/// que as voltas que faltam, aconteça o que acontecer na corrida.
+#[test]
+fn the_fuel_number_is_never_more_than_what_is_in_the_tank() {
+    let casos = [
+        ("sem nada", CONTINUA),
+        (
+            "flashback a meio da volta 9",
+            Continua {
+                flashback: Some(((9, 3_900.0), (9, 3_500.0))),
+                ..CONTINUA
+            },
+        ),
+        (
+            "flashback para o princípio da volta 9",
+            Continua {
+                flashback: Some(((9, 200.0), (9, 50.0))),
+                ..CONTINUA
+            },
+        ),
+        (
+            "flashback da volta 10 para o fim da 9",
+            Continua {
+                flashback: Some(((10, 200.0), (9, 3_900.0))),
+                ..CONTINUA
+            },
+        ),
+        (
+            "a app abre a meio da volta 9",
+            Continua {
+                abre: (9, 3_200.0),
+                ..CONTINUA
+            },
+        ),
+        (
+            "a app abre nos últimos metros da volta 9",
+            Continua {
+                abre: (9, LEN - 40.0),
+                ..CONTINUA
+            },
+        ),
+        (
+            "o jogo atrasa-se a repor a distância",
+            Continua {
+                atrasada: true,
+                ..CONTINUA
+            },
+        ),
+        (
+            "Safety Car nas voltas 6 a 10",
+            Continua {
+                safety_car: 6..11,
+                ..CONTINUA
+            },
+        ),
+        (
+            "Safety Car logo no início",
+            Continua {
+                safety_car: 2..7,
+                ..CONTINUA
+            },
+        ),
+    ];
+    for (nome, c) in casos {
+        let ditas = c.combustivel();
+        assert!(!ditas.is_empty(), "{nome}: nunca fala do combustível");
+        for (volta, n, ha) in &ditas {
+            let faltam = u32::from(c.voltas - volta) + 1;
+            assert!(
+                *n as f32 <= ha + 0.1 && *n <= faltam,
+                "{nome}, volta {volta}: diz {n}, há para {ha:.1}, faltam {faltam}: {ditas:?}"
+            );
+            assert!(*n as f32 >= ha - 1.7, "{nome}: certo: {ditas:?}");
+        }
+    }
+}

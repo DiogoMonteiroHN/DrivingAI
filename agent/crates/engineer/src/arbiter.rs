@@ -8,7 +8,8 @@
 //! - mensagens velhas caducam (um aviso da curva 3 já não serve depois da curva 3);
 //! - temas silenciados pelo piloto não passam (exceto segurança e limites de pista);
 //! - fila com tamanho máximo: o que é menos importante sai primeiro;
-//! - o que a segurança cortou a meio volta a dizer-se do princípio, uma vez, se ainda valer;
+//! - o que a segurança cortou a meio volta a dizer-se do princípio, uma vez, se ainda valer (o
+//!   que só valia naquele instante não volta: [`Message::only_now`]);
 //! - a informação que pode esperar não se mete no meio de avisos de segurança.
 
 use crate::corners::Corner;
@@ -47,6 +48,14 @@ pub struct Message {
     /// Uma mensagem crítica nova pode cortá-la a meio, mesmo que esta também seja crítica
     /// ("Livre." nunca atrasa um aviso).
     pub yields: bool,
+    /// Só vale no momento em que se mede (a distância para outro carro): cortada a meio, não
+    /// volta à fila.
+    only_now: bool,
+    /// Perigo encostado ao carro: passa à frente das outras críticas que esperam (as bandeiras
+    /// aguentam mais uma frase; quem não sabe do carro ao lado, não).
+    urgent: bool,
+    /// Conselho para dizer **antes** de uma curva: a distância na volta (m) onde ela se trava.
+    pub before_m: Option<f32>,
     /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez).
     cut: bool,
 }
@@ -69,8 +78,28 @@ impl Message {
             expires_ms: now_ms.saturating_add(ttl_ms),
             from: Specialist::for_topic(topic),
             yields: false,
+            only_now: false,
+            urgent: false,
+            before_m: None,
             cut: false,
         }
+    }
+
+    /// Só vale agora: se for cortada a meio, não se repete.
+    pub fn only_now(mut self) -> Self {
+        self.only_now = true;
+        self
+    }
+
+    /// Passa à frente das outras críticas à espera (não corta a que se está a dizer).
+    pub fn urgent(mut self, urgent: bool) -> Self {
+        self.urgent = urgent;
+        self
+    }
+
+    /// Já se começou a dizer antes e foi cortada: é a mesma frase, do princípio.
+    pub fn is_repeat(&self) -> bool {
+        self.cut
     }
 
     /// Deixa que qualquer mensagem crítica nova a corte a meio.
@@ -93,14 +122,17 @@ pub const CORNER_TIP_TTL_MS: u64 = 12_000;
 impl Message {
     /// Conselho de curva vindo do treinador ao vivo.
     pub fn from_call(call: Call, now_ms: u64) -> Self {
-        Message::new(
-            format!("corner.{}", call.corner),
-            call.topic,
-            Priority::Normal,
-            call.text,
-            now_ms,
-            CORNER_TIP_TTL_MS,
-        )
+        Message {
+            before_m: call.before_m,
+            ..Message::new(
+                format!("corner.{}", call.corner),
+                call.topic,
+                Priority::Normal,
+                call.text,
+                now_ms,
+                CORNER_TIP_TTL_MS,
+            )
+        }
     }
 }
 
@@ -174,11 +206,23 @@ impl Arbiter {
         &self.queue
     }
 
-    /// Há uma mensagem crítica com esta chave à espera de ser dita.
-    pub fn critical_waiting(&self, key: &str) -> bool {
-        self.queue
-            .iter()
-            .any(|m| m.priority == Priority::Critical && m.key == key)
+    /// Há uma mensagem com esta chave à espera de ser dita.
+    pub fn waiting(&self, key: &str) -> bool {
+        self.queue.iter().any(|m| m.key == key)
+    }
+
+    /// O que está a ser dito agora tem esta chave.
+    pub fn saying(&self, key: &str) -> bool {
+        self.current.is_some() && self.current_key == key
+    }
+
+    /// Tira da fila as mensagens que já não valem; `true` se havia alguma.
+    pub fn withdraw(&mut self, stale: impl Fn(&Message) -> bool) -> bool {
+        let before = self.queue.len();
+        self.queue.retain(|m| !stale(m));
+        let gone = before - self.queue.len();
+        self.dropped += gone as u64;
+        gone > 0
     }
 
     /// Mensagens descartadas (caducadas, silenciadas, por gravar ou por falta de espaço).
@@ -205,11 +249,11 @@ impl Arbiter {
     /// Entrega uma mensagem. Uma mensagem com o mesmo `key` substitui a anterior.
     /// Fica sempre no painel da equipa, mesmo que o tema esteja silenciado ou que a frase não
     /// esteja gravada (nesse caso não se diz: não entra na fila).
-    /// Uma mensagem sem texto só retira a que estava à espera com a mesma chave.
-    pub fn push(&mut self, msg: Message, prefs: &DriverPrefs) {
+    /// Uma mensagem sem texto só retira a que estava à espera com a mesma chave. Uma crítica
+    /// que muda de texto à espera (carros ao lado) não perde o lugar na fila.
+    pub fn push(&mut self, mut msg: Message, prefs: &DriverPrefs) {
         if msg.text.trim().is_empty() {
-            self.queue.retain(|m| m.key != msg.key);
-            self.dropped += 1;
+            self.withdraw(|m| m.key == msg.key);
             return;
         }
         self.team
@@ -225,6 +269,9 @@ impl Arbiter {
             return;
         }
         if let Some(old) = self.queue.iter_mut().find(|m| m.key == msg.key) {
+            if old.priority == Priority::Critical && msg.priority == Priority::Critical {
+                msg.created_ms = msg.created_ms.min(old.created_ms);
+            }
             *old = msg;
             return;
         }
@@ -308,6 +355,7 @@ impl Arbiter {
             .min_by(|(_, a), (_, b)| {
                 a.priority
                     .cmp(&b.priority)
+                    .then(b.urgent.cmp(&a.urgent))
                     .then(a.created_ms.cmp(&b.created_ms))
             })
             .map(|(i, m)| (i, m.priority))?;
@@ -330,9 +378,11 @@ impl Arbiter {
             self.current_yields = msg.yields;
             self.current_key.clone_from(&msg.key);
             self.last_critical_ms = Some(s.now_ms);
-            // A que foi cortada a meio volta à fila (se não houver já outra no lugar dela).
+            // A que foi cortada a meio volta à fila (se ainda servir e não houver já outra no
+            // lugar dela).
             if let Some(mut m) = self.current_msg.take()
                 && !m.cut
+                && !m.only_now
                 && self.queue.len() < MAX_QUEUE
                 && !self.queue.iter().any(|q| q.key == m.key)
             {
@@ -360,6 +410,7 @@ impl Arbiter {
         self.team.said(msg.from, &msg.text);
         self.last_said_ms = Some(s.now_ms);
         self.current = Some(priority);
+        self.current_key.clone_from(&msg.key);
         self.current_msg = Some(msg.clone());
         Some(Decision::Say(msg))
     }

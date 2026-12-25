@@ -7,13 +7,14 @@
 //! gravadas, porque um aviso só conta quando o piloto o ouve.
 
 use super::super::*;
-use crate::arbiter::{Arbiter, Decision, DrivingState, MIN_GAP_MS, Message};
-use crate::prefs::{DriverPrefs, Topic};
-use crate::team::Specialist;
+use crate::arbiter::{Arbiter, Decision, DrivingState, MIN_GAP_MS};
+use crate::prefs::DriverPrefs;
 use std::collections::BTreeMap;
 
 const PISTA_M: f32 = 4_500.0;
 const DT: f32 = 1.0 / 60.0;
+/// Abaixo disto (m/s) a 0.2.2 calava-se.
+const MIN_SPEED_022_MS: f32 = 11.0;
 
 /// Gerador fixo (LCG): as cenas são sempre as mesmas.
 struct Sorte(u32);
@@ -280,19 +281,28 @@ impl Cena {
 type AoLado = [Vec<usize>; 2];
 
 fn ao_lado(poses: &[CarPose]) -> AoLado {
-    let me = poses[0];
-    let mut out = [Vec::new(), Vec::new()];
-    if speed(me.vel) < MIN_SPEED_MS {
-        return out;
+    if speed(poses[0].vel) < MIN_SPEED_022_MS {
+        return AoLado::default();
     }
+    dos_lados(poses, CAR_LENGTH_M)
+}
+
+/// Quem vai de cada lado a menos de `comprimento` metros, para a frente ou para trás.
+fn dos_lados(poses: &[CarPose], comprimento: f32) -> AoLado {
+    let me = poses[0];
+    let mut out = AoLado::default();
     for (i, c) in poses.iter().enumerate().skip(1) {
         let r = [0, 1, 2].map(|k| c.pos[k] - me.pos[k]);
         let (along, lat) = (dot(r, me.forward), dot(r, me.right));
-        if along.abs() < CAR_LENGTH_M && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lat.abs()) {
+        if along.abs() < comprimento && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lat.abs()) {
             out[usize::from(lat > 0.0)].push(i);
         }
     }
     out
+}
+
+fn quase(poses: &[CarPose]) -> [bool; 2] {
+    dos_lados(poses, CLEAR_LENGTH_M).map(|l| !l.is_empty())
 }
 
 /// As regras da 0.2.2, para comparar: cada mudança de lado é uma frase crítica.
@@ -385,6 +395,9 @@ fn dura(texto: &str) -> u64 {
         CLEAR => 455,
         CLEAR_LEFT => 1_233,
         CLEAR_RIGHT => 1_179,
+        CAR_STOPPED => 1_900,
+        SAFETY_CAR_IN => 1_900,
+        x if YELLOW.contains(&x) => 1_900,
         _ => unreachable!("{texto}"),
     }
 }
@@ -398,14 +411,22 @@ struct Entrada {
     ate: u64,
 }
 
+type Falas = Vec<(u64, &'static str)>;
+
 struct Medida {
     voltas: f32,
-    antes: Vec<(u64, &'static str)>,
-    agora: Vec<(u64, &'static str)>,
+    antes: Falas,
+    agora: Falas,
     linha: Vec<(u64, AoLado)>,
+    /// Há alguém ao lado ou quase (`CLEAR_LENGTH_M`), em cada momento de `linha`.
+    quase: Vec<[bool; 2]>,
+    /// Outras frases de segurança: as que se entregaram e as que se ouviram.
+    bandeiras: (Falas, Falas),
 }
 
-fn corre(mut cena: Cena) -> Medida {
+/// `incidentes`: de tantos em tantos ms, um acidente por perto (três frases de segurança de
+/// seguida, como se dizem na app: carro parado, amarela, Safety Car).
+fn corre(mut cena: Cena, incidentes: Option<u64>) -> Medida {
     let (mut velho, mut voz) = (Antes::default(), VozAntes::default());
     let (mut novo, mut arb, prefs) = (Spotter::new(), Arbiter::new(), DriverPrefs::default());
     let mut m = Medida {
@@ -413,6 +434,8 @@ fn corre(mut cena: Cena) -> Medida {
         antes: Vec::new(),
         agora: Vec::new(),
         linha: Vec::new(),
+        quase: Vec::new(),
+        bandeiras: Default::default(),
     };
     let (mut t, mut ate) = (0.0f32, 0u64);
     while cena.carros[0].s < cena.voltas * PISTA_M && t < 1_000.0 {
@@ -423,9 +446,22 @@ fn corre(mut cena: Cena) -> Medida {
         if let Some(x) = voz.passo(velho.motion(&lados, now), now) {
             m.antes.push((now, x));
         }
-        novo.set_waiting(arb.critical_waiting(SIDE_KEY));
-        for c in novo.on_motion(0, &poses, &laps, now) {
-            arb.push(mensagem(&c, now), &prefs);
+        for c in novo.on_motion(0, &poses, &laps, Radio::of(&arb), now) {
+            arb.push(c.message(now), &prefs);
+        }
+        if incidentes.is_some_and(|x| now / x > m.bandeiras.0.len() as u64 / 3) {
+            let nova = |k, x, ttl| SpotCall::new(k, x, Priority::Critical, ttl);
+            for c in [
+                SpotCall {
+                    urgent: true,
+                    ..nova("spotter.parado", CAR_STOPPED, 4_000)
+                },
+                nova("spotter.amarela.1", YELLOW[0], YELLOW_TTL_MS),
+                nova("corrida.safety_car", SAFETY_CAR_IN, 10_000),
+            ] {
+                arb.push(c.message(now), &prefs);
+                m.bandeiras.0.push((now, c.text));
+            }
         }
         if ate != 0 && now >= ate {
             arb.finished_speaking(ate);
@@ -436,21 +472,23 @@ fn corre(mut cena: Cena) -> Medida {
             speaking: now < ate,
             ..Default::default()
         };
-        if let Some(Decision::Say(x) | Decision::Interrupt(x)) = arb.poll(estado, &prefs) {
+        if let Some(d) = arb.poll(estado, &prefs) {
+            let corta = matches!(d, Decision::Interrupt(_));
+            let (Decision::Say(x) | Decision::Interrupt(x)) = d;
+            novo.on_air(&x, corta, now);
             let texto = PHRASES.iter().find(|p| p.0 == x.text).unwrap().0;
             ate = now + dura(texto);
-            m.agora.push((now, texto));
+            if x.key == SIDE_KEY {
+                m.agora.push((now, texto));
+            } else {
+                m.bandeiras.1.push((now, texto));
+            }
         }
         m.linha.push((now, lados));
+        m.quase.push(quase(&poses));
         t += DT;
     }
     m
-}
-
-fn mensagem(c: &SpotCall, now: u64) -> Message {
-    Message::new(c.key, Topic::Safety, c.priority, c.text, now, c.ttl_ms)
-        .by(Specialist::Spotter)
-        .yielding(c.yields)
 }
 
 /// As vezes em que um lado livre passou a ocupado (com os tempos do spotter: 100 ms para
@@ -505,6 +543,14 @@ fn ouviu(falas: &[(u64, &'static str)], e: &Entrada) -> Option<u64> {
         .map(|f| f.0)
 }
 
+/// Quando ele chegou já se estava a dizer isso mesmo (outro carro do mesmo lado, um instante
+/// antes): o spotter não corta a frase para a dizer outra vez.
+fn estava_a_ouvir(falas: &[(u64, &'static str)], e: &Entrada) -> bool {
+    falas
+        .iter()
+        .any(|(t, x)| *t < e.de && *t + dura(x) > e.de + SIDE_HOLD_MS && cobre(x, e.lado))
+}
+
 /// O piloto já sabia: o mesmo carro, do mesmo lado, já avisado há pouco e sem "Livre." pelo
 /// meio (o silêncio quer dizer que continua lá).
 fn ja_sabia(m: &Medida, e: &Entrada) -> bool {
@@ -519,6 +565,27 @@ fn ja_sabia(m: &Medida, e: &Entrada) -> bool {
         .map(|x| x.0);
     ultima.is_some_and(|(_, x)| cobre(x, e.lado))
         && visto.is_some_and(|v| e.de - v <= SAME_CAR_BACK_MS)
+}
+
+/// O que se passou à volta de uma entrada (para perceber uma falha).
+fn mostra(m: &Medida, e: &Entrada) {
+    let perto = |f: &&(u64, &str)| f.0 + 6_000 >= e.de && f.0 <= e.ate + 2_000;
+    println!("{e:?}");
+    println!(
+        "  0.2.2: {:?}",
+        m.antes.iter().filter(perto).collect::<Vec<_>>()
+    );
+    println!(
+        "  agora: {:?}",
+        m.agora.iter().filter(perto).collect::<Vec<_>>()
+    );
+    let mut antes: Option<&AoLado> = None;
+    for (t, l) in &m.linha {
+        if t + 6_000 >= e.de && *t <= e.ate + 1_000 && antes != Some(l) {
+            println!("  {t}: {l:?}");
+            antes = Some(l);
+        }
+    }
 }
 
 fn cenas() -> Vec<Cena> {
@@ -598,14 +665,20 @@ fn mede() -> (BTreeMap<&'static str, Conta>, BTreeMap<&'static str, usize>) {
     let mut motivos = BTreeMap::new();
     for cena in cenas() {
         let c = soma.entry(cena.nome).or_default();
-        let m = corre(cena);
+        let m = corre(cena, None);
+        verdade(&m, 0);
         c.voltas += m.voltas;
         c.antes += m.antes.len();
         c.agora += m.agora.len();
         porque(&m, &mut motivos);
         for e in entradas(&m.linha) {
             c.entradas += 1;
-            let (antes, agora) = (ouviu(&m.antes, &e), ouviu(&m.agora, &e));
+            let antes = ouviu(&m.antes, &e);
+            let agora = if estava_a_ouvir(&m.agora, &e) {
+                Some(e.de)
+            } else {
+                ouviu(&m.agora, &e)
+            };
             c.perdidos_antes += usize::from(antes.is_none());
             if agora.is_some() && (antes.is_none() || agora <= antes) {
                 c.a_tempo += 1;
@@ -613,7 +686,9 @@ fn mede() -> (BTreeMap<&'static str, Conta>, BTreeMap<&'static str, usize>) {
                 c.ja_sabia += 1;
             } else if agora.is_none() {
                 c.perdidos += 1;
+                mostra(&m, &e);
             } else {
+                mostra(&m, &e);
                 c.atrasados += 1;
             }
         }
@@ -621,10 +696,96 @@ fn mede() -> (BTreeMap<&'static str, Conta>, BTreeMap<&'static str, usize>) {
     (soma, motivos)
 }
 
-/// Os números do simulador (com `--nocapture`) e o que não pode falhar: pelo menos metade das
-/// frases a menos e nenhum aviso de carro ao lado perdido ou atrasado.
+/// O máximo (ms) entre duas frases sobre um lado ocupado: o lembrete, e a vez dele de falar.
+const SILENCIO_MS: u64 = STILL_THERE_MS + 4_000;
+
+/// Tudo o que se disse era verdade quando se disse, e o piloto nunca fica muito tempo sem
+/// ouvir falar de um carro que lá está ([`SILENCIO_MS`]). `espera`: quanto tempo (ms) um aviso
+/// pode ter de esperar por outras frases de segurança.
+fn verdade(m: &Medida, espera: u64) {
+    // O que o piloto julga de cada lado, e quando ouviu falar dele pela última vez.
+    let (mut julga, mut ouviu) = ([false; 2], [0u64; 2]);
+    let mut visto = [0u64; 2];
+    let mut desde = [None::<u64>; 2];
+    // Quem calou uma frase a meio: essa não se ouviu.
+    let todas = [&m.agora[..], &m.bandeiras.1].concat();
+    let quem_cortou = |t: u64, x: &str| {
+        let corta = |o: &&(u64, &str)| o.0 > t && o.0 < t + dura(x);
+        todas.iter().find(corta).map(|o| o.1)
+    };
+    let mut falas = m.agora.iter().peekable();
+    for ((t, l), quase) in m.linha.iter().zip(&m.quase) {
+        for k in 0..2 {
+            if l[k].is_empty() {
+                desde[k] = None;
+            } else {
+                visto[k] = *t;
+                desde[k].get_or_insert(*t);
+            }
+        }
+        let ha_pouco = [0, 1].map(|k| visto[k] > 0 && t - visto[k] <= CLEAR_HOLD_MS + 20);
+        while let Some((_, x)) = falas.next_if(|f| f.0 <= *t) {
+            let cortou = quem_cortou(*t, x);
+            let erro = |o: &str| panic!("{t}: {x} {o}: {l:?}, {quase:?}, {:?}", m.agora);
+            if *x == THREE_WIDE && l[0].is_empty() != l[1].is_empty() {
+                erro("só com um carro");
+            }
+            for k in 0..2 {
+                if cobre(x, k) {
+                    if !ha_pouco[k] {
+                        erro("sem ninguém");
+                    }
+                    if cortou.is_none_or(|o| cobre(o, k)) {
+                        (julga[k], ouviu[k]) = (true, *t);
+                    }
+                } else if liberta(x, k) {
+                    if quase[k] {
+                        erro("com um carro lá");
+                    }
+                    if *x != CLEAR && !julga[k] {
+                        erro("de um carro que não se avisou");
+                    }
+                    julga[k] &= cortou.is_some();
+                } else if cortou.is_none() && julga[k] && (*x == STILL_THERE || liberta(x, 1 - k)) {
+                    ouviu[k] = *t;
+                }
+            }
+            if *x == STILL_THERE && !(0..2).any(|k| julga[k] && ha_pouco[k]) {
+                erro("sem ninguém");
+            }
+        }
+        for k in 0..2 {
+            // Meio segundo para reagir a um carro que acabou de chegar.
+            let Some(d) = desde[k].filter(|d| t - d > 500 + espera) else {
+                continue;
+            };
+            // Com esperas, uma visita nova do mesmo carro também conta como princípio.
+            let ultima = if espera == 0 {
+                ouviu[k]
+            } else {
+                ouviu[k].max(d)
+            };
+            if !julga[k] || t - ultima > SILENCIO_MS + espera {
+                mostra(
+                    m,
+                    &Entrada {
+                        lado: k,
+                        carro: l[k][0],
+                        de: *t,
+                        ate: *t,
+                    },
+                );
+                panic!("{t}: calado desde {} com um carro lá", ouviu[k]);
+            }
+        }
+    }
+}
+
+/// Os números do simulador (com `--nocapture`) e o que não pode falhar: bem menos frases,
+/// nenhum aviso de carro ao lado perdido ou atrasado, nada que não seja verdade, e nunca
+/// calado muito tempo com um carro ao lado.
 #[test]
-fn half_the_calls_and_no_warning_lost_or_late() {
+fn fewer_calls_and_no_warning_lost_or_late() {
     let (soma, motivos) = mede();
     println!("Porque falava a 0.2.2: {motivos:#?}");
     let (mut antes, mut agora) = (0, 0);
@@ -640,5 +801,45 @@ fn half_the_calls_and_no_warning_lost_or_late() {
         assert_eq!((c.perdidos, c.atrasados), (0, 0), "{nome}: {c:?}");
     }
     println!("total: {antes} -> {agora}");
-    assert!(agora * 2 <= antes, "{agora} de {antes}");
+    // Um terço a menos, já com o lembrete de 10 em 10 s de um carro que lá continua.
+    assert!(agora * 3 <= antes * 2, "{agora} de {antes}");
+}
+
+/// Com acidentes por perto, os avisos de lado passam à frente das bandeiras que esperam: não
+/// se perde nenhum dos dois.
+#[test]
+fn accidents_do_not_hide_the_car_alongside() {
+    // Um aviso espera no máximo pela frase que se está a dizer e pela do carro parado.
+    const ESPERA: u64 = 4_000;
+    let (mut lado, mut bandeiras) = (Vec::new(), Vec::new());
+    for cena in cenas() {
+        let m = corre(cena, Some(15_000));
+        verdade(&m, ESPERA);
+        for e in entradas(&m.linha) {
+            lado.extend(
+                ouviu(&m.agora, &e)
+                    .filter(|_| !ja_sabia(&m, &e))
+                    .map(|t| t - e.de),
+            );
+        }
+        let fim = m.linha.last().unwrap().0;
+        for (t, x) in &m.bandeiras.0 {
+            match m.bandeiras.1.iter().find(|b| b.0 >= *t && b.1 == *x) {
+                Some(b) => bandeiras.push(b.0 - t),
+                // O último acidente pode não ter tido tempo.
+                None => assert!(t + 12_000 > fim, "{x} de {t} não se disse"),
+            }
+        }
+    }
+    for (nome, v) in [("lado", &mut lado), ("bandeiras", &mut bandeiras)] {
+        v.sort_unstable();
+        let q = |p: usize| v[(v.len() - 1) * p / 100];
+        println!(
+            "espera, {nome}: mediana {} ms, 95 % {} ms, máxima {} ms ({})",
+            q(50),
+            q(95),
+            q(100),
+            v.len()
+        );
+    }
 }

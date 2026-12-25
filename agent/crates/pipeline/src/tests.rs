@@ -6,6 +6,7 @@ use std::time::Duration;
 
 mod especialistas;
 mod meta;
+mod radio;
 
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;

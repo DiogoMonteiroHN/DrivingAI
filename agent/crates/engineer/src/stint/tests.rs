@@ -106,12 +106,46 @@ fn the_stint_ends_at_the_planned_stop() {
     };
     let d = c.ditas(|_| {});
     assert_eq!(d[0], (6, StintCall::RearTyres));
-    // Já parou: contam as voltas até ao fim (não há outra paragem prevista).
-    let d = c.ditas(|v| v.pit_stops = 1);
+}
+
+/// Uma corrida de 30 voltas com paragens nas voltas 10 e 20, a 4 % por volta: cada jogo de
+/// pneus acaba com 40 % e chega bem à paragem dele.
+#[test]
+fn a_two_stop_race_is_not_told_to_save_tyres() {
+    let corrida = |janela: &dyn Fn(u8) -> (u8, u8), por_volta: f32| {
+        let mut s = Stint::new();
+        let mut d = Vec::new();
+        for n in 1..=30u8 {
+            let paragens = (n - 1) / 10;
+            let gasto = f32::from((n - 1) % 10) * por_volta;
+            let v = LapStart {
+                lap: n,
+                total_laps: 30,
+                pit_window: janela(paragens),
+                pit_stops: paragens,
+                wear: Some([gasto; 4]),
+                ..LapStart::default()
+            };
+            d.extend(s.on_lap(&v).map(|c| (n, c)));
+        }
+        d
+    };
+    // O jogo passa a dizer a paragem seguinte.
+    let segue = |p| [(10, 12), (20, 22), (0, 0)][usize::from(p)];
+    assert_eq!(corrida(&segue, 4.0), []);
+    // Ou não: já não se sabe onde acaba o stint, e não se inventa.
+    let fica = |_| (10, 12);
+    assert_eq!(corrida(&fica, 4.0), []);
+    // Mas uns pneus que não chegam à paragem seguinte poupam-se, se se sabe qual ela é…
+    let d = corrida(&segue, 6.5);
+    assert_eq!(d[0], (4, StintCall::SaveTyres));
+    assert!(d.contains(&(14, StintCall::SaveTyres)), "{d:?}");
+    // … e "Pneus gastos" diz-se sempre: é o que se mede.
+    let d = corrida(&fica, 6.5);
+    let depois: Vec<_> = d.into_iter().filter(|x| x.0 > 10).collect();
     assert_eq!(
-        d[0],
-        (4, StintCall::SaveTyres),
-        "20 voltas a 4 % não chegam"
+        depois,
+        [(19, StintCall::TyresWorn), (29, StintCall::TyresWorn)]
     );
 }
 
@@ -159,9 +193,9 @@ fn a_new_set_starts_over() {
         [
             (4, StintCall::SaveTyres),
             (11, StintCall::TyresWorn),
-            (16, StintCall::SaveTyres),
             (23, StintCall::TyresWorn),
-        ]
+        ],
+        "depois de parar não se sabe se há outra paragem: só o que se mede"
     );
 }
 
@@ -178,7 +212,7 @@ fn a_used_set_with_more_wear_is_a_new_set_too() {
     let mut d = Vec::new();
     for n in 6..=10u8 {
         let mut v = CORRIDA.volta(n, 1);
-        v.pit_stops = 1;
+        (v.pit_stops, v.pit_window) = (1, (18, 19));
         v.wear = Some([20.0 + 4.0 * f32::from(n - 6); 4]);
         d.extend(s.on_lap(&v).map(|c| (n, c)));
     }
@@ -218,14 +252,32 @@ fn laps_behind_the_safety_car_do_not_count_for_the_wear() {
     assert_eq!(c.ditas(|v| v.in_pits = true), []);
 }
 
+/// Um Safety Car que entra e sai a meio de uma volta também a estraga, e só a ela.
+#[test]
+fn a_safety_car_in_the_middle_of_the_lap_spoils_that_lap() {
+    let mut s = Stint::new();
+    let mut gasto = 0.0;
+    for n in 1..=6u8 {
+        let mut v = CORRIDA.volta(n, 1);
+        v.wear = Some([gasto; 4]);
+        s.on_lap(&v);
+        // Três voltas inteiras: a 1, a 2 e a 4; depois a 2, a 4 e a 5.
+        assert_eq!(s.wear_rate(), (n >= 5).then_some(5.0), "volta {n}");
+        v.neutral = n == 3;
+        s.on_lap(&v);
+        // Atrás do Safety Car os pneus quase não se gastam.
+        gasto += if n == 3 { 0.5 } else { 5.0 };
+    }
+}
+
 #[test]
 fn fuel_laps_once_past_half_and_when_it_is_tight() {
-    // Folga grande: só a meio da corrida.
+    // Folga grande: só a meio da corrida, e chega ao fim (não interessa quanto sobra).
     let folga = |v: &mut LapStart| {
         v.wear = None;
         v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) + 3.4);
     };
-    assert_eq!(CORRIDA.ditas(folga), [(11, StintCall::FuelLaps(13))]);
+    assert_eq!(CORRIDA.ditas(folga), [(11, StintCall::FuelLaps(10))]);
     // À justa: de 4 em 4 voltas, no máximo três vezes, e nunca promete mais do que tem.
     let justa = |v: &mut LapStart| {
         v.wear = None;
@@ -269,7 +321,7 @@ fn gaps_are_said_when_they_close() {
                 if n < 8 {
                     9_000
                 } else {
-                    5_300 - u32::from(n) * 300
+                    5_300u32.saturating_sub(u32::from(n) * 300)
                 },
             ),
             None,
@@ -350,7 +402,7 @@ fn one_phrase_per_lap_and_only_in_a_race() {
     let mut v = CORRIDA.volta(11, 1);
     v.fuel_laps = Some(13.0);
     v.ahead = gap(3, 2_000);
-    assert_eq!(s.on_lap(&v), Some(StintCall::FuelLaps(13)));
+    assert_eq!(s.on_lap(&v), Some(StintCall::FuelLaps(10)));
     assert_eq!(s.on_lap(&v), None, "a mesma volta");
     // Sem número de voltas (treino, contrarrelógio) ou depois do fim: nada.
     for (lap, total) in [(5, 0), (0, 20), (21, 20)] {

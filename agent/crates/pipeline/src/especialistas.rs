@@ -11,6 +11,9 @@ use crate::{HEALTH_TTL_MS, Pipeline, TARGET_TTL_MS};
 
 /// Validade de uma distância (ms): dita mais tarde, já não é essa.
 const GAP_TTL_MS: u64 = 12_000;
+/// Chave das distâncias. Deixam de valer assim que há um carro ao lado ou alguém troca de
+/// posição ([`Especialistas::distancia_mudou`]), e cortadas a meio não se repetem.
+pub(crate) const DISTANCIA: &str = "estratega.distancia";
 
 #[derive(Debug, Default)]
 pub(crate) struct Especialistas {
@@ -19,12 +22,25 @@ pub(crate) struct Especialistas {
     /// Os carros da frente e de trás quando o piloto passou na meta.
     frente: Option<Gap>,
     tras: Option<Gap>,
+    /// Em que lugar ia (0 sem distâncias).
+    posicao: u8,
 }
 
 impl Especialistas {
     pub(crate) fn on_flashback(&mut self, volta: u8) {
         self.stint.on_flashback(volta);
         (self.frente, self.tras) = (None, None);
+    }
+
+    /// Desde a meta mudou a posição do piloto, ou quem vai à frente ou atrás dele: as
+    /// distâncias que se mediram já não são "o carro da frente" nem "o carro de trás".
+    pub(crate) fn distancia_mudou(&self, carros: &[LapData], eu: usize) -> bool {
+        let em = |car: usize| carros.get(car).map(|c| c.car_position);
+        let p = self.posicao;
+        let mudou = |g: Option<Gap>, lugar: Option<u8>| {
+            g.is_some_and(|g| em(eu) != Some(p) || em(g.car) != lugar)
+        };
+        mudou(self.frente, p.checked_sub(1)) || mudou(self.tras, p.checked_add(1))
     }
 
     /// O carro `eu` passou na meta: a que distância estão os vizinhos na classificação. O
@@ -42,6 +58,7 @@ impl Especialistas {
         self.frente =
             em(pos.checked_sub(1)).and_then(|c| gap(c, carros[eu].delta_to_car_in_front_ms));
         self.tras = em(pos.checked_add(1)).and_then(|c| gap(c, carros[c].delta_to_car_in_front_ms));
+        self.posicao = self.frente.or(self.tras).map_or(0, |_| pos);
     }
 }
 
@@ -87,21 +104,16 @@ impl Pipeline {
                 Priority::Low,
                 HEALTH_TTL_MS,
             ),
-            StintCall::GapAhead(_) | StintCall::GapBehind(_) => (
-                "estratega.distancia",
-                Topic::Gaps,
-                Priority::Low,
-                GAP_TTL_MS,
-            ),
+            StintCall::GapAhead(_) | StintCall::GapBehind(_) => {
+                (DISTANCIA, Topic::Gaps, Priority::Low, GAP_TTL_MS)
+            }
         };
-        self.informa(Message::new(
-            chave,
-            tema,
-            prioridade,
-            call.text(),
-            now_ms,
-            validade,
-        ));
+        let msg = Message::new(chave, tema, prioridade, call.text(), now_ms, validade);
+        self.informa(if chave == DISTANCIA {
+            msg.only_now()
+        } else {
+            msg
+        });
     }
 
     /// Fechou uma volta (com o tempo do jogo): um elogio, se o merece. Chama-se antes da

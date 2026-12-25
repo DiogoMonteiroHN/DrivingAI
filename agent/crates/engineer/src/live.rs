@@ -14,6 +14,19 @@ use std::collections::BTreeMap;
 pub const MIN_LOSS_MS: f32 = 80.0;
 /// Antecedência (m) do aviso "antes da curva", contada a partir do início da travagem.
 pub const BEFORE_CORNER_M: f32 = 350.0;
+/// Até tantos metros antes da travagem se pode começar a dizê-lo: mais perto já não há tempo.
+pub const BEFORE_CORNER_MIN_M: f32 = 100.0;
+
+/// O carro está em `d` (m, numa volta de `len` metros): já é tarde para começar a dizer o
+/// conselho de uma curva que se trava em `brake_m` (perto demais, ou já passou).
+pub fn too_late_for(brake_m: f32, d: f32, len: f32) -> bool {
+    if !(d.is_finite() && len.is_finite() && len > 0.0) {
+        return false;
+    }
+    // Uma curva logo a seguir à meta diz-se no fim da volta anterior.
+    let ahead = (brake_m - d).rem_euclid(len);
+    !(BEFORE_CORNER_MIN_M..=BEFORE_CORNER_M + 50.0).contains(&ahead)
+}
 
 /// Condições da pista. Cada uma tem a sua volta de referência: nunca se compara uma volta à
 /// chuva com uma volta em seco.
@@ -55,6 +68,9 @@ pub struct Call {
     pub topic: Topic,
     pub loss_ms: f32,
     pub text: String,
+    /// Para dizer antes da curva: onde ela se trava (m na volta). Mais tarde já não serve
+    /// ([`too_late_for`]).
+    pub before_m: Option<f32>,
 }
 
 #[derive(Debug, Default)]
@@ -370,7 +386,10 @@ impl LiveCoach {
                         && let Some(call) = to_call(a, prefs, &self.recorded)
                     {
                         self.calls_this_lap += 1;
-                        out.push(call);
+                        out.push(Call {
+                            before_m: Some(c.brake_m),
+                            ..call
+                        });
                     }
                 }
             }
@@ -408,7 +427,7 @@ impl LiveCoach {
 /// o aviso é dito no fim da volta anterior.
 fn before_window(c: &Corner, len: f32) -> (f32, f32) {
     let from = c.brake_m - BEFORE_CORNER_M;
-    let to = c.brake_m - 100.0;
+    let to = c.brake_m - BEFORE_CORNER_MIN_M;
     if to >= 50.0 {
         (from.max(0.0), to)
     } else {
@@ -440,6 +459,7 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<
             topic,
             loss_ms: a.loss_ms,
             text: a.message,
+            before_m: None,
         });
     }
     let (f, text) = a.findings.iter().zip(a.messages).find(|(f, text)| {
@@ -450,6 +470,7 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<
         topic: topic_of(Some(f)),
         loss_ms: a.loss_ms,
         text,
+        before_m: None,
     })
 }
 

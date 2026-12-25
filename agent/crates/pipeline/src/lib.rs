@@ -10,11 +10,14 @@
 use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
-use drivingai_engineer::car_health::{CarHealth, HealthCall};
+use drivingai_engineer::car_health::{CarHealth, FuelNow, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
+use drivingai_engineer::live::too_late_for;
 use drivingai_engineer::speech::Recorded;
-use drivingai_engineer::spotter::{CarLap, CarPose, SIDE_KEY, SpotCall, Spotter};
+use drivingai_engineer::spotter::{
+    BLUE_KEY, CarLap, CarPose, Radio, SIDE_KEY, SpotCall, Spotter, TRACK_CLEAR_KEY,
+};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
@@ -32,6 +35,11 @@ pub use licenca::{ContagemLicenca, ResumoLicenca};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
 const HEALTH_TTL_MS: u64 = 30_000;
+
+/// Até tantos metros depois da meta ainda se conta o combustível como o do início da volta. O
+/// jogo manda o estado do carro pelo menos 10 vezes por segundo; mais longe do que isto, não se
+/// viu a volta começar.
+const INICIO_VOLTA_M: f32 = 100.0;
 
 /// Validade dos avisos dos pneus (ms): uma reta a seguir, ou já não servem.
 const TYRES_TTL_MS: u64 = 20_000;
@@ -196,6 +204,10 @@ pub struct Pipeline {
     velocidade_lida: bool,
     /// Volta em que o jogo diz que o piloto está (`m_currentLapNum`).
     volta_jogo: Option<u8>,
+    /// A que distância da meta vai nessa volta (`m_lapDistance`).
+    distancia_volta: f32,
+    /// Viu-se o número da volta passar para esta, vindo da anterior.
+    viu_a_meta: bool,
     /// O plano foi a última coisa entregue à voz (para o cortar se a partida começar).
     plano_a_falar: bool,
     /// Cortar a voz da conversa já (o plano estava a falar e a partida começou).
@@ -569,6 +581,8 @@ impl Pipeline {
             plano_info: None,
             velocidade_lida: false,
             volta_jogo: None,
+            distancia_volta: f32::NAN,
+            viu_a_meta: false,
             plano_a_falar: false,
             cortar_conversa: false,
             setup: None,
@@ -846,9 +860,10 @@ impl Pipeline {
                             right: c.right_dir,
                         })
                         .collect();
-                    self.spotter
-                        .set_waiting(self.arbiter.critical_waiting(SIDE_KEY));
-                    let calls = self.spotter.on_motion(i, &poses, &self.spot_laps, now_ms);
+                    let radio = Radio::of(&self.arbiter);
+                    let calls = self
+                        .spotter
+                        .on_motion(i, &poses, &self.spot_laps, radio, now_ms);
                     self.push_spot(calls, now_ms);
                 }
             }
@@ -941,8 +956,14 @@ impl Pipeline {
                             .car_status()
                             .map(|st| (n, *st, self.car_damage().copied()));
                     }
-                    if self.volta_jogo.replace(volta) != Some(volta) {
+                    self.distancia_volta = l.cars[i].lap_distance_m;
+                    let antes = self.volta_jogo.replace(volta);
+                    if antes != Some(volta) {
+                        self.viu_a_meta = antes.is_some_and(|n| volta == n.wrapping_add(1));
                         self.especialistas.na_meta(&l.cars, i);
+                    }
+                    if self.especialistas.distancia_mudou(&l.cars, i) {
+                        self.arbiter.withdraw(|m| m.key == especialistas::DISTANCIA);
                     }
                     self.corrida.lap = l.cars[i].current_lap_num;
                     self.corrida.pit_stops = l.cars[i].num_pit_stops;
@@ -965,16 +986,26 @@ impl Pipeline {
                     .map(|i| (c.header.session_uid, c.cars[i]));
                 if let Some(i) = c.header.player_index() {
                     let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
-                    let call = self.car_health.on_status(
-                        c.cars[i].fuel_in_tank,
-                        self.corrida.lap,
-                        self.corrida.total_laps,
-                        self.session_kind == SessionKind::Race,
-                        nas_boxes,
-                    );
+                    // O primeiro pacote de uma volta pode ainda trazer a distância do fim da
+                    // anterior.
+                    let fim = self.tracker.track_length_m().unwrap_or(f32::INFINITY);
+                    let at_start = self.distancia_volta <= INICIO_VOLTA_M
+                        || self.viu_a_meta && self.distancia_volta >= fim - INICIO_VOLTA_M;
+                    let call = self.car_health.on_status(&FuelNow {
+                        fuel_kg: c.cars[i].fuel_in_tank,
+                        lap: self.corrida.lap,
+                        total_laps: self.corrida.total_laps,
+                        race: self.session_kind == SessionKind::Race,
+                        at_start,
+                        odd: nas_boxes || self.corrida.safety_car != 0,
+                    });
                     self.push_health(call.into_iter().collect(), now_ms);
                     self.especialistas_na_volta(call.is_some(), now_ms);
-                    let azul = self.spotter.own_flag(c.cars[i].vehicle_fia_flags, now_ms);
+                    let bandeira = c.cars[i].vehicle_fia_flags;
+                    if bandeira != 2 && self.arbiter.withdraw(|m| m.key == BLUE_KEY) {
+                        self.spotter.blue_unheard();
+                    }
+                    let azul = self.spotter.own_flag(bandeira, now_ms);
                     self.push_spot(azul.into_iter().collect(), now_ms);
                 }
             }
@@ -1108,6 +1139,11 @@ impl Pipeline {
             self.push_spot(calls, now_ms);
             self.spotter
                 .set_safety_car(matches!(s.safety_car_status, 1 | 2));
+            // A amarela voltou antes de se dizer "Pista livre.".
+            if self.spotter.track_is_yellow() && self.arbiter.withdraw(|m| m.key == TRACK_CLEAR_KEY)
+            {
+                self.spotter.track_clear_unheard();
+            }
             let kind = SessionKind::from_f1(s.session_type);
             if kind != self.session_kind {
                 self.session_kind = kind;
@@ -1149,7 +1185,10 @@ impl Pipeline {
         // Bandeiras e Safety Car a recolher (eventos do jogo): o spotter avisa.
         if let Packet::Event(e) = packet {
             let call = match e.event {
-                Event::RedFlag => Some(self.spotter.red_flag()),
+                Event::RedFlag => {
+                    self.car_health.lap_is_odd();
+                    Some(self.spotter.red_flag())
+                }
                 Event::ChequeredFlag => Some(self.spotter.chequered()),
                 Event::SafetyCar {
                     safety_car_type,
@@ -1247,6 +1286,10 @@ impl Pipeline {
             self.speaking_until_ms = 0;
             self.speaking_topic = None;
         }
+        // Um conselho para antes de uma curva já não serve em cima dela, nem depois.
+        let len = self.tracker.track_length_m().unwrap_or(0.0);
+        self.arbiter
+            .withdraw(|m| m.before_m.is_some_and(|b| too_late_for(b, d, len)));
         let mut out = Vec::new();
         if let Some(dec) = self.arbiter.poll(
             DrivingState {
@@ -1259,12 +1302,21 @@ impl Pipeline {
             &self.prefs,
         ) {
             let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
+            self.spotter
+                .on_air(m, matches!(dec, Decision::Interrupt(_)), now_ms);
             let text = m.text.clone();
             // Aprender com o uso: o que o engenheiro diz, por tema (a repetição pedida e as
             // respostas dele próprio não contam).
             let learn_topic =
                 (m.from != Specialist::Engineer && m.key != "repeat").then_some(m.topic);
-            if let Some(t) = learn_topic {
+            let repetida = m
+                .is_repeat()
+                .then(|| self.said.iter().rposition(|s| s.text == text))
+                .flatten();
+            if let Some(i) = repetida {
+                // Foi cortada e diz-se do princípio: é a mesma, não conta duas vezes.
+                self.said.remove(i);
+            } else if let Some(t) = learn_topic {
                 self.usage.said(t);
             }
             self.speaking_topic = learn_topic;
@@ -1374,10 +1426,11 @@ impl Pipeline {
     /// Entrega ao árbitro o que o spotter tem a dizer (segurança: não se silencia).
     fn push_spot(&mut self, calls: Vec<SpotCall>, now_ms: u64) {
         for c in calls {
-            let msg = Message::new(c.key, Topic::Safety, c.priority, c.text, now_ms, c.ttl_ms)
-                .by(Specialist::Spotter)
-                .yielding(c.yields);
-            self.arbiter.push(msg, &self.prefs);
+            if c.key == SIDE_KEY && !c.text.is_empty() {
+                // Com carros ao lado, a distância medida na meta já não é essa.
+                self.arbiter.withdraw(|m| m.key == especialistas::DISTANCIA);
+            }
+            self.arbiter.push(c.message(now_ms), &self.prefs);
         }
     }
 
@@ -1691,8 +1744,13 @@ impl Pipeline {
                 }
             }
             PttEvent::TalkEnd { .. } => {
-                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal.
-                self.arbiter.finished_speaking(now_ms);
+                // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal. Um
+                // aviso crítico que ainda se está a dizer não acabou: ninguém o pode cortar.
+                if self.arbiter.current_priority() != Some(Priority::Critical)
+                    || now_ms >= self.speaking_until_ms
+                {
+                    self.arbiter.finished_speaking(now_ms);
+                }
             }
             PttEvent::Repeat => {
                 if self.said.is_empty() {
@@ -2552,7 +2610,7 @@ impl Pipeline {
         self.spotter.on_flashback();
         self.steward.reset();
         self.tyres.on_flashback();
-        self.car_health.on_flashback();
+        self.car_health.on_flashback(lap);
         self.especialistas.on_flashback(lap);
         self.speaking_until_ms = 0;
         self.speaking_topic = None;

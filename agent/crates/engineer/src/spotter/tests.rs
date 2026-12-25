@@ -36,13 +36,17 @@ fn texts(calls: &[SpotCall]) -> Vec<&'static str> {
     calls.iter().map(|c| c.text).collect()
 }
 
-/// Corre o spotter de `from` a `to` ms, de 20 em 20 ms, com os mesmos carros.
+/// Corre o spotter de `from` a `to` ms, de 20 em 20 ms, com os mesmos carros e um rádio ideal:
+/// cada frase começa logo e ninguém a corta.
 fn run(s: &mut Spotter, cars: &[CarPose], from: u64, to: u64) -> Vec<&'static str> {
     let laps = on_track(cars.len());
     let mut out = Vec::new();
     let mut t = from;
     while t <= to {
-        out.extend(texts(&s.on_motion(0, cars, &laps, t)));
+        for c in s.on_motion(0, cars, &laps, Radio::default(), t) {
+            s.on_air(&c.message(t), false, t);
+            out.push(c.text);
+        }
         t += 20;
     }
     out
@@ -71,9 +75,11 @@ fn car_alongside_left_then_three_wide_then_clear() {
         5_600,
     );
     assert_eq!(calls, [CLEAR_RIGHT]);
-    // Ainda lá está, ao fim de 10 s lado a lado (uma vez).
-    let calls = run(&mut s, &[me(), car(-2.0, -2.0, 50.0)], 5_620, 30_000);
-    assert_eq!(calls, [STILL_THERE]);
+    // Ainda lá está, de 10 em 10 s ("Livre à direita." também o disse).
+    let calls = run(&mut s, &[me(), car(-2.0, -2.0, 50.0)], 5_620, 15_380);
+    assert!(calls.is_empty(), "{calls:?}");
+    let calls = run(&mut s, &[me(), car(-2.0, -2.0, 50.0)], 15_400, 30_000);
+    assert_eq!(calls, [STILL_THERE; 2]);
     let calls = run(&mut s, &[me(), car(-30.0, -2.0, 50.0)], 30_020, 31_000);
     assert_eq!(calls, [CLEAR]);
 }
@@ -200,26 +206,23 @@ impl Voz {
     fn passo(&mut self, cars: &[CarPose], now: u64) -> Option<(String, bool)> {
         use crate::arbiter::Decision;
         let prefs = crate::DriverPrefs::default();
-        self.s.set_waiting(self.a.critical_waiting(SIDE_KEY));
-        for c in self.s.on_motion(0, cars, &on_track(cars.len()), now) {
-            let m = crate::Message::new(
-                c.key,
-                crate::Topic::Safety,
-                c.priority,
-                c.text,
-                now,
-                c.ttl_ms,
-            );
-            self.a.push(m.yielding(c.yields), &prefs);
+        let radio = Radio::of(&self.a);
+        for c in self.s.on_motion(0, cars, &on_track(cars.len()), radio, now) {
+            self.a.push(c.message(now), &prefs);
         }
         let estado = crate::DrivingState {
             now_ms: now,
             speaking: now < self.ate,
             ..Default::default()
         };
+        if self.ate != 0 && now >= self.ate {
+            self.a.finished_speaking(self.ate);
+            self.ate = 0;
+        }
         let d = self.a.poll(estado, &prefs)?;
         let corta = matches!(d, Decision::Interrupt(_));
         let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+        self.s.on_air(&m, corta, now);
         self.ate = now + 1_900;
         Some((m.text, corta))
     }
@@ -318,7 +321,7 @@ fn cars_in_pits_behind_far_or_on_a_bridge_do_not_count() {
     ];
     let mut out = Vec::new();
     for t in (0..1_000).step_by(20) {
-        out.extend(s.on_motion(0, &cars, &laps, t));
+        out.extend(s.on_motion(0, &cars, &laps, Radio::default(), t));
     }
     assert!(out.is_empty(), "{out:?}");
     // Piloto devagar (boxes, grelha): nada.
@@ -330,7 +333,10 @@ fn cars_in_pits_behind_far_or_on_a_bridge_do_not_count() {
     let mut bad = me();
     bad.forward = [f32::NAN; 3];
     assert!(run(&mut s, &[bad, car(1.0, 2.0, 50.0)], 1_000, 2_000).is_empty());
-    assert!(s.on_motion(7, &[me()], &[], 3_000).is_empty());
+    assert!(
+        s.on_motion(7, &[me()], &[], Radio::default(), 3_000)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -338,13 +344,18 @@ fn side_calls_are_critical_short_and_replace_each_other() {
     let mut s = Spotter::new();
     let laps = on_track(2);
     let mut calls = Vec::new();
+    // À espera na fila, não se entrega outra vez.
     for t in (0..400).step_by(20) {
-        calls.extend(s.on_motion(0, &[me(), car(0.0, 2.0, 50.0)], &laps, t));
+        let radio = Radio {
+            waiting: !calls.is_empty(),
+            saying: false,
+        };
+        calls.extend(s.on_motion(0, &[me(), car(0.0, 2.0, 50.0)], &laps, radio, t));
     }
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].priority, Priority::Critical);
     assert_eq!(calls[0].key, "spotter.lado");
-    assert_eq!(calls[0].ttl_ms, WARNING_TTL_MS);
+    assert_eq!(calls[0].ttl_ms, SIDE_TTL_MS);
     assert!(!calls[0].yields);
 }
 
@@ -371,7 +382,7 @@ fn stopped_and_slow_cars_ahead_once_per_car() {
         car(300.0, 0.0, 20.0),
         car(100.0, 0.0, 49.0),
     ];
-    s.on_motion(0, &poses, &on_track(4), 0);
+    s.on_motion(0, &poses, &on_track(4), Radio::default(), 0);
     let laps = [
         lap(1000.0, 0),
         lap(1200.0, 0),
@@ -394,13 +405,25 @@ fn stopped_and_slow_cars_ahead_once_per_car() {
     );
     // Do outro lado da meta também está à frente.
     let mut s = Spotter::new();
-    s.on_motion(0, &[me(), car(0.0, 0.0, 0.0)], &on_track(2), 0);
+    s.on_motion(
+        0,
+        &[me(), car(0.0, 0.0, 0.0)],
+        &on_track(2),
+        Radio::default(),
+        0,
+    );
     let c = s.on_lap_data(0, &[lap(4_950.0, 2), lap(80.0, 0)], 5_000.0, &fast, 0);
     assert_eq!(texts(&c), [CAR_STOPPED]);
     // Com Safety Car não há "lento"; nas boxes não há nada.
     let mut s = Spotter::new();
     s.set_safety_car(true);
-    s.on_motion(0, &[me(), car(0.0, 0.0, 20.0)], &on_track(2), 0);
+    s.on_motion(
+        0,
+        &[me(), car(0.0, 0.0, 20.0)],
+        &on_track(2),
+        Radio::default(),
+        0,
+    );
     assert!(
         s.on_lap_data(0, &[lap(1000.0, 0), lap(1200.0, 0)], 5_000.0, &fast, 0)
             .is_empty()
@@ -417,7 +440,7 @@ fn stopped_and_slow_cars_ahead_once_per_car() {
 #[test]
 fn yellow_flags_by_sector_after_learning_the_sectors() {
     let mut s = Spotter::new();
-    s.on_motion(0, &[me()], &on_track(1), 0);
+    s.on_motion(0, &[me()], &on_track(1), Radio::default(), 0);
     // Sem setores aprendidos, não se diz em que setor é.
     assert!(s.on_marshal_zones(&[(0.5, 3)], 5_000.0, 0).is_empty());
     s.on_lap_data(0, &[lap(100.0, 0)], 5_000.0, &fast, 0);
@@ -491,7 +514,13 @@ fn a_car_in_a_slow_corner_is_not_a_slow_car() {
     let mut s = Spotter::new();
     let mut quick = me();
     quick.vel = [90.0, 0.0, 0.0];
-    s.on_motion(0, &[quick, car(150.0, 0.0, 22.0)], &on_track(2), 0);
+    s.on_motion(
+        0,
+        &[quick, car(150.0, 0.0, 22.0)],
+        &on_track(2),
+        Radio::default(),
+        0,
+    );
     let chicane = |d: f32| Some(if d > 1_100.0 { 25.0 } else { 90.0 });
     let laps = [lap(1000.0, 0), lap(1150.0, 0)];
     assert!(s.on_lap_data(0, &laps, 5_000.0, &chicane, 0).is_empty());
@@ -511,7 +540,7 @@ fn many_stopped_cars_are_one_call_and_the_grid_is_quiet() {
         poses.push(car(40.0 + 8.0 * k as f32, 0.0, 0.0));
         laps.push(lap(1040.0 + 8.0 * k as f32, 0));
     }
-    s.on_motion(0, &poses, &on_track(6), 0);
+    s.on_motion(0, &poses, &on_track(6), Radio::default(), 0);
     let mut all = Vec::new();
     for t in (0..5_000).step_by(50) {
         all.extend(texts(&s.on_lap_data(0, &laps, 5_000.0, &fast, t)));
@@ -520,7 +549,7 @@ fn many_stopped_cars_are_one_call_and_the_grid_is_quiet() {
     // Grelha / volta de formação: nada de carros.
     let mut s = Spotter::new();
     s.set_quiet_cars(true);
-    s.on_motion(0, &poses, &on_track(6), 0);
+    s.on_motion(0, &poses, &on_track(6), Radio::default(), 0);
     assert!(s.on_lap_data(0, &laps, 5_000.0, &fast, 0).is_empty());
     assert!(run(&mut s, &[me(), car(1.0, 2.0, 50.0)], 0, 1_000).is_empty());
 }
@@ -561,7 +590,13 @@ fn broken_sectors_and_flashbacks_are_safe() {
     s.on_lap_data(0, &[lap(300.0, 255)], 5_000.0, &fast, 20);
     // Flashback: o carro parado já avisado volta a poder ser avisado.
     let mut s = Spotter::new();
-    s.on_motion(0, &[me(), car(100.0, 0.0, 0.0)], &on_track(2), 0);
+    s.on_motion(
+        0,
+        &[me(), car(100.0, 0.0, 0.0)],
+        &on_track(2),
+        Radio::default(),
+        0,
+    );
     let laps = [lap(1000.0, 0), lap(1100.0, 0)];
     assert_eq!(
         texts(&s.on_lap_data(0, &laps, 5_000.0, &fast, 0)),
