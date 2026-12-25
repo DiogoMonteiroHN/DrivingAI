@@ -111,7 +111,7 @@ export function instrucoes(lingua: Lingua, participantes: IdEspecialista[]): str
     "# Numbers",
     "- The sheet has every measured value under a name. To say a value, write its name in double square brackets: [[name]]. The driver hears the text after the \"=\" in its place. That text already says what the value is about: lead into it and do not repeat its words. Put a space before the brackets, and words between two names.",
     "- Never write a number yourself, in digits or in words: no counts, lap or turn numbers, ordinals, fractions, halves, doubles, sums, differences or averages. A sentence with a number outside the brackets is thrown away and the driver never hears it.",
-    "- Use only names from the sheet, copied exactly. If something is not there, say it was not measured, unless the notes say the driver can see it elsewhere.",
+    "- Use only names from the sheet, copied exactly. If something is not there, say it was not measured, unless the notes tell you what to say about it.",
     "- If the driver says a number that differs from the sheet, correct it politely with the value from the sheet. Never repeat the driver's number.",
     "",
     "# Facts",

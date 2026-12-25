@@ -24,7 +24,7 @@ const d = dicionario("pt");
 const conversa = montarConversa({
   sessao: monza, mensagens: [], decisoes: [],
   contexto: {
-    contexto: "", pista: "Monza", voltas: monza.laps, leituras: leiturasMonza, anteriores: [], programas: "",
+    contexto: "", pista: "Monza", voltas: monza.laps, leituras: leiturasMonza, anteriores: [], programas: "", aChegar: false,
     equipa: factosEquipa({ jogo: monza.jogo, tipo_sessao: monza.tipo_sessao, condicoes: monza.condicoes, voltas: monza.laps, frases: frases("pt-PT"), ...leiturasMonza }),
   },
 }, { ...d.conta.sessoes.conversaDados, compostos: d.conta.estilo.compostos, campos: d.biblioteca.nomesValores, lingua: "pt-PT", sep: "," })!;

@@ -28,7 +28,7 @@ function dados(sessao: SessaoDebrief, leituras: LeiturasEquipa = VAZIAS, mais: P
   const equipa = factosEquipa({ jogo: sessao.jogo, tipo_sessao: sessao.tipo_sessao, condicoes: sessao.condicoes, voltas: sessao.laps, frases: frases(lingua), ...leituras });
   return {
     sessao, mensagens: [], decisoes: [], ...mais,
-    contexto: { contexto: "", equipa, pista: "Monza", voltas: sessao.laps, leituras, anteriores: [], programas: "", ...mais.contexto },
+    contexto: { contexto: "", equipa, pista: "Monza", voltas: sessao.laps, leituras, anteriores: [], programas: "", aChegar: false, ...mais.contexto },
   };
 }
 const volta = (numero: number, tempo_ms: number | null, mais: Partial<VoltaDebrief> = {}): VoltaDebrief =>
@@ -326,6 +326,10 @@ test("notas: o que não ficou medido e a conversa até aqui, com quem falou", ()
     assert.doesNotMatch(x, /No data recorded in this session: [^\n]*tyres/);
     assert.equal(/on the Car tab/.test(x), extras === true);
   }
+  // Uma sessão recente sem extras: podem ainda estar no PC. Nem "não medido", nem a promessa de que chegam.
+  const aEspera = notasChamada(dados(com([volta(1, 80_000)], { jogo: "f1-25" }), { ...VAZIAS, extras: undefined }, { contexto: { aChegar: true } as DadosConversa["contexto"] }), []);
+  assert.match(aEspera, /tyre temperatures[^\n]* do not have it here yet, never that it was not measured, nor that it will come[^\n]*driver's PC/);
+  assert.doesNotMatch(aEspera, /Say it was not measured|No data recorded in this session: [^\n]*tyres/);
   assert.match(notasChamada(sem, []), /count the corners the app found/);
   assert.doesNotMatch(notasChamada(sem, []), /debrief so far/);
   // Um "f1" de antes de a app guardar a categoria pode ter sido de F2: não se dá um carro como certo.

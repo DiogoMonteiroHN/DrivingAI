@@ -6,6 +6,7 @@ import { lerAnuladas } from "./anulada-dados.ts";
 import { contextoSessao, type DecisaoAnterior, type SessaoDebrief, type VoltaDebrief } from "./debrief.ts";
 import { type FactosEquipa, factosEquipa, factosParaModelo, type LeiturasEquipa } from "./equipa-factos.ts";
 import { lerLeiturasEquipa } from "./equipa-factos-dados.ts";
+import { podemChegar } from "./extras-ecra.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
 import { rotuloPista } from "./pistas.ts";
 import type { ClienteConfirmado } from "./supabase-cliente.ts";
@@ -21,6 +22,9 @@ export async function lerSessaoDebrief(supabase: ClienteConfirmado, userId: stri
   return error || !data ? null : (data as unknown as SessaoDebrief);
 }
 
+/** O mesmo que a conversa por voz diz nas notas (chamada-valores), para o debrief escrito. */
+const A_CHEGAR = "Data about the car (tyres, brakes, engine, battery, damage) may still be on its way from the driver's PC: say you do not have it yet, never that it was not measured, nor that it will come.";
+
 export type DependenciasContexto = {
   /** Os programas de treino em texto, com os nomes na língua do piloto; "" se não se leram. */
   programas: () => Promise<string>;
@@ -32,6 +36,8 @@ export type ContextoDebrief = {
   contexto: string; equipa: FactosEquipa; pista: string;
   /** O que se leu para o montar: a conversa por voz faz daqui os valores e as notas. */
   voltas: VoltaDebrief[]; leituras: LeiturasEquipa; anteriores: DecisaoAnterior[]; programas: string;
+  /** Os dados do carro (extras da volta) ainda não chegaram, mas podem vir a caminho do PC. */
+  aChegar: boolean;
 };
 
 /** O contexto completo: a sessão, os factos da equipa, as decisões anteriores e os programas. */
@@ -41,7 +47,7 @@ export async function montarContexto(
   // Memória: decisões de debriefs anteriores na mesma pista e carro (outras sessões), e os
   // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).
   // Tudo ao mesmo tempo.
-  const [anuladas, { data: anteriores }, programas, leituras, frases] = await Promise.all([
+  const [anuladas, { data: anteriores }, programas, lidas, frases] = await Promise.all([
     lerAnuladas(supabase, sessao),
     supabase
       .from("debrief_decisoes")
@@ -56,6 +62,10 @@ export async function montarContexto(
     lerLeiturasEquipa(supabase, userId, sessao),
     dep.frases(),
   ]);
+  // Os extras da volta vêm à parte da volta e só depois de o piloto aceitar o texto que os descreve: numa
+  // sessão recente, não haver nenhum não prova que não se mediram. Fica "não se sabe", sem "sem dados".
+  const aChegar = lidas.extras === false && podemChegar(s);
+  const leituras = aChegar ? { ...lidas, extras: undefined } : lidas;
   const laps = s.laps.map((v) => ({ ...v, anulada_m: anuladas.get(v.numero) ?? null }));
   const pista = rotuloPista(s.pista, "track id {id} (name unknown)", "en", s.jogo);
   const equipa = factosEquipa({
@@ -66,10 +76,11 @@ export async function montarContexto(
   const partes = [
     contextoSessao({ ...s, laps }, pista, decisoes, grelhaMicrosetores(laps)),
     factosParaModelo(equipa, dep.campos),
+    aChegar ? A_CHEGAR : "",
     programas,
   ];
   return {
     contexto: partes.filter((p) => p !== "").join("\n\n"), equipa, pista,
-    voltas: laps, leituras, anteriores: decisoes, programas,
+    voltas: laps, leituras, anteriores: decisoes, programas, aChegar,
   };
 }
