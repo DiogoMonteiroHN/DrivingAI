@@ -14,9 +14,14 @@ export const ultimoId = (mensagens: readonly Mensagem[]): number => mensagens.at
 export function juntarFio(mensagens: readonly NoFio[], falas: readonly FalaConversa[], antes: number): { fio: NoFio[]; guardadas: boolean } {
   const nova = (m: NoFio) => (m.id ?? Infinity) > antes;
   const igual = (m: NoFio) => falas.find((f) => f.papel === m.papel && f.texto === m.texto);
-  // Só as do engenheiro servem de prova: um "sim" do piloto pode ser de outra altura.
-  if (mensagens.some((m) => m.papel === "engenheiro" && nova(m) && igual(m))) {
-    return { guardadas: true, fio: mensagens.map((m) => (nova(m) ? { ...m, especialista: m.especialista ?? igual(m)?.especialista } : m)) };
-  }
-  return { guardadas: false, fio: [...mensagens.filter((m) => !nova(m)), ...falas, ...mensagens.filter(nova)] };
+  // Só as do engenheiro servem de prova: um "sim" do piloto pode ser de outra altura. A não ser que só
+  // haja falas dele.
+  const resposta = falas.findLastIndex((f) => f.papel === "engenheiro");
+  const i = mensagens.findLastIndex((m) => nova(m) && (resposta < 0 || m.papel === "engenheiro") && igual(m));
+  if (i < 0) return { guardadas: false, fio: [...mensagens.filter((m) => !nova(m)), ...falas, ...mensagens.filter(nova)] };
+  // O que o piloto disse no fim pode ainda estar a ser guardado: até lá, vê-se no seu lugar.
+  const depois = mensagens.slice(resposta < 0 ? 0 : i + 1).filter(nova);
+  const falta = falas.slice(resposta + 1).filter((f) => !depois.some((m) => m.papel === f.papel && m.texto === f.texto));
+  const fio = mensagens.map((m) => (nova(m) ? { ...m, especialista: m.especialista ?? igual(m)?.especialista } : m));
+  return { guardadas: true, fio: [...fio.slice(0, i + 1), ...falta, ...fio.slice(i + 1)] };
 }

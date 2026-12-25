@@ -912,14 +912,33 @@ await passo("conversa-fim", "O fim da conversa: fica à vista, só promete o que
     }
   }
 
-  // Acaba antes de o engenheiro responder: a última frase não ficou no servidor, e diz-se.
-  srv.falas = FALAS_LONGAS.slice(0, 2);
-  await x.conversar();
-  await sdk({ tipo: "fala", papel: "piloto", texto: "Pronto, vou jantar." });
-  await painel.getByRole("button", { name: "Terminar conversa" }).click();
-  await fase("acabada");
-  await painel.getByText("A tua última frase já não ficou guardada: “Pronto, vou jantar.”").waitFor();
-  await x.fotos("frase-perdida");
+  // Acaba antes de o engenheiro responder: a última frase só chega ao debrief com a transcrição. Até lá
+  // vê-se na mesma; depois vem de lá; e só se já não vier é que se diz que se perdeu.
+  const jantar = { papel: "piloto", especialista: null, texto: "Pronto, vou jantar." };
+  const perdida = painel.getByText("A tua última frase já não ficou guardada: “Pronto, vou jantar.”");
+  for (const chega of [true, false]) {
+    srv.falas = FALAS_LONGAS.slice(0, 2);
+    await x.conversar();
+    await sdk({ tipo: "fala", ...jantar });
+    await x.guardar();
+    await painel.getByRole("button", { name: "Terminar conversa" }).click();
+    await fase("acabada");
+    await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor();
+    igual([(await x.fio()).length, (await x.fio()).at(-1), await perdida.count()], [3, "Tu Pronto, vou jantar.", 0], "a última frase, ainda por guardar");
+    const relida = p.waitForRequest((r) => r.headers().rsc === "1" && new URL(r.url()).pathname === x.sessao, { timeout: 40_000 });
+    if (chega) {
+      srv.falas = [jantar];
+      await x.guardar();
+      srv.falas = [...FALAS_LONGAS.slice(0, 2), jantar];
+    }
+    srv.estado = "liquidada";
+    await relida;
+    if (!chega) await perdida.waitFor();
+    await p.waitForTimeout(500);
+    igual([(await x.fio()).length, (await x.fio()).at(-1) === "Tu Pronto, vou jantar.", await perdida.count()], chega ? [3, true, 0] : [2, false, 1], "a última frase, depois da transcrição");
+    if (!chega) await x.fotos("frase-perdida");
+    await x.limpar();
+  }
 
   // Ninguém disse nada: não se diz que ficou escrita. E os minutos batem certo um com o outro.
   srv.falas = [];
@@ -1498,8 +1517,13 @@ async function conversaVerdadeira(nuvem) {
   igual(await rota(pa, sessaoA, { corpo: { acao: "religar", chamada } }), alheia, "religar noutra sessão");
   verifica((await rota(pa, sessao, { q: `?chamada=${chamada}` })).status === 200, "a conversa não se lê na sua sessão");
 
-  // 4. Terminar: fica tudo no debrief, com o nome de quem falou.
+  // 4. Terminar: fica tudo no debrief, com o nome de quem falou. A última frase, a que já ninguém
+  // responde, só está na transcrição: até ela chegar, continua no ecrã.
+  const ULTIMA = "Vou jantar, depois vejo o resto.";
+  await sdk({ tipo: "fala", papel: "piloto", texto: ULTIMA });
+  c2.desligar(ULTIMA);
   const antes = await fio();
+  igual(antes.at(-1), `Tu ${ULTIMA}`, "a última frase no ecrã");
   await painel.getByRole("button", { name: "Terminar conversa" }).click();
   await fase("acabada");
   await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor({ timeout: 15_000 });
@@ -1530,10 +1554,27 @@ async function conversaVerdadeira(nuvem) {
   await p.setViewportSize({ width: 1280, height: 900 });
   await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-acabada-1280.png") });
 
-  // 5. O aviso final da ElevenLabs, das duas ligações: os minutos ficam pelos que se falaram.
+  // 5. Continua por escrito, no mesmo fio: a IA recebe o que se disse por voz.
+  nuvem.guiaoEscrito.push({ resposta: "Por escrito: os médios gastaram 3,25% por volta.", decisoes: [] });
+  await p.fill("#debrief-texto", "Repete-me o desgaste, por favor.");
+  await cartao.getByRole("button", { name: "Enviar", exact: true }).click();
+  await cartao.getByText("Por escrito: os médios gastaram 3,25% por volta.").waitFor({ timeout: 15_000 });
+  igual((await guardadas()).slice(-2).map((m) => [m.papel, m.texto, m.origem]), [["piloto", "Repete-me o desgaste, por favor.", "texto"], ["engenheiro", "Por escrito: os médios gastaram 3,25% por volta.", "texto"]], "escrito");
+  const escrito = JSON.stringify(nuvem.escritos.at(-1).messages);
+  for (const t of ["Senti, a traseira fugia.", "de médios para macios"]) verifica(escrito.includes(t), `o debrief escrito não sabe do que se falou: ${t}`);
+
+  // 6. O aviso final da ElevenLabs, das duas ligações: os minutos ficam pelos que se falaram, e a última
+  // frase entra no debrief antes do que já se escreveu depois dela.
+  const relida = p.waitForRequest((r) => r.headers().rsc === "1" && new URL(r.url()).pathname === pagina, { timeout: 70_000 });
   c1.acabar(95, 0.127);
   c2.acabar(40, 0.0533);
   igual([await c1.avisar(), await c2.avisar()], [200, 200], "aviso final");
+  igual((await guardadas()).slice(-4).map((m) => m.texto), [FALAS.at(-1)[2], ULTIMA, "Repete-me o desgaste, por favor.", "Por escrito: os médios gastaram 3,25% por volta."], "a última frase no seu lugar");
+  await relida;
+  await p.waitForTimeout(500);
+  const fim = (await fio()).slice(-3).map((x) => limpo(x.replace(/ ?Ouvir$/, "")));
+  igual(fim, [`Tu ${ULTIMA}`, "Tu Repete-me o desgaste, por favor.", "Engenheiro Por escrito: os médios gastaram 3,25% por volta."], "o fio depois da transcrição");
+  verifica(!/já não ficou guardada/.test(await cartao.innerText()), "diz que se perdeu uma frase que ficou guardada");
   igual((await rest(token, "GET", `debrief_chamadas?id=eq.${chamada}&select=estado,segundos,motivo_fim`))[0], { estado: "liquidada", segundos: 135, motivo_fim: "piloto" }, "acerto");
   igual((await rota(p, sessao)).corpo, { disponivel: true, minutos_restantes: 12, max_s: 600 }, "minutos depois do acerto");
 
@@ -1545,15 +1586,6 @@ async function conversaVerdadeira(nuvem) {
   for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }, { acao: "religar", chamada }]) igual(await rota(p, sessao, { corpo }), semSessao, `${corpo.acao} sem os Termos novos`);
   igual(await rota(p, sessao, { corpo: { acao: "fechar", chamada } }), { status: 200, corpo: { ok: true } }, "fechar sem os Termos novos");
   await comTermos(aceite);
-
-  // 6. Continua por escrito, no mesmo fio: a IA recebe o que se disse por voz.
-  nuvem.guiaoEscrito.push({ resposta: "Por escrito: os médios gastaram 3,25% por volta.", decisoes: [] });
-  await p.fill("#debrief-texto", "Repete-me o desgaste, por favor.");
-  await cartao.getByRole("button", { name: "Enviar", exact: true }).click();
-  await cartao.getByText("Por escrito: os médios gastaram 3,25% por volta.").waitFor({ timeout: 15_000 });
-  igual((await guardadas()).slice(-2).map((m) => [m.papel, m.texto, m.origem]), [["piloto", "Repete-me o desgaste, por favor.", "texto"], ["engenheiro", "Por escrito: os médios gastaram 3,25% por volta.", "texto"]], "escrito");
-  const escrito = JSON.stringify(nuvem.escritos.at(-1).messages);
-  for (const t of ["Senti, a traseira fugia.", "de médios para macios"]) verifica(escrito.includes(t), `o debrief escrito não sabe do que se falou: ${t}`);
 
   // 7. Outra conversa: segue de onde ficou, e acaba quando o piloto se despede.
   await abrir(p, `${pagina}?falar=1`);
@@ -1613,7 +1645,7 @@ async function conversaVerdadeira(nuvem) {
   for (const x of [PILOTO_A.nome_publico, PILOTO_A.email, user.id, sessao, chamada, c1.id]) verifica(!pedidosIA.includes(x), "a IA recebeu um nome ou um id");
   const { access_token } = await sessaoDosCookies(ctxA);
   const proibido = {
-    "uma fala": /traseira fugia|Como foram os médios|Repete-me o desgaste|Seguimos de onde|Estou de volta/,
+    "uma fala": /traseira fugia|Vou jantar|Como foram os médios|Repete-me o desgaste|Seguimos de onde|Estou de volta/,
     "um segredo": new RegExp([CHAVE_ELEVENLABS, CHAVE_IA_PAINEL, SR, process.env.E2E_SITE_SERVIDOR_TOKEN, access_token, ...nuvem.segredos.values(), ...[...nuvem.webhooks.values()].map((w) => w.segredo)].join("|")),
     "um bilhete": /bilhete-sintetico/,
   };

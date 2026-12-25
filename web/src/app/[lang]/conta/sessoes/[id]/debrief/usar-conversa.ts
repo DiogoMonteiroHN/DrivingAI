@@ -22,11 +22,14 @@ export function useConversa({ lang, sessao, falar, ativa }: { lang: string; sess
   const [aberta, setAberta] = useState<(NesteSeparador & { Painel: typeof Painel }) | null>(null);
   const estado = useSyncExternalStore(aberta?.conversa.aoMudar ?? semSubscricao, () => aberta?.conversa.estado() ?? null, () => null);
   const guardada = estado?.fase === "acabada" && !estado.porGuardar;
+  const aConfirmar = estado?.aConfirmar ?? false;
   /** O endereço deixa de pedir a conversa (recarregar a página não volta a abri-la) e a página volta a
    *  ler o debrief. Pelo router, sem saltar para o topo: com o history, o Next saltava. Sem rede fica
    *  para depois: o router trocava a página pela de erro do browser. */
   const limparEndereco = useCallback(() => {
-    if (navigator.onLine) router.replace(location.pathname, { scroll: false });
+    if (!navigator.onLine) return;
+    if (location.search) router.replace(location.pathname, { scroll: false });
+    else router.refresh();
   }, [router]);
 
   useEffect(() => {
@@ -62,13 +65,14 @@ export function useConversa({ lang, sessao, falar, ativa }: { lang: string; sess
 
   useEffect(() => {
     if (!guardada) return;
-    // O que se disse e combinou já está no debrief: vem de lá, com os botões de ouvir.
+    // O que se disse e combinou já está no debrief: vem de lá, com os botões de ouvir. E outra vez
+    // quando se souber da última fala do piloto, que pode chegar mais tarde.
     limparEndereco();
     // Pode ter chegado ao limite: o botão não fica a prometer outra.
     const ctrl = new AbortController();
     void pedidos(rota).disponibilidade(ctrl.signal).then((d) => d && setDisponivel(d));
     return () => ctrl.abort();
-  }, [guardada, rota, limparEndereco]);
+  }, [guardada, aConfirmar, rota, limparEndereco]);
 
   const preferirEscrever = useCallback(() => {
     aberta?.conversa.largar();

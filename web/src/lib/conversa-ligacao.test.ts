@@ -409,29 +409,59 @@ test("por guardar: sair da página manda fechar, outro separador fica com ela, e
   assert.deepEqual([s.feitos("fechar").length, s.c.estado().fase, s.c.estado().porGuardar], [1, "acabada", false]);
 });
 
-test("a última fala do piloto que ninguém chegou a guardar: diz-se qual foi", async () => {
+test("a última fala do piloto, sem resposta: fica à vista até se saber, e só se diz que se perdeu quando é certo", async () => {
+  const JANTAR = "Pronto, vou jantar.";
   const falas = [eng("Boas."), pil("E os pneus?"), eng("Aguentaram.")];
-  // Uma ainda só do SDK; outra que o servidor já tinha, mas cuja resposta não acabou de sair.
-  for (const noServidor of [falas, [...falas, pil("Pronto, vou jantar.")]]) {
-    const { c, x, sdk, passar } = await aberta();
-    x.servidor!.falas = falas;
-    await passar(TEMPOS.confirmar);
-    sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Pronto, vou jantar." });
-    x.servidor!.falas = noServidor;
-    await passar(500);
-    assert.deepEqual(c.estado().falas.at(-1), pil("Pronto, vou jantar."));
-    x.servidor = { estado: "terminada", resta_s: 0, falas, decisoes: [] };
-    c.terminar();
+  /** Termina com a última fala ainda só no ecrã; o servidor fica no estado `estado`. */
+  const terminada = async (estado: "terminada" | "liquidada" = "terminada") => {
+    const a = await aberta();
+    a.x.servidor!.falas = falas;
+    await a.passar(TEMPOS.confirmar);
+    a.sdk.emitir({ tipo: "fala", papel: "piloto", texto: JANTAR });
+    await a.passar(500);
+    assert.deepEqual(a.c.estado().falas.at(-1), pil(JANTAR));
+    a.x.servidor = { estado, resta_s: 0, falas, decisoes: [] };
+    a.c.terminar();
+    await a.passar(100);
+    return { ...a, ver: () => [a.c.estado().fase, a.c.estado().falas, a.c.estado().aConfirmar, a.c.estado().perdida] };
+  };
+  // Chega com a transcrição: até lá vê-se na mesma, sem alarmes.
+  const certa = await terminada();
+  assert.deepEqual(certa.ver(), ["acabada", [...falas, pil(JANTAR)], true, null]);
+  certa.x.servidor = null;
+  await certa.passar(6000);
+  assert.deepEqual(certa.ver(), ["acabada", [...falas, pil(JANTAR)], true, null], "uma leitura que falha não é uma resposta");
+  certa.x.servidor = { estado: "liquidada", resta_s: 0, falas: [...falas, pil("pronto, vou jantar")], decisoes: [] };
+  await certa.passar(10_000);
+  assert.deepEqual(certa.ver(), ["acabada", [...falas, pil("pronto, vou jantar")], false, null], "fica o texto do servidor");
+  assert.equal(certa.relogios.size, 0, "já não há nada a perguntar");
+  // A transcrição já se leu e não a traz: perdeu-se mesmo, e diz-se qual foi.
+  const tarde = await terminada();
+  tarde.x.servidor = { estado: "liquidada", resta_s: 0, falas, decisoes: [] };
+  await tarde.passar(2100);
+  assert.deepEqual(tarde.ver(), ["acabada", falas, false, JANTAR]);
+  assert.deepEqual((await terminada("liquidada")).ver(), ["acabada", falas, false, JANTAR]);
+  // Nunca se sabe: não se fica a perguntar para sempre, nem se diz que se perdeu.
+  const nunca = await terminada();
+  const lidas = nunca.x.lidas;
+  await nunca.passar(60 * 60_000);
+  assert.deepEqual([...nunca.ver(), nunca.x.lidas - lidas, nunca.relogios.size], ["acabada", [...falas, pil(JANTAR)], true, null, TEMPOS.confirmada.length, 0]);
+  // Saiu da página: não se pergunta mais.
+  const saiu = await terminada();
+  const antes = saiu.x.lidas;
+  saiu.c.largar();
+  await saiu.passar(60_000);
+  assert.deepEqual([saiu.x.lidas, saiu.feitos("fechar").length], [antes, 1]);
+
+  // Guardada logo no fecho, com resposta ou sem ela: não há nada a esperar.
+  for (const resto of [[], [eng("Até amanhã.")]]) {
+    const { c, x, sdk, passar, relogios } = await aberta();
+    sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Obrigado, até amanhã." });
+    x.servidor = { estado: "terminada", resta_s: 0, falas: [...falas, pil("Obrigado, até amanhã."), ...resto], decisoes: [] };
+    sdk.emitir({ tipo: "fim", motivo: "saiu" });
     await passar(100);
-    assert.deepEqual([c.estado().fase, c.estado().falas, c.estado().perdida], ["acabada", falas, "Pronto, vou jantar."]);
+    assert.deepEqual([c.estado().fase, c.estado().falas, c.estado().aConfirmar, c.estado().perdida, relogios.size], ["acabada", x.servidor.falas, false, null, 0]);
   }
-  // Ficou guardada: não há nada a dizer.
-  const { c, x, sdk, passar } = await aberta();
-  sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Obrigado, até amanhã." });
-  x.servidor = { estado: "terminada", resta_s: 0, falas: [...falas, pil("Obrigado, até amanhã."), eng("Até amanhã.")], decisoes: [] };
-  sdk.emitir({ tipo: "fim", motivo: "saiu" });
-  await passar(100);
-  assert.deepEqual([c.estado().fase, c.estado().perdida], ["acabada", null]);
 });
 
 test("porResponder: só as do fim, com outra pontuação, juntas ou cortadas pelo servidor", () => {

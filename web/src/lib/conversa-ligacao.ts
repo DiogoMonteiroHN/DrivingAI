@@ -68,7 +68,9 @@ export type EstadoLigacao = {
   semRede: boolean;
   /** Acabou aqui, mas o servidor ainda não o confirmou: as falas só estão neste ecrã. */
   porGuardar: boolean;
-  /** O que o piloto disse no fim e que o servidor não guardou (ninguém chegou a responder). */
+  /** O que o piloto disse no fim ainda não está guardado: só aparece na transcrição, que chega depois. */
+  aConfirmar: boolean;
+  /** O que o piloto disse no fim e que se sabe que não ficou guardado. */
   perdida: string | null;
   falas: FalaConversa[];
   decisoes: Decisao[];
@@ -80,7 +82,7 @@ export type EstadoLigacao = {
 };
 export const PARADA: EstadoLigacao = {
   fase: "parada", demora: false, vez: "ouvir", quem: null, participantes: [], silenciado: false, semRede: false, porGuardar: false,
-  perdida: null, falas: [], decisoes: [], resta_s: null, erro: null, outra: null,
+  aConfirmar: false, perdida: null, falas: [], decisoes: [], resta_s: null, erro: null, outra: null,
 };
 
 export type Conversa = {
@@ -104,10 +106,14 @@ export type Conversa = {
 export const TEMPOS = {
   demora: 15_000, desiste: 32_000, ultimoMinuto: 60, leitura: 10_000, confirmar: 1_500, velha: 3_000,
   calou: 600, pensar: 15_000, despedida: 12_000, minimoReligar: 15, semRede: 15_000, fechar: 10_000,
+  /** Depois de acabar, quando voltar a ver se a última fala ficou guardada: chega para duas rondas do servidor. */
+  confirmada: [2, 3, 5, 10, 20, 30, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60].map((s) => s * 1000),
 } as const;
 const COM_LETRAS = /[\p{L}\p{N}]/u;
 const MAX_FALA = 1000;
 const viva = (e: EstadoConversa) => e.estado === "a_tocar" || e.estado === "aberta";
+/** Já se leu a transcrição: o que não ficou guardado já não fica. */
+const acertada = (e: EstadoConversa) => e.estado === "liquidada" || e.estado === "sem_efeito";
 
 // ---- As falas -----------------------------------------------------------------------------
 
@@ -196,11 +202,16 @@ export function criarConversa(m: Meios): Conversa {
   /** O servidor já mostrou uma resposta que o SDK ainda não anunciou: não se mostra outra vez. */
   let aFrente = false;
   let lidoEm = 0;
+  /** A última fala do piloto, se a conversa acabou e o servidor não a tem. */
+  let falta: string | null = null;
+  /** A conversa acabada em que ainda se espera por ela. */
+  let aEspera: string | null = null;
 
   function mudar(p: Partial<EstadoLigacao>) {
     e = { ...e, ...p };
     for (const f of [...ouvintes]) f();
   }
+  const doPiloto = (texto: string): FalaConversa => ({ papel: "piloto", especialista: null, texto });
   const falas = () => [...servidor, ...imediatas.map(({ papel, especialista, texto }) => ({ papel, especialista, texto }))];
 
   /** Um temporizador por nome: marcar outra vez substitui. */
@@ -340,13 +351,13 @@ export function criarConversa(m: Meios): Conversa {
     if (!l.aDespedir) marcar(l, "leitura", imediatas.length ? TEMPOS.confirmar : TEMPOS.leitura, () => void ler(l));
   }
   function guardar(s: EstadoConversa, pedidoEm: number) {
-    const perdida = viva(s) ? null : porResponder(falas(), s.falas) ?? e.perdida;
+    if (!viva(s)) falta = porResponder(falas(), s.falas) ?? (falta && porResponder([...servidor, doPiloto(falta)], s.falas));
     if (novidades(servidor, s.falas).respondeu) aFrente = !imediatas.some((f) => f.papel === "engenheiro");
     imediatas = porConfirmar(servidor, s.falas, imediatas, pedidoEm);
     servidor = s.falas;
     lidoEm = pedidoEm;
     // Depois de acabar, as decisões já estão no debrief e não vêm aqui: ficam as que se viram.
-    mudar({ falas: falas(), perdida, decisoes: s.decisoes.length ? s.decisoes : e.decisoes });
+    mudar({ falas: falas(), aConfirmar: falta !== null && !acertada(s), perdida: acertada(s) ? falta : null, decisoes: s.decisoes.length ? s.decisoes : e.decisoes });
   }
 
   function juntar(l: Ligacao, papel: FalaConversa["papel"], partes: { especialista: IdEspecialista | null; texto: string }[]) {
@@ -449,9 +460,26 @@ export function criarConversa(m: Meios): Conversa {
       if ((s && !viva(s)) || (!f.ok && f.erro === "sessao")) break;
       mudar({ fase: "acabada", porGuardar: true });
     }
-    imediatas = [];
     chamada = null;
+    imediatas = falta && e.aConfirmar ? [{ ...doPiloto(falta), em: Infinity }] : [];
     mudar({ fase: "acabada", porGuardar: false, falas: falas() });
+    if (id && e.aConfirmar) void confirmar(id);
+  }
+  /** A última fala do piloto continua no ecrã até se saber se ficou guardada. */
+  async function confirmar(id: string) {
+    aEspera = id;
+    for (const ms of TEMPOS.confirmada) {
+      await new Promise<void>((r) => m.daqui(ms, r));
+      if (aEspera !== id) return;
+      const s = await m.ler(id);
+      if (aEspera !== id) return;
+      if (s) guardar(s, m.agora());
+      if (!e.aConfirmar) break;
+    }
+    aEspera = null;
+    if (e.aConfirmar) return;
+    imediatas = [];
+    mudar({ falas: falas() });
   }
 
   return {
@@ -485,6 +513,7 @@ export function criarConversa(m: Meios): Conversa {
       const id = chamada;
       soltar();
       chamada = null;
+      aEspera = null;
       if (id) void fechar(id);
       if (e.fase !== "parada" && (e.fase !== "acabada" || e.porGuardar)) mudar({ fase: "acabada", porGuardar: false, resta_s: null, demora: false });
     },

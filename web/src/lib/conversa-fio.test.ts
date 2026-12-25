@@ -27,6 +27,18 @@ test("depois de guardadas: uma vez cada, com o nome do especialista", () => {
   assert.equal(r.fio[3].especialista, "pneus");
 });
 
+test("a última fala do piloto ainda por guardar vê-se no seu lugar, e uma só vez", () => {
+  const fim: FalaConversa = { papel: "piloto", especialista: null, texto: "sim" };
+  const lidas = [m(5, "engenheiro", "Boas."), m(6, "piloto", "sim"), m(7, "engenheiro", "Médios: 2,1% por volta."), m(9, "piloto", "Agora por escrito.")];
+  const esperado = ["Boas.", "sim", "Médios: 2,1% por volta.", "sim", "Agora por escrito."];
+  assert.deepEqual(textos(juntarFio(lidas, [...falas, fim], 1).fio), esperado, "antes do que já se escreveu depois");
+  const guardada = [...lidas.slice(0, 3), m(8, "piloto", "sim"), lidas[3]];
+  assert.deepEqual(textos(juntarFio(guardada, [...falas, fim], 1).fio), esperado);
+  // Só falou o piloto.
+  assert.deepEqual(juntarFio([m(8, "piloto", "sim")], [fim], 1), { guardadas: true, fio: [{ ...m(8, "piloto", "sim"), especialista: null }] });
+  assert.deepEqual(textos(juntarFio([m(1, "piloto", "sim")], [fim], 1).fio), ["sim", "sim"]);
+});
+
 test("debrief longo: só vêm as mais recentes, e as primeiras falas podem já não vir", () => {
   const cheio = Array.from({ length: 100 }, (_, i) => m(i + 1, "piloto", `antiga ${i + 1}`));
   const depois = [...cheio.slice(2), m(201, "piloto", "sim"), m(202, "engenheiro", "Médios: 2,1% por volta.")];
