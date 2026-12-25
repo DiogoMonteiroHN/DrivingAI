@@ -87,6 +87,37 @@
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
+## Dois passos da conta (por publicar, 25/12/2026, ramo `passo/dois-passos-conta`)
+
+- **O que muda:** quem tem 2FA e só fez o primeiro passo deixa de abrir seja o que for da conta: no site (decide-se pelo que o Auth diz, não pelo cookie) e, com a migração, também nas tabelas e no Storage. As funções da base de dados e algumas Edge Functions ficam para outro passo. Quem não tem 2FA não nota nada. Estudo e limites: [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md).
+- **O site pode ir já**, sem a migração e sem publicar funções.
+- **A migração `20261220060000_dois_passos_na_base` vai depois da `058000` e da `059000`** (as tabelas novas delas também levam a regra). Se outra tabela do piloto chegar depois, corre-se outra vez: pode repetir-se.
+- **Funções que muda**, em `md5(prosrc)`:
+
+  | Função | Antes | Depois |
+  |---|---|---|
+  | `registar_desafio_2fa()` | `f01019d692164692140032cf36c44478` (= 20261220049000) | `9e24f14c6b8ded9c9fab2cc7007e44e8` |
+  | `falta_segundo_passo()` | não existe | `9269e30cf4d6044796f38256167dcaee` |
+
+- **Conferir na base de dados:**
+  - `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('registar_desafio_2fa', 'falta_segundo_passo');` dá os da tabela;
+  - a pergunta de "Aplicar e conferir" do estudo dá **zero linhas** (antes dá 35);
+  - `select count(distinct polrelid) from pg_policy where polname like 'dois passos: %';` dá **36** (35 tabelas e o `storage.objects`).
+- **Conferir na app**, com o PC do Super Admin, que tem 2FA. Antes de aplicar, ver que está ligado e a enviar. Depois, sem sair nem voltar a entrar no site: dar uma volta, ver que a app não pede para ligar outra vez e que a volta aparece na página da sessão, com os gráficos do modo avançado (vêm do Storage).
+- **Ensaiado no ambiente local, por esta ordem:** site novo sem a migração, um PC ligado numa conta com 2FA, e depois a 058000, a 059000 e a 060000 com tudo a correr. O PC leu, enviou e renovou a sessão antes, depois, com a regra retirada e com ela posta outra vez. O teste `650` passa com as três. Em produção não se tocou.
+- **Voltar atrás:** tira só a regra; o resto da migração não fecha nada e pode ficar.
+
+  ```sql
+  do $$ declare p record; begin
+    for p in select polrelid::regclass as tabela, polname from pg_policy where polname like 'dois passos: %' loop
+      execute format('drop policy %I on %s', p.polname, p.tabela);
+    end loop;
+  end $$;
+  ```
+
+- **Por fazer (passo próprio): entrar no site com o código do 2FA desliga os PCs já ligados.** O Auth acaba com as outras sessões só com o primeiro passo, e a da app é uma delas. A app pede para ligar outra vez e guarda as voltas por enviar; "Os meus PCs" continua a mostrar o PC. Já é assim sem este passo (visto no ambiente local, por confirmar em produção) e só afeta contas com 2FA, hoje só as do Super Admin.
+- **Depois da migração:** tirar `semPerfilPorRegistar` do site (só serve enquanto ela não está aplicada).
+
 ## Produção (20/12/2026)
 
 - **Supabase:** projeto `lapsmate` (ref `qudkjkowzydkkswdezxt`, Paris, plano grátis) na organização pessoal DMCAD. As 25 migrações estão aplicadas e conferidas contra a base de testes local (funções, tabelas, políticas, permissões, triggers e buckets iguais). Vault e `config_voz_servidor()` fechados a `anon`/`authenticated`, todas as tabelas com RLS, pg_cron com `apagar-relatorios`.

@@ -22,6 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - Motor, caixa, pneus e concorrentes (0.2.3) — ramo `passo/extras-final`, migração `20261220058000` (24/12)
 - Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/chamada`, migração `20261220059000` (24/12)
+- Dois passos (2FA) da conta, no site e na base de dados — ramo `passo/dois-passos-conta`, migração `20261220060000` (25/12). **Para as duas contas:** a partir dela, cada tabela nova com dados do piloto precisa da política `"dois passos: all"` (o texto está no fim da migração; o teste `650` falha se faltar)
 
 ## Conta B (línguas, vozes, marketing)
 
