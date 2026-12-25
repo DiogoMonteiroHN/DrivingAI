@@ -307,7 +307,7 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
-## Conversa por voz com o engenheiro (25/12/2026, ramo `passo/conversa-final`): por publicar, a seguir à 0.2.3
+## Conversa por voz com o engenheiro (25/12/2026, ramo `passo/conversa-final`): por publicar
 
 O piloto carrega em "Falar com o engenheiro" no debrief, o microfone abre e conversam seguido; pode interromper, escrever a meio e continuar por escrito.
 Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). **Nada está em produção, nada foi publicado e não se usou nenhuma chave verdadeira.**
