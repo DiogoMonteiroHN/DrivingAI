@@ -1530,7 +1530,7 @@
       "entra": [
         "La cuenta y el perfil: correo, fecha de creación de la cuenta, último acceso, si tienes verificación en dos pasos, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
         "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
-        "Los extras de cada vuelta: motor, caja de cambios, neumáticos, frenos, batería y daños de tu coche. Si los datos de los demás coches están activados, también el cuadro de la sesión, sin nombres: solo el número del coche y el equipo.",
+        "Los extras de cada vuelta: motor, caja de cambios, neumáticos, frenos, batería y daños de tu coche. Si los datos de los demás coches están activados, también el cuadro de la sesión, sin el nombre ni el número de carrera de las demás personas.",
         "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
         "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
         "La suscripción, tu identificador de cliente en Stripe y los pagos con Multibanco y MB WAY. Las facturas de los pagos con tarjeta se descargan en el portal de pagos, en Mi plan.",
@@ -1984,7 +1984,7 @@
           },
           "mais": "Más sobre: {nome}",
           "provisorio": "Este cuadro es de antes del final de la sesión.",
-          "nota": "Ritmo: el tiempo del medio de las vueltas válidas, sin la primera ni las de boxes (a partir de 3). Sectores: el mejor de cada uno, en cualquier vuelta. De los demás pilotos solo guardamos el número del coche y el equipo."
+          "nota": "Ritmo: el tiempo del medio de las vueltas válidas, sin la primera ni las de boxes (a partir de 3). Sectores: el mejor de cada uno, en cualquier vuelta. De las demás personas no guardamos el nombre ni el número de carrera: «Coche 3» es solo el orden en la lista del juego."
         },
         "ritmo": {
           "titulo": "Vuelta a vuelta",
@@ -2510,7 +2510,7 @@
     "ver": "Ver los extras",
     "folga": "Avisamos aquí y en todo el Super Admin a partir del {p} %.",
     "concorrentes": "Datos de los demás coches",
-    "explica": "Activado, la app también guarda los tiempos, los neumáticos y parte de la telemetría de los demás coches de la sesión. Sin nombres: solo el número del coche y el equipo. Las apps abiertas se enteran del cambio en 10 minutos como máximo.",
+    "explica": "Activado, la app también guarda los tiempos, los neumáticos y parte de la telemetría de los demás coches de la sesión. De las demás personas no guarda el nombre ni el número de carrera: aparecen como «Coche 3», con el equipo. Las apps abiertas se enteran del cambio en 10 minutos como máximo.",
     "ligado": "Está activado.",
     "desligado": "Está desactivado: la app no guarda nada de los demás coches y la web no muestra nada de ellos.",
     "confirmo": "La política de privacidad publicada ya habla de estos datos.",

@@ -1530,7 +1530,7 @@
       "entra": [
         "A conta e o perfil: e-mail, data de criação da conta, último acesso, se você tem verificação em duas etapas, nome, sobrenome, data de nascimento, nome público, idioma, endereço e dados de cobrança.",
         "As sessões e as voltas (tempos, setores, microssetores, traçado, setup e consumo), as medidas por curva e os resumos das sessões.",
-        "Os extras de cada volta: motor, câmbio, pneus, freios, bateria e danos do seu carro. Se os dados dos outros carros estiverem ligados, também o quadro da sessão, sem nomes: só o número do carro e a equipe.",
+        "Os extras de cada volta: motor, câmbio, pneus, freios, bateria e danos do seu carro. Se os dados dos outros carros estiverem ligados, também o quadro da sessão, sem o nome nem o número de corrida das outras pessoas.",
         "O debrief, as transcrições do rádio, a licença e o histórico de pontos, o progresso, os desafios, os campeonatos, a avaliação e o beta.",
         "Os setups que você compartilhou (com a média e o número de avaliações), as avaliações e cópias que você fez, as preferências do engenheiro, os PCs conectados, os avisos e os pedidos de idioma.",
         "A assinatura, o seu identificador de cliente no Stripe e os pagamentos por Multibanco e MB WAY. As faturas dos pagamentos com cartão são baixadas no portal de pagamentos, em Meu plano.",
@@ -1984,7 +1984,7 @@
           },
           "mais": "Mais sobre: {nome}",
           "provisorio": "Este quadro é de antes do fim da sessão.",
-          "nota": "Ritmo: o tempo do meio das voltas válidas, sem a primeira nem as de boxes (a partir de 3). Setores: o melhor de cada um, em qualquer volta. Dos outros pilotos só guardamos o número do carro e a equipe."
+          "nota": "Ritmo: o tempo do meio das voltas válidas, sem a primeira nem as de boxes (a partir de 3). Setores: o melhor de cada um, em qualquer volta. Das outras pessoas não guardamos o nome nem o número de corrida: “Carro 3” é só a ordem na lista do jogo."
         },
         "ritmo": {
           "titulo": "Volta a volta",
@@ -2510,7 +2510,7 @@
     "ver": "Ver os extras",
     "folga": "Avisamos aqui e em todo o Super Admin a partir de {p}%.",
     "concorrentes": "Dados dos outros carros",
-    "explica": "Ligado, o app também guarda os tempos, os pneus e parte do traçado dos outros carros da sessão. Sem nomes: só o número do carro e a equipe. Os apps abertos sabem da mudança em até 10 minutos.",
+    "explica": "Ligado, o app também guarda os tempos, os pneus e parte do traçado dos outros carros da sessão. Das outras pessoas não guarda o nome nem o número de corrida: aparecem como “Carro 3”, com a equipe. Os apps abertos sabem da mudança em até 10 minutos.",
     "ligado": "Está ligado.",
     "desligado": "Está desligado: o app não guarda nada dos outros carros, e o site não mostra nada deles.",
     "confirmo": "A política de privacidade publicada já fala destes dados.",

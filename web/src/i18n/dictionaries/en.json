@@ -1530,7 +1530,7 @@
       "entra": [
         "Your account and profile: email, when you created the account, last sign-in, whether you use two-step verification, first name, surname, date of birth, public name, language, address and billing details.",
         "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
-        "The extras of each lap: your car's engine, gearbox, tyres, brakes, battery and damage. If data about the other cars is turned on, also the session board, without names: only the car number and the team.",
+        "The extras of each lap: your car's engine, gearbox, tyres, brakes, battery and damage. If data about the other cars is turned on, also the session board, without other people's names or race numbers.",
         "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
         "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
         "Your subscription, your Stripe customer ID and your Multibanco and MB WAY payments. Invoices for card payments can be downloaded from the payment portal, in My plan.",
@@ -1984,7 +1984,7 @@
           },
           "mais": "More about: {nome}",
           "provisorio": "This board is from before the end of the session.",
-          "nota": "Pace: the middle time of the valid laps, without the first lap or pit laps (from 3 laps up). Sectors: the best of each, on any lap. For other drivers we only store the car number and the team."
+          "nota": "Pace: the middle time of the valid laps, without the first lap or pit laps (from 3 laps up). Sectors: the best of each, on any lap. We don't store other people's names or race numbers: “Car 3” is just the order in the game's list."
         },
         "ritmo": {
           "titulo": "Lap by lap",
@@ -2510,7 +2510,7 @@
     "ver": "See the extras",
     "folga": "We warn you here and across Super Admin from {p}%.",
     "concorrentes": "Data about the other cars",
-    "explica": "When on, the app also stores the times, the tyres and some of the telemetry of the other cars in the session. No names: only the car number and the team. Open apps learn about the change within 10 minutes.",
+    "explica": "When on, the app also stores the times, the tyres and some of the telemetry of the other cars in the session. It doesn't store other people's names or race numbers: they show up as “Car 3”, with the team. Open apps learn about the change within 10 minutes.",
     "ligado": "It is on.",
     "desligado": "It is off: the app stores nothing about the other cars, and the site shows nothing about them.",
     "confirmo": "The published privacy policy already covers this data.",
