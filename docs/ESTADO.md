@@ -123,7 +123,7 @@
 - **O que muda:** um PC confirmado com os dois passos continua ligado quando o piloto entra outra vez no site com o código, sem fazer nada. "Os meus PCs" diz quais ainda estão ligados e quando foram vistos pela última vez. Serve já para a 0.2.2: não é preciso app nova nem publicar funções. Como funciona e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
 - **Ordem de publicação** (um passo só começa com o anterior conferido):
   1. **Migração `20261220061000_pc_ligado_com_2fa`**, sozinha, com `apply_migration`. Pode ir antes ou depois da `058000`, da `059000` e da `060000`. Corre-se uma só vez: a segunda pára na primeira linha, sem mudar nada. Se faltar uma permissão nas tabelas do Auth, falha inteira e não fica nada a meio.
-  2. **Site:** juntar o PR. Se for antes da migração, a página dos PCs fica como está hoje.
+  2. **Site:** juntar o PR. Se for antes da migração, a página dos PCs fica como está hoje. O `CHANGELOG.md` fica para um commit depois do PR 468, que muda as mesmas linhas; as duas linhas deste passo ("Cloud e painel" e "Site") estão escritas no ramo `passo/pc-ligado-2fa`.
   3. **App:** na versão a seguir à 0.2.3, num PR à parte (commit `738bd650` do ramo `passo/pc-ligado-2fa`). Só muda uma coisa: "Esquecer a conta neste PC" acaba também com a sessão no servidor.
 - **Funções**, em `md5(prosrc)`. As internas não se chamam de fora (`anon`, `authenticated` e `service_role` sem `execute`); a `meus_pcs()` é só de `authenticated`:
 
@@ -146,8 +146,8 @@
 - **Conferir com a app**, no PC de uma conta com 2FA:
   1. Ver que o PC está ligado (se não estiver, ligá-lo). Sair do site, entrar outra vez e escrever o código.
   2. "Os meus PCs" mostra o PC como ligado. Dar uma volta: chega ao site e a app não pede para ligar outra vez, nem uma hora depois.
-  3. "Desligar" no site: a app pede para ligar outra vez.
-- **Ensaiado no ambiente local**, com o Auth a sério (2.197.0): sem a migração, o site novo funciona e o PC desliga-se com o código (ler 401, renovar 400); com ela, o PC continua a enviar e a renovar. Tirar o gatilho traz o problema de volta e pô-lo outra vez resolve-o. Em produção não se tocou.
+  3. "Desligar" no site: a app pede para ligar outra vez, no máximo uma hora depois (se a `060000` já estiver aplicada, logo que fale com o servidor). Sem a `060000`, até lá ainda lê e envia voltas: já é assim hoje, não é a migração a falhar.
+- **Ensaiado no ambiente local**, com o Auth a sério (2.197.0): sem a migração, o site novo funciona e o PC desliga-se com o código (renovar 400; ler 401 só porque a `060000` também lá estava, sem ela dá 200 até ao fim da hora); com ela, o PC continua a enviar e a renovar. Tirar o gatilho traz o problema de volta e pô-lo outra vez resolve-o. Em produção não se tocou.
 - **Voltar atrás:** `drop trigger manter_pc_ligado on auth.sessions;` repõe o comportamento de hoje. O resto pode ficar: a lista continua certa.
 
 ## Produção (20/12/2026)
