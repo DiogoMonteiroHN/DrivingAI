@@ -336,6 +336,27 @@ test("o piloto desliga antes de lhe responderem: a última fala fica no debrief,
   await nadaPorFazer();
 });
 
+test("o piloto desliga com a resposta a chegar, e a transcrição traz essa vazia: o que ele ouviu antes fica", async () => {
+  const { r, c } = await ligar(4);
+  await c.falar();
+  nuvem.guiao.push({ texto: "Os travões aguentaram bem." });
+  await c.falar("E os travões?");
+  const p = porta();
+  nuvem.guiao.push({ texto: "Bom jantar.", pausa: [0, p.promise] });
+  await c.largar("Pronto, vou jantar.", 0);
+  assert.deepEqual((await site(4, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
+  p.resolve();
+  const falas = await mensagens(r.chamada);
+  assert.deepEqual(falas.slice(1), [["piloto", null, "E os travões?"], ["engenheiro", null, "Os travões aguentaram bem."], ["piloto", null, "Pronto, vou jantar."]]);
+  c.desligar("Pronto, vou jantar.");
+  c.semResposta();
+  c.acabar(25, 0.0333);
+  assert.equal(await c.avisar(), 200);
+  assert.equal((await ficha(r.chamada)).estado, "liquidada");
+  assert.deepEqual(await mensagens(r.chamada), falas);
+  await nadaPorFazer();
+});
+
 test("nem o aviso nem a ronda têm resposta em 24 h: ao piloto conta o tempo falado, ao total a reserva", async () => {
   const antes = await total();
   const { r, c } = await ligar(6);

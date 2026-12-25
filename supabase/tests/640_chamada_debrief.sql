@@ -104,7 +104,7 @@ begin
     assert not has_function_privilege('anon', 'public.' || tabela, 'execute'), 'anon chama ' || tabela;
   end loop;
   -- Ninguém.
-  foreach tabela in array array['chamada_falta()', 'chamada_disponivel(uuid,text)', 'frases_ouvidas(jsonb,text)', 'chamada_falas(jsonb,int)',
+  foreach tabela in array array['chamada_falta()', 'chamada_disponivel(uuid,text)', 'frases_ouvidas(jsonb,text)', 'palavras_chamada(text)', 'chamada_falas(jsonb,int)',
     'fechar_chamada(uuid,text)', 'acertar_chamada(uuid)', 'chamadas_a_fechar()', 'conversas_a_ver()',
     'fala_final_chamada(debrief_chamadas,text,text,text)'] loop
     foreach papel in array array['anon', 'authenticated', 'service_role'] loop
@@ -598,6 +598,25 @@ begin
     raise exception 'desfazer' using errcode = 'UNDO0';
   exception when sqlstate 'UNDO0' then null;
   end;
+  begin
+    -- E uma resposta que nunca se acabou (a função caiu): 20 s depois, o que ele disse continua cá, e o
+    -- vazio que ouviu também não é da que veio antes. Calado, é igual.
+    perform pg_temp.turno(k, 4, 'Fala dois.', 'Uma.');
+    perform pg_temp.passa(ch, interval '21 seconds');
+    r := pg_temp.turno(k, 6, 'Fala três.', '');
+    assert jsonb_array_length(r #> '{historico,1,frases}') = 1, 'apagou o que ele ouviu: ' || r::text;
+    assert r #> '{historico,2}' = '{"tipo": "resposta", "piloto": "Fala dois.", "frases": [], "decisoes": []}', 'perdeu a fala: ' || r::text;
+    perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Três.')));
+    perform pg_temp.turno(k, 7, null, 'Três.');
+    perform pg_temp.passa(ch, interval '21 seconds');
+    r := pg_temp.turno(k, 9, 'Fala quatro.', '');
+    assert r #>> '{historico,3,frases,0,texto}' = 'Três.' and jsonb_array_length(r -> 'historico') = 4, 'calado: ' || r::text;
+    perform public.terminar_chamada(b, ch, 'piloto');
+    assert (select string_agg(m ->> 2, ' ' order by i) from jsonb_array_elements(pg_temp.mensagens(ch)) with ordinality x (m, i))
+      = 'Olá. Começamos pelos pneus? Fala um. Uma. Fala dois. Fala três. Três. Fala quatro.', pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
   assert jsonb_array_length(pg_temp.turno(k, 2, 'Fala um.') -> 'frases') = 2, 'a repetida vem inteira';
   assert jsonb_array_length(pg_temp.turno(k, 4, 'Fala dois.') #> '{historico,1,frases}') = 2, 'e o piloto ouviu-a toda';
 
@@ -639,7 +658,7 @@ declare
   id_antes bigint;
 begin
   perform set_config('request.jwt.claim.sub', b::text, true);
-  for cenario in 1..13 loop
+  for cenario in 1..21 loop
     begin
       ch := pg_temp.abre(b, sb, k);
       perform pg_temp.diz(pg_temp.turno(k, 2, 'Sim', abre), jsonb_build_array(pg_temp.frase('Percebido.')));
@@ -742,6 +761,43 @@ begin
           delete from public.sessions s where s.id = sb;
           assert public.liquidar_conversa(k, 60, 0.08, null, 'Pronto, vou jantar.', 'Percebido.') ->> 'estado' = 'liquidada';
           assert not exists (select 1 from public.debrief_mensagens m where m.user_id = b);
+        when 14, 15, 16 then
+          -- Terminou com a resposta ainda a sair, e a transcrição traz essa, interrompida, vazia ou com uma
+          -- letra só: não é a de antes, que ele ouviu.
+          perform pg_temp.turno(k, 4, 'Pronto, vou jantar.', 'Percebido.');
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, (array['', '...', 'P'])[cenario - 13], null, null);
+          assert pg_temp.mensagens(ch) = (inicio || fim)::jsonb, 'apagou o que ele ouviu: ' || pg_temp.mensagens(ch)::text;
+        when 17 then
+          -- O mesmo, e ainda disse mais uma frase por cima, que já não chegou a pedido: fica tudo.
+          perform pg_temp.turno(k, 4, 'E o fim?', 'Percebido.');
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, 'P', 'Deixa, vou jantar.', 'P');
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "E o fim?"], ["piloto", null, "Deixa, vou jantar."]]')::jsonb, pg_temp.mensagens(ch)::text;
+        when 18 then
+          -- Mas se o pedido em curso já é o da última fala, a interrompida é mesmo a de antes: ninguém a ouviu.
+          perform pg_temp.turno(k, 4, 'Pronto', 'Percebido.');
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, 'Perce', 'Pronto, vou jantar.', 'Perce');
+          assert pg_temp.mensagens(ch) = (inicio || '["piloto", null, "Pronto, vou jantar."]]')::jsonb, pg_temp.mensagens(ch)::text;
+        when 19 then
+          -- Um "Sim" no fim não é o "sim" da fala de antes, também quando a resposta foi igual a outra.
+          perform pg_temp.diz(pg_temp.turno(k, 4, 'Acho que sim, na curva 4', 'Percebido.'), jsonb_build_array(pg_temp.frase('Percebido.')));
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Sim', 'Percebido.');
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "Acho que sim, na curva 4"], ["engenheiro", null, "Percebido."],
+            ["piloto", null, "Sim"]]')::jsonb, 'perdeu-se o Sim: ' || pg_temp.mensagens(ch)::text;
+        when 20 then
+          -- Nem quando não se reconhece o que ele ouviu antes.
+          perform pg_temp.diz(pg_temp.turno(k, 4, 'Não travei tarde', 'Percebido.'), jsonb_build_array(pg_temp.frase('Já vi.')));
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Não', 'Deixa-me ver. Já vi.');
+          assert pg_temp.mensagens(ch) -> -3 ->> 2 = 'Não travei tarde' and pg_temp.mensagens(ch) -> -1 ->> 2 = 'Não', pg_temp.mensagens(ch)::text;
+        when 21 then
+          -- E o "Sim" de antes não se troca por uma fala nova que também o tenha.
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Acho que sim, vou jantar.', 'Deixa-me ver. Percebido.');
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "Acho que sim, vou jantar."]]')::jsonb, pg_temp.mensagens(ch)::text;
       end case;
       raise exception 'desfazer' using errcode = 'UNDO0';
     exception when sqlstate 'UNDO0' then null;

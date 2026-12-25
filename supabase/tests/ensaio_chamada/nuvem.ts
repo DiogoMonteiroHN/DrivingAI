@@ -135,6 +135,12 @@ export class Conversa {
     this.interrompida = true;
   }
 
+  /** Desligou com a resposta a chegar: fica na transcrição, interrompida e sem texto ([?19]). */
+  semResposta(): void {
+    this.mensagens.push({ role: "assistant", content: "" });
+    this.interrompida = true;
+  }
+
   acabar(segundos: number, usd: number | null): void {
     Object.assign(this, { estado: "done", segundos, usd });
   }

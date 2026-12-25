@@ -212,7 +212,7 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
   Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o `main` (`41ca85ac`, com a 0.2.2 e a #467) e o ramo `passo/app-0.2.3`. A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
-  o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
+  o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
   Com a 0.2.3: numa sessão que tenha os extras da volta, o engenheiro não diz que os pneus e os travões não foram medidos; diz que não os tem ali e que estão no separador Carro.
   Com a #467: também sabe a curva onde o piloto mais variou e o ritmo que perdeu no mesmo jogo de pneus.
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
@@ -220,7 +220,7 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
 - **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato. Só uma conversa verdadeira as responde.
 - **A esclarecer:** em duas provas locais do ecrã (24 e 25/12) o browser tentou ligar-se ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
   Desviar o nome no Chromium (`--host-resolver-rules`) não chega: usar só a voz a fingir do repositório.
-- **Fica para passos próprios:** `exigirConta` (todas as páginas da conta) ainda vê o 2FA pelos fatores do cookie; e a rota `debrief/voz` não pede os Termos atuais.
+- **Fica para passos próprios:** `exigirConta` (todas as páginas da conta) ainda vê o 2FA pelos fatores do cookie; a rota `debrief/voz` não pede os Termos atuais; e os ids dos modelos (da IA e da voz) estão escritos no código, no `main` e neste ramo: se não devem estar num repositório público, tiram-se dos dois de uma vez.
 
 ### Ordem de publicação da conversa (para quem publica)
 
@@ -246,10 +246,12 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
   | `admin_metricas` | 93a4a4ed | 0a3b2bea |
   | `custos_por_piloto` | 9991431d; **em produção 5248b4b0** | 8a6c6cd4 |
   | `exportar_meus_dados` | 80731678 | 3965558e |
-  | `guardar_debrief` | 3506be89 | 76d9b27e |
-  | `pedir_debrief` | f6a8a01b | c9215183 |
+  | `guardar_debrief` | 3506be89; **em produção 46c297c2** | 76d9b27e; **em produção 53158374** |
+  | `pedir_debrief` | f6a8a01b; **em produção cd7b43b8** | c9215183; **em produção d70dac63** |
 
-  As três primeiras são as que a 0.2.3 deixa. A `custos_por_piloto` de produção é a mesma sem os comentários, e por isso tem outro md5; a de depois é igual, porque é escrita de novo. Se outro md5 de antes for diferente, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles).
+  As três primeiras são as que a 0.2.3 deixa. A `custos_por_piloto` de produção é a mesma sem os comentários, e por isso tem outro md5; a de depois é igual, porque é escrita de novo.
+  A `guardar_debrief` e a `pedir_debrief` de produção não têm os comentários e têm os fins de linha do Windows (auditoria de 21/12). Como só se lhes troca um bocado do texto, ficam diferentes também depois, e está certo.
+  Os seus valores de produção são calculados numa base local posta nessa forma (a migração entra e os testes passam), não lidos: confirmar os de antes com esta consulta. Se algum md5 de antes não for nenhum dos dois, comparar sem comentários e sem CRLF antes de avançar.
 - **Depois,** a mesma consulta e esta, que resume as funções novas:
 
   ```sql
@@ -262,7 +264,7 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
          bool_or(anon) as anon, string_agg(nome, ', ' order by nome collate "C") filter (where piloto) as piloto from f;
   ```
 
-  Tem de dar **26** funções, md5 **303051da**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
+  Tem de dar **27** funções, md5 **52f6a6e8**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
 - `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
 - As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
 - A ronda está marcada: `select schedule, active from cron.job where jobname = 'rever-chamadas';` → `*/5 * * * *`, `true`. Passados 5 minutos, `cron.job_run_details` diz `succeeded`. Se não houver linha, faltam `pg_cron` ou `pg_net`: parar aqui.

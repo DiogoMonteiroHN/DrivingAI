@@ -315,6 +315,12 @@ begin
   return case when starts_with(dito, ouvido) then n end;
 end $$;
 
+-- Só as palavras de uma fala, em minúsculas e com um espaço de cada lado, para comparar falas.
+create function public.palavras_chamada(p_fala text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(lower(' ' || p_fala || ' '), '[^[:alnum:]]+', ' ', 'g')
+$$;
+
 -- As frases ouvidas de um turno, juntas por quem fala seguido (`de` e `ate`: que frases são).
 create function public.chamada_falas(p_frases jsonb, p_ouvidas int)
 returns table (especialista text, texto text, de int, ate int)
@@ -477,7 +483,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke execute on function public.chamada_falta(), public.chamada_disponivel(uuid, text), public.frases_ouvidas(jsonb, text),
-  public.chamada_falas(jsonb, int), public.fechar_chamada(uuid, text), public.acertar_chamada(uuid),
+  public.palavras_chamada(text), public.chamada_falas(jsonb, int), public.fechar_chamada(uuid, text), public.acertar_chamada(uuid),
   public.chamadas_a_fechar(), public.conversas_a_ver()
   from public, anon, authenticated, service_role;
 
@@ -656,11 +662,11 @@ begin
   end if;
   select * into v from public.chamada_conversas x where x.conversa_id = p_conversa;
 
-  -- Uma resposta que ninguém acabou caduca em 20 s. Numa conversa anterior já ninguém volta a pedi-la:
-  -- se o piloto tinha falado, o turno fica como está, para a fala não se perder.
+  -- Uma resposta que ninguém acabou caduca em 20 s. Se o piloto tinha falado e já ninguém volta a pedi-la
+  -- (a conversa é outra ou já vai mais à frente), o turno fica como está, para a fala não se perder.
   update public.chamada_turnos x set estado = 'substituido'
    where x.chamada_id = c.id and x.estado = 'em_curso' and x.pedido_em <= now() - interval '20 seconds'
-     and (x.conversa_id = p_conversa or x.piloto is null);
+     and (x.piloto is null or x.conversa_id = p_conversa and x.posicao >= p_posicao);
   select * into t from public.chamada_turnos x
    where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave and x.estado <> 'substituido';
   if t.estado = 'em_curso' then
@@ -709,11 +715,11 @@ begin
   -- O piloto continuou a falar: a resposta anterior a esta posição deixa de valer.
   update public.chamada_turnos x set estado = 'substituido'
    where x.conversa_id = p_conversa and x.posicao = p_posicao and x.estado <> 'substituido';
-  -- O que o piloto ouviu é da resposta anterior; se essa ainda está a acabar, não é da que veio antes dela.
+  -- O que o piloto ouviu é da resposta anterior; se essa não chegou a acabar, não é da que veio antes dela.
   if p_ouvido is not null then
     update public.chamada_turnos x set ouvidas = coalesce(public.frases_ouvidas(x.frases, left(p_ouvido, 20000)), x.ouvidas)
      where x.estado = 'feito' and x.id = (select y.id from public.chamada_turnos y
-                   where y.conversa_id = p_conversa and y.estado <> 'substituido' order by y.ordem desc limit 1);
+                   where y.conversa_id = p_conversa and y.posicao < p_posicao order by y.ordem desc limit 1);
   end if;
 
   select count(*), count(*) filter (where x.conversa_id = p_conversa), count(*) filter (where x.tipo = 'falha' and x.ouvidas is distinct from 0)
@@ -864,22 +870,30 @@ create function public.fala_final_chamada(c public.debrief_chamadas, p_conversa 
 language plpgsql security definer set search_path = '' as $$
 declare
   t public.chamada_turnos;
-  -- O turno cuja resposta o piloto ouviu antes; nulo = não se sabe (nenhum, ou mais do que um parecido).
+  -- O turno cuja resposta o piloto ouviu antes; nulo = não se sabe.
   v_ouvido int;
-  -- Só as palavras, com um espaço de cada lado.
-  v_nova text := regexp_replace(lower(' ' || p_fala || ' '), '[^[:alnum:]]+', ' ', 'g');
+  -- Ouviu-lhe pelo menos uma frase inteira: com menos do que isso, a resposta pode ser outra.
+  v_certo boolean;
+  v_nova text := public.palavras_chamada(p_fala);
   v_havia text;
 begin
-  select case count(*) when 1 then max(x.ordem) end into v_ouvido from public.chamada_turnos x
-   where x.conversa_id = p_conversa and x.estado <> 'substituido' and p_antes ~ '[[:alnum:]]'
-     and public.frases_ouvidas(x.frases, p_antes) is not null;
+  -- Com respostas parecidas, vale a mais recente: o que ouviu antes é sempre o fim da transcrição. A não
+  -- ser que esta fala seja a desse turno: aí, a resposta dele é que ficou por ouvir.
+  select x.ordem, x.ouvidas > 0 into v_ouvido, v_certo
+    from (select y.ordem, y.piloto, public.frases_ouvidas(y.frases, p_antes) as ouvidas from public.chamada_turnos y
+           where y.conversa_id = p_conversa and y.estado <> 'substituido' and p_antes ~ '[[:alnum:]]') x
+   where x.ouvidas is not null
+   order by coalesce(public.palavras_chamada(x.piloto) = v_nova, false), x.ordem desc limit 1;
   select * into t from public.chamada_turnos x
    where x.conversa_id = p_conversa and (x.estado <> 'substituido' or x.lugar is not null)
      and x.piloto is not null and (v_ouvido is null or x.ordem > v_ouvido) order by x.ordem desc limit 1;
-  v_havia := regexp_replace(lower(' ' || t.piloto || ' '), '[^[:alnum:]]+', ' ', 'g');
-  if v_nova = v_havia or (v_ouvido is null and strpos(v_havia, v_nova) > 0) then
+  v_havia := public.palavras_chamada(t.piloto);
+  -- As mesmas palavras, ou o fim delas (o pedido pode trazer também o que ele disse antes).
+  if right(v_havia, length(v_nova)) = v_nova then
     return;
-  elsif t.id is not null and (v_ouvido is not null or strpos(v_nova, right(v_havia, 200)) > 0) then
+  -- Já cá está o princípio. De uma muito comprida só se guarda o fim: aí contam as últimas letras.
+  elsif (v_certo and t.id is not null) or starts_with(v_nova, v_havia)
+        or (length(v_havia) > 200 and strpos(v_nova, right(v_havia, 200)) > 0) then
     -- É a mesma fala, agora inteira.
     update public.chamada_turnos x set piloto = p_fala where x.id = t.id;
     update public.debrief_mensagens m set texto = p_fala where m.id = t.mensagem and m.chamada_id = c.id;
@@ -943,6 +957,14 @@ begin
     select * into t from public.chamada_turnos x
      where x.conversa_id = p_conversa and x.estado = 'feito' order by x.ordem desc limit 1;
     v_ouvidas := public.frases_ouvidas(t.frases, left(p_ouvido, 20000));
+    -- Sem uma frase inteira não se sabe de que resposta é. Se a seguir a esta o fim da chamada apanhou
+    -- outra a meio, é dessa, e esta o piloto ouviu-a. Só não é se essa já responde à última fala dele.
+    if v_ouvidas = 0 and exists (
+         select 1 from public.chamada_turnos x
+         where x.conversa_id = p_conversa and x.ordem > t.ordem and (x.estado <> 'substituido' or x.lugar is not null)
+           and starts_with(public.palavras_chamada(p_fala), public.palavras_chamada(x.piloto)) is not true) then
+      v_ouvidas := null;
+    end if;
     if v_ouvidas is not null then
       update public.chamada_turnos x set ouvidas = v_ouvidas where x.id = t.id;
       for g in select (f.j ->> 'mensagem')::bigint as id,
