@@ -69,7 +69,7 @@ const MIN_PARES = 6;
 const MIN_CURVAS = 4;
 /** Quantas vezes mais do que a curva do meio tem de mudar a que se aponta. Quem varia o mesmo em
  *  todas não tem uma: há sempre uma à frente, por acaso, e mais ainda com poucas voltas. Assim, em
- *  voltas simuladas sem nenhuma curva diferente, fala-se em cerca de 5 % das sessões. */
+ *  voltas simuladas sem nenhuma curva diferente, fala-se em 3 % das sessões ou menos. */
 const destaca = (pares: number) => 1 + 5 / Math.sqrt(pares);
 /** Voltas limpas no mesmo jogo de pneus para falar do ritmo, e quanto se tem de perder por volta. */
 const MIN_STINT = 6;
