@@ -200,13 +200,18 @@ fn por(p: &Path, n: u16, marca: u8) {
     guardar_extras(p, n, Some(&carro(u32::from(marca))), Some(&zst(marca))).unwrap();
 }
 
-/// Uma ronda inteira, como na app: as voltas e, se correu tudo, os extras.
+/// Uma ronda inteira, como na app: as voltas e, se correu tudo, os extras. Com os dados dos
+/// outros carros ligados.
 fn ronda(fila: &Path, s: &Servidor) -> ResumoExtras {
+    ronda_com(fila, s, Concorrentes::Sim)
+}
+
+fn ronda_com(fila: &Path, s: &Servidor, concorrentes: Concorrentes) -> ResumoExtras {
     let r = enviar_fila(fila, &cfg(), s, &token(), 30);
     if r.parou || r.sessao_expirada {
         return ResumoExtras::default();
     }
-    enviar_extras(fila, &cfg(), s, &token(), &|| false)
+    enviar_extras(fila, &cfg(), s, &token(), concorrentes, &|| false)
 }
 
 #[test]
@@ -268,7 +273,7 @@ fn um_servidor_antigo_nao_prende_nada_e_os_extras_esperam_por_ele() {
         // A volta normal segue como sempre.
         assert_eq!((r.enviadas, r.recusadas, r.parou), (1, 0, false));
         s.nomes();
-        let e = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+        let e = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
         // Um só pedido por ronda, e pequeno.
         assert_eq!(s.nomes(), ["POST lap_extras 1"]);
         assert_eq!(e.adiado.as_deref(), Some("o servidor respondeu 404"));
@@ -337,7 +342,7 @@ fn com_o_bucket_cheio_as_linhas_e_os_quadros_seguem_na_mesma() {
     s.cheio.set(true);
     assert_eq!(enviar_fila(&d, &cfg(), &s, &token(), 30).enviadas, 16);
     s.nomes();
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     let pedidos = s.nomes();
     let de = |q: &str| pedidos.iter().filter(|p| p.starts_with(q)).count();
     // Um só ficheiro tentado na ronda toda; as linhas e o quadro da primeira sessão vão.
@@ -346,11 +351,11 @@ fn com_o_bucket_cheio_as_linhas_e_os_quadros_seguem_na_mesma() {
     assert_eq!((r.fora, r.ha_mais), (0, true));
     assert_eq!(r.adiado.as_deref(), Some("o servidor respondeu 500"));
     // Na segunda ronda acabam, e não fica a pedir outra: só faltam ficheiros.
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert_eq!((r.linhas, r.quadros, r.ha_mais), (6, 1, false));
     assert_eq!(s.carros.borrow().len(), 16);
     s.nomes();
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert_eq!(s.nomes(), ["POST telemetria 1"]);
     assert_eq!((r.fora, r.ha_mais), (0, false));
     // Nada se perdeu: com espaço, seguem todos.
@@ -406,7 +411,7 @@ fn sessao_expirada_pede_para_renovar_e_nao_perde_nada() {
     assert!(ronda(&d, &s).sessao_expirada);
     let r = ronda(&d, &s);
     assert_eq!((r.ficheiros, r.sessao_expirada), (1, false));
-    assert!(enviar_extras(&d, &cfg(), &s, "a.b.c", &|| false).sessao_expirada);
+    assert!(enviar_extras(&d, &cfg(), &s, "a.b.c", Concorrentes::Sim, &|| false).sessao_expirada);
 }
 
 #[test]
@@ -567,13 +572,13 @@ fn a_ronda_para_se_a_app_fecha_ou_se_chega_uma_volta() {
     let s = Servidor::default();
     assert_eq!(enviar_fila(&d, &cfg(), &s, &token(), 30).enviadas, 3);
     s.nomes();
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| true);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| true);
     assert_eq!(r, ResumoExtras::default());
     assert!(s.nomes().is_empty());
     // Uma volta chega durante o segundo pedido: não começa mais nenhum.
     let q = p.clone();
     *s.durante.borrow_mut() = Some(("POST telemetria 1", Box::new(move || por(&q, 4, 4))));
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert_eq!((r.linhas, r.ficheiros, r.adiado), (1, 1, None));
     assert_eq!(s.nomes(), ["POST lap_extras 1", "POST telemetria 1"]);
     let r = ronda(&d, &s);
@@ -608,7 +613,7 @@ fn o_que_chega_a_fila_normal_durante_a_ronda_vai_primeiro() {
         s.nomes();
         let q = p.clone();
         *s.durante.borrow_mut() = Some(("POST lap_extras 1", Box::new(move || chega(&q))));
-        let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+        let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
         assert_eq!(s.nomes(), ["POST lap_extras 1"], "{nome}");
         assert_eq!((r.linhas, r.adiado), (1, None), "{nome}");
         assert!(p.join(nome).is_file());
@@ -628,7 +633,7 @@ fn o_que_a_fila_normal_deixou_para_depois_nao_prende_os_extras() {
     for nome in ["resumo.json", "equipa.json", "curvas-1.json"] {
         fs::write(p.join(nome), b"{}").unwrap();
     }
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert_eq!((r.linhas, r.ficheiros, r.adiado), (2, 2, None));
 }
 
@@ -723,7 +728,7 @@ fn ficheiros_estragados_no_disco_saem_sem_se_enviarem() {
     fs::write(p.join("extras-99999999.zst"), b"").unwrap();
     fs::write(p.join("extras-7.tmp"), b"").unwrap();
     fechar_sessao(&p).unwrap();
-    let r = enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    let r = enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert_eq!(
         s.nomes(),
         [
@@ -744,13 +749,13 @@ fn nunca_vai_nada_de_outra_conta_nem_sem_a_sessao_criada() {
     guardar_extras(&p, 1, Some(&carro(1)), Some(&zst(1))).unwrap();
     let s = Servidor::default();
     // Ainda sem o id da sessão na cloud.
-    enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert!(s.nomes().is_empty());
     let doc = json!({
         "sessao": {}, "remota": SID, "piloto": "00000000-0000-0000-0000-0000000000ff",
     });
     fs::write(p.join("sessao.json"), doc.to_string()).unwrap();
-    enviar_extras(&d, &cfg(), &s, &token(), &|| false);
+    enviar_extras(&d, &cfg(), &s, &token(), Concorrentes::Sim, &|| false);
     assert!(s.nomes().is_empty());
 }
 
@@ -806,4 +811,164 @@ fn sem_quota_ou_com_tempo_esgotado_a_volta_normal_espera() {
         assert_eq!((r.enviadas, r.recusadas, r.parou), (0, 0, true));
     }
     assert_eq!(enviar_fila(&d, &cfg(), &s, &token(), 30).enviadas, 1);
+}
+
+/// Um ficheiro a sério, com o motor do piloto (`rpm`) e `rivais` rivais.
+fn ficheiro(volta: u8, rpm: u16, rivais: u8) -> Vec<u8> {
+    let (nr, _) = formato::pontos(100, 5, 20).unwrap();
+    let f = formato::Ficheiro {
+        volta,
+        tempo_ms: Some(80_000),
+        comprimento_m: 100,
+        passo_rapido_m: 5,
+        passo_lento_m: 20,
+        canais: formato::Canais {
+            rpm: if rpm > 0 { vec![rpm; nr] } else { Vec::new() },
+            ..Default::default()
+        },
+        rivais: (0..rivais)
+            .map(|i| formato::Rival {
+                carro: i + 1,
+                volta,
+                papeis: formato::PAPEL_FRENTE,
+                estado: 0,
+                tempo_ms: Some(79_000),
+                t: vec![1; nr],
+                v: vec![200; nr],
+                a: vec![0; nr],
+                b: vec![0; nr],
+                m: vec![5; nr],
+            })
+            .collect(),
+    };
+    formato::comprimir(&f).unwrap()
+}
+
+/// Uma sessão acabada, com três voltas (a 2 sem rivais) e o quadro, ainda toda no PC.
+fn com_rivais(nome: &str) -> (PathBuf, PathBuf) {
+    let d = nova_fila(nome);
+    let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+    for (n, rivais) in [(1u16, 2u8), (2, 0), (3, 4)] {
+        guardar_volta(&p, &meta(n), &[n as u8]).unwrap();
+        let f = ficheiro(n as u8, 9_000 + n, rivais);
+        guardar_extras(&p, n, Some(&carro(u32::from(n))), Some(&f)).unwrap();
+    }
+    guardar_concorrentes(&p, &json!({ "v": 1, "final": true, "carros": [] })).unwrap();
+    fechar_sessao(&p).unwrap();
+    (d, p)
+}
+
+#[test]
+fn desligado_o_do_piloto_segue_e_o_dos_outros_carros_nunca_sai_do_pc() {
+    let (d, p) = com_rivais("desligado");
+    let s = Servidor::default();
+    let r = ronda_com(&d, &s, Concorrentes::Nao);
+    assert_eq!((r.linhas, r.ficheiros, r.quadros, r.fora), (3, 3, 0, 0));
+    assert_eq!(r.sem_concorrentes, 3, "dois ficheiros e o quadro");
+    assert!(s.quadro.borrow().is_none());
+    assert!(!s.nomes().iter().any(|n| n.contains("concorrentes")));
+    for n in 1..=3u8 {
+        let t = s.telemetria.borrow();
+        let f = formato::ler(&t[&u16::from(n)]).unwrap();
+        assert!(f.rivais.is_empty());
+        assert_eq!((f.volta, f.tempo_ms), (n, Some(80_000)));
+        assert!(f.canais.rpm.iter().all(|&v| v == 9_000 + u16::from(n)));
+    }
+    assert_eq!(
+        s.telemetria.borrow()[&2],
+        ficheiro(2, 9_002, 0),
+        "sem mexer"
+    );
+    assert!(!p.exists(), "não sobra nada no PC");
+}
+
+#[test]
+fn sem_resposta_do_servidor_o_dos_outros_carros_espera_e_o_resto_segue() {
+    let (d, p) = com_rivais("por-saber");
+    let s = Servidor::default();
+    let r = ronda_com(&d, &s, Concorrentes::PorSaber);
+    assert_eq!((r.linhas, r.ficheiros, r.quadros, r.fora), (3, 1, 0, 0));
+    assert_eq!(por_enviar(&p), [1, 3]);
+    assert!(p.join(QUADRO).is_file());
+    s.nomes();
+    // Outra ronda não pede nada, e nada se perde.
+    let r = ronda_com(&d, &s, Concorrentes::PorSaber);
+    assert_eq!(r, ResumoExtras::default());
+    assert!(s.nomes().is_empty());
+    // Afinal quer: vai tudo como estava.
+    let r = ronda_com(&d, &s, Concorrentes::Sim);
+    assert_eq!((r.ficheiros, r.quadros, r.sem_concorrentes), (2, 1, 0));
+    assert_eq!(s.telemetria.borrow()[&3], ficheiro(3, 9_003, 4));
+    assert!(!p.exists());
+}
+
+#[test]
+fn desligado_um_ficheiro_que_nao_se_le_ou_so_com_rivais_fica_de_fora() {
+    let d = nova_fila("ilegivel");
+    let p = guardar_sessao(&d, "s1", UID, &sessao()).unwrap();
+    por(&p, 1, 1);
+    guardar_volta(&p, &meta(2), &[2]).unwrap();
+    guardar_extras(&p, 2, Some(&carro(2)), Some(&ficheiro(2, 0, 1))).unwrap();
+    let s = Servidor::default();
+    // Sem resposta esperam os dois.
+    assert_eq!(ronda_com(&d, &s, Concorrentes::PorSaber).fora, 0);
+    assert_eq!(por_enviar(&p), [1, 2]);
+    let r = ronda_com(&d, &s, Concorrentes::Nao);
+    assert_eq!((r.ficheiros, r.fora), (0, 2));
+    assert_eq!(s.carros.borrow().len(), 2, "os números do piloto foram");
+    assert!(s.telemetria.borrow().is_empty() && por_enviar(&p).is_empty());
+}
+
+#[test]
+fn o_servidor_que_recusa_o_quadro_nao_o_volta_a_receber() {
+    // Desligou-se entre a pergunta e o envio: a segunda fechadura é do servidor.
+    let (d, p) = com_rivais("recusa");
+    let s = Servidor::default();
+    let nao = r#"{"code":"42501"}"#.to_string();
+    *s.forcar.borrow_mut() = vec![("POST sessao_concorrentes 0", Ok((403, nao)), false)];
+    let r = ronda(&d, &s);
+    assert_eq!((r.ficheiros, r.quadros, r.fora), (3, 0, 1));
+    assert!(!p.exists());
+}
+
+#[test]
+fn so_um_sim_do_servidor_liga_os_outros_carros() {
+    struct Responde(Res);
+    impl Transport for Responde {
+        fn enviar(&self, p: &Pedido<'_>) -> Res {
+            assert_eq!(p.metodo, "POST");
+            assert_eq!(
+                p.url,
+                "https://abc.supabase.co/rest/v1/rpc/extras_concorrentes"
+            );
+            assert_eq!((p.bearer, p.corpo), (Some("t"), &b"{}"[..]));
+            self.0.clone()
+        }
+    }
+    let pergunta = |r: Result<(u16, &str), &str>| {
+        let r = r.map(|(c, b)| (c, b.to_string())).map_err(str::to_string);
+        concorrentes_ligados(&cfg(), &Responde(r), "t")
+    };
+    assert_eq!(pergunta(Ok((200, "true"))), Ok(true));
+    for nao in [
+        (200, "false"),
+        (200, "null"),
+        (200, r#""true""#),
+        (200, "[true]"),
+        (200, "1"),
+        (404, r#"{"code":"PGRST202"}"#),
+        (400, "true"),
+        (403, ""),
+    ] {
+        assert_eq!(pergunta(Ok(nao)), Ok(false), "{nao:?}");
+    }
+    assert_eq!(pergunta(Ok((401, "")),), Err(Falha::Expirada));
+    for falha in [
+        Ok((503, "true")),
+        Ok((429, "")),
+        Ok((200, "<html>")),
+        Err("rede"),
+    ] {
+        assert!(matches!(pergunta(falha), Err(Falha::Passageira(_))));
+    }
 }

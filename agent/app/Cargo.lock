@@ -976,6 +976,7 @@ dependencies = [
 name = "drivingai-cloud"
 version = "0.1.0"
 dependencies = [
+ "drivingai-extras",
  "keyring",
  "rustls",
  "serde_json",

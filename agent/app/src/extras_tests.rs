@@ -6,6 +6,7 @@ mod simulador;
 
 use std::cell::RefCell;
 
+use drivingai_cloud::extras::Concorrentes;
 use drivingai_cloud::{Pedido, Transport};
 use drivingai_engineer::DriverPrefs;
 use drivingai_extras::formato;
@@ -32,14 +33,18 @@ impl Transport for Servidor {
     }
 }
 
-/// As voltas de uma corrida sintética e o último quadro dela.
-fn corrida(voltas: u8) -> (Vec<ClosedLap>, Box<Quadro>) {
+/// As voltas de uma corrida sintética e o último quadro dela. `ligado`: o servidor disse que quer
+/// os dados dos outros carros.
+fn corrida(voltas: u8, ligado: bool) -> (Vec<ClosedLap>, Option<Box<Quadro>>) {
     let mut sim = Corrida::nova(Opcoes {
         pista_m: 2_000,
         voltas,
         ..Opcoes::default()
     });
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    if ligado {
+        p.set_rivals(true);
+    }
     let mut fechadas = Vec::new();
     let mut frame = Vec::new();
     while !sim.acabou() {
@@ -52,8 +57,7 @@ fn corrida(voltas: u8) -> (Vec<ClosedLap>, Box<Quadro>) {
     }
     p.flush_closed_laps();
     fechadas.extend(p.take_closed_laps());
-    let (_, quadro) = p.take_rivals().pop().expect("há quadro");
-    (fechadas, quadro)
+    (fechadas, p.take_rivals().pop().map(|(_, q)| q))
 }
 
 fn meta(n: u8) -> MetaVolta {
@@ -75,20 +79,39 @@ fn meta(n: u8) -> MetaVolta {
     }
 }
 
-#[test]
-fn da_corrida_ao_servidor() {
-    let fila = std::env::temp_dir().join(format!("lapsmate-app-extras-{}", std::process::id()));
+/// Põe uma corrida acabada na fila, como a app faz. Devolve a fila e a pasta da sessão.
+fn na_fila(nome: &str, fechadas: &[ClosedLap], quadro: Option<&Quadro>) -> (PathBuf, PathBuf) {
+    let fila = std::env::temp_dir().join(format!("lapsmate-app-{nome}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&fila);
-    let (fechadas, quadro) = corrida(3);
-    assert_eq!(fechadas.len(), 3);
     let p = voltas::guardar_sessao(&fila, "s1", PILOTO, &nova_sessao(&fechadas[0])).unwrap();
-    for v in &fechadas {
+    for v in fechadas {
         let ficheiro = drivingai_lapfile::encode(&v.lap).unwrap();
         voltas::guardar_volta(&p, &meta(v.lap.number), &ficheiro).unwrap();
         guardar_extras(&p, v.extras.as_ref().expect("com extras")).unwrap();
     }
-    extras::guardar_concorrentes(&p, &quadro.json().unwrap()).unwrap();
+    if let Some(q) = quadro {
+        extras::guardar_concorrentes(&p, &q.json().unwrap()).unwrap();
+    }
     voltas::fechar_sessao(&p).unwrap();
+    (fila, p)
+}
+
+/// O ficheiro da volta `n` como chegou ao servidor.
+fn chegou(s: &Servidor, n: u8) -> formato::Ficheiro {
+    let url = format!("storage/v1/object/telemetria/{PILOTO}/{SESSAO}/{n}.zst");
+    let recebidos = s.0.borrow();
+    let (_, corpo) = recebidos.iter().find(|(u, _)| *u == url).unwrap();
+    let lido = formato::ler(corpo).unwrap();
+    assert_eq!(corpo, &formato::comprimir(&lido).unwrap());
+    lido
+}
+
+#[test]
+fn da_corrida_ao_servidor() {
+    let (fechadas, quadro) = corrida(3, true);
+    let quadro = quadro.expect("há quadro");
+    assert_eq!(fechadas.len(), 3);
+    let (fila, p) = na_fila("extras", &fechadas, Some(&quadro));
 
     let cfg = Config::new("https://abc.supabase.co", "chave").unwrap();
     let s = Servidor::default();
@@ -99,30 +122,56 @@ fn da_corrida_ao_servidor() {
             .iter()
             .all(|(u, _)| !u.contains("extras") && !u.contains("telemetria"))
     );
-    let r = extras::enviar_extras(&fila, &cfg, &s, TOKEN, &|| false);
+    let r = extras::enviar_extras(&fila, &cfg, &s, TOKEN, Concorrentes::Sim, &|| false);
     assert_eq!((r.linhas, r.ficheiros, r.quadros, r.fora), (3, 3, 1, 0));
     assert!(!p.exists(), "seguiu tudo: a pasta sai da fila");
 
-    let recebidos = s.0.borrow();
     for v in &fechadas {
-        let n = v.lap.number;
-        let url = format!("storage/v1/object/telemetria/{PILOTO}/{SESSAO}/{n}.zst");
-        let (_, corpo) = recebidos.iter().find(|(u, _)| *u == url).unwrap();
         // O que chega lê-se, e é o que saiu do gravador.
-        let lido = formato::ler(corpo).unwrap();
-        assert_eq!((lido.volta, lido.tempo_ms), (n, Some(v.lap.time_ms)));
-        assert_eq!(corpo, &formato::comprimir(&lido).unwrap());
+        let lido = chegou(&s, v.lap.number);
+        assert_eq!(
+            (lido.volta, lido.tempo_ms),
+            (v.lap.number, Some(v.lap.time_ms))
+        );
+        assert!(!lido.rivais.is_empty());
     }
+    let recebidos = s.0.borrow();
     let (_, corpo) = recebidos.last().unwrap();
     let q: serde_json::Value = serde_json::from_slice(corpo).unwrap();
     assert_eq!(q["dados"], quadro.json().unwrap());
     let _ = std::fs::remove_dir_all(&fila);
 }
 
+/// Sem um "sim" do servidor, nada dos outros carros sai do PC: nem o que se grava agora, nem o que
+/// ficou na fila de quando estava ligado. O do piloto chega igual.
+#[test]
+fn com_os_outros_carros_desligados_chega_so_o_do_piloto() {
+    let cfg = Config::new("https://abc.supabase.co", "chave").unwrap();
+    let mut canais = Vec::new();
+    for gravado_ligado in [false, true] {
+        let (fechadas, quadro) = corrida(3, gravado_ligado);
+        assert_eq!(quadro.is_some(), gravado_ligado);
+        let (fila, p) = na_fila("desligado", &fechadas, quadro.as_deref());
+        let s = Servidor::default();
+        voltas::enviar_fila(&fila, &cfg, &s, TOKEN, 30);
+        let r = extras::enviar_extras(&fila, &cfg, &s, TOKEN, Concorrentes::Nao, &|| false);
+        assert_eq!((r.linhas, r.ficheiros, r.quadros, r.fora), (3, 3, 0, 0));
+        assert_eq!(r.sem_concorrentes, if gravado_ligado { 4 } else { 0 });
+        assert!(!p.exists());
+        assert!(!s.0.borrow().iter().any(|(u, _)| u.contains("concorrentes")));
+        let lidos: Vec<_> = (1..=3).map(|n| chegou(&s, n)).collect();
+        assert!(lidos.iter().all(|f| f.rivais.is_empty()));
+        canais.push(lidos);
+        let _ = std::fs::remove_dir_all(&fila);
+    }
+    assert_eq!(canais[0], canais[1]);
+}
+
 /// Um teste só: os contadores são da app inteira.
 #[test]
 fn com_a_fila_atrasada_os_extras_cedem_o_lugar_as_voltas() {
-    let (fechadas, quadro) = corrida(2);
+    let (fechadas, quadro) = corrida(2, true);
+    let quadro = quadro.expect("há quadro");
     let (tx, rx) = mpsc::sync_channel::<Entrega>(FILA_MEMORIA);
     let com = || Entrega::Volta(Box::new(fechadas[1].clone()));
     let quadro = || Entrega::Concorrentes {

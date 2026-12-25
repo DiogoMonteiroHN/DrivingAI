@@ -210,7 +210,7 @@ fn esperar_fila(prazo: Duration) {
 static ENVIO: OnceLock<Sender<Sinal>> = OnceLock::new();
 
 /// Há algo novo na fila: o envio acorda (e junta o que chegar entretanto).
-fn acordar_envio() {
+pub fn acordar_envio() {
     if let Some(tx) = ENVIO.get() {
         let _ = tx.send(Sinal::HaVoltas);
     }
@@ -612,7 +612,8 @@ fn enviar_extras(fila: &Path, cfg: &Config, conta: &Conta, log: &drivingai_diag:
         let Some(token) = conta.access_token() else {
             return;
         };
-        let r = extras::enviar_extras(fila, cfg, &t, &token, &a_fechar);
+        let concorrentes = crate::concorrentes::agora(conta);
+        let r = extras::enviar_extras(fila, cfg, &t, &token, concorrentes, &a_fechar);
         registar_extras(log, &r);
         // Ao fechar não se renova (ver `enviar`).
         if r.sessao_expirada && tentativa == 0 && !a_fechar() {
@@ -631,7 +632,7 @@ fn enviar_extras(fila: &Path, cfg: &Config, conta: &Conta, log: &drivingai_diag:
 fn registar_extras(log: &drivingai_diag::Log, r: &ResumoExtras) {
     static ULTIMO: Mutex<Option<String>> = Mutex::new(None);
     let mut ultimo = ULTIMO.lock().unwrap_or_else(PoisonError::into_inner);
-    let fez = r.linhas + r.ficheiros + r.quadros + r.desfeitas + r.fora > 0;
+    let fez = r.linhas + r.ficheiros + r.quadros + r.desfeitas + r.fora + r.sem_concorrentes > 0;
     if !fez && (r.adiado.is_none() || *ultimo == r.adiado) {
         return;
     }
@@ -640,12 +641,13 @@ fn registar_extras(log: &drivingai_diag::Log, r: &ResumoExtras) {
         "extras",
         format!(
             "extras das voltas: {} linhas, {} ficheiros e {} quadros enviados; {} desfeitos, {} \
-             recusados{}",
+             recusados; {} sem os outros carros{}",
             r.linhas,
             r.ficheiros,
             r.quadros,
             r.desfeitas,
             r.fora,
+            r.sem_concorrentes,
             r.adiado
                 .as_deref()
                 .map(|m| format!("; o resto fica para depois ({m})"))

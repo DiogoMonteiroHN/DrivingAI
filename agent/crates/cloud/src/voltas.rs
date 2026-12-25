@@ -3140,7 +3140,9 @@ pub(crate) mod tests {
         assert_eq!(n.ficheiros.borrow().len(), 1);
         // Falta só tirar do servidor os extras dela, que são de outra passagem.
         assert!(p.join("extras-desfeita-2").is_file());
-        extras::enviar_extras(&d, &cfg(), &n, &token(), &|| false);
+        extras::enviar_extras(&d, &cfg(), &n, &token(), extras::Concorrentes::Sim, &|| {
+            false
+        });
         assert_eq!(n.ficheiros.borrow().len(), 1);
         assert!(!p.exists());
         // Sessão que já saiu da fila: não há nada a desfazer, nem se cria a pasta.

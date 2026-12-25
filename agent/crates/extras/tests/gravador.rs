@@ -846,3 +846,34 @@ fn com_boxes_o_rival_leva_o_estado() {
         }
     }
 }
+
+#[test]
+fn desligados_por_omissao_e_ligados_a_meio_como_abrir_a_app_a_meio() {
+    let mut b = Banco::sem_concorrentes(curta());
+    b.ate_volta(2, 900.0);
+    assert!(ficheiro(&b, 1).rivais.is_empty());
+    assert_eq!(b.g.quadro(), None);
+    let so_o_piloto = b.memoria;
+    b.g.com_concorrentes(true);
+    b.ate_volta(4, 900.0);
+    assert!(b.memoria > so_o_piloto * 3, "só agora se reserva para eles");
+    let f = ficheiro(&b, 3);
+    assert!(!f.rivais.is_empty());
+    for r in &f.rivais {
+        assert!(r.volta >= 2, "a volta em que se ligou não se viu começar");
+        assert_eq!(sem(&r.t), 0);
+    }
+    assert!(b.g.quadro().is_some());
+    // Desligar larga tudo o que é deles, já.
+    b.g.com_concorrentes(false);
+    assert_eq!(b.g.bytes(), so_o_piloto);
+    assert_eq!(b.g.quadro(), None);
+    b.ate_volta(5, 900.0);
+    let f = ficheiro(&b, 4);
+    assert!(f.rivais.is_empty() && !f.canais.vazios());
+    // Uma volta já entregue, ainda por guardar.
+    let mut x = b.extras(3).clone();
+    x.sem_rivais();
+    assert_eq!(x.ficheiro.as_ref().unwrap().canais, ficheiro(&b, 3).canais);
+    assert!(x.ficheiro.unwrap().rivais.is_empty());
+}

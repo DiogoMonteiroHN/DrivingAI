@@ -1052,6 +1052,11 @@ impl Agent {
         self.lock().pipe.set_target(generation, condition, alvo_ms);
     }
 
+    /// Liga ou desliga a gravação dos dados dos outros carros (ver [`crate::concorrentes`]).
+    pub fn set_rivals(&self, ligado: bool) {
+        self.lock().pipe.set_rivals(ligado);
+    }
+
     /// A sessão é um treino livre (para o briefing do programa do dia).
     pub fn is_practice(&self) -> bool {
         self.lock().pipe.is_practice()

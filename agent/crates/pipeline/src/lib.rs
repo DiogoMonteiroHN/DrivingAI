@@ -2384,6 +2384,21 @@ impl Pipeline {
         std::mem::take(&mut self.equipa_fim)
     }
 
+    /// Liga ou desliga os dados dos **outros** carros nos extras: o traçado dos rivais no ficheiro
+    /// da volta e o quadro dos concorrentes ([`Self::take_rivals`]). Desligado por omissão. O
+    /// motor, a caixa, os pneus e os travões do piloto seguem sempre.
+    ///
+    /// Desligar tira-os também das voltas que ainda não saíram daqui.
+    pub fn set_rivals(&mut self, ligado: bool) {
+        self.extras.com_concorrentes(ligado);
+        if !ligado {
+            let a_espera = self.closed_laps.iter_mut().chain(&mut self.sem_tempo);
+            for x in a_espera.filter_map(|c| c.extras.as_deref_mut()) {
+                x.sem_rivais();
+            }
+        }
+    }
+
     /// Quadros dos concorrentes por ler (geração, quadro), como [`Self::take_team_summaries`].
     pub fn take_rivals(&mut self) -> Vec<(u32, Box<Quadro>)> {
         self.extras.tirar_quadros()

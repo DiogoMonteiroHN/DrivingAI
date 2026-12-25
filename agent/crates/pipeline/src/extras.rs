@@ -16,6 +16,8 @@ const QUADRO_CADA_MS: u64 = 2_000;
 
 pub(crate) struct Extras {
     gravador: Gravador,
+    /// Guarda também os dados dos outros carros (o servidor é que diz).
+    concorrentes: bool,
     /// Rebentou nesta sessão: não se grava mais nada até à seguinte.
     desligado: bool,
     erro: Option<&'static str>,
@@ -32,6 +34,7 @@ impl Extras {
     pub(crate) fn novo() -> Self {
         Self {
             gravador: Gravador::novo(),
+            concorrentes: false,
             desligado: false,
             erro: None,
             emitidas: [false; 256],
@@ -52,6 +55,7 @@ impl Extras {
             Ok(v) => Some(v),
             Err(_) => {
                 self.gravador = Gravador::novo();
+                self.gravador.com_concorrentes(self.concorrentes);
                 self.desligado = true;
                 self.erro = Some(
                     "os extras da volta pararam por um erro interno: voltam na próxima sessão \
@@ -59,6 +63,15 @@ impl Extras {
                 );
                 None
             }
+        }
+    }
+
+    /// Liga ou desliga os dados dos outros carros (ver [`Gravador::com_concorrentes`]).
+    pub(crate) fn com_concorrentes(&mut self, ligado: bool) {
+        self.concorrentes = ligado;
+        self.gravador.com_concorrentes(ligado);
+        if !ligado {
+            self.quadros.clear();
         }
     }
 

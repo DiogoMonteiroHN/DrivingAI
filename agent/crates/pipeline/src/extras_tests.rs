@@ -4,7 +4,7 @@
 mod simulador;
 
 use drivingai_engineer::DriverPrefs;
-use drivingai_extras::formato::{Ficheiro, Valor};
+use drivingai_extras::formato::{Canais, Ficheiro, Valor};
 use drivingai_live::LiveHub;
 use simulador::{Corrida, Opcoes};
 
@@ -54,7 +54,14 @@ fn curta() -> Opcoes {
 }
 
 impl Banco {
+    /// Com os dados dos outros carros ligados (na app só se o servidor o disser).
     fn novo(o: Opcoes) -> Self {
+        let mut b = Self::por_omissao(o);
+        b.p.set_rivals(true);
+        b
+    }
+
+    fn por_omissao(o: Opcoes) -> Self {
         Self {
             sim: Corrida::nova(o),
             p: Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25),
@@ -360,7 +367,7 @@ fn uma_volta_que_saiu_sem_tempo_sai_outra_vez_com_os_mesmos_extras_e_o_tempo_del
     assert_eq!(b.numeros(), [1, 2, 2, 3]);
     let f = b.ficheiro(3);
     assert_eq!(f.tempo_ms, Some(b.voltas[3].lap.time_ms));
-    assert!(f.canais.motor_c.iter().any(|&t| t == A_FERVER));
+    assert!(f.canais.motor_c.contains(&A_FERVER));
 }
 
 #[test]
@@ -596,4 +603,109 @@ fn um_salto_de_duas_voltas_fecha_a_que_esperava_com_os_extras_dela() {
     let rpm = &b.ficheiro(1).canais.rpm;
     assert!(rpm[..100].iter().all(|v| v.ausente()));
     inteira(&rpm[125..], "o resto da volta 4");
+}
+
+/// O que é só do piloto: canais e linha do carro.
+fn do_piloto(b: &Banco) -> Vec<(u8, Option<u32>, Canais, Option<String>)> {
+    (0..b.voltas.len())
+        .map(|k| {
+            let (f, x) = (b.ficheiro(k), b.voltas[k].extras.as_ref().unwrap());
+            (
+                f.volta,
+                f.tempo_ms,
+                f.canais.clone(),
+                x.carro.json().map(|j| j.to_string()),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn por_omissao_nada_dos_outros_carros_e_o_do_piloto_igual() {
+    let correr = |mut b: Banco| {
+        b.acabar();
+        b
+    };
+    let sem = correr(Banco::por_omissao(curta()));
+    let com = correr(Banco::novo(curta()));
+    assert!((0..4).all(|k| sem.ficheiro(k).rivais.is_empty()));
+    assert!(sem.quadros.is_empty());
+    assert!((1..4).all(|k| !com.ficheiro(k).rivais.is_empty()));
+    assert!(!com.quadros.is_empty());
+    assert_eq!(do_piloto(&sem), do_piloto(&com));
+    // Nem se reserva memória para eles.
+    assert!(sem.p.extras_bytes() * 3 < com.p.extras_bytes());
+}
+
+#[test]
+fn desligar_a_meio_tira_os_outros_carros_do_que_ainda_nao_saiu() {
+    let mut b = Banco::novo(curta());
+    b.ler = false;
+    b.ate(3, 900.0);
+    b.p.set_rivals(false);
+    b.recolher();
+    assert_eq!(b.numeros(), [1, 2]);
+    assert!((0..2).all(|k| b.ficheiro(k).rivais.is_empty()));
+    assert!(b.quadros.is_empty());
+    b.ler = true;
+    b.acabar();
+    assert_eq!(b.numeros(), [1, 2, 3, 4]);
+    assert!((0..4).all(|k| b.ficheiro(k).rivais.is_empty()));
+    assert!(b.quadros.is_empty());
+    let mut tudo = Banco::novo(curta());
+    tudo.acabar();
+    assert_eq!(do_piloto(&b), do_piloto(&tudo), "o do piloto não muda");
+}
+
+#[test]
+fn desligar_tira_os_outros_carros_da_volta_que_ainda_espera_o_tempo() {
+    let mut b = sem_o_tempo_da_volta_2();
+    b.ate(3, 900.0);
+    let antes = b.voltas.len();
+    assert!(!b.ficheiro(antes - 1).rivais.is_empty());
+    b.p.set_rivals(false);
+    historico(&mut b);
+    assert_eq!(b.voltas.len(), antes + 1, "saiu outra vez, com o tempo");
+    let f = b.ficheiro(antes);
+    assert!(f.volta == 2 && f.tempo_ms.is_some() && f.rivais.is_empty());
+}
+
+#[test]
+fn ligar_a_meio_conta_a_partir_dai_e_vale_na_sessao_seguinte() {
+    let mut b = Banco::por_omissao(curta());
+    b.ate(2, 1_000.0);
+    b.p.set_rivals(true);
+    b.acabar();
+    assert!((0..2).all(|k| b.ficheiro(k).rivais.is_empty()));
+    // Na volta 3 os rivais já deram uma volta inteira à vista.
+    assert!(!b.ficheiro(3).rivais.is_empty());
+    let (_, q) = b.quadros.last().expect("há quadro");
+    let q = q.json().unwrap();
+    assert_eq!(q["carros"].as_array().unwrap().len(), 22);
+    // Outra sessão, sem ninguém tocar em nada: continua ligado. E desligado também fica.
+    for ligado in [true, false] {
+        b.p.set_rivals(ligado);
+        b.voltas.clear();
+        b.quadros.clear();
+        b.sim = Corrida::nova(Opcoes {
+            uid: 77 + u64::from(ligado),
+            ..curta()
+        });
+        b.acabar();
+        assert_eq!(b.numeros(), [1, 2, 3, 4]);
+        assert_eq!(!b.ficheiro(3).rivais.is_empty(), ligado);
+        assert_eq!(!b.quadros.is_empty(), ligado);
+    }
+}
+
+#[test]
+fn um_erro_nos_extras_nao_liga_os_outros_carros() {
+    let mut b = Banco::por_omissao(curta());
+    b.ate(1, 500.0);
+    b.p.extras.rebentar = true;
+    b.acabar();
+    b.voltas.clear();
+    b.sim = Corrida::nova(Opcoes { uid: 78, ..curta() });
+    b.acabar();
+    assert!(b.quadros.is_empty() && b.ficheiro(3).rivais.is_empty());
 }

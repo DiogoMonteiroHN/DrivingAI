@@ -48,6 +48,18 @@ pub struct ExtrasVolta {
 /// O que se leu e o instante da sessão (s) em que se leu.
 type Lido<T> = Option<(f32, T)>;
 
+impl ExtrasVolta {
+    /// Tira os rivais desta volta (os dados dos outros carros foram desligados). O resto fica.
+    pub fn sem_rivais(&mut self) {
+        if let Some(f) = &mut self.ficheiro {
+            f.rivais.clear();
+        }
+        if self.ficheiro.as_ref().is_some_and(|f| f.canais.vazios()) {
+            self.ficheiro = None;
+        }
+    }
+}
+
 /// Um carro no último LapData.
 #[derive(Debug, Clone, Copy, Default)]
 struct NaVolta {
@@ -145,13 +157,16 @@ struct Grelhas {
     /// Da mais antiga para a mais nova.
     fechadas: VecDeque<Volta>,
     livres: Vec<Volta>,
-    /// Só no F1 25, e nunca no contrarrelógio.
+    /// Só com os dados dos outros carros ligados, no F1 25, e nunca no contrarrelógio.
     rivais: Option<Pista>,
 }
 
 /// Ver o topo do ficheiro.
 #[derive(Debug, Default)]
 pub struct Gravador {
+    /// Guarda também os dados dos outros carros: o traçado dos rivais e o quadro (ver
+    /// [`Gravador::com_concorrentes`]).
+    concorrentes: bool,
     /// É o F1 25? Dos outros jogos só se sabe a rotação.
     f1: bool,
     uid: u64,
@@ -203,15 +218,24 @@ impl Grelhas {
     fn reservar(pista_m: u16, com_rivais: bool) -> Self {
         let n = pontos(pista_m, PASSO_RAPIDO_M, PASSO_LENTO_M);
         let (nr, nl) = n.unwrap_or((0, 0));
-        Self {
+        let mut g = Self {
             pista_m,
             com_pontos: n.is_some(),
             atual: Volta::reservada(nr, nl),
             a_gravar: false,
             fechadas: VecDeque::with_capacity(FECHADAS + 1),
             livres: (0..FECHADAS).map(|_| Volta::reservada(nr, nl)).collect(),
-            rivais: (com_rivais && n.is_some()).then(|| Pista::reservada(pista_m, nr)),
+            rivais: None,
+        };
+        if com_rivais {
+            g.abrir_rivais();
         }
+        g
+    }
+
+    fn abrir_rivais(&mut self) {
+        let n = pontos(self.pista_m, PASSO_RAPIDO_M, PASSO_LENTO_M);
+        self.rivais = n.map(|(nr, _)| Pista::reservada(self.pista_m, nr));
     }
 
     fn comecar(&mut self, numero: u8) {
@@ -277,7 +301,52 @@ impl Gravador {
 
     /// Sessão nova: esquece tudo. Sem isto, os pacotes de outra sessão ignoram-se.
     pub fn limpar(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            concorrentes: self.concorrentes,
+            ..Self::default()
+        };
+    }
+
+    /// Liga ou desliga os dados dos **outros** carros. Desligado por omissão: nem se reserva
+    /// memória para eles. Os canais e a linha do carro do piloto não dependem disto.
+    ///
+    /// Desligar deita fora logo o que já havia; ligar a meio de uma sessão conta a partir daí,
+    /// como abrir a app a meio dela.
+    pub fn com_concorrentes(&mut self, ligado: bool) {
+        if std::mem::replace(&mut self.concorrentes, ligado) == ligado {
+            return;
+        }
+        if ligado {
+            self.abrir_concorrentes();
+        } else {
+            self.quadro = None;
+            self.quadro_mudou = false;
+            if let Some(g) = &mut self.grelhas {
+                g.rivais = None;
+            }
+        }
+    }
+
+    /// Esta sessão tem adversários de que se guarde alguma coisa? Só no F1 25, e nunca no
+    /// contrarrelógio.
+    fn com_adversarios(&self) -> bool {
+        self.concorrentes
+            && self.f1
+            && !matches!(
+                self.tipo,
+                None | Some(SessionKind::TimeTrial | SessionKind::Unknown)
+            )
+    }
+
+    fn abrir_concorrentes(&mut self) {
+        if !self.com_adversarios() {
+            return;
+        }
+        // Sem grelhas, a sessão ficou sem extras (ver [`MAX_RESERVAS`]).
+        let Some(g) = &mut self.grelhas else { return };
+        g.abrir_rivais();
+        self.quadro = Some(Box::new(Quadro::novo(self.tipo == Some(SessionKind::Race))));
+        self.quadro_mudou = false;
     }
 
     /// Bytes reservados nas grelhas e no quadro.
@@ -410,7 +479,7 @@ impl Gravador {
         }
         self.a_assistir = s.is_spectating;
         let mudou_tipo = self.tipo.replace(tipo) != Some(tipo);
-        let com_quadro = self.f1 && !matches!(tipo, SessionKind::TimeTrial | SessionKind::Unknown);
+        let com_quadro = self.com_adversarios();
         let pista_m = if s.track_length_m <= MAX_COMPRIMENTO_M {
             s.track_length_m
         } else {

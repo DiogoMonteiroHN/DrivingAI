@@ -31,7 +31,14 @@ pub struct Banco {
 }
 
 impl Banco {
+    /// Com os dados dos outros carros ligados (na app só se o servidor o disser).
     pub fn novo(o: Opcoes) -> Self {
+        let mut b = Self::sem_concorrentes(o);
+        b.g.com_concorrentes(true);
+        b
+    }
+
+    pub fn sem_concorrentes(o: Opcoes) -> Self {
         Self {
             sim: Corrida::nova(o),
             g: Gravador::novo(),

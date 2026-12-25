@@ -12,14 +12,21 @@
 //! Nada daqui atrasa, recusa ou repete uma volta normal: uma falha pára só os extras desta
 //! ronda (a de um ficheiro, por exemplo com o bucket cheio, só os ficheiros), e um servidor ainda
 //! sem o bucket ou as tabelas (404) deixa-os à espera na fila.
+//!
+//! O que é dos **outros** carros (os rivais dentro do ficheiro e o quadro) só segue se o servidor
+//! disser que o quer ([`concorrentes_ligados`]): desligado, o quadro sai do disco e os ficheiros
+//! vão sem os rivais. O que é do carro do piloto segue sempre.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use drivingai_extras::formato;
 use serde_json::{Value, json};
 
+use crate::preferencias::Falha;
 use crate::voltas::{
     acabar_pasta, desfeita, desfeitas, escrever, numerados, piloto_do_token, por_mandar, sessoes,
     trancar_disco, uuid_ok, voltas,
@@ -36,6 +43,9 @@ const ZSTD: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
 pub const POR_RONDA: usize = 10;
 /// O que os extras podem ocupar no disco, em todas as sessões.
 pub const MAX_BYTES: u64 = 100 * 1024 * 1024;
+
+/// Ficheiros que se abrem numa ronda só para concluir que esperam pela resposta do servidor.
+const MAX_A_ESPERA: usize = 100;
 
 const PREFIXO: &str = "extras-";
 const DESFEITA: &str = "extras-desfeita-";
@@ -184,6 +194,75 @@ pub(crate) fn podar(fila: &Path, max_extras: u64, total: u64, max_total: u64) ->
     sairam
 }
 
+/// O servidor quer os dados dos outros carros?
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Concorrentes {
+    Sim,
+    Nao,
+    /// Ainda não respondeu: o que é deles fica no disco, sem sair nem se perder.
+    #[default]
+    PorSaber,
+}
+
+/// Pergunta ao servidor se quer os dados dos outros carros (`extras_concorrentes()`). Só um
+/// `true` liga; um servidor que não conhece a pergunta (404) ou a recusa não os quer. Uma falha
+/// de rede, um servidor em baixo ou a sessão expirada não são resposta.
+pub fn concorrentes_ligados(
+    cfg: &Config,
+    t: &dyn Transport,
+    access_token: &str,
+) -> Result<bool, Falha> {
+    let r = t.enviar(&Pedido {
+        metodo: "POST",
+        url: &format!("{}/rest/v1/rpc/extras_concorrentes", cfg.url()),
+        bearer: Some(access_token),
+        apikey: cfg.anon_key(),
+        tipo: "application/json",
+        cabecalhos: &[],
+        corpo: b"{}",
+    });
+    match r {
+        Ok((200..=299, corpo)) => serde_json::from_str::<Value>(&corpo)
+            .map(|v| v == Value::Bool(true))
+            .map_err(|_| Falha::Passageira("resposta estranha".into())),
+        Ok((401, _)) => Err(Falha::Expirada),
+        Ok((c @ (408 | 429), _)) => Err(Falha::Passageira(format!("o servidor respondeu {c}"))),
+        Ok((400..=499, _)) => Ok(false),
+        Ok((c, _)) => Err(Falha::Passageira(format!("o servidor respondeu {c}"))),
+        Err(e) => Err(Falha::Passageira(e)),
+    }
+}
+
+/// O que fazer a um ficheiro da fila antes de o enviar.
+#[derive(Debug, PartialEq, Eq)]
+enum Envio<'a> {
+    Assim(&'a [u8]),
+    /// Tinha rivais, e o servidor não os quer.
+    Limpo(Vec<u8>),
+    Esperar,
+    Fora,
+}
+
+fn preparar(lido: &[u8], concorrentes: Concorrentes) -> Envio<'_> {
+    if !lido.starts_with(&ZSTD) {
+        return Envio::Fora;
+    }
+    if concorrentes == Concorrentes::Sim {
+        return Envio::Assim(lido);
+    }
+    // Um que não se consegue ler podia levar o que não deve.
+    let sem_resposta = concorrentes == Concorrentes::PorSaber;
+    match formato::ler(lido) {
+        Ok(f) if f.rivais.is_empty() => Envio::Assim(lido),
+        _ if sem_resposta => Envio::Esperar,
+        Ok(mut f) => {
+            f.rivais.clear();
+            formato::comprimir(&f).map_or(Envio::Fora, Envio::Limpo)
+        }
+        Err(_) => Envio::Fora,
+    }
+}
+
 /// O que aconteceu numa ronda dos extras. À parte do das voltas: nada daqui muda o ritmo delas.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ResumoExtras {
@@ -197,6 +276,8 @@ pub struct ResumoExtras {
     pub desfeitas: usize,
     /// Recusados de vez, ou estragados no PC: deitados fora.
     pub fora: usize,
+    /// Ficheiros que foram sem os rivais e quadros apagados do PC: o servidor não os quer.
+    pub sem_concorrentes: usize,
     /// A sessão do piloto expirou: renovar e tentar outra vez.
     pub sessao_expirada: bool,
     /// Ficou para depois (servidor antigo, limite, servidor em baixo, sem rede).
@@ -291,6 +372,7 @@ pub fn enviar_extras(
     cfg: &Config,
     t: &dyn Transport,
     access_token: &str,
+    concorrentes: Concorrentes,
     parar: &dyn Fn() -> bool,
 ) -> ResumoExtras {
     let mut r = ResumoExtras::default();
@@ -320,6 +402,7 @@ pub fn enviar_extras(
             cfg,
             t,
             token: access_token,
+            concorrentes,
             parar,
         };
         if !ronda.correr(&mut r, &mut feito) {
@@ -343,6 +426,8 @@ struct Andamento {
     voltas: usize,
     /// O Storage não aceitou um: nesta ronda não vai mais nenhum.
     ficheiros_parados: bool,
+    /// Ficheiros à espera de se saber se os rivais podem ir.
+    a_espera: usize,
 }
 
 struct Ronda<'a> {
@@ -355,6 +440,7 @@ struct Ronda<'a> {
     cfg: &'a Config,
     t: &'a dyn Transport,
     token: &'a str,
+    concorrentes: Concorrentes,
     parar: &'a dyn Fn() -> bool,
 }
 
@@ -389,7 +475,13 @@ impl Ronda<'_> {
             let ficheiro = (!feito.ficheiros_parados)
                 .then(|| self.ler(n, &ficheiro_de(self.pasta, n), MAX_FICHEIRO))
                 .flatten();
-            if linha.is_none() && ficheiro.is_none() {
+            let envio = ficheiro.as_ref().map(|f| preparar(f, self.concorrentes));
+            let espera = envio == Some(Envio::Esperar);
+            if espera {
+                feito.a_espera += 1;
+                feito.ficheiros_parados |= feito.a_espera >= MAX_A_ESPERA;
+            }
+            if linha.is_none() && (envio.is_none() || espera) {
                 continue;
             }
             if feito.voltas >= POR_RONDA {
@@ -414,14 +506,23 @@ impl Ronda<'_> {
                 }
                 self.seguiu(n, &linha_de(self.pasta, n), &lida);
             }
-            if let Some(lido) = ficheiro {
-                let passo = if lido.starts_with(&ZSTD) {
-                    self.pedir(r, Alvo::Ficheiro, &self.url_ficheiro(n), &lido)
-                } else {
-                    Passo::Fora
+            if let (Some(lido), Some(envio)) = (&ficheiro, envio) {
+                let limpo = matches!(envio, Envio::Limpo(_));
+                let corpo = match envio {
+                    Envio::Assim(b) => Some(Cow::Borrowed(b)),
+                    Envio::Limpo(b) => Some(Cow::Owned(b)),
+                    Envio::Esperar => continue,
+                    Envio::Fora => None,
+                };
+                let passo = match corpo {
+                    Some(c) => self.pedir(r, Alvo::Ficheiro, &self.url_ficheiro(n), &c),
+                    None => Passo::Fora,
                 };
                 match passo {
-                    Passo::Feito => r.ficheiros += 1,
+                    Passo::Feito => {
+                        r.ficheiros += 1;
+                        r.sem_concorrentes += usize::from(limpo);
+                    }
                     Passo::Fora => r.fora += 1,
                     Passo::SemFicheiros => {
                         feito.ficheiros_parados = true;
@@ -429,12 +530,18 @@ impl Ronda<'_> {
                     }
                     Passo::Parar => return false,
                 }
-                self.seguiu(n, &ficheiro_de(self.pasta, n), &lido);
+                self.seguiu(n, &ficheiro_de(self.pasta, n), lido);
             }
         }
         // 4. O quadro, com a sessão acabada (ou parada há muito) e as voltas todas entregues.
         let tem = |marca: &str| self.pasta.join(marca).is_file();
-        if tem(QUADRO)
+        if self.concorrentes == Concorrentes::Nao && tem(QUADRO) {
+            let _disco = trancar_disco();
+            let saiu = fs::remove_file(self.pasta.join(QUADRO)).is_ok();
+            r.sem_concorrentes += usize::from(saiu);
+        }
+        if self.concorrentes == Concorrentes::Sim
+            && tem(QUADRO)
             && (tem("fechada") || tem("parada"))
             && voltas(self.pasta).is_empty()
             && desfeitas(self.pasta).is_empty()
