@@ -9,3 +9,4 @@ pub mod event;
 pub mod lap_data;
 pub mod motion;
 pub mod session;
+pub mod session_history;

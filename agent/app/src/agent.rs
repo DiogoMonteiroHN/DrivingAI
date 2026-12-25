@@ -5,12 +5,14 @@
 
 use std::net::UdpSocket;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
+use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
@@ -143,11 +145,8 @@ struct Inner {
     library: Option<Library>,
     /// O que a janela diz sobre a biblioteca de voz.
     library_note: String,
-    /// A voz é portuguesa (lê o texto do motor). ES e EN: só pedaços gravados (ver
-    /// `drivingai_voice::reads_portuguese_text`).
-    voz_le_pt: bool,
     /// Frases que ficaram por dizer por não estarem gravadas na língua da voz.
-    caladas: u64,
+    caladas: Arc<AtomicU64>,
     /// Ficheiro das preferências do piloto e o que lá está (para só escrever quando mudam).
     prefs_file: Option<PathBuf>,
     prefs_saved: String,
@@ -251,6 +250,7 @@ impl Agent {
     pub fn flush_laps(&self, fim: bool) {
         let mut s = self.lock();
         s.pipe.flush_closed_laps();
+        self.registar_tempos(&mut s);
         if fim {
             s.pipe.finish_corner_metrics();
         }
@@ -266,12 +266,21 @@ impl Agent {
     fn close_session(&self) {
         let mut s = self.lock();
         s.pipe.flush_closed_laps();
+        self.registar_tempos(&mut s);
         s.pipe.finish_corner_metrics();
         self.entregar_voltas(&mut s, true);
         self.log.info(
             "voltas",
             "jogo parado há muito: a sessão conta como acabada",
         );
+    }
+
+    /// O que faltou para fechar cada volta sem o tempo oficial, nos registos (poucas linhas por
+    /// volta e só com números da telemetria).
+    fn registar_tempos(&self, s: &mut Inner) {
+        while let Some(nota) = s.pipe.take_lap_note() {
+            self.log.info("voltas", nota);
+        }
     }
 
     /// Passa à fila das voltas (outra thread: comprimir, guardar e enviar nunca atrasam a
@@ -388,6 +397,8 @@ impl Agent {
         let voz_le_pt = drivingai_voice::reads_portuguese_text(lang);
         let lingua = drivingai_engineer::Lingua::from_code(lang);
         let traduzir = tradutor(lingua, voz_le_pt, library.as_ref());
+        let caladas = Arc::new(AtomicU64::new(0));
+        let gravadas = gravadas(voz_le_pt, library.as_ref(), caladas.clone());
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
         // Lê só o princípio (um ficheiro enorme ou estragado não enche a memória).
         let prefs_saved = prefs_file
@@ -446,6 +457,7 @@ impl Agent {
                 pipe: {
                     let mut p = Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ);
                     p.set_language(lingua, traduzir);
+                    p.set_recorded(gravadas);
                     p.set_usage(drivingai_engineer::learn::UsageLog::from_text(&usage_saved));
                     p
                 },
@@ -457,8 +469,7 @@ impl Agent {
                 volante: Estado::default(),
                 library,
                 library_note,
-                voz_le_pt,
-                caladas: 0,
+                caladas,
                 prefs_file,
                 prefs_saved,
                 prefs_checked: Instant::now(),
@@ -761,6 +772,7 @@ impl Agent {
         if let Some((f, pista)) = s.pipe.take_category() {
             self.log.info("telemetria", nota_categoria(f, pista));
         }
+        self.registar_tempos(s);
         // A partida começou com o plano de corrida ainda a falar: cala-o antes
         // de dizer o que vem a seguir (um aviso da partida não se corta).
         if s.pipe.take_cut_conversation() {
@@ -770,17 +782,9 @@ impl Agent {
         }
         for d in decs {
             let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+            // Só chegam aqui frases todas gravadas (ver [`gravadas`]) ou, sem biblioteca de voz,
+            // as que a voz do Windows lê.
             let said = self.plan_speech(s, &m.text);
-            // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
-            // leria o texto português); fica contada para a tarefa das vozes.
-            // O árbitro já a deu como dita: duração zero liberta-o já (senão
-            // ficava calado o tempo estimado da frase). O ecrã ao vivo também não a
-            // mostra (não há texto nessa língua). Limitação: o "repete" ainda usa esta frase.
-            if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
-                s.caladas = s.caladas.saturating_add(1);
-                s.pipe.set_speech_duration(now_ms, Duration::ZERO);
-                continue;
-            }
             // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
             // a começar e o ritmo dela é estimado: dar-lhe margem.
             let mut dur = said.duration();
@@ -951,10 +955,10 @@ impl Agent {
             voz_volume: prefs.voice_volume_pct,
             voz_estado: {
                 let mut nota = self.voice_note(&s.library_note);
-                if s.caladas > 0 {
+                let caladas = s.caladas.load(Ordering::Relaxed);
+                if caladas > 0 {
                     nota.push_str(&format!(
-                        " · {} mensagens por dizer (não gravadas nesta língua)",
-                        s.caladas
+                        " · {caladas} mensagens por dizer (não gravadas nesta língua)"
                     ));
                 }
                 nota
@@ -1365,33 +1369,19 @@ impl Agent {
                 "Reinstala o LapsMate para repor a voz gravada.".into(),
             )
         });
-        let voz_le_pt = self.lock().voz_le_pt;
+        // Em pista só frases gravadas; a voz gerada diz o resumo, o desafio e o plano de corrida.
         out.push(match &v.synth_error {
-            // ES/EN: em pista só frases gravadas; a voz gerada diz o resumo, o desafio e o
-            // plano de corrida (escritos nesta língua).
-            None if !voz_le_pt => (
+            None => (
                 "Voz gerada na hora",
                 "verde",
                 "diz o resumo, o desafio e o plano de corrida; em pista, só frases gravadas".into(),
                 String::new(),
             ),
-            None => (
-                "Voz gerada na hora",
-                "verde",
-                "frases sem pedaços gravados ditas pela voz do sistema".into(),
-                String::new(),
-            ),
-            Some(e) if !voz_le_pt => (
-                "Voz gerada na hora",
-                "amarelo",
-                e.clone(),
-                "O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua.".into(),
-            ),
             Some(e) => (
                 "Voz gerada na hora",
                 "amarelo",
                 e.clone(),
-                "As frases sem pedaços gravados ficam por dizer até haver a voz da cloud.".into(),
+                "O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua.".into(),
             ),
         });
         out
@@ -1511,6 +1501,23 @@ fn tradutor(
     })
 }
 
+/// As frases que se podem dizer em pista: as que têm todos os pedaços nesta biblioteca (`caladas`
+/// conta as outras). Sem biblioteca (instalação estragada), a voz do Windows lê as portuguesas.
+fn gravadas(voz_le_pt: bool, library: Option<&Library>, caladas: Arc<AtomicU64>) -> Recorded {
+    let ids: Option<std::collections::HashSet<String>> =
+        library.map(|l| l.texts().map(|(id, _)| id.to_string()).collect());
+    Recorded::new(move |text| {
+        let sim = match &ids {
+            Some(ids) => speech::pieces(text).is_some_and(|p| p.iter().all(|id| ids.contains(id))),
+            None => voz_le_pt,
+        };
+        if !sim {
+            caladas.fetch_add(1, Ordering::Relaxed);
+        }
+        sim
+    })
+}
+
 /// Lê a biblioteca de voz (manifesto + `.ogg`). Sem ela, tudo vai para a voz gerada na hora.
 fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>, String) {
     let Some(dir) = dir else {
@@ -1613,5 +1620,31 @@ mod tests {
             text,
             "A tua melhor volta foi a volta 3: um minuto e trinta e cinco vírgula três."
         );
+    }
+    #[test]
+    fn on_track_only_what_is_recorded_is_said_in_any_language() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let mut lib = Library::load(&voz.join(lingua)).unwrap();
+            let le_pt = drivingai_voice::reads_portuguese_text(lingua);
+            let caladas = Arc::new(AtomicU64::new(0));
+            let g = gravadas(le_pt, Some(&lib), caladas.clone());
+            for (frase, sim) in [
+                ("Curva 1: trava 100 metros mais tarde.", true),
+                ("Curva 1: trava 105 metros mais tarde.", false),
+                ("Carro do lado esquerdo.", true),
+                ("Uma frase que ninguém gravou.", false),
+            ] {
+                assert_eq!(g.has(frase), sim, "{lingua}: {frase}");
+                // O mesmo que a voz faria: nunca chega à voz gerada.
+                let dita = lib.plan(speech::pieces(frase).as_deref(), frase, 100, 100);
+                assert_eq!(matches!(dita, Speech::Recorded { .. }), sim, "{lingua}");
+            }
+            assert_eq!(caladas.load(Ordering::Relaxed), 2, "{lingua}");
+        }
+        // Sem biblioteca, a voz do Windows lê os avisos em português; nas outras línguas, nada.
+        let conta = || Arc::new(AtomicU64::new(0));
+        assert!(gravadas(true, None, conta()).has("Carro do lado esquerdo."));
+        assert!(!gravadas(false, None, conta()).has("Carro do lado esquerdo."));
     }
 }
