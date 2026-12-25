@@ -83,7 +83,19 @@ async function captura(page, nome) {
 }
 
 /** Abre e confere que não é uma página de erro (500 ou "não encontrado"). */
+// O modo avançado só aceita 40 pedidos por minuto de cada piloto (avancado/guarda.ts). Um piloto não chega
+// lá, estes passos seguidos chegam: antes de abrir outra sessão, espera-se até haver lugar para os dela.
+const [PEDIDOS_MAX, POR_SESSAO, JANELA_MS] = [40, 12, 60_000];
+const aoAvancado = [];
+const contarAvancado = (url) => /\/avancado(\/extras)?(\?|$)/.test(url) && aoAvancado.push(Date.now());
+async function lugarNoAvancado() {
+  const recentes = aoAvancado.filter((t) => t > Date.now() - JANELA_MS);
+  const aMais = recentes.length + POR_SESSAO - PEDIDOS_MAX;
+  if (aMais > 0) await new Promise((ok) => setTimeout(ok, recentes[aMais - 1] + JANELA_MS + 500 - Date.now()));
+}
+
 async function abrir(page, caminho, { estado = 200 } = {}) {
+  if (/\/conta\/sessoes\/[0-9a-f-]{36}$/.test(caminho)) await lugarNoAvancado();
   const r = await page.goto(`${SITE}${caminho}`, { waitUntil: "networkidle" });
   verifica(r, `sem resposta: ${caminho}`);
   verifica(r.status() === estado, `${caminho}: HTTP ${r.status()} (esperado ${estado})`);
@@ -225,6 +237,13 @@ const novoContexto = () =>
   browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, locale: "pt-PT" });
 
 const ctxA = await novoContexto();
+ctxA.on("request", (r) => contarAvancado(r.url()));
+// Os pedidos feitos por fora da página não dão esse evento.
+const getA = ctxA.request.get.bind(ctxA.request);
+ctxA.request.get = (url, opcoes) => {
+  contarAvancado(url);
+  return getA(url, opcoes);
+};
 const pa = await ctxA.newPage();
 vigiar(pa);
 
