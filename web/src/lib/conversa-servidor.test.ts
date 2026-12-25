@@ -6,7 +6,7 @@ import { handle } from "../../../supabase/functions/chamada/handler.ts";
 import { ESPECIALISTAS as DO_SERVIDOR, LINGUAS, STATUS_ERRO } from "../../../supabase/functions/_shared/chamada-tipos.ts";
 import { montarConversa } from "./chamada-valores.ts";
 import {
-  type Deps, doProprioSite, faltaSegundoPasso, lerAberta, lerDisponibilidade, lerEstado, lerPedido, MAX_PEDIDO, responderGet, responderPost,
+  type Deps, doProprioSite, lerAberta, lerDisponibilidade, lerEstado, lerPedido, MAX_PEDIDO, responderGet, responderPost,
 } from "./conversa-servidor.ts";
 import { AVISO_CONVERSA, LINGUAS_CONVERSA, STATUS_CONVERSA } from "./conversa-tipos.ts";
 import { dicionario, frases, leiturasMonza, monza } from "./equipa-exemplo.ts";
@@ -202,12 +202,18 @@ test("sem a versão atual dos Termos não se abre nem se continua; ler e fechar 
   assert.equal((await responderGet(CHAMADA, SESSAO, "pt-PT", x.deps)).status, 200);
 });
 
-test("segundo passo: com um fator confirmado só passa quem o fez nesta sessão", () => {
-  const totp = [{ status: "verified" }];
-  assert.equal(faltaSegundoPasso(totp, "aal1"), true);
-  assert.equal(faltaSegundoPasso(totp, null), true, "sem se saber o nível, não passa");
-  assert.equal(faltaSegundoPasso(totp, "aal2"), false);
-  for (const sem of [undefined, [], [{ status: "unverified" }]]) assert.equal(faltaSegundoPasso(sem, "aal1"), false);
+test("sem a sessão confirmada (ou com o segundo passo por fazer) nada se lê nem se pede, nem fechar", async () => {
+  // Quem confirma é `sessaoCompleta` (segundo-passo.test.ts); aqui, que tudo o resto espera por ela.
+  const usadas: string[] = [];
+  const nunca = (nome: string) => async () => { usadas.push(nome); throw new Error(nome); };
+  const x = falsas({
+    piloto: async () => "sessao", termos: nunca("termos"), estado: nunca("estado"), sessaoDe: nunca("sessaoDe"), preparar: nunca("preparar"),
+    espera: () => { usadas.push("espera"); return 0; },
+  });
+  const semSessao = { status: 401, corpo: { ok: false, erro: "sessao" } };
+  for (const chamada of [null, CHAMADA]) assert.deepEqual(await responderGet(chamada, SESSAO, "pt-PT", x.deps), semSessao);
+  for (const p of [LIGAR, { acao: "religar", chamada: CHAMADA }, { acao: "fechar", chamada: CHAMADA }]) assert.deepEqual(await responderPost(post(p), SESSAO, x.deps), semSessao);
+  assert.deepEqual([usadas, x.pedidos], [[], []]);
 });
 
 test("GET: se pode falar, e porque não", async (t) => {

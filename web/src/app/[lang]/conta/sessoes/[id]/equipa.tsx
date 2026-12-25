@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { factosEquipa, fraseFacto, type VoltaFactos } from "@/lib/equipa-factos";
 import { lerLeiturasEquipa } from "@/lib/equipa-factos-dados";
 import { ESPECIALISTAS, type IdEspecialista } from "@/lib/equipa-sessao";
+import { podemChegar } from "@/lib/extras-ecra";
 import { frasesVoz } from "@/lib/frases-voz";
 import type { Sep } from "@/lib/tempos";
 import { Cartao } from "../../../_painel/blocos";
@@ -13,13 +14,18 @@ type T = {
   factos: Record<string, string>; compostos: Record<string, string>; nomes: Record<string, string>;
 };
 
+/** Os que deixam de estar "sem dados" quando chegam os extras da volta (ver equipa-factos). */
+const DO_CARRO = new Set<IdEspecialista>(["pneus", "energia", "estratega", "sistemas"]);
+
 /** "A tua equipa" (passo 3.5): o que cada especialista mediu na sessão, com o número de voltas
  *  que o sustenta (os mesmos factos que o engenheiro recebe no debrief). Quem não tem nada a
  *  assinalar e quem não tem dados ficam cada um na sua linha. Sem nada para mostrar: sem cartão. */
-export async function EquipaSessao({ supabase, userId, sessao, voltas, codigo, sep, t, compostos, campos }: {
+export async function EquipaSessao({ supabase, userId, sessao, voltas, codigo, sep, t, aChegar, compostos, campos }: {
   supabase: SupabaseClient; userId: string;
-  sessao: { id: string; jogo: string; tipo_sessao: string; condicoes: unknown };
+  sessao: { id: string; created_at: string; jogo: string; tipo_sessao: string; condicoes: unknown };
   voltas: VoltaFactos[]; codigo: string; sep: Sep; t: T;
+  /** O que dizer quando os dados do carro podem ainda vir a caminho. */
+  aChegar: string;
   compostos: Record<string, string>; campos: Record<string, string>;
 }) {
   const [leituras, frases] = await Promise.all([lerLeiturasEquipa(supabase, userId, sessao.id), frasesVoz(codigo)]);
@@ -51,6 +57,7 @@ export async function EquipaSessao({ supabase, userId, sessao, voltas, codigo, s
       </ul>
       {semNada.length > 0 && <p className="text-texto-2">{t.semNada.replace("{lista}", nomes(semNada))}</p>}
       {semDados.length > 0 && <p className="text-texto-2">{t.semDados.replace("{lista}", nomes(semDados))}</p>}
+      {leituras.extras === false && semDados.some((id) => DO_CARRO.has(id)) && podemChegar(sessao) && <p className="text-texto-2">{aChegar}</p>}
       <p className="text-sm text-texto-3">{t.nota}</p>
     </Cartao>
   );

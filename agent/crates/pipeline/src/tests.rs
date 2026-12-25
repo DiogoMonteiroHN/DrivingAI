@@ -4,8 +4,12 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod cenas;
+mod cruzamentos;
 mod diretor;
+mod especialistas;
 mod meta;
+mod radio;
 
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
@@ -678,6 +682,7 @@ fn other_buttons_and_another_action_do_nothing() {
     assert!(p.take_talk_events().is_empty());
     // Com a UDP Action 2 escolhida, passa a contar.
     p.said.push(Said {
+        key: String::new(),
         lap: 1,
         distance_m: 0.0,
         corner: None,
@@ -836,6 +841,7 @@ fn the_newest_button_events_are_kept() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&session(0, 30), 0);
     p.said.push(Said {
+        key: String::new(),
         lap: 1,
         distance_m: 0.0,
         corner: None,
@@ -2371,7 +2377,8 @@ fn the_spotter_calls_a_car_alongside_and_clear_through_the_whole_agent() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     let mut said = Vec::new();
     let mut t = 0;
-    for (x, z, until) in [(-30.0, 2.0, 500), (1.0, 2.0, 1_000), (40.0, 2.0, 2_000)] {
+    // Uma luta de 4 s, e o carro fica para trás.
+    for (x, z, until) in [(-30.0, 2.0, 500), (-1.0, 2.0, 4_500), (-40.0, 2.0, 5_500)] {
         let (m, l) = two_cars(x, z);
         while t <= until {
             for pk in [&l, &m] {
@@ -2460,6 +2467,46 @@ fn diz(p: &mut Pipeline, pacote: &Packet, t: u64) -> Vec<String> {
             Decision::Say(m) | Decision::Interrupt(m) => m.text,
         })
         .collect()
+}
+
+#[test]
+fn blue_flag_and_safety_car_coming_in_are_called() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut give = |p: &mut Pipeline, bytes: &[u8], t: u64| {
+        for dec in p.on_datagram(bytes, t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    };
+    for (i, (kind, event)) in [(1u8, 0u8), (1, 1), (2, 1)].into_iter().enumerate() {
+        let mut e = header(3);
+        e.extend(b"SCAR");
+        e.extend([kind, event]);
+        e.resize(45, 0);
+        give(&mut p, &e, 10_000 * i as u64);
+    }
+    // A bandeira do carro do piloto, no pacote do estado do carro.
+    for (t, flag) in [(40_000, 0), (41_000, 2), (42_000, 2)] {
+        let Ok(Packet::CarStatus(mut c)) = parse(&car_status_fuel(16, 1, 100.0, 0.0, 50.0)) else {
+            panic!("estado do carro");
+        };
+        c.cars[0].vehicle_fia_flags = flag;
+        for dec in p.on_packet(&Packet::CarStatus(c), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(
+        said,
+        [
+            "Safety Car a recolher nesta volta.",
+            "Virtual Safety Car a terminar.",
+            "Bandeira azul, deixa passar."
+        ]
+    );
 }
 
 #[test]
@@ -2607,8 +2654,9 @@ fn penalizacao_no_flashback(
     let mut conta = (0, 0, 0);
     for (t, b) in &pacotes {
         let (d, onde) = passa(&mut p, b, *t, 0, conta);
+        // Ainda se está a dizer no flashback, e acaba antes de a outra caducar.
         if !d.is_empty() {
-            p.set_speech_duration(*t, Duration::from_secs(60));
+            p.set_speech_duration(*t, Duration::from_secs(14));
         }
         ditas += d.len();
         fim = *t;
@@ -3774,6 +3822,7 @@ fn the_same_button_on_both_sources_counts_once() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&session(0, 30), 0);
     p.said.push(Said {
+        key: String::new(),
         lap: 1,
         distance_m: 0.0,
         corner: None,

@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ClienteConfirmado } from "./supabase-cliente";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { FUSO, HTML_LANG, SEP_DECIMAL, type Locale } from "@/i18n/config";
 import {
@@ -16,6 +16,7 @@ import { voltasDeCategoriaCerta } from "./carros-dados";
 import { lerFicheiro, type OpcaoDuelo } from "./duelo-dados";
 import { analisar, claros, fecho, frases, resumo } from "./engenheiro-ve";
 import { haExtras, rivalDaVolta } from "./extras-dados";
+import { podemChegar } from "./extras-ecra";
 import { amostrasDoRival } from "./extras-rival";
 import { escolherMapa, numerosOficiais } from "./mapa";
 import { ficheiroDaVoltaAberta, type VoltaAberta } from "./voltas-abertas-dados";
@@ -30,8 +31,8 @@ type Volta = {
   corner_metrics: { curva: number; travagem_m: number | null; vmin_kmh: number | null; aceleracao_m: number | null }[];
 };
 export type Contexto = {
-  supabase: SupabaseClient; userId: string; lang: Locale; d: Dictionary;
-  sessao: { id: string; jogo: string; pista: string; carro: string; tipo_sessao: string };
+  supabase: ClienteConfirmado; userId: string; lang: Locale; d: Dictionary;
+  sessao: { id: string; created_at: string; jogo: string; pista: string; carro: string; tipo_sessao: string };
   /** A condição com que se procuram voltas fora desta sessão. `null`: não se sabe a condição ou
    *  o carro, e só se comparam voltas desta (podia ser seco contra chuva, ou F1 contra F2). */
   condicao: ReturnType<typeof condicaoCrua>;
@@ -55,10 +56,10 @@ const VOLTAS_LONGE = 5;
 const CAMPOS_VOLTA = "id, numero, tempo_ms, valida, ficheiro_storage, s1_ms, s2_ms, s3_ms";
 
 /** A sessão, se for deste piloto. `null`: não existe ou é de outro (não se distingue). */
-export async function lerContexto(supabase: SupabaseClient, userId: string, id: string, lang: Locale, d: Dictionary): Promise<Contexto | "erro" | null> {
+export async function lerContexto(supabase: ClienteConfirmado, userId: string, id: string, lang: Locale, d: Dictionary): Promise<Contexto | "erro" | null> {
   const { data, error } = await supabase
     .from("sessions")
-    .select(`id, jogo, pista, carro, tipo_sessao, condicoes, laps(${CAMPOS_VOLTA}, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m))`)
+    .select(`id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(${CAMPOS_VOLTA}, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m))`)
     .eq("id", id)
     .eq("user_id", userId)
     .maybeSingle();
@@ -217,7 +218,7 @@ async function lerComparada(c: Contexto, a: Volta, ref: Referencia): Promise<Com
       .eq("id", ref.id)
       .eq("user_id", c.userId)
       .maybeSingle();
-    const v = data as unknown as (Volta & { sessions: Contexto["sessao"] & { created_at: string; condicoes: unknown } }) | null;
+    const v = data as unknown as (Volta & { sessions: Contexto["sessao"] & { condicoes: unknown } }) | null;
     if (!v || !servem(v) || v.sessions.id === c.sessao.id || v.sessions.jogo !== c.sessao.jogo || v.sessions.pista !== c.sessao.pista
       || v.sessions.carro !== c.sessao.carro || condicaoCrua(v.sessions.condicoes)?.valor !== c.condicao.valor) return "naoEncontrada";
     const ficheiro = await lerFicheiro(c.supabase, v.ficheiro_storage);
@@ -349,7 +350,7 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
   }
   const numero = new Map(c.voltas.map((v) => [v.id, v.numero]));
   const condicoes = c.d.conta.progresso.condicoes as Record<string, string>;
-  const { separadores, comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta } = t;
+  const { separadores, comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta, aChegar } = t;
   const osm = c.d.conta.sessoes.mapa.real;
   const fora = { m: m ?? [], e: e ?? [], o: o?.lista ?? [] };
   // Afirma-se a categoria só quando é certa em tudo o que se oferece.
@@ -357,7 +358,7 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
   const iguais = !semEquipa(c) ? comparar.iguais
     : certa ? comparar.iguaisSemEquipa.replace("{carro}", nomeDoCarro(c)) : comparar.iguaisSemCategoria;
   return {
-    textos: { separadores, comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta },
+    textos: { separadores, comparar, engenheiro, graficos, curvas, numeros, consumo: tConsumo, falta, aChegar },
     compostos: consumo?.length ? (c.d.conta.estilo.compostos as Record<string, string>) : {},
     voltas: c.voltas.map((v) => ({ id: v.id, n: v.numero, ms: v.tempo_ms, valida: v.valida, tele: !!v.ficheiro_storage })),
     fora,
@@ -374,6 +375,7 @@ export async function carregarArranque(c: Contexto): Promise<Arranque> {
       medias: mediasPorComposto(consumo),
     },
     extras,
+    podemChegar: podemChegar(c.sessao),
     ...par,
   };
 }

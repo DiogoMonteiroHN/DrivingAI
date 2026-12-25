@@ -144,7 +144,7 @@ export default async function Pagamentos({ params, searchParams }: PageProps<"/[
   const pedido: NomePrograma | null = q.programa === "vendus" || q.programa === "moloni" ? q.programa : null;
   const [{ data, error }, ft, empresa, conta] = await Promise.all([
     supabase.rpc("anomalias_pagamento", { p_todas: todas }), supabase.rpc("admin_faturas"), dadosEmpresaFrescos(),
-    pedido ? chamarFaturacao({ acao: "verificar", programa: pedido }) : null,
+    pedido ? chamarFaturacao(supabase, { acao: "verificar", programa: pedido }) : null,
   ]);
   // Depois de verificar a conta (que pode desligar o programa).
   const pf = await supabase.rpc("admin_programas_faturacao");
@@ -220,7 +220,7 @@ export default async function Pagamentos({ params, searchParams }: PageProps<"/[
       <section id="faturas-cartao" aria-labelledby="faturas-cartao-titulo" className="flex scroll-mt-8 flex-col gap-3">
         <h2 id="faturas-cartao-titulo" className="font-titulo text-2xl font-bold">Faturas (cartão)</h2>
         <p className="text-texto-2">Pagamentos do Stripe dos planos do LapsMate, com os dados que o cliente lá deu. {ligado ? `Emitem-se no ${NOME_PROGRAMA[ligado]}.` : "Liga um programa em baixo para emitires daqui."}</p>
-        <Suspense fallback={<p>A ler o Stripe…</p>}><FaturasCartao lang={lang} programa={ligado} /></Suspense>
+        <Suspense fallback={<p>A ler o Stripe…</p>}><FaturasCartao supabase={supabase} lang={lang} programa={ligado} /></Suspense>
       </section>
       <Programas lang={lang} lista={programas} abertas={abertas} volta={`${site}/pt/admin/pagamentos/moloni`} />
     </div>

@@ -46,7 +46,7 @@ export default async function MetricasPagina({ params }: PageProps<"/[lang]/admi
   const supabase = await exigirSuperAdmin();
   const d = await getDictionary(lang);
   const t = d.adminMetricas;
-  const [{ data, error }, e] = await Promise.all([supabase.rpc("admin_metricas"), chamarPagamentos({ acao: "estado" })]);
+  const [{ data, error }, e] = await Promise.all([supabase.rpc("admin_metricas"), chamarPagamentos(supabase, { acao: "estado" })]);
   // O modo é o da chave do Stripe (a base de dados não o sabe).
   const modoTeste = e.corpo?.configurado === true && e.corpo.modo !== "real";
   const m = (error ? null : data) as Metricas | null;

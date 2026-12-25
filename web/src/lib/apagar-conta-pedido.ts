@@ -1,20 +1,16 @@
 import "server-only";
 import type { RespostaApagar } from "./apagar-conta";
-import { supabaseServidor } from "./supabase";
+import type { ClienteConfirmado } from "./supabase-cliente";
 
 /** Pede à função `apagar-conta` que apague a conta de quem tem a sessão. */
-export async function chamarApagarConta(confirmacao: string): Promise<RespostaApagar> {
+export async function chamarApagarConta(supabase: ClienteConfirmado, confirmacao: string): Promise<RespostaApagar> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return { status: 503, corpo: null };
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return { status: 401, corpo: null };
+  if (!url || !anon) return { status: 503, corpo: null };
   try {
     const r = await fetch(`${url}/functions/v1/apagar-conta`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${supabase.tokenConfirmado}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify({ confirmacao }),
       // Muitos ficheiros demoram: dá tempo à função (ela pode repetir-se se for cortada).
       signal: AbortSignal.timeout(120_000),

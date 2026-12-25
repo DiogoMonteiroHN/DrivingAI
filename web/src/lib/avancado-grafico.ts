@@ -157,12 +157,14 @@ export type Arranque = {
   consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] } | null;
   /** Que separadores a mais há nesta sessão. Os dados deles só se pedem ao abrir cada um. */
   extras: { carro: boolean; concorrentes: boolean };
+  /** Os dados do carro que faltam podem ainda vir do PC do piloto. */
+  podemChegar: boolean;
 } & RespostaPar;
 export type RespostaPar = { par: Par | null; erro: ErroPar | null; mapa: MapaAvancado | null };
 
 type Dicionario = typeof import("../i18n/dictionaries/pt.json")["conta"]["avancado"];
 /** Os textos que o ecrã usa (as frases e os avisos já vêm escritos do servidor). */
-export type TextosAvancado = Pick<Dicionario, "separadores" | "comparar" | "engenheiro" | "graficos" | "curvas" | "numeros" | "consumo" | "falta">;
+export type TextosAvancado = Pick<Dicionario, "separadores" | "comparar" | "engenheiro" | "graficos" | "curvas" | "numeros" | "consumo" | "falta" | "aChegar">;
 
 /** 290 ms → "0,29": chega para dizer quanto custa (as milésimas estão na tabela). */
 export const centesimas = (ms: number, sep: Sep) => (Math.abs(ms) / 1000).toFixed(2).replace(".", sep);

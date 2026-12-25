@@ -8,26 +8,25 @@ import {
   linguaConversa, type Passo,
 } from "@/lib/conversa-admin";
 import { pedirConversaAdmin } from "@/lib/conversa-admin-dados";
+import type { ClienteConfirmado } from "@/lib/supabase-cliente";
 
 // Cada ação confirma o Super Admin com 2FA, valida o que vem e escreve só pelas funções da base de
 // dados (que voltam a confirmar tudo e registam a mudança na auditoria). Os erros vão só com um
 // código no endereço; nunca o valor escrito.
-
-type Cliente = Awaited<ReturnType<typeof exigirSuperAdmin>>;
 
 function voltar(lang: unknown, q: Record<string, string>): never {
   redirect(`/${typeof lang === "string" && hasLocale(lang) ? lang : "pt"}/admin/conversa?${new URLSearchParams(q)}`);
 }
 const recusar = (lang: unknown, passo: Passo, erro: string): never => voltar(lang, { erro, passo });
 
-async function definir(supabase: Cliente, lang: unknown, passo: Passo, p: Record<string, unknown>, ok: string): Promise<never> {
+async function definir(supabase: ClienteConfirmado, lang: unknown, passo: Passo, p: Record<string, unknown>, ok: string): Promise<never> {
   const { error } = await supabase.rpc("definir_chamada_config", { p });
   if (error) recusar(lang, passo, erroDaBase(error.code));
   return voltar(lang, { ok });
 }
 
 /** O estado atual (para juntar a mudança ao que já lá está). */
-async function estadoAtual(supabase: Cliente, lang: unknown, passo: Passo) {
+async function estadoAtual(supabase: ClienteConfirmado, lang: unknown, passo: Passo) {
   const { data, error } = await supabase.rpc("admin_chamada");
   const estado = error ? null : lerEstado(data);
   return estado ?? recusar(lang, passo, erroDaBase(error?.code));
@@ -101,9 +100,9 @@ export async function definirQuem(dados: FormData): Promise<void> {
 /** Cria ou atualiza o agente na ElevenLabs (até 5 pedidos seguidos). Repetir continua onde parou, mas
  *  dois ao mesmo tempo podiam criar dois agentes: o botão fica bloqueado enquanto isto corre. */
 export async function aplicarAgente(lang: string, lingua: string): Promise<void> {
-  await exigirSuperAdmin();
+  const supabase = await exigirSuperAdmin();
   if (!linguaConversa(lingua)) return recusar(lang, "agente", "valor");
-  const r = await pedirConversaAdmin({ acao: "aplicar_agente", lingua }, 55_000);
+  const r = await pedirConversaAdmin(supabase, { acao: "aplicar_agente", lingua }, 55_000);
   if (r.status !== 200 || r.corpo?.ok !== true) recusar(lang, "agente", `agente_${erroDaFuncao(r)}`);
   voltar(lang, { ok: r.corpo?.criado === true ? "agente_criado" : "agente" });
 }
@@ -117,10 +116,10 @@ export type Ensaio = {
 
 /** Uma pergunta por texto ao engenheiro, com uma sessão inventada: não gasta voz nem escreve nada. */
 export async function ensaiar(lingua: string, _antes: Ensaio, dados: FormData): Promise<Ensaio> {
-  await exigirSuperAdmin();
+  const supabase = await exigirSuperAdmin();
   const pergunta = lerPergunta(dados.get("pergunta"));
   if (!pergunta || !linguaConversa(lingua)) return { erro: "pergunta" };
-  const r = await pedirConversaAdmin({ acao: "ensaio_texto", lingua, texto: pergunta }, 30_000);
+  const r = await pedirConversaAdmin(supabase, { acao: "ensaio_texto", lingua, texto: pergunta }, 30_000);
   const { resposta, ms_primeira, ms_total } = r.corpo ?? {};
   if (r.status !== 200 || typeof resposta !== "string") return { pergunta, erro: erroDaFuncao(r) };
   return { pergunta, falas: falasDoEnsaio(resposta), ms: { primeira: Number(ms_primeira), total: Number(ms_total) } };

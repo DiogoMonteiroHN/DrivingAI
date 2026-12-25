@@ -11,6 +11,7 @@ import {
 } from "@/lib/conversa-admin";
 import { pedirConversaAdmin } from "@/lib/conversa-admin-dados";
 import { duracao, euros } from "@/lib/custos";
+import type { ClienteConfirmado } from "@/lib/supabase-cliente";
 import { listarVozes } from "@/lib/voz-admin";
 import { Cartao } from "../../_painel/blocos";
 import { TRACO } from "../../_painel/icones";
@@ -158,8 +159,8 @@ const SALDO: Record<ReturnType<typeof erroDaFuncao>, string> = {
   tempo: "A ElevenLabs não respondeu. Recarrega a página daqui a pouco.",
   falhou: "A ElevenLabs recusou ou não respondeu. Se continuar, vê se a chave (passo 2) está certa.",
 };
-async function Saldo() {
-  const r = await pedirConversaAdmin({ acao: "saldo" });
+async function Saldo({ supabase }: { supabase: ClienteConfirmado }) {
+  const r = await pedirConversaAdmin(supabase, { acao: "saldo" });
   const { creditos, reserva } = r.corpo ?? {};
   if (r.status !== 200 || typeof creditos !== "number" || typeof reserva !== "number") return <p className="text-texto-2">{SALDO[erroDaFuncao(r)]}</p>;
   const livres = creditos - reserva;
@@ -176,8 +177,8 @@ async function Saldo() {
 }
 
 /** As quatro vozes de cada língua, escolhidas pelo nome (a lista é a da conta da ElevenLabs). */
-async function VozesPorLingua({ lang, estado }: { lang: string; estado: EstadoConversa }) {
-  const lista = await listarVozes();
+async function VozesPorLingua({ supabase, lang, estado }: { supabase: ClienteConfirmado; lang: string; estado: EstadoConversa }) {
+  const lista = await listarVozes(supabase);
   // Ao browser vão só o id e o nome.
   const { propostas, outras } = agruparVozes((lista ?? []).map(({ id, nome }) => ({ id, nome })));
   return (
@@ -321,7 +322,7 @@ export default async function ConversaAdmin({ params, searchParams }: PageProps<
             Conta também o tempo reservado para as conversas a decorrer.
           </p>
           <h3 className="border-t border-linha pt-3 font-titulo text-xl font-bold">Saldo da ElevenLabs</h3>
-          <Suspense fallback={<p className="text-texto-2">A ler o saldo…</p>}><Saldo /></Suspense>
+          <Suspense fallback={<p className="text-texto-2">A ler o saldo…</p>}><Saldo supabase={supabase} /></Suspense>
         </Cartao>
       </div>
 
@@ -383,7 +384,7 @@ export default async function ConversaAdmin({ params, searchParams }: PageProps<
 
       <PassoCartao passo="vozes" titulo="Escolher as vozes" estado={feito("vozes")} aberto={aberto}>
         <p>Escolhe quatro vozes diferentes: a do engenheiro e três para os especialistas, quando ele lhes passa a palavra.</p>
-        <Suspense fallback={<p className="text-texto-2">A ler as vozes da conta…</p>}><VozesPorLingua lang={lang} estado={e} /></Suspense>
+        <Suspense fallback={<p className="text-texto-2">A ler as vozes da conta…</p>}><VozesPorLingua supabase={supabase} lang={lang} estado={e} /></Suspense>
       </PassoCartao>
 
       <PassoCartao passo="agente" titulo="Aplicar o agente" estado={feito("agente")} aberto={aberto}>

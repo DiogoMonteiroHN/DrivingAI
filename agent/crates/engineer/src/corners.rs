@@ -14,9 +14,13 @@ const BRAKE_ON: f32 = 0.10;
 const THROTTLE_FULL: f32 = 0.90;
 /// Dois toques no travão até esta distância (m) um do outro, sem o carro ganhar velocidade
 /// entre eles, são a mesma travagem.
-const SAME_BRAKING_GAP_M: f32 = 60.0;
+pub(crate) const SAME_BRAKING_GAP_M: f32 = 60.0;
+/// Dois pontos mais lentos até esta distância (m) um do outro são a mesma curva.
+pub(crate) const SAME_APEX_M: f32 = 50.0;
 /// Quanto a velocidade (km/h) pode oscilar entre os dois toques (o jogo dá-a em inteiros).
 const SAME_BRAKING_KMH: f32 = 1.0;
+/// Distância (m) para cada lado do ponto mais lento onde a velocidade já tem de ser maior.
+const DIP_SIDE_M: f32 = 15.0;
 /// Volante a partir do qual o carro já está a virar (−1–1).
 const STEER_ON: f32 = 0.10;
 /// Placas de travagem habituais (m antes da curva).
@@ -144,7 +148,11 @@ pub fn detect_corners(lap: &Lap) -> Vec<Corner> {
 
 /// Mede uma curva num troço de amostras, a partir do índice do ponto mais lento.
 fn measure(seg: &[Sample], apex: usize) -> Corner {
-    let a = seg[apex];
+    measure_from(seg, apex, brake_start(seg, apex))
+}
+
+/// Onde começa a travagem (índice) para o ponto mais lento `apex`.
+fn brake_start(seg: &[Sample], apex: usize) -> usize {
     // Travagem: andar para trás desde o ápice enquanto há travão; sem travão, onde largou
     // o acelerador.
     let mut brake = apex;
@@ -166,9 +174,14 @@ fn measure(seg: &[Sample], apex: usize) -> Corner {
         // primeiro toque.
         match braking.then(|| earlier_tap(&seg[..=brake])).flatten() {
             Some(i) => brake = i,
-            None => break,
+            None => return brake,
         }
     }
+}
+
+/// As medidas da curva, com a travagem a começar em `brake`.
+fn measure_from(seg: &[Sample], apex: usize, brake: usize) -> Corner {
+    let a = seg[apex];
     let mut turn = apex;
     while turn > brake && seg[turn - 1].steer.abs() >= STEER_ON {
         turn -= 1;
@@ -205,6 +218,63 @@ fn earlier_tap(seg: &[Sample]) -> Option<usize> {
         .map(|(i, _)| i)
 }
 
+/// O início do toque no travão mais perto de onde a referência trava (`want`, a menos de
+/// [`SAME_BRAKING_GAP_M`]), se for uma travagem para esta curva. Numa chicane com duas
+/// travagens, um nada de velocidade ganha entre elas muda a que se lê: conta a da referência.
+///
+/// Um toque leve muito antes, de que o carro logo recupera, não é: até à travagem lida, a
+/// velocidade tem de ficar pelo menos [`MIN_DROP_KMH`] abaixo da do toque, sem recuperar outro
+/// tanto (seria outra curva).
+fn tap_near(seg: &[Sample], apex: usize, read: usize, want: f32) -> Option<usize> {
+    let on = |i: usize| seg[i].brake >= BRAKE_ON;
+    let same_corner = |i: usize| {
+        let released = (i..apex).find(|&k| !on(k)).unwrap_or(apex);
+        let (mut low, mut top) = (f32::MAX, f32::MIN);
+        for x in &seg[released..read.max(released)] {
+            low = low.min(x.speed_kmh);
+            top = top.max(x.speed_kmh);
+            if x.speed_kmh >= low + MIN_DROP_KMH {
+                return false;
+            }
+        }
+        i >= read || seg[i].speed_kmh >= top + MIN_DROP_KMH
+    };
+    let off = |i: usize| (seg[i].distance_m - want).abs();
+    (0..=apex)
+        .filter(|&i| on(i) && (i == 0 || !on(i - 1)))
+        .filter(|&i| off(i) <= SAME_BRAKING_GAP_M && same_corner(i))
+        .min_by(|&a, &b| off(a).total_cmp(&off(b)))
+}
+
+/// O ponto mais lento da curva da referência, em `seg` (só a partir de `w0`). Numa chicane com
+/// dois pontos quase iguais, o que está onde a referência o tem.
+fn apex_like(seg: &[Sample], w0: f32, reference: &Corner) -> Option<usize> {
+    let slowest = |max_off: f32| {
+        seg.iter()
+            .enumerate()
+            .filter(|(_, x)| {
+                x.distance_m >= w0
+                    && x.speed_kmh.is_finite()
+                    && (x.distance_m - reference.apex_m).abs() <= max_off
+            })
+            .min_by(|a, b| a.1.speed_kmh.total_cmp(&b.1.speed_kmh))
+            .map(|(i, _)| i)
+    };
+    let all = slowest(f32::INFINITY)?;
+    if (seg[all].distance_m - reference.apex_m).abs() <= SAME_APEX_M {
+        return Some(all);
+    }
+    // Só se for mesmo um ponto lento (a velocidade sobe dos dois lados), e quase tão lento.
+    let near = slowest(SAME_APEX_M).filter(|&i| {
+        let up = |x: Option<&Sample>| x.is_some_and(|x| x.speed_kmh > seg[i].speed_kmh);
+        let far = |x: &&Sample| (x.distance_m - seg[i].distance_m).abs() >= DIP_SIDE_M;
+        seg[i].speed_kmh <= seg[all].speed_kmh + MIN_DROP_KMH
+            && up(seg[..i].iter().rev().find(far))
+            && up(seg[i..].iter().find(far))
+    });
+    near.or(Some(all))
+}
+
 /// Mede, noutra volta, a mesma curva da referência (procura perto do ápice de referência).
 pub fn measure_like(lap: &Lap, reference: &Corner) -> Option<Corner> {
     measure_like_samples(lap.samples(), reference)
@@ -221,16 +291,17 @@ pub fn measure_like_samples(s: &[Sample], reference: &Corner) -> Option<Corner> 
     let seg = &s[lo..hi];
     // O ápice procura-se só dentro da janela da curva (os 100 m antes servem só para
     // encontrar o início da travagem), para não apanhar a curva anterior.
-    let apex = seg
-        .iter()
-        .enumerate()
-        .filter(|(_, x)| x.distance_m >= w0 && x.speed_kmh.is_finite())
-        .min_by(|a, b| a.1.speed_kmh.total_cmp(&b.1.speed_kmh))?
-        .0;
+    let apex = apex_like(seg, w0, reference)?;
+    let mut brake = brake_start(seg, apex);
+    if (seg[brake].distance_m - reference.brake_m).abs() > SAME_BRAKING_GAP_M
+        && let Some(i) = tap_near(seg, apex, brake, reference.brake_m)
+    {
+        brake = i;
+    }
     Some(Corner {
         number: reference.number,
         window_m: reference.window_m,
-        ..measure(seg, apex)
+        ..measure_from(seg, apex, brake)
     })
 }
 
@@ -340,7 +411,7 @@ pub fn renumber_like(fixed: &[Corner], current: &[Corner]) -> Vec<Corner> {
         .filter_map(|f| {
             let c = current
                 .iter()
-                .filter(|c| (c.apex_m - f.apex_m).abs() <= 50.0)
+                .filter(|c| (c.apex_m - f.apex_m).abs() <= SAME_APEX_M)
                 .min_by(|a, b| {
                     (a.apex_m - f.apex_m)
                         .abs()

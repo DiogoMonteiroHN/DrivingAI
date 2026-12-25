@@ -31,6 +31,13 @@ export type RespostaExtras = {
   quadro: { carros: CarroQuadro[]; final: boolean; corrida: boolean } | null;
 };
 
+/** A app guarda no PC, até 14 dias, o que ainda não conseguiu enviar (sem rede, app fechada, ou a
+ *  Política de Privacidade por aceitar). Numa sessão mais nova do que isso, não haver dados do carro
+ *  não quer dizer que não existam. Só no F1 25: dos outros jogos só chega a rotação do motor. */
+const ESPERA_NA_APP_MS = 14 * 24 * 3600 * 1000;
+export const podemChegar = (s: { jogo: string; created_at: string }, agora = Date.now()): boolean =>
+  s.jogo === "f1-25" && agora - Date.parse(s.created_at) < ESPERA_NA_APP_MS;
+
 /** As rodas como se vê o carro de cima: o jogo escreve trás-esq., trás-dir., frente-esq., frente-dir. */
 export const RODAS = [
   { id: "fe", i: 2 }, { id: "fd", i: 3 }, { id: "te", i: 0 }, { id: "td", i: 1 },

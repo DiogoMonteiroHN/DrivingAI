@@ -222,6 +222,29 @@ pub enum Packet {
     },
 }
 
+impl Packet {
+    /// O cabeçalho do pacote (as condições de outro jogo não o têm).
+    pub fn header(&self) -> Option<&Header> {
+        Some(match self {
+            Packet::Motion(p) => &p.header,
+            Packet::Session(p) => &p.header,
+            Packet::LapData(p) => &p.header,
+            Packet::Event(p) => &p.header,
+            Packet::Participants(p) => &p.header,
+            Packet::CarTelemetry(p) => &p.header,
+            Packet::CarSetups(p) => &p.header,
+            Packet::CarStatus(p) => &p.header,
+            Packet::FinalClassification(p) => &p.header,
+            Packet::CarDamage(p) => &p.header,
+            Packet::SessionHistory(p) => &p.header,
+            Packet::LapPositions(p) => &p.header,
+            Packet::CarTelemetry2(p) => &p.header,
+            Packet::Other { header, .. } => header,
+            Packet::Ambiente(_) => return None,
+        })
+    }
+}
+
 /// Lê o cabeçalho de um datagrama sem ler o resto.
 pub fn parse_header(buf: &[u8]) -> Result<Header, ParseError> {
     Header::read(&mut reader::Reader::new(buf))

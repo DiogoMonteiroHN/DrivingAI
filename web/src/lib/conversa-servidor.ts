@@ -22,7 +22,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export type Piloto = { id: string; jwt: string };
 type Leitura = { data: unknown; codigo: string | null };
 export type Deps = {
-  /** null: o site está sem Supabase configurado. */
+  /** null: o site está sem Supabase configurado. Pergunta-se sempre primeiro: é com a sessão que ele
+   *  confirma que o resto lê a base de dados. */
   piloto(): Promise<Piloto | "sessao" | null>;
   /** Aceitou a versão atual dos Termos? As páginas da conta já o exigem; a rota pede-se sem passar por elas. */
   termos(piloto: Piloto): Promise<boolean>;
@@ -38,11 +39,6 @@ export type Deps = {
   pedir: typeof fetch;
 };
 export type Resposta = { status: number; corpo: unknown };
-
-/** Quem tem o segundo passo ligado e não o passou nesta sessão não abre nada. `fatores` são os que o
- *  servidor de Auth devolve (getUser), nunca os do cookie, que quem pede pode mudar. */
-export const faltaSegundoPasso = (fatores: readonly { status: string }[] | undefined, nivel: string | null | undefined): boolean =>
-  (fatores ?? []).some((f) => f.status === "verified") && nivel !== "aal2";
 
 const recusa = (erro: ErroConversa, chamada?: string): Resposta =>
   ({ status: STATUS_CONVERSA[erro], corpo: { ok: false, erro, ...(chamada ? { chamada } : {}) } satisfies ConversaRecusada });

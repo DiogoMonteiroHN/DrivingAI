@@ -2,16 +2,16 @@
  *  conversa por voz (lib/chamada-valores). Todas as leituras são com a sessão do piloto (RLS). O
  *  que vem de módulos só do servidor (programas, dicionário, frases) entra por `dep`: assim este
  *  ficheiro corre nos testes (node --test). */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerAnuladas } from "./anulada-dados.ts";
 import { contextoSessao, type DecisaoAnterior, type SessaoDebrief, type VoltaDebrief } from "./debrief.ts";
 import { type FactosEquipa, factosEquipa, factosParaModelo, type LeiturasEquipa } from "./equipa-factos.ts";
 import { lerLeiturasEquipa } from "./equipa-factos-dados.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
 import { rotuloPista } from "./pistas.ts";
+import type { ClienteConfirmado } from "./supabase-cliente.ts";
 
 /** A sessão para o debrief, se for deste piloto; null se não existir, for de outro ou falhar. */
-export async function lerSessaoDebrief(supabase: SupabaseClient, userId: string, sessao: string): Promise<SessaoDebrief | null> {
+export async function lerSessaoDebrief(supabase: ClienteConfirmado, userId: string, sessao: string): Promise<SessaoDebrief | null> {
   const { data, error } = await supabase
     .from("sessions")
     .select("jogo, pista, carro, tipo_sessao, condicoes, created_at, laps(numero, tempo_ms, valida, s1_ms, s2_ms, s3_ms, microsetores_ms, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m, delta_ms))")
@@ -36,7 +36,7 @@ export type ContextoDebrief = {
 
 /** O contexto completo: a sessão, os factos da equipa, as decisões anteriores e os programas. */
 export async function montarContexto(
-  supabase: SupabaseClient, userId: string, sessao: string, s: SessaoDebrief, dep: DependenciasContexto,
+  supabase: ClienteConfirmado, userId: string, sessao: string, s: SessaoDebrief, dep: DependenciasContexto,
 ): Promise<ContextoDebrief> {
   // Memória: decisões de debriefs anteriores na mesma pista e carro (outras sessões), e os
   // programas de treino (3.4: o engenheiro sugere-os pelo nome e sabe quais estão feitos).

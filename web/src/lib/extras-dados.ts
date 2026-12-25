@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Contexto } from "./avancado-dados";
 import { tipoDaSessao } from "./biblioteca";
 import { nomeDaEquipa } from "./equipas-f1";
@@ -7,13 +6,14 @@ import type { CarroQuadro, RespostaExtras } from "./extras-ecra";
 import { descomprimirExtras, MAX_FICHEIRO_EXTRAS } from "./extras-ficheiro";
 import { lerExtrasDescomprimidos, saoDaVolta, type ExtrasFicheiro } from "./extras-formato";
 import { lerRival } from "./extras-rival";
+import type { ClienteConfirmado } from "./supabase-cliente";
 
 // Extras da volta (docs/formatos/EXTRAS-DA-VOLTA.md): as leituras do modo avançado. Tudo com a sessão
 // do piloto (RLS), nunca com service_role. Um servidor sem a migração (tabela, bucket ou função em
 // falta) responde erro, e aqui um erro é o mesmo que não haver: a página fica como sem extras.
 
 /** Guardam-se e mostram-se dados dos outros carros? Só com um "sim" do servidor (Super Admin). */
-export async function concorrentesLigados(supabase: SupabaseClient): Promise<boolean> {
+export async function concorrentesLigados(supabase: ClienteConfirmado): Promise<boolean> {
   const { data, error } = await supabase.rpc("extras_concorrentes");
   return !error && data === true;
 }

@@ -1,8 +1,8 @@
 /** A conversa e as decisões guardadas de um debrief, com a sessão do piloto (RLS). Sem Next: corre
  *  nos testes (node --test). */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Decisao, Mensagem } from "./debrief.ts";
 import { ESPECIALISTAS } from "./equipa-sessao.ts";
+import type { ClienteConfirmado as Cliente } from "./supabase-cliente.ts";
 
 /** Quantas mensagens se leem: com a conversa por voz, um debrief pode ter muito mais do que isto. */
 export const MAX_LIDAS = 100;
@@ -13,7 +13,7 @@ type Linha = { id: number; papel: Mensagem["papel"]; texto: string; origem?: unk
 
 /** As mensagens mais recentes (as mais antigas primeiro, como se leem) e as decisões. O que foi
  *  dito por voz vem com `origem` e com quem o disse. */
-export async function lerDebrief(supabase: SupabaseClient, sessao: string): Promise<{ mensagens: Mensagem[]; decisoes: Decisao[] } | null> {
+export async function lerDebrief(supabase: Cliente, sessao: string): Promise<{ mensagens: Mensagem[]; decisoes: Decisao[] } | null> {
   const ler = (colunas: string) =>
     supabase.from("debrief_mensagens").select(colunas).eq("session_id", sessao).order("id", { ascending: false }).limit(MAX_LIDAS);
   const [primeira, d] = await Promise.all([

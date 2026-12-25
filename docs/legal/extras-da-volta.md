@@ -1,35 +1,45 @@
-# Extras da volta: texto para a Política de Privacidade (PROPOSTA, por aprovar)
+# Extras da volta: texto para a Política de Privacidade (à espera do sim do Diogo)
 
-> **Nada disto está publicado.** O texto em vigor é o de `web/src/legal/` (pt.ts, br.ts, es.ts, en.ts) e não
-> mudou, nem a `VERSAO_LEGAL`. Aplicar isto pede a todos os pilotos que aceitem outra vez: espera pela
-> decisão do Diogo e pela leitura de um jurista. O que se grava, ao pormenor, está em
+> **À espera do sim do Diogo. Nada disto está publicado.** A **parte A** (o carro do piloto) já está escrita em
+> `web/src/legal/` (pt.ts, br.ts, es.ts, en.ts) no ramo da app 0.2.3, com a `VERSAO_LEGAL` nova (2026-12-26). Fica pública
+> quando esse ramo entrar no `main`, e aí o site pede a todos os pilotos que aceitem outra vez: por isso só entra
+> depois de o Diogo aprovar o texto e, se ele quiser, de um jurista o ler. A **parte B** (os outros carros) é só
+> proposta: não está no site. O que se grava, ao pormenor, está em
 > [`../formatos/EXTRAS-DA-VOLTA.md`](../formatos/EXTRAS-DA-VOLTA.md).
 
 ## O que o Diogo tem de decidir
 
-São duas partes, que se podem publicar juntas ou uma de cada vez:
+1. **A parte A está bem assim?** Lê-a em baixo, na tua língua; é palavra por palavra o que está no ramo (um teste
+   falha se deixar de ser). Se mudares uma frase, muda-se aqui e em `web/src/legal/`, nas 4 línguas.
+2. **E os outros carros?** São duas partes, que se podem publicar juntas ou uma de cada vez:
 
 | Parte | O que cobre | Quando tem de estar publicada |
 |---|---|---|
-| **A. O teu carro** | motor, caixa, pneus, travões, bateria, desgaste e danos do carro do piloto | **antes** de sair a app 0.2.3, que grava isto sempre |
+| **A. O teu carro** | motor, caixa, pneus, travões, bateria, desgaste e danos do carro do piloto | **antes** de sair a app 0.2.3. Já está no ramo; o servidor só guarda estes dados de quem a aceitou |
 | **B. Os outros carros** | tempos, pneus, paragens e parte do traçado dos outros carros da sessão | **antes** de ligar o interruptor em Super Admin → Extras da volta. Está desligado: sem ele, a app não junta nada dos outros e o servidor recusa o quadro. Os ficheiros das voltas o servidor não os abre: quem deixa de pôr lá o traçado dos rivais é a app |
 
 - **Se ainda não sabes o que fazer com os outros carros:** publica só a A. A 0.2.3 pode sair com o interruptor
   desligado e o site não mostra concorrentes.
 - **Se já sabes que os queres:** publica A e B juntas, com um só pedido de aceitação. Publicar a B mais tarde
-  é um segundo pedido a toda a gente.
+  é um segundo pedido a toda a gente, e a versão mínima do servidor (`extras_versao_minima()`) sobe com ela: até
+  aceitarem, os extras novos esperam no PC, também os do carro do próprio.
 - **Se decides que não:** fica só a A, para sempre, e apaga-se a parte dos concorrentes.
 
 ## Onde entra
 
-1. **Secção 2 (Que dados guardamos):** dois pontos novos, a seguir a «Sessões enviadas pela app».
-2. **Secção 4 (Quem vê os teus dados):** hoje diz que os colegas de equipa veem a «telemetria». Os extras não:
-   juntar a frase do ponto 3 de cada língua ao fim do ponto dos colegas de equipa.
+1. **Secção 2 (Que dados guardamos):** um ponto novo por cada parte, a seguir a «Sessões enviadas pela app». O da
+   parte A já lá está.
+2. **Secção 4 (Quem vê os teus dados):** diz que os colegas de equipa veem a «telemetria». Os extras não: uma frase
+   no fim desse ponto. No ramo está a que é «só com a parte A»; ao publicar a B, troca-se pela do ponto 3 de cada língua.
 3. **Secção 5 (Durante quanto tempo):** não muda. Os extras ficam enquanto a conta existir e saem com ela. Já
    está assim no código (função `apagar-conta` e a base de dados). Hoje o site não tem botão para apagar uma
    sessão; se um dia tiver, os ficheiros das voltas têm de sair com ela (ver «O que o código já garante»).
 4. **Secção 6 (Os teus direitos):** não muda. Já saem em «Exportar os meus dados».
-5. `VERSAO_LEGAL` novo em `web/src/legal/tipos.ts`, com a data da publicação.
+5. **`VERSAO_LEGAL`** em `web/src/legal/tipos.ts`: 2026-12-26. Se o texto só for publicado noutro dia, pode ficar esta data ou
+   passar a uma mais nova; a do servidor (`extras_versao_minima()`, na migração `20261220058000`) nunca pode ser maior
+   do que ela, e um teste guarda isso.
+6. **O ecrã de aceitar** diz numa frase o que mudou (`mudou`, em cada ficheiro de língua): «O que mudou: a app passa a
+   guardar também os dados do teu carro em cada volta (motor, pneus, travões, bateria e danos), que só tu vês.»
 
 ## Português (PT)
 
@@ -119,11 +129,16 @@ São duas partes, que se podem publicar juntas ou uma de cada vez:
 8. **Nomes das equipas.** O site escreve-os como texto («Carro 7 · Ferrari»), sem logótipos nem cores. Confirmar
    com a regra de `marcas-e-licencas.md`, que para já só admite texto descritivo e não fala deste caso.
 9. **Termos da EA.** Confirmar que a telemetria publicada pelo jogo se pode guardar também para os outros carros.
-10. **Nova aceitação.** Confirmar se a parte A, que só fala do carro do próprio, pede mesmo uma nova aceitação ou
-    se basta avisar (secção 9 da política).
+10. **Nova aceitação.** O site pede-a, e o servidor não guarda os dados do carro de quem ainda não aceitou.
+    Confirmar se chega assim, sabendo duas coisas: a app grava-os no PC do piloto desde que se instala a 0.2.3 (o que
+    não for aceite em 14 dias, apaga-se); e, com a conta ligada, tenta enviar de 2 em 2 minutos os números do carro de
+    uma volta, que o servidor recusa sem guardar. Se nem isso puder sair do PC antes da aceitação, é preciso mudar a app.
 
 ## O que o código já garante
 
+- **O servidor só guarda os dados do carro depois de o piloto aceitar esta versão da política, ou uma mais nova.** Até
+  lá recusa-os com «mais tarde» e ficam no PC; depois de aceitar, seguem sozinhos em 2 minutos, no máximo, sem
+  reabrir a app. Ler, exportar e apagar o que já lá está não dependem disto, e as voltas normais também não.
 - Os extras são só do dono da sessão: nem os colegas de equipa nem quem vê uma volta aberta os leem.
 - Não vão para a Anthropic, para a ElevenLabs nem para outro prestador além de onde já estão as sessões
   (Supabase e Vercel).

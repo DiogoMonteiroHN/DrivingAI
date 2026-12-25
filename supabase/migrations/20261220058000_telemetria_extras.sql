@@ -12,6 +12,9 @@
 -- a app não os grava, a base de dados recusa o quadro e o resto dos extras funciona na mesma. Liga-se
 -- no Super Admin, sem migração nem app nova.
 --
+-- NADA disto entra antes de o piloto aceitar a Política de Privacidade que o descreve (secção 1,
+-- extras_versao_minima): até lá o servidor responde "mais tarde" e a app guarda no PC.
+--
 -- As apps 0.2.1 e 0.2.2 não enviam nada disto e nada do que enviam muda: esta migração não toca
 -- em `laps`, `sessions` nem nas políticas do bucket `laps`.
 --
@@ -50,10 +53,32 @@ revoke execute on function public.telemetria_teto_global() from public, anon, au
 comment on function public.telemetria_teto_global() is
   'Bytes que o bucket telemetria pode ter ao todo, de todos os pilotos (300 MB no plano grátis).';
 
+-- A versão dos textos legais que fala destes dados pela primeira vez (`VERSAO_LEGAL` em
+-- web/src/legal/tipos.ts). Quem ainda não aceitou essa versão, ou uma mais nova, não consegue
+-- enviar extras. É o ÚNICO sítio onde a data está: para a mudar basta uma migração que volte a
+-- criar esta função (ex.: ao publicar o texto que fala dos outros carros). Nunca pode ser maior do
+-- que a VERSAO_LEGAL publicada, senão ninguém a consegue aceitar (web/src/legal/legal.test.ts).
+create function public.extras_versao_minima() returns text
+language sql immutable set search_path = '' as $$ select '2026-12-26' $$;
+revoke execute on function public.extras_versao_minima() from public, anon, authenticated;
+comment on function public.extras_versao_minima() is
+  'Versão dos textos legais (AAAA-MM-DD) a partir da qual o servidor recebe os extras da volta.';
+
+-- O piloto já aceitou essa versão? Compara-se como texto (AAAA-MM-DD ordena-se bem assim): a coluna
+-- só tem a forma conferida e um "2026-13-45" convertido para data dava um erro que não é "mais tarde".
+-- Fechada a todos: diria a um piloto o que outro aceitou.
+create function public.extras_aceites(p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select p.termos_versao collate "C" >= public.extras_versao_minima()
+                   from public.profiles p where p.id = p_user), false)
+$$;
+revoke execute on function public.extras_aceites(uuid) from public, anon, authenticated;
+
 -- Pode enviar este ficheiro? O nome tem de ser o de uma volta que já existe e é do próprio. Passar
--- um teto levanta 'limite_envio' em vez de dar false (como pode_enviar_volta): um false é uma
--- recusa definitiva e a app deita fora; com um erro guarda e tenta mais tarde. (O Storage esconde a
--- mensagem e responde 500, que para a app também é "mais tarde".)
+-- um teto, ou ainda não ter aceitado a Política de Privacidade, levanta 'limite_envio' em vez de dar
+-- false (como pode_enviar_volta): um false é uma recusa definitiva e a app deita fora; com um erro
+-- guarda e tenta mais tarde. (O Storage esconde a mensagem e responde 500, que para a app também é
+-- "mais tarde".)
 create function public.pode_enviar_telemetria(p_bucket text, p_nome text) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -74,6 +99,9 @@ begin
     where l.session_id = partes[2]::uuid and l.numero = split_part(partes[3], '.', 1)::int and l.user_id = auth.uid()
   ) then
     return false;
+  end if;
+  if not public.extras_aceites(auth.uid()) then
+    raise exception 'limite_envio' using errcode = 'PT429', detail = 'falta aceitar a Política de Privacidade no site';
   end if;
   -- Uma passagem só pelo bucket: com o teto de todos em 300 MB são perto de 15 000 linhas.
   select count(*) filter (where x.meu and x.hoje),
@@ -350,8 +378,9 @@ create policy "extras da volta: o próprio apaga" on public.lap_extras for delet
 
 create policy "concorrentes: só o dono lê" on public.sessao_concorrentes for select to authenticated
   using (user_id = (select auth.uid()));
--- Escrever pede também o interruptor: desligado, a resposta é 403 e a app deita o quadro fora. Ler e
--- apagar não dependem dele (o que é do piloto continua a poder sair e desaparecer).
+-- Escrever pede também o interruptor: desligado, a resposta é 403 e a app deita o quadro fora (a quem
+-- ainda não aceitou a Política de Privacidade responde-se antes, com 429). Ler e apagar não dependem
+-- dele (o que é do piloto continua a poder sair e desaparecer).
 create policy "concorrentes: o próprio escreve" on public.sessao_concorrentes for insert to authenticated
   with check (
     user_id = (select auth.uid())
@@ -367,6 +396,24 @@ create policy "concorrentes: o próprio muda" on public.sessao_concorrentes for 
   );
 create policy "concorrentes: o próprio apaga" on public.sessao_concorrentes for delete to authenticated
   using (user_id = (select auth.uid()));
+
+-- Sem a Política de Privacidade aceite, nem linhas nem quadros. Num trigger e não nas políticas: uma
+-- política que recusa dá 403, que para a app é definitivo e perdia os dados; com o 429 ('limite_envio')
+-- ela guarda e volta a tentar. Corre antes das políticas e, pelo nome, antes dos limites por dia. Só
+-- olha para quem escreve: ler, exportar e apagar não passam por aqui.
+create function public.extras_exigir_aceitacao() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.extras_aceites(new.user_id) then
+    raise exception 'limite_envio' using errcode = 'PT429', detail = 'falta aceitar a Política de Privacidade no site';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.extras_exigir_aceitacao() from public, anon, authenticated;
+create trigger lap_extras_aceitacao before insert on public.lap_extras
+  for each row execute function public.extras_exigir_aceitacao();
+create trigger sessao_concorrentes_aceitacao before insert or update on public.sessao_concorrentes
+  for each row execute function public.extras_exigir_aceitacao();
 
 create trigger lap_extras_limite_diario before insert on public.lap_extras
   for each row execute function public.limite_diario('extras', '3000');

@@ -8,15 +8,29 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.3: extras da volta e diretor de corrida (25/12/2026, ramo `passo/app-0.2.3`): por publicar
+## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (25/12/2026, ramo `passo/app-0.2.3-voz`): por publicar
 
-A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extras-final` e `passo/extras-site`, que já não se usam). Contrato entre os três: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Nada disto está em produção.
+Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Nada disto está em produção nem foi visto com o jogo ligado.
 
-- **O que entra** (tudo só do dono; nem os colegas de equipa veem):
+### O que muda para o piloto
+
+- **O engenheiro fala menos de carros e mais do resto.** Os primeiros dados reais mostraram um rádio quase só de "Livre." e carros ao lado, com os outros especialistas calados. Só com frases já gravadas nas 4 línguas:
+  - **Carros ao lado.** Avisa logo quem chega a um lado livre; com o carro lá e 10 s sem falar dele, lembra "Ainda lá está.". "Livre." só depois de uma luta de 3 s, com o carro já atrás e a mais de 7 m, vá ele na linha que for: um que abriu a trajetória e segue a teu lado, a 8 m de través, ainda lá está. O mesmo carro que sai e volta em menos de 3 s não se repete, se dele já se tinha falado. Num comboio, se o carro anunciado se vai embora e fica outro de que nunca se falou, avisa-se outra vez;
+  - **Pneus.** "Poupa os pneus" assim que se vê que não chegam à paragem; "Pneus gastos" duas voltas antes dos 60 %; uma leitura a meio do stint (a traseira, se se gasta bem mais, ou poupar, se vão acabar com 45 % ou mais). Uma vez cada por jogo de pneus;
+  - **Combustível.** "Tens combustível para mais N voltas" a meio da corrida e, à justa (menos de uma volta de folga), de 4 em 4 voltas; três por corrida, nunca mais voltas do que as que faltam;
+  - **Distâncias.** Para o carro da frente (até 3 s) ou de trás (até 1,5 s) quando encurta, e uma leitura calma de 5 em 5 voltas (até 5 s). No máximo um terço das voltas, até 8. Se mudou mais de 3 décimas enquanto esperava pela vez, já não se diz;
+  - **Elogios.** "Boa volta!" na melhor volta da sessão (a partir da terceira) e, uma vez por sessão, "Estás em ritmo, continua assim."; no máximo quatro, com cinco voltas entre eles. As voltas com Safety Car não contam;
+  - **Bandeiras.** Azul, Safety Car a recolher e Virtual Safety Car a terminar. "Pista livre." só com a amarela apagada há 2,5 s: se piscar, é a mesma e não se diz nada. Depois do Safety Car basta "Bandeira verde.". Uma que volte depois de "Pista livre." e fique 3 s diz-se outra vez;
+  - **Partida.** Um carro da grelha que reage tarde não é um carro parado. Só se avisa de quem ainda não se mexeu 1,2 s depois de as luzes se apagarem (2 s, se já rola), e aí até a 10 m de distância; o mesmo num flashback para a partida. Quem arranca e para depois avisa-se logo;
+  - **Conselhos de curva.** Com um carro ao lado ficam à espera, e caducam se ele não sair em 12 s: não é altura para experimentar "Trava nos 50.";
+  - **"Repete".** Sobre os carros ao lado, responde com o que há agora: nunca "Livre." com um carro lá. Uma bandeira ou uma distância que já não é verdade não se repete.
+- **O carro, volta a volta** (os dados são só do dono; nem os colegas de equipa veem):
   - **na app:** por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista; e os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim. Dos outros jogos só a rotação do motor (o resto não se sabe);
   - **no servidor** (migração `20261220058000_telemetria_extras`): o bucket privado `telemetria` (300 MB para todos, um décimo por piloto), as tabelas `lap_extras` e `sessao_concorrentes`, que recusam qualquer chave fora do contrato, e o interruptor dos outros carros. Os extras entram em «Exportar os meus dados» e saem com a conta (apagar só uma volta ou uma sessão tira as linhas e o quadro, mas os ficheiros ficam até se apagar a conta, como já acontece com os das voltas);
   - **no site:** na página da sessão, em Avançado, o separador **Carro** (caixa e motor, pneus e travões, bateria, danos) e o separador **Concorrentes**, que só aparece com o interruptor ligado. No Super Admin, a página **Extras da volta**: o espaço ocupado, com aviso aos 70 %, e o interruptor (pede o 2FA). O que o jogo não disse aparece "—";
-  - **por aprovar:** o texto para a Política de Privacidade nas 4 línguas, em [`legal/extras-da-volta.md`](legal/extras-da-volta.md). O texto em vigor não mudou.
+  - **só depois de o piloto aceitar:** o servidor só guarda estes dados quando ele aceita, no site, a Política de Privacidade que os descreve (`VERSAO_LEGAL` 2026-12-26). Até lá a app tenta, o servidor recusa com "mais tarde" sem guardar nada, e tudo fica no PC; depois seguem sozinhos em 2 minutos, no máximo, sem reabrir a app. O ecrã de aceitar diz numa frase o que mudou. Só conta a versão que a página mostrou: aceitar (ou criar conta) numa página aberta antes de o texto mudar não grava a nova, e o site volta a perguntar com o texto novo. Uma sessão recente ainda sem esses dados diz que podem estar a chegar do PC;
+  - **por aprovar pelo Diogo:** o texto dessa política, já escrito neste ramo nas 4 línguas (só o carro do piloto; o dos outros carros não entra). Está em [`legal/extras-da-volta.md`](legal/extras-da-volta.md). O que está publicado ainda não mudou.
+- **O que chega em cada jogo.** Pneus, combustível, distâncias, bandeira azul e carro ao lado só funcionam no **F1 25**. No iRacing, no ACC e no Le Mans Ultimate, desta versão só chegam os elogios, o que muda nas curvas e a rotação do motor: a leitura desses jogos ainda não traz o estado do carro nem os danos, nem a posição dos outros carros em pista (o iRacing não a dá; no ACC e no LMU só lemos a do piloto).
 - **A volta normal não muda:** nem o ficheiro, nem as tabelas, nem o envio. A app nova funciona com o servidor de hoje (os extras esperam no PC) e a 0.2.2 com o servidor novo.
 - **Os outros carros estão desligados até o Diogo decidir.** São duas coisas do F1 25: o traçado de até 4 rivais por volta (o da frente, o de trás, o líder e o da volta mais rápida) e o quadro de todos os carros por sessão (tempos, setores, posição, pneus, paragens e penalizações; de pessoas só "Carro N" e a equipa, nunca nome, número nem conta de jogo).
   - quem manda é o servidor: a app pergunta (`extras_concorrentes()`) ao arrancar e de 10 em 10 minutos, e só um "sim" liga. **Liga-se e desliga-se no Super Admin, sem publicar outra versão da app;**
@@ -24,33 +38,74 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
   - desligar a meio tira os rivais das voltas que ainda não saíram do PC e apaga o quadro à espera. Ligar a meio conta a partir daí;
   - sem resposta (sem rede, servidor em baixo) fica a última; se ainda não houve nenhuma, desligado;
   - **o que o servidor garante, desligado:** recusa o quadro. Um ficheiro de volta com o traçado de rivais lá dentro ele aceita, porque não o abre: quem deixa de os mandar é a app, em 10 minutos no máximo, se conseguir perguntar. O texto legal proposto já diz isto assim.
-- **Os extras acompanham a volta em tudo o que a 0.2.2 mudou no fecho** (um teste por caso, que falha sem o cuidado): a volta que segue estimada e se completa depois sai e volta a seguir uma só vez, com os mesmos extras; a que um flashback desfaz leva os extras com ela; a que recebe o tempo já depois do fim da sessão não os perde; nenhuma leva amostras da volta seguinte nem de uma volta desfeita. O leitor do histórico da sessão (pacote 11) é um só, para os tempos do piloto e para o quadro.
+
+### Como as peças encaixam
+
+- **Uma só voz, com os três lados juntos** (o árbitro, o observador e o diretor de corrida mexem na mesma fila). Ao juntar os ramos, o que o git não mostrava foi conferido frase a frase: o que acontece quando é cortada, num flashback, com o botão de falar carregado, nas boxes e com Safety Car. A tabela e os testes estão em `agent/crates/pipeline/src/tests/cruzamentos.rs`. Nove desses testes falhavam no código só junto, e o que falhava está corrigido:
+  - num flashback perdia-se para sempre um aviso que ainda ninguém tinha ouvido e que só se dá uma vez (Safety Car, chuva, asa partida, pneus gastos, poupar combustível). Agora volta a dar-se, se ainda for verdade;
+  - uma penalização que se estava a dizer deixava de contar como dita, e outra frase podia começar por cima dela. Cortada duas vezes por carros ao lado, perdia-se. Agora continua, ou volta à fila até caducar (20 s);
+  - uma frase cortada e dita outra vez depois de um flashback contava duas vezes na equipa e na transcrição;
+  - com Safety Car ainda se diziam conselhos de curva e distâncias que já estavam na fila; nas boxes, "poupa os pneus" e a chamada para parar. Agora saem da fila. Uma volta com Safety Car em parte dela também não dá conselhos ao passar na meta, nem serve de referência, e das curvas feitas nas boxes não se fala;
+  - **um pacote que chega fora de ordem** (até meio segundo atrás do último do mesmo tipo) parecia um flashback: cortava o "Safety Car." a meio e apagava da fila a bandeira vermelha, que o jogo só dá uma vez. Agora ignora-se. Num flashback a sério, a vermelha, a de xadrez e o Safety Car a recolher que esperavam pela vez continuam à espera se já tinham sido dados nesse momento, e uma bandeira que se está a dizer acaba de se dizer, se ainda for verdade. Se o flashback a desfez, um carro ao lado já não espera por ela. E entre o flashback e o primeiro pacote das voltas, que diz para onde se voltou, não se começa a dizer nada;
+  - **pacotes sem o id da sessão (UID 0) no meio de uma sessão que o tem** contavam como uma sessão nova, e o engenheiro repetia avisos já dados. Já não se leem em nenhuma parte da app, só os botões e os outros eventos. Se a sessão inteira vier sem id, lê-se como antes.
+- **O consumo e o desgaste são os mesmos em todo o lado.** A voz, o cartão «A tua equipa» e o separador Carro medem o combustível e o pneu mais gasto entre as mesmas duas passagens pela meta, e nenhum conta a volta da paragem (teste `a_voz_o_cartao_da_equipa_e_o_separador_carro_medem_o_mesmo`). Ficam duas diferenças, de propósito: a voz também não conta as voltas com Safety Car, e a média do cartão sim, porque o site não sabe em que voltas ele esteve; e o ecrã ao vivo mostra a margem do jogo até ao fim, enquanto a voz diz quantas voltas o depósito dá.
+- **O cartão «A tua equipa» deixou de mostrar o que só valia naquele instante** (distâncias, "Tens combustível para…", bandeira azul, elogios): lido depois da corrida, "Estás a oito décimas do carro de trás" não diz nada.
+- **Observador.** Só conta como dito o que se ouviu mesmo. Também à frente: "Carro lento à frente." já não cala "Carro parado na pista, cuidado." do mesmo carro, e um aviso que ficou por ouvir volta a dar-se.
+  - Um aviso de lado espera pelas outras frases de segurança enquanto o carro lá estiver, e passa à frente das bandeiras que também esperam (um carro parado à frente também). Se o carro sair antes, não se diz nada, nem "Livre.". Se o aviso for cortado antes de se ouvir, volta a dizer-se;
+  - "Ainda lá está." não interrompe e não fala dentro de uma curva. Muito devagar não se diz "Livre."; a conta para aos 32 km/h e recomeça aos 40, para não repetir o aviso num gancho.
+- **Árbitro.** A informação que pode esperar só se diz 6 s depois do último aviso de segurança. "A seguir, curva N" não se diz a menos de 100 m da travagem nem depois dela; "Pista livre.", a bandeira azul e as distâncias não se dizem se já não forem verdade. Em "só o essencial" fica só "Pneus gastos".
+- **Simulador de pelotão** (sintético, `agent/crates/engineer/src/spotter/tests/pelotao.rs`; corre com `cargo test -p drivingai-engineer pelotao -- --nocapture`), com uma cópia das regras da 0.2.2 para comparar. Medido outra vez depois de juntar tudo; frases por volta:
+
+  | Cena | 0.2.2 | Agora |
+  |---|---|---|
+  | Primeira volta | 28,7 | 16,3 |
+  | Meio do pelotão | 22,6 | 13,1 |
+  | Comboio a trocar de lado | 22,2 | 11,1 |
+  | Passagens rápidas | 12,8 | 7,1 |
+  | Luta longa | 6,9 | 10,1 |
+  | Luta a abrir a linha (até 9 m de través) | 27,6 | 13,8 |
+  | **Total de frases** | **2235** | **1319 (−41 %)** |
+
+  Avisos de carro ao lado perdidos ou atrasados: 0 agora, 15 perdidos com as regras da 0.2.2 (caducavam atrás de outra frase). A luta longa fala mais do que na 0.2.2 por causa do lembrete de 10 em 10 s. A verdade com que se confere "Livre." não usa os limites do observador: só conta se há algum carro a menos de 7 m no comprimento, a qualquer distância de través. O simulador também confirma que o piloto nunca fica mais de 1,4 s só com um carro ao lado de que nunca ouviu falar. Com um acidente a cada 15 s (três frases de segurança seguidas), nenhum aviso nem bandeira se perde: um carro ao lado espera no máximo 2,2 s e uma bandeira 6,4 s.
+- **O que a revisão da junção encontrou** (25/12). O revisor escreveu um simulador de corridas inteiras (60 corridas inventadas de 20 voltas, com a verdade de cada instante ao lado do que se ouviu). As cenas mais curtas que ainda apanham cada defeito ficaram em `agent/crates/pipeline/src/tests/cenas.rs`; o simulador grande não está no repositório. Corrido outra vez depois das correções, com as mesmas corridas:
+
+  | O que se contou | Antes | Agora |
+  |---|---|---|
+  | Carros ao lado mais de 2 s sem nunca se ter falado deles | 29 | 6 |
+  | Carros parados à frente que ficaram sem "Carro parado…" | 13 | 0 |
+  | Conselhos de curva com Safety Car | 66 | 0 |
+  | Conselhos de curvas feitas nas boxes | 19 | 0 |
+  | Distâncias erradas em mais de 0,5 s | 6 de 147 | 0 de 148 |
+  | Frases por volta | 7,34 | 7,35 |
+  | A mesma frase duas vezes em menos de 8 s | 377 | 500 |
+
+  Vistos um a um, os 6 que sobram seguem as regras: em cinco, o carro já lá estava quando se falou desse lado (a frase vale por todos os que lá estão) e nunca esteve fora 3 s; no outro, avisou-se mal o carro anunciado se foi embora. **O preço:** a mesma frase repete-se mais vezes em menos de 8 s, quase sempre "Carro do lado…" por ser outro carro; é o que o Diogo deve ouvir com atenção no teste 1.
+
+  Com a rede a perder e a trocar pacotes, as mesmas 60 corridas deixam: 2 penalizações em 284 que nunca se ouviram (eram 3; os avisos de carros ao lado cortam-nas até passarem 20 s, e ficam escritas no ecrã) e um conselho de curva dito um terço de segundo antes de a app saber do Safety Car virtual.
+  Estes números são de antes das correções da segunda revisão da voz (as cinco de baixo) e não voltaram a medir-se: o simulador grande é do revisor.
+- **O que a segunda revisão da voz encontrou** (25/12), tudo corrigido e com um teste que falhava antes: "Livre." com um carro roda com roda que abriu a linha a mais de 5 m; uma bandeira que um flashback desfez a começar a dizer-se no próprio pacote do flashback, com o carro ao lado à espera dela; "Carro parado na pista, cuidado." na partida quando o da frente só reagia tarde (194 de 200 partidas inventadas com reações até 0,9 s; agora 0, e quem fica mesmo parado avisa-se sempre); o dobro das frases com uma amarela a piscar; e "Trava nos 50." com um carro ao lado. Os testes estão em `spotter/tests/partida.rs`, `spotter/tests/pelotao.rs` e `pipeline/src/tests/cenas.rs`.
 - **Diretor de corrida** (defeito que vinha de trás): só reagia a subidas de exatamente 5 ou 10 s, a uma passagem pelas boxes e a um ou dois avisos até ao quinto; e um flashback engolia a penalização do pacote seguinte. Agora:
   - lê também o evento de penalização do F1 25 (`PENA`): qualquer valor em segundos, stop-go, grelha e desclassificação;
   - **cada penalização diz-se uma só vez**, venha primeiro o evento ou o contador, com o contador até 30 s atrasado, com o evento repetido, depois de cumprida ou com um flashback pelo meio;
   - o valor em segundos é o do contador do jogo. Se só chegar o evento, vale o número que ele trouxer; sem um número possível, diz-se "Penalização de tempo.";
   - num flashback esquece-se só o que é de depois do momento para onde se voltou, contado pela hora em que a penalização foi dada e não pelo texto dela. A que já estava à espera de ser dita, e que continua a contar, não se perde; a que ficou desfeita não se diz, mesmo que haja outra igual de antes. Se o jogo não baixar o contador no flashback, não se repete o que já foi dito;
-  - um valor só conta quando vem igual em dois pacotes seguidos, e os pacotes sem sessão (UID 0) não contam: um pacote estragado não anuncia uma penalização falsa. Custa um pacote de espera (17 ms a 60 Hz, 50 ms a 20 Hz);
+  - um valor só conta quando vem igual em dois pacotes seguidos: um pacote estragado não anuncia uma penalização falsa. Custa um pacote de espera (17 ms a 60 Hz, 50 ms a 20 Hz);
   - em pista só se ouve o que está gravado nas 4 línguas: 1.º a 5.º aviso de limites, 5 s, 10 s e passagem pelas boxes. O resto (6.º aviso em diante, outros valores, stop-go, grelha, desclassificação) aparece escrito no painel da equipa, "não dito", nas 4 línguas. **Para se ouvirem, falta gravá-las** (decisão do Diogo: custa créditos de voz);
   - no iRacing e no ACC fica como estava, só com os contadores: ali o evento é uma tradução nossa para a licença e não diz ao certo que penalização é.
-- **Revisão independente deste ramo (25/12): 11 achados, todos confirmados.** Cada um ficou com um teste que falhava antes, menos os que eram só texto:
-  - diretor de corrida: anunciava uma penalização desfeita por um flashback, repetia a mesma e acreditava num só pacote estragado (regras novas acima);
-  - na meta, quando o número da volta mudava antes do relógio, o quadro e o traçado dos rivais levavam tempos da volta errada. Agora cada carro espera pelo seu relógio e, se ele não recomeçar, fica "—";
-  - no separador Carro, uma volta em que se entra e sai das boxes mostrava um gasto de pneus negativo: já não mostra gasto. E "−0 kW" passou a "0 kW";
-  - "A tua equipa" dizia que não havia dados de Pneus, Energia e Sistemas em sessões que os mostram no separador Carro (e dizia-o também ao engenheiro do debrief). Com extras, já não o diz;
-  - textos: o que o servidor garante com os outros carros desligados, quando saem os ficheiros, a exportação (leva o quadro que houver guardado, mesmo desligado) e o md5 de `custos_por_piloto` em produção;
-  - **visto e não mexido:** o resto da app ainda lê os pacotes das voltas com UID 0. Sabe-se que alguns pacotes do F1 25 vêm assim (os botões, antes da corrida), não se sabe se os das voltas também; se vierem com a volta a zero, a volta normal toma-os por um flashback. Já é assim na 0.2.2, e aqui a volta normal não muda.
+- **Chicane mal medida depois da melhor volta.** Reproduzido em simulação, e a 0.2.2 não o resolvia. Com dois pontos quase igualmente lentos, a melhor volta podia dar a zona da segunda travagem: as seguintes ficavam por medir ou medidas mais de 100 m à frente. Agora mede-se onde a referência mede, uma referência nova não apaga as zonas que já havia (`zones.rs`), e uma travagem a mais de 60 m do costume só passa a valer quando outra volta a confirma. É o mesmo padrão dos dados reais, mas a causa nesses dados não está provada.
+- **Os extras acompanham a volta em tudo o que a 0.2.2 mudou no fecho** (um teste por caso, que falha sem o cuidado): a volta que segue estimada e se completa depois sai e volta a seguir uma só vez, com os mesmos extras; a que um flashback desfaz leva os extras com ela; a que recebe o tempo já depois do fim da sessão não os perde; nenhuma leva amostras da volta seguinte nem de uma volta desfeita. O leitor do histórico da sessão (pacote 11) é um só, para os tempos do piloto e para o quadro.
 - **A volta normal anda um pacote atrás e fica assim.** No ficheiro de sempre, a velocidade e os pedais são os do pacote anterior ao da distância (o jogo manda a distância primeiro): até 1,5 m a 60 Hz e 4,4 m a 20 Hz, a perto de 315 km/h, medido em simulação e não no jogo (teste `a_velocidade_da_volta_normal_vem_um_pacote_atras_e_a_dos_rivais_nao`). Nos extras está certo. Acertar a volta normal mudava as voltas novas em relação às já guardadas: a mesma travagem, feita no mesmo sítio, aparecia uns metros ao lado. Por isso o ecrã não mostra como real uma diferença abaixo de 5 m entre a volta do piloto e a de um rival.
-- **Custo** (corrida simulada de 10 voltas com 24 carros a 60 Hz, máquina de testes ocupada, o melhor de 5): 1,10 µs por pacote na 0.2.2, 1,13 com os extras do piloto e 1,49 com os outros carros ligados. Medido outra vez depois das correções da revisão: 1,13 e 1,41. O pior caso medido foi 0,07 % de um núcleo (o orçamento é 1 %). Memória: mais 1 MB com os extras do piloto, mais 2,4 MB com os outros carros. Por volta: cerca de 5 KB desligado e 9 KB ligado.
+- **Custo.** Medido com tudo junto (máquina de testes ocupada): numa corrida simulada de 10 voltas com 24 carros a 60 Hz, 1,23 µs por pacote com os extras do piloto e 1,53 com os outros carros ligados (o melhor de cada; a 0.2.2 media 1,10), ou seja 0,04 a 0,06 % de um núcleo. Projetado ao ritmo máximo do jogo (600 pacotes por segundo), 0,09 a 0,11 % (o orçamento é 1 %). Memória: mais 1 MB com os extras do piloto, mais 2,4 MB com os outros carros. Por volta: cerca de 5 KB desligado e 9 KB ligado.
 - **Os dois lados conferidos juntos** (25/12, só com dados simulados e um Supabase local; o Windows e o jogo não entram aqui). A app verdadeira, do UDP do jogo ao envio, fez uma corrida de 22 carros com um flashback que desfaz uma volta já enviada:
 
   | App | Servidor | Voltas | Extras |
   |---|---|---|---|
   | 0.2.2 | novo | as 3 chegam, com os tempos e setores do jogo | não envia nada |
-  | 0.2.3 | de hoje (sem a migração) | as 3 chegam, iguais | esperam no PC; depois da migração, ao reabrir a app, entram todos sem mexer nas voltas |
+  | 0.2.3 | de hoje (sem a migração) | as 3 chegam, iguais | esperam no PC; depois da migração, ao reabrir a app, entram todos sem mexer nas voltas (hoje falta também aceitar o texto novo) |
   | 0.2.3 | novo, outros carros desligados | as 3 chegam, iguais | 3 linhas e 3 ficheiros, sem rivais e sem quadro |
   | 0.2.3 | novo, outros carros ligados | as 3 chegam, iguais | 3 linhas, 3 ficheiros e o quadro dos 22 carros; rivais em duas voltas (a refeita depois do flashback fica sem eles, como diz o contrato) |
 
+  - feito antes de o servidor pedir a aceitação do texto novo: com ele aceite, é o que se vê na tabela. As respostas a quem ainda não aceitou foram conferidas à parte, no Supabase local (passo `aceitar-extras` do e2e) e contra a tabela de respostas da app;
   - o site leu esses ficheiros e mostrou o separador Carro e o quadro com os tempos do jogo. Cada ficheiro é da volta certa, também a que o flashback refez;
   - desligar com coisas à espera no PC: os extras do piloto seguem sem rivais e o quadro não segue;
   - o site novo com o servidor de hoje abre a sessão como sempre, sem separadores a mais;
@@ -58,8 +113,11 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
   - **corrigido aqui:** com os outros carros ligados, numa corrida de uma volta só o quadro perdia-se, porque saía antes de a app ter a volta guardada. Agora espera por ela (teste `o_quadro_nunca_sai_antes_da_primeira_volta_da_sessao`);
   - o quadro só segue com a sessão acabada: ao começar outra, cerca de 1 minuto depois do fim da corrida ou ao reabrir a app. Até lá não há separador Concorrentes;
   - fica guardado nos testes: os ficheiros de exemplo que a app escreve (`agent/crates/extras/tests/dados/`) entram no teste da base de dados e no do site. A corrida de ponta a ponta fez-se à parte e não está no repositório.
+
+### Publicar
+
 - **Ordem de publicação** (faz a coordenadora, com o OK do Diogo; um passo só começa com o anterior conferido). Está assim porque a `apagar-conta` de hoje recusa um ficheiro do bucket novo e a conta ficava por apagar, e porque a app 0.2.3 começa a gravar assim que se instala.
-  - **Antes de começar:** alguém de fora confirmar as correções da revisão independente (feita a 25/12, abaixo de «Diretor de corrida»); o PR aberto e verde (também o Windows); e a **parte A** da privacidade aprovada e escrita em `web/src/legal/` (com a `VERSAO_LEGAL` nova) no mesmo PR. Juntar o PR ao `main` publica o site: só se junta no passo 3.
+  - **Antes de começar:** a revisão independente deste ramo feita e as correções dela confirmadas; o PR aberto e verde (também o Windows); e o **sim do Diogo à parte A** da privacidade ([`legal/extras-da-volta.md`](legal/extras-da-volta.md)), que já está neste ramo em `web/src/legal/`, com a `VERSAO_LEGAL` 2026-12-26. Juntar o PR ao `main` publica o site e pede a todos que aceitem outra vez: só se junta no passo 3.
   1. **Função `apagar-conta`**, com o `verify_jwt` **ligado** e os três ficheiros deste ramo (`index.ts`, `handler.ts`, `_shared/stripe.ts`): `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy apagar-conta --project-ref <projeto>` (sem `--no-verify-jwt`).
      - Conferir: `list_edge_functions` mostra a versão nova com `verify_jwt` ligado; `get_edge_function` dá os três ficheiros com o md5 do ramo; `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<projeto>.supabase.co/functions/v1/apagar-conta` responde 401.
      - Funciona com a base de dados de hoje: o bucket novo só entra na lista depois do passo 2.
@@ -73,11 +131,12 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in (
          'ficheiros_da_conta', 'exportar_resumo', 'exportar_meus_dados', 'custos_por_piloto', 'admin_metricas',
          'telemetria_teto_global', 'pode_enviar_telemetria', 'extras_campos_ok', 'extras_carro_ok',
-         'sessao_concorrentes_ok', 'extras_concorrentes', 'definir_extras_concorrentes', 'admin_extras')
+         'sessao_concorrentes_ok', 'extras_concorrentes', 'definir_extras_concorrentes', 'admin_extras',
+         'extras_versao_minima', 'extras_aceites', 'extras_exigir_aceitacao')
        order by 1;
        ```
 
-     - O que tem de dar (tirado de uma base local com as migrações do ramo). `anon` é sempre falso; `piloto` só é falso em `ficheiros_da_conta` e `telemetria_teto_global`; `definer` só é falso nas três `…_ok` e em `telemetria_teto_global`. Se um md5 de antes for diferente, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles):
+     - O que tem de dar (tirado de uma base local com as migrações do ramo). `anon` é sempre falso; `piloto` só é falso em `ficheiros_da_conta`, `telemetria_teto_global`, `extras_versao_minima`, `extras_aceites` e `extras_exigir_aceitacao`; `definer` só é falso nas três `…_ok`, em `telemetria_teto_global` e em `extras_versao_minima`. Se um md5 de antes for diferente, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles):
 
        | Função | Antes | Depois |
        |---|---|---|
@@ -88,40 +147,78 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
        | `ficheiros_da_conta` | 75f4acc0 | 3f8f021d |
        | `admin_extras` | não existe | d092d4e6 |
        | `definir_extras_concorrentes` | não existe | a713255c |
+       | `extras_aceites` | não existe | 32c9b62e |
        | `extras_campos_ok` | não existe | cadc0006 |
        | `extras_carro_ok` | não existe | b9dcf02f |
        | `extras_concorrentes` | não existe | ee171d34 |
-       | `pode_enviar_telemetria` | não existe | ee258ed6 |
+       | `extras_exigir_aceitacao` | não existe | 5730a13e |
+       | `extras_versao_minima` | não existe | 016705b1 |
+       | `pode_enviar_telemetria` | não existe | 6a44e6a6 |
        | `sessao_concorrentes_ok` | não existe | ddbd93fc |
        | `telemetria_teto_global` | não existe | bcbb73c4 |
 
-     - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
+     - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); os triggers `lap_extras_aceitacao` e `sessao_concorrentes_aceitacao` existem (sem eles, os dados entravam sem aceitação); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
+     - **Dois passos da conta:** a `20261220060000_dois_passos_na_base`, que já está no `main`, vai **depois** desta, para as tabelas novas também pedirem o segundo passo a quem o tem. Se na altura já estiver aplicada, corre-se outra vez a seguir a esta. Até lá, as tabelas novas estão como as outras de hoje: só o próprio as lê.
   3. **Site e texto de privacidade:** juntar o PR ao `main`; a Vercel publica.
-     - Conferir: o site pede para aceitar o texto novo; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
-  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
-     - Conferir: `curl -sL https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` diz 0.2.3 e a assinatura é válida com a chave pública da app; o site oferece a 0.2.3; a primeira volta aparece no separador Carro e o espaço ocupado no Super Admin deixa de ser zero.
-  5. **À parte, só se o Diogo decidir que sim:** publicar a **parte B** da privacidade e só depois ligar em Super Admin → Extras da volta. Não há app nem migração nova. As apps abertas sabem em 10 minutos no máximo; o registo da app diz «dados dos outros carros: ligados pelo servidor».
-  - **Se algo correr mal:** com os passos 1 a 3 feitos, a 0.2.2 e o site continuam como estão. O interruptor desliga-se no mesmo sítio: o servidor passa logo a recusar o quadro e a app deixa de mandar o traçado dos rivais em 10 minutos, no máximo. Uma falha nos extras não prende as voltas: ficam no PC e tentam mais tarde (14 dias ou 100 MB).
-- **O que falta:**
-  - tudo o que está em «Antes de começar» e a publicação;
-  - gravar as frases novas do diretor de corrida e rever os textos novos em pt-BR, es-ES e en-GB;
-  - ver o que os 300 MB aguentam com voltas reais (a conta foi feita com voltas simuladas);
+     - **Só daqui em diante entram extras.** Entre a migração e o site ninguém pode ainda aceitar a versão nova, e o servidor responde "mais tarde": ficam no PC. A versão que ele pede está numa só função, `extras_versao_minima()`, e nunca pode ser maior do que a `VERSAO_LEGAL` (guarda-o um teste do site): se o texto sair noutro dia, muda-se só a `VERSAO_LEGAL`, para uma data mais nova.
+     - Conferir: o site pede para aceitar o texto novo e diz numa frase o que mudou; depois de aceitar, `select termos_versao from profiles` do próprio dá 2026-12-26; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
+  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): só com o texto do passo 3 publicado. Antes, não se perdia nada (os extras esperam no PC até 14 dias), mas ninguém os via no site. Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
+     - «O que mudou», pronto a colar (cabe no aviso da app, que mostra até 2000 caracteres; uma frase por linha, como na 0.2.2):
+
+       ```text
+       LapsMate 0.2.3 — O engenheiro fala quando ajuda: menos "Livre." e mais avisos que servem para alguma coisa.
+       No F1 25, com um carro ao teu lado, avisa logo e volta a lembrar de 10 em 10 segundos enquanto ele lá estiver.
+       Nas corridas do F1 25, fala-te também do desgaste dos pneus, das voltas que o combustível ainda dá e da distância para o carro da frente e de trás.
+       No F1 25, avisa-te da bandeira azul e de quando o Safety Car vai recolher.
+       De vez em quando, quando fazes a melhor volta da sessão, diz-te.
+       No F1 25, as penalizações de 5 e 10 segundos e a passagem pelas boxes são ditas uma só vez, também quando usas um flashback; as outras aparecem escritas no ecrã ao vivo.
+       Depois de um flashback, só voltas a ouvir o que ainda é verdade.
+       Corrigimos um erro que, em algumas chicanes, trocava o sítio da travagem.
+       No site, abre uma sessão, carrega em Avançado e tens o separador Carro: motor, caixa, pneus, travões, bateria e danos de cada volta do F1 25.
+       Esses dados só ficam guardados no site depois de entrares lá e aceitares o texto de privacidade novo.
+       No iRacing, no ACC e no Le Mans Ultimate, nesta versão chegam os elogios, as correções nas curvas e a rotação do motor. Nesses jogos ainda não avisa de carros ao lado.
+       ```
+
+     - Conferir: `curl -sL https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` diz 0.2.3 e a assinatura é válida com a chave pública da app; o site oferece a 0.2.3; a primeira volta de quem já aceitou o texto novo aparece no separador Carro (2 minutos, no máximo) e o espaço ocupado no Super Admin deixa de ser zero.
+  5. **À parte, só se o Diogo decidir que sim:** por esta ordem, publicar a **parte B** da privacidade com outra `VERSAO_LEGAL`, aplicar uma migração de uma linha que sobe a `extras_versao_minima()` para a mesma data, e ligar em Super Admin → Extras da volta. Não há app nova. Até cada um aceitar outra vez, todos os extras novos dele esperam no PC. As apps abertas sabem em 10 minutos no máximo; o registo da app diz «dados dos outros carros: ligados pelo servidor».
+     - Conferir (precisa de um amigo): uma corrida contra a IA com uma fotografia ao ecrã de resultados (tempos, posições e paragens de três carros iguais aos do jogo); uma corrida online com a telemetria dele em "Restricted" e outra em "Public" (não aparece o nome nem o número dele; ver se a velocidade e os pedais dele vêm nos dois casos); ele sai a meio e a IA fica com o carro (o carro continua sem número). No fim, desligar e ver que a volta seguinte já não traz rivais.
+  - **Se algo correr mal:** com os passos 1 a 3 feitos, a 0.2.2 e o site continuam como estão. O interruptor desliga-se no mesmo sítio: o servidor passa logo a recusar o quadro e a app deixa de mandar o traçado dos rivais em 10 minutos, no máximo. Uma falha nos extras não prende as voltas: ficam no PC e tentam mais tarde (14 dias ou 100 MB). Se os extras não chegarem a ninguém, ver primeiro se `extras_versao_minima()` não é maior do que a `VERSAO_LEGAL` publicada; se não chegarem a um piloto, se ele já aceitou o texto novo.
+
+### Testes para o Diogo fazer no jogo
+
+Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de tudo, entra no site e aceita o texto de privacidade novo: sem isso os dados do carro ficam no PC. Faz por esta ordem. No fim de cada um, abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
+
+1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Ver: o jogo sem quebras de imagem; "Carro do lado…" sai a tempo; na partida não diz "Carro parado" dos que só arrancam tarde; "Livre." não cansa e nunca se ouve com um carro ainda a teu lado, também numa pista larga; "Ainda lá está." ajuda ou chateia; quando outro carro toma o lugar do que ele anunciou, volta a avisar; no fim, todas as voltas têm motor, pneus e travões no site.
+2. **Corrida de 14 voltas ou mais, com uma paragem.** Ver: ele fala dos pneus só se não chegarem à paragem ou se a traseira se gastar bem mais; se estiverem bem, fica calado e isso está certo; o combustível ouve-se uma vez, a meio da corrida (mais vezes se estiver à justa); fala das distâncias, e o que diz bate certo com o ecrã do jogo; não te manda poupar pneus depois da última paragem sem razão; na volta em que entras nas boxes acabas com os pneus velhos e a seguinte começa com os novos (se puderes, repete numa pista em que o teu lugar nas boxes fique do outro lado da meta).
+3. **Penalizações.** Corta curvas até à penalização e, noutra corrida, passa a velocidade nas boxes. Ver: as de 5 e 10 segundos e a passagem pelas boxes ditas uma só vez e com o valor certo; se for outro valor, stop-go ou grelha, não se ouve: confirma que aparece escrito no painel da equipa.
+4. **Flashbacks:** na volta 1, logo a seguir à meta, com um carro ao lado, e para antes de uma penalização (e volta a cometê-la). Ver: o que desfizeste não aparece no site nem se ouve; a penalização repetida diz-se outra vez; os avisos e os segundos do jogo descem.
+5. **Safety Car** (corrida longa, com ele ligado nas opções). Ver: avisa quando sai e quando vai recolher; enquanto está em pista não dá conselhos de curva nem distâncias, nem ao passar na meta.
+6. **Botão de falar no meio de uma luta.** Carrega nele com um carro a chegar ao lado. Ver: o aviso do carro ouve-se na mesma e o resto espera; depois diz "repete": se o carro já lá não estiver, responde "Livre.", e não o aviso de antes.
+7. **Três carros:** um de 2026, um de 2025 e um de F2, duas voltas de treino cada. Ver: asa ativa e ultrapassagem só no de 2026, DRS só nos outros, bateria só nos de F1.
+8. **Contrarrelógio, seis voltas, numa pista com uma chicane no princípio.** Ver: ouves "Boa volta!" uma vez, a partir da terceira volta, se for a tua melhor; nas voltas logo a seguir não se repete, mesmo que melhores; os conselhos da chicane são no mesmo sítio antes e depois da melhor volta; no site não há desgaste, danos nem combustível.
+9. **Deixa-te dobrar numa corrida.** Ver: "Bandeira azul, deixa passar." quando a bandeira aparece no ecrã, e não depois.
+10. **iRacing, ACC ou LMU,** três voltas. Ver: as voltas chegam ao site como sempre; dos extras só a rotação do motor.
+
+### Decisões, o que falta e por confirmar
+
 - **Decisões do Diogo:**
   - guardar ou não os outros carros (o `PLANO.md` 4.11 dizia que não) e, se sim, gravar ou não o traçado de humanos com a telemetria "Restricted". Até lá fica desligado;
-  - se quiseres que seja também o **servidor** a recusar o traçado dos rivais quando está desligado, eles passam para um ficheiro à parte (`<n>.r.zst`) com uma política própria. Mexe na app, no servidor e no site; hoje é a app que deixa de os mandar;
-  - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos; cada piloto fica no máximo com um décimo;
-  - gravar as frases novas do diretor de corrida.
-- **⚠️ Por confirmar no jogo, em passos simples (Diogo).** Nada disto foi visto com o F1 25 ligado. Precisa da app 0.2.3, da conta ligada e do servidor com a migração. No fim de cada teste abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
-  1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Confirmar: o jogo sem quebras de imagem e todas as voltas com motor, pneus e travões.
-  2. **Flashback na volta 1** e outro logo a seguir à meta. Confirmar: nada do que desfizeste aparece.
-  3. **Uma paragem nas boxes** numa pista com o lugar antes da meta e noutra com ele depois. Confirmar: a volta em que entras acaba com os pneus velhos e a seguinte começa com os novos.
-  4. **Penalizações:** corta curvas até à penalização e, noutra corrida, excede a velocidade nas boxes. Confirmar: cada uma dita uma só vez e com o valor certo. Depois faz um flashback para antes de uma delas e volta a cometê-la: tem de a dizer outra vez. Vê também se os avisos e os segundos do jogo descem com o flashback, quando a penalização é cumprida ou quando dá uma: é o que a app assume.
-  5. **Um carro de 2026, um de 2025 e um de F2**, duas voltas cada. Confirmar: asa ativa e ultrapassagem só no de 2026, DRS só nos outros, bateria só nos de F1.
-  6. **Contrarrelógio**, duas voltas. Confirmar: sem desgaste, danos nem combustível.
-  7. **iRacing, ACC ou LMU**, duas voltas. Confirmar: as voltas chegam ao site como sempre; dos extras só a rotação.
-  8. **Só se ligares os outros carros:** corrida contra a IA com uma fotografia ao ecrã de resultados (tempos, posições e paragens de 3 carros iguais aos do jogo); corrida online com um amigo, com a telemetria dele em "Restricted" e em "Public" (não aparece o nome nem o número dele; a velocidade e os pedais dele vêm nos dois casos?); o amigo sai a meio e a IA fica com o carro (o carro continua sem número). No fim, desliga e confirma que a volta seguinte já não traz rivais.
-
-  A lista técnica completa está no contrato, «Por confirmar no jogo». Do diretor de corrida falta ainda confirmar: se um stop-go mexe também nos segundos de penalização; se a desclassificação chega sempre pelo evento; se o jogo repete o evento da mesma penalização; e se o número que o evento traz é o da penalização (a especificação diz "tempo ganho, ou tempo gasto a fazer a ação"). E da passagem pela meta: por que ordem mudam o número da volta, o relógio e a distância (a app aguenta as seis ordens que se simularam).
+  - se é também o **servidor** a recusar o traçado dos rivais quando está desligado: passam para um ficheiro à parte (`<n>.r.zst`) com uma política própria. Mexe na app, no servidor e no site; hoje é a app que deixa de os mandar;
+  - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos (contas com voltas simuladas); cada piloto fica no máximo com um décimo;
+  - gravar frases novas (custa créditos de voz): as que faltam ao diretor de corrida e uma para dizer que os pneus estão bem e chegam ao fim do stint.
+- **O que falta:**
+  - tudo o que está em «Antes de começar» e a publicação. Os extras e o diretor de corrida já tiveram uma revisão independente (11 achados, todos corrigidos, com um teste cada menos os que eram só texto). A junção com a voz também (14 achados: 8 na voz, corrigidos com um teste cada, e 6 em textos); falta o revisor confirmar estas correções;
+  - rever os textos novos em pt-BR, es-ES e en-GB;
+  - ao juntar os ramos `passo/chamada*` e `passo/conversa-*`: trazem uma **cópia antiga** da `20261220058000`, sem o interruptor. Fica a deste ramo; e somam-se as contagens do teste `520_admin_auditoria_metricas.sql`.
+- **Gravado e ainda por ligar**, por falta de uma medida segura: bateria (a especificação não diz a capacidade), Overtake (a app já lê e grava, e vê-se no separador Carro; falta uma regra segura para falar dele), furo, dupla amarela e bandeira preta e branca (o jogo não as diz), troca para slicks ou chuva (o jogo diz o céu, não a pista), limites de pista com detalhe (é do diretor de corrida), "Box, box" e atacar/defender. "Melhor volta pessoal!" também não: a app só conhece as voltas da sessão.
+- **⚠️ Por confirmar no jogo, além do que os testes mostram** (só visto na especificação e em pacotes simulados; a lista dos extras está no contrato, «Por confirmar no jogo»):
+  - se, depois da primeira paragem, a janela que o jogo publica (`m_pitStopWindowIdealLap`) passa a ser a da paragem seguinte. Enquanto não se souber, "Poupa os pneus" cala-se quando essa volta já passou;
+  - os limites dos pneus (60 %, 45 % e a diferença entre trás e frente), que são uma primeira estimativa;
+  - de quanto em quanto tempo o jogo atualiza a distância para o carro da frente (`m_deltaToCarInFront`), e com que valor passa a meta. Se for só de vez em quando, uma distância dita até 8 s depois da meta pode já ter mudado sem a app saber;
+  - se o número da imagem (`m_overallFrameIdentifier`) nunca anda para trás num flashback, como diz a especificação. É por ele que se ignora um pacote fora de ordem; se andasse, um flashback de mais de meio segundo continuava a ler-se como hoje;
+  - se um stop-go mexe também nos segundos de penalização; se a desclassificação chega sempre pelo evento; se o jogo repete o evento da mesma penalização; e se o número que o evento traz é o da penalização (a especificação diz "tempo ganho, ou tempo gasto a fazer a ação");
+  - por que ordem mudam o número da volta, o relógio e a distância na meta (a app aguenta as seis ordens que se simularam);
+  - se os pacotes das voltas chegam a vir com UID 0 (sabe-se que os botões vêm assim, antes da corrida).
 
 ## App 0.2.2 (publicada a 25/12/2026, #461)
 
@@ -345,6 +442,37 @@ O Claude avisa-te quando os passos 1 a 3 de cima estiverem feitos. Até lá não
 **Se algo correr mal:** Super Admin → Conversa por voz → **"Desligar já"**. Pára tudo na resposta seguinte e o debrief escrito continua a funcionar.
 
 **O que só tu decides:** as quatro vozes (o plano dizia "só voz masculina" e uma das propostas é feminina); quanto queres gastar por mês; mandar rever os textos legais por um jurista; e quando abre aos pilotos.
+
+## Dois passos da conta (por publicar, 25/12/2026, ramo `passo/dois-passos-conta`)
+
+- **O que muda:** quem tem 2FA e só fez o primeiro passo deixa de abrir seja o que for da conta: no site (decide-se pelo que o Auth diz, não pelo cookie) e, com a migração, também nas tabelas e no Storage. As funções da base de dados e algumas Edge Functions ficam para outro passo. Quem não tem 2FA não nota nada. Estudo e limites: [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md).
+- **O site pode ir já**, sem a migração e sem publicar funções.
+- **A migração `20261220060000_dois_passos_na_base` vai depois da `058000` e da `059000`** (as tabelas novas delas também levam a regra). Se outra tabela do piloto chegar depois, corre-se outra vez: pode repetir-se.
+- **Funções que muda**, em `md5(prosrc)`:
+
+  | Função | Antes | Depois |
+  |---|---|---|
+  | `registar_desafio_2fa()` | `f01019d692164692140032cf36c44478` (= 20261220049000) | `9e24f14c6b8ded9c9fab2cc7007e44e8` |
+  | `falta_segundo_passo()` | não existe | `9269e30cf4d6044796f38256167dcaee` |
+
+- **Conferir na base de dados:**
+  - `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('registar_desafio_2fa', 'falta_segundo_passo');` dá os da tabela;
+  - a pergunta de "Aplicar e conferir" do estudo dá **zero linhas** (antes dá 35);
+  - `select count(distinct polrelid) from pg_policy where polname like 'dois passos: %';` dá **36** (35 tabelas e o `storage.objects`).
+- **Conferir na app**, com o PC do Super Admin, que tem 2FA. Antes de aplicar, ver que está ligado e a enviar. Depois, sem sair nem voltar a entrar no site: dar uma volta, ver que a app não pede para ligar outra vez e que a volta aparece na página da sessão, com os gráficos do modo avançado (vêm do Storage).
+- **Ensaiado no ambiente local, por esta ordem:** site novo sem a migração, um PC ligado numa conta com 2FA, e depois a 058000, a 059000 e a 060000 com tudo a correr. O PC leu, enviou e renovou a sessão antes, depois, com a regra retirada e com ela posta outra vez. O teste `650` passa com as três. Em produção não se tocou.
+- **Voltar atrás:** tira só a regra; o resto da migração não fecha nada e pode ficar.
+
+  ```sql
+  do $$ declare p record; begin
+    for p in select polrelid::regclass as tabela, polname from pg_policy where polname like 'dois passos: %' loop
+      execute format('drop policy %I on %s', p.polname, p.tabela);
+    end loop;
+  end $$;
+  ```
+
+- **Por fazer (passo próprio): entrar no site com o código do 2FA desliga os PCs já ligados.** O Auth acaba com as outras sessões só com o primeiro passo, e a da app é uma delas. A app pede para ligar outra vez e guarda as voltas por enviar; "Os meus PCs" continua a mostrar o PC. Já é assim sem este passo (visto no ambiente local, por confirmar em produção) e só afeta contas com 2FA, hoje só as do Super Admin.
+- **Depois da migração:** tirar `semPerfilPorRegistar` do site (só serve enquanto ela não está aplicada).
 
 ## Produção (20/12/2026)
 

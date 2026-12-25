@@ -92,8 +92,10 @@ const MAX_SETUP = 3;
 /** Compostos visuais do F1 25 com nome no dicionário (`conta.estilo.compostos`). */
 const COMPOSTOS = new Set([7, 8, 15, 16, 17, 18, 19, 20, 21, 22]);
 const DE_CHUVA = new Set([7, 8, 15]);
-/** Frases de pista que, lidas depois, não dizem nada ("Livre.", "Bandeira de xadrez."). */
-const RUIDO = /^(spot\.(?!car_stopped$|slow_car$)|flag\.(green|track_clear|chequered)$)/;
+/** Frases de pista que, lidas depois, não dizem nada: só valiam naquele instante ("Livre.",
+ *  "Bandeira azul", a distância para o carro da frente, as voltas que o combustível ainda dava) ou
+ *  são um elogio. */
+const RUIDO = /^(spot\.(?!car_stopped$|slow_car$)|flag\.(green|track_clear|chequered|blue|safety_car_in|vsc_ending)$|gap\.|fuel\.laps\.|praise\.|fatigue\.in_rhythm$)/;
 
 const numero = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 /** O 0 não é uma medida da condução: é o desgaste ou o combustível desligados no jogo. */

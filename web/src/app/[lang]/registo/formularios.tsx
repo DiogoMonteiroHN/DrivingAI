@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { CAMPO_VERSAO, VERSAO_LEGAL } from "@/legal/tipos";
 import type { EstadoLink } from "@/lib/link-entrada";
 import { CampoTurnstile } from "../turnstile";
 import { type EstadoRegisto, pedirRegisto, registar } from "./acoes";
@@ -116,6 +117,8 @@ export function FormularioRegisto(
       <input type="hidden" name="lang" value={lang} />
       {convite && <input type="hidden" name="convite" value={convite} />}
       {seguinte && <input type="hidden" name="seguinte" value={seguinte} />}
+      {/* Daqui e não do servidor: é a versão que estava em vigor quando esta página se abriu. */}
+      <input type="hidden" name={CAMPO_VERSAO} value={VERSAO_LEGAL} />
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-titulo text-2xl font-bold">{t.perfil}</legend>
         {linha("nome", { maxLength: 80, autoComplete: "given-name" })}

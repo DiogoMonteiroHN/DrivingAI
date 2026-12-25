@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasLocale, HTML_LANG } from "@/i18n/config";
-import { supabaseServidor } from "@/lib/supabase";
+import { VERSAO_LEGAL } from "@/legal/tipos";
+import { sessaoDoPedido } from "@/lib/conta";
 import { MAX_PEDACO, partirTexto, pcmParaWav } from "@/lib/voz-debrief";
 
 // Voz do debrief (3.3): uma resposta do engenheiro dita pela ElevenLabs, através da função
@@ -25,10 +26,16 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
 
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return erro(503, "configurar");
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return erro(401, "sessao");
+  if (!url || !anon) return erro(503, "configurar");
+  const s = await sessaoDoPedido();
+  if (!s) return erro(401, "sessao");
+  // Como nas páginas da conta (exigirConta), que esta rota não atravessa: o segundo passo de quem o
+  // tem e os Termos de agora aceites. Sem conseguir ler o perfil não se gasta voz nenhuma.
+  if (s.falta) return erro(403, "2fa");
+  const { supabase } = s;
+  const { data: perfil, error: ePerfil } = await supabase.from("profiles").select("termos_versao").eq("id", s.user.id).maybeSingle();
+  if (ePerfil) return erro(502, "falhou");
+  if (perfil?.termos_versao !== VERSAO_LEGAL) return erro(403, "termos");
   const { data: msg } = await supabase
     .from("debrief_mensagens")
     .select("texto")
@@ -37,9 +44,6 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
     .eq("papel", "engenheiro")
     .maybeSingle();
   if (!msg) return erro(404, "mensagem");
-  const { data: s } = await supabase.auth.getSession();
-  const token = s.session?.access_token;
-  if (!token) return erro(401, "sessao");
 
   // Os pedaços pedem-se ao mesmo tempo (cada um conta 1 pedido no limite por minuto da voz).
   const textos = partirTexto(msg.texto as string, MAX_PEDACO);
@@ -49,7 +53,7 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
     try {
       r = await fetch(`${url}/functions/v1/voz`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${s.token}`, apikey: anon, "Content-Type": "application/json" },
         body: JSON.stringify({ texto, lingua: HTML_LANG[lang] }),
         signal: AbortSignal.timeout(30_000),
         cache: "no-store",

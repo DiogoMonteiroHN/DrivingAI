@@ -318,6 +318,8 @@
             "falhou": "Não foi possível tocar a voz. Tenta de novo.",
             "micNegado": "Sem acesso ao microfone. Dá a permissão no browser e tenta de novo.",
             "sessao": "A tua sessão terminou. Entra outra vez.",
+            "2fa": "Falta a verificação em dois passos. Atualiza a página para a fazeres.",
+            "termos": "Primeiro aceita os novos Termos. Atualiza a página para os veres.",
             "mensagem": "Não foi possível tocar a voz. Tenta de novo.",
             "origem": "Não foi possível tocar a voz. Tenta de novo.",
             "pedido": "Não foi possível tocar a voz. Tenta de novo.",
@@ -2190,7 +2192,8 @@
           "nota": "Travagem e acelerador: menos de 5 m de diferença conta como igual."
         }
       },
-      "falta": "Esta sessão não tem por volta: temperaturas e pressões dos pneus, desgaste do motor e da caixa."
+      "falta": "Esta sessão não tem por volta: temperaturas e pressões dos pneus, desgaste do motor e da caixa.",
+      "aChegar": "Os dados do carro desta sessão podem ainda estar a chegar do teu PC (app 0.2.3 ou mais recente). Deixa a app aberta e volta aqui daqui a uns minutos."
     }
   },
   "painel": {

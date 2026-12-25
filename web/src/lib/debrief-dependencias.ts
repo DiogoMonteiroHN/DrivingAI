@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { FUSO, HTML_LANG, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { DependenciasContexto } from "./debrief-contexto";
@@ -7,10 +6,11 @@ import { frasesVoz } from "./frases-voz";
 import { grelhaMicrosetores } from "./microsetores";
 import { estadoProgramas, programasParaEngenheiro } from "./programas";
 import { programasDaBase, sessoesParaProgramas } from "./programas-dados";
+import type { ClienteConfirmado } from "./supabase-cliente";
 
 /** O que o contexto do debrief precisa dos módulos só do servidor, na língua `lang`: o mesmo para
  *  o debrief escrito e para a conversa por voz. */
-export async function dependenciasContexto(supabase: SupabaseClient, userId: string, lang: Locale): Promise<DependenciasContexto> {
+export async function dependenciasContexto(supabase: ClienteConfirmado, userId: string, lang: Locale): Promise<DependenciasContexto> {
   const dic = await getDictionary(lang);
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "short", timeZone: FUSO[lang] });
   return {

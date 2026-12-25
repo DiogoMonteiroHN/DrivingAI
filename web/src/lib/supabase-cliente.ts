@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Um só construtor do cliente Supabase (páginas, ações, rotas e proxy), para os cookies
 // saírem sempre com as mesmas regras. Só no servidor: o browser nunca fala com o Supabase.
@@ -31,3 +32,18 @@ export function criarCliente(cookies: Cookies) {
     cookies,
   });
 }
+
+/** Cliente preso a um token que o Auth já confirmou: fala sempre em nome dessa sessão. Não lê os
+ *  cookies nem renova nada, por isso não muda de sessão a meio do pedido (usar `.auth` nele dá erro).
+ *  As funções que agem pelo piloto pedem este tipo: o cliente dos cookies não lhes serve. */
+export type ClienteConfirmado = SupabaseClient & { readonly tokenConfirmado: string };
+
+export function criarClienteDoToken(token: string): ClienteConfirmado | null {
+  const cfg = supabaseConfigurado();
+  if (!cfg) return null;
+  const cliente = createClient(cfg.url, cfg.chave, { accessToken: async () => token, global: { fetch: comPrazo } });
+  return Object.assign(cliente, { tokenConfirmado: token });
+}
+
+/** Cliente de quem não entrou, para o que é público. */
+export const criarClienteAnonimo = () => criarCliente({ getAll: () => [], setAll() {} });

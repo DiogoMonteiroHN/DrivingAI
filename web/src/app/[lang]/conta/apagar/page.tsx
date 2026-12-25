@@ -27,9 +27,9 @@ export default async function ApagarConta({ params, searchParams }: PageProps<"/
   let resumo: Resumo | null = null;
   let recente = false;
   if (conta) {
-    const [r, s] = await Promise.all([conta.supabase.rpc("apagar_conta_resumo"), conta.supabase.auth.getSession()]);
+    const r = await conta.supabase.rpc("apagar_conta_resumo");
     resumo = r.error ? null : (r.data as Resumo | null);
-    recente = sessaoRecente(corpoJwt(s.data.session?.access_token).amr, new Date().getTime());
+    recente = sessaoRecente(corpoJwt(conta.token).amr, new Date().getTime());
   }
   const erros = t.erros as Record<string, string>;
   const erro = typeof q.erro === "string" && (ERROS_APAGAR as readonly string[]).includes(q.erro) ? erros[q.erro] : null;

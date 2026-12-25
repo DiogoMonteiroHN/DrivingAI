@@ -3,7 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { HTML_LANG, hasLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { AVISO_PCT, megas, ocupado, type EspacoExtras } from "@/lib/admin-extras";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoCompleta } from "@/lib/conta";
 import { LayoutPainel } from "../_painel/layout-painel";
 
 export default async function Layout({ children, params }: LayoutProps<"/[lang]/admin">) {
@@ -19,8 +19,8 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]/
 /** Os extras da volta partilham o espaço grátis com tudo o resto: avisa-se antes de encher. Quem não é
  *  Super Admin com 2FA (ou um servidor sem os extras) recebe um erro da base de dados e não vê nada. */
 async function AvisoEspaco({ lang }: { lang: Locale }) {
-  const supabase = await supabaseServidor();
-  const { data } = supabase ? await supabase.rpc("admin_extras") : { data: null };
+  const s = await sessaoCompleta();
+  const { data } = s ? await s.supabase.rpc("admin_extras") : { data: null };
   const e = data as EspacoExtras | null;
   if (!e || ocupado(e) < AVISO_PCT) return null;
   const t = (await getDictionary(lang)).adminExtras;

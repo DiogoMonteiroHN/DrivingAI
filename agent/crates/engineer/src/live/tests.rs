@@ -2,6 +2,8 @@ use super::*;
 use crate::testlaps::*;
 use crate::{DrivingMode, PrefChange};
 
+mod chicane;
+
 /// Passa as amostras de uma volta ao treinador, de pouco em pouco, como ao vivo.
 fn drive(coach: &mut LiveCoach, lap: &Lap, prefs: &DriverPrefs) -> Vec<(f32, Call)> {
     let s = lap.samples();
@@ -436,4 +438,105 @@ fn a_phrase_that_is_not_recorded_gives_its_turn_to_the_next_one() {
     // Sem gravações, não há conselhos.
     let (live, end) = calls(Recorded::new(|_| false));
     assert!(live.is_empty() && end.is_empty());
+}
+
+#[test]
+fn a_tip_for_a_corner_has_a_place_to_be_said() {
+    let len = 5_000.0;
+    // Travagem aos 1 600 m: de 400 a 100 m antes.
+    for (d, tarde) in [(1_250.0, false), (1_500.0, false), (1_501.0, true)] {
+        assert_eq!(too_late_for(1_600.0, d, len), tarde, "{d}");
+    }
+    assert!(too_late_for(1_600.0, 1_700.0, len), "já passou");
+    // Logo a seguir à meta: diz-se no fim da volta anterior.
+    assert!(!too_late_for(80.0, 4_800.0, len));
+    assert!(too_late_for(80.0, 4_990.0, len) && too_late_for(80.0, 200.0, len));
+    // Sem distância ou sem pista não se sabe: não se cala por isso.
+    assert!(!too_late_for(80.0, f32::NAN, len) && !too_late_for(80.0, 10.0, 0.0));
+}
+
+/// Conduz a volta com `not_racing` nos metros de `devagar`, como faz o pipeline.
+fn drive_slow_in(
+    coach: &mut LiveCoach,
+    lap: &Lap,
+    prefs: &DriverPrefs,
+    devagar: std::ops::Range<f32>,
+) -> Vec<Call> {
+    let s = lap.samples();
+    let mut out = Vec::new();
+    for i in (10..s.len()).step_by(10) {
+        let d = s[i - 1].distance_m;
+        if devagar.contains(&d) {
+            coach.not_racing(d);
+        }
+        out.extend(coach.on_progress(&s[..i], prefs));
+    }
+    out
+}
+
+#[test]
+fn a_corner_driven_slowly_on_purpose_is_not_judged() {
+    let (from, to) = {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        coach.corners()[0].window_m
+    };
+    let mut before = DriverPrefs::default();
+    before.apply_command("diz-me antes da curva");
+    for (devagar, conta) in [
+        // Toda a curva, só o princípio dela, e só até um pouco antes.
+        (from - 50.0..to + 50.0, false),
+        (0.0..from + 30.0, false),
+        (0.0..from - 20.0, true),
+    ] {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        let calls = drive_slow_in(
+            &mut coach,
+            &slow_turn1(),
+            &DriverPrefs::default(),
+            devagar.clone(),
+        );
+        assert_eq!(calls.len(), usize::from(conta), "{devagar:?}: {calls:?}");
+        // Na volta seguinte já se julga (o que se marcou era da outra).
+        let calls = drive(&mut coach, &slow_turn1(), &DriverPrefs::default());
+        assert_eq!(calls.len(), 1, "{devagar:?}: {calls:?}");
+        // Quem os quer antes da curva também não os ouve na volta seguinte.
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        drive_slow_in(&mut coach, &slow_turn1(), &before, devagar.clone());
+        assert_eq!(coach.pending_before.len(), usize::from(conta));
+    }
+}
+
+#[test]
+fn a_lap_through_the_pits_has_no_summary() {
+    let mut before = DriverPrefs::default();
+    before.apply_command("diz-me antes da curva");
+    for prefs in [DriverPrefs::default(), before] {
+        for pit in [false, true] {
+            let mut coach = LiveCoach::new();
+            coach.set_reference(make_lap(1, &track()));
+            let mut lap = slow_turn1();
+            lap.pit = pit;
+            let calls = coach.on_lap_closed(&lap, &prefs);
+            assert_eq!(calls.is_empty(), pit, "{calls:?}");
+            assert!(!pit || coach.pending_before.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_lap_behind_the_safety_car_teaches_nothing() {
+    let mut coach = LiveCoach::new();
+    coach.on_slow_lap();
+    assert!(coach.reference().is_none());
+    coach.set_reference(make_lap(1, &track()));
+    let antes = coach.corners().to_vec();
+    drive(&mut coach, &slow_turn1(), &DriverPrefs::default());
+    coach.on_slow_lap();
+    assert_eq!(coach.corners(), antes);
+    // A volta seguinte começa do princípio.
+    let calls = drive(&mut coach, &slow_turn1(), &DriverPrefs::default());
+    assert_eq!(calls.len(), 1, "{calls:?}");
 }

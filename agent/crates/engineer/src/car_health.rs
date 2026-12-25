@@ -11,9 +11,15 @@
 //! - **Combustível (só em corrida):** o consumo por volta mede-se pela descida de
 //!   `m_fuelInTank` entre o início de voltas seguidas (não se usa `m_fuelRemainingLaps`, cujo
 //!   significado exato — voltas que restam ou margem para o fim — a especificação não diz; o
-//!   ecrã ao vivo mostra-o conforme a sessão, ver `painel.rs` no `pipeline`).
+//!   ecrã ao vivo mostra-o conforme a sessão, ver `painel.rs` no `pipeline`). Só contam voltas
+//!   inteiras e a ritmo de corrida: uma volta com Safety Car, bandeira vermelha, boxes ou um
+//!   flashback, ou que não se viu começar (a app abriu a meio), gasta menos ou não se sabe
+//!   quanto gastou, e o piloto ouviria mais voltas do que as que tem. Sem duas voltas dessas
+//!   não se diz nada; com elas, vale a média das últimas, mesmo depois de um Safety Car.
 //!   Se o que está no depósito não chega às voltas que faltam (com [`FUEL_MARGIN_LAPS`] de
 //!   folga), diz para poupar; no máximo de [`FUEL_REPEAT_LAPS`] em [`FUEL_REPEAT_LAPS`] voltas.
+//!   As voltas que restam ([`CarHealth::fuel_laps`]) diz-as o [`crate::stint`], que também
+//!   adianta "Pneus gastos" quando mede o ritmo de desgaste ([`CarHealth::claim_worn`]).
 //!
 //! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: os limites [`WORN_PCT`] e [`WING_PCT`] são
 //! uma primeira estimativa. A bateria (`m_ersStoreEnergy`) não se usa: a especificação não
@@ -32,8 +38,9 @@ pub const WING_FIXED_PCT: u8 = 5;
 pub const FUEL_MARGIN_LAPS: f32 = 0.3;
 /// "Poupa combustível" não se repete antes de tantas voltas.
 pub const FUEL_REPEAT_LAPS: u8 = 3;
-/// Voltas medidas para o consumo (as mais recentes).
+/// Voltas medidas para o consumo (as mais recentes), e quantas são precisas.
 const FUEL_SAMPLES: usize = 3;
+const FUEL_MIN_SAMPLES: usize = 2;
 
 pub const WORN: &str = "Pneus gastos, estamos a perder aderência.";
 pub const FRONT_WING: &str = "Dano na asa da frente.";
@@ -55,6 +62,13 @@ pub enum HealthCall {
 }
 
 impl HealthCall {
+    /// O aviso com este texto.
+    pub fn from_text(text: &str) -> Option<Self> {
+        [Self::TyresWorn, Self::FrontWing, Self::SaveFuel]
+            .into_iter()
+            .find(|c| c.text() == text)
+    }
+
     pub fn text(self) -> &'static str {
         match self {
             HealthCall::TyresWorn => WORN,
@@ -64,15 +78,41 @@ impl HealthCall {
     }
 }
 
+/// O que o jogo diz do combustível e da corrida neste momento.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FuelNow {
+    pub fuel_kg: f32,
+    pub lap: u8,
+    /// Voltas da corrida (0: não se sabe).
+    pub total_laps: u8,
+    pub race: bool,
+    /// O carro está a passar a meta, a começar esta volta. Só interessa no primeiro estado de
+    /// cada volta: se não for, a volta não se mede.
+    pub at_start: bool,
+    /// Nas boxes, com Safety Car ou virtual: o que esta volta gasta não é o normal.
+    pub odd: bool,
+}
+
+/// A volta em curso: o combustível com que começou, se se viu, e se está a ser normal.
+#[derive(Debug, Clone, Copy)]
+struct FuelLap {
+    lap: u8,
+    start_kg: Option<f32>,
+    odd: bool,
+}
+
 #[derive(Debug, Default)]
 pub struct CarHealth {
     worn_said: bool,
     /// Desgaste do pneu mais gasto no último pacote.
     last_wear: Option<f32>,
     wing_said: bool,
-    /// (volta, combustível no início dessa volta).
-    fuel_at_lap: Vec<(u8, f32)>,
+    fuel_lap: Option<FuelLap>,
+    /// (volta, consumo) das últimas voltas normais.
+    fuel_used: Vec<(u8, f32)>,
     fuel_said_lap: Option<u8>,
+    /// (volta, voltas que o depósito dá ao começá-la).
+    fuel_laps: Option<(u8, f32)>,
 }
 
 impl CarHealth {
@@ -84,10 +124,44 @@ impl CarHealth {
         *self = Self::default();
     }
 
-    /// Flashback: as medidas de consumo podem ser de voltas apagadas. Os avisos ditos
-    /// continuam ditos (o desgaste e o dano voltam a valer pelo pacote seguinte).
-    pub fn on_flashback(&mut self) {
-        self.fuel_at_lap.clear();
+    /// Flashback para a volta `lap`: essa volta já não se mede, e as que vieram depois não
+    /// aconteceram. As anteriores contam na mesma. Os avisos ditos continuam ditos (o desgaste
+    /// e o dano voltam a valer pelo pacote seguinte).
+    pub fn on_flashback(&mut self, lap: u8) {
+        self.fuel_used.retain(|u| u.0 < lap);
+        self.fuel_lap = Some(FuelLap {
+            lap,
+            start_kg: None,
+            odd: true,
+        });
+        self.fuel_laps = None;
+    }
+
+    /// A volta em curso deixou de ser normal (bandeira vermelha): não serve para o consumo.
+    pub fn lap_is_odd(&mut self) {
+        if let Some(l) = &mut self.fuel_lap {
+            l.odd = true;
+        }
+    }
+
+    /// Voltas que o combustível dava ao começar a volta `lap`, ao consumo medido na corrida.
+    pub fn fuel_laps(&self, lap: u8) -> Option<f32> {
+        self.fuel_laps.filter(|f| f.0 == lap).map(|f| f.1)
+    }
+
+    /// "Pneus gastos" vai ser dito já, antes do limite. `false` se já se disse para este jogo.
+    pub fn claim_worn(&mut self) -> bool {
+        !std::mem::replace(&mut self.worn_said, true)
+    }
+
+    /// Um flashback tirou da fila este aviso antes de se ouvir: volta a dizer-se se o pacote de
+    /// danos seguinte ainda o mostrar.
+    pub fn unheard(&mut self, call: HealthCall) {
+        match call {
+            HealthCall::TyresWorn => self.worn_said = false,
+            HealthCall::FrontWing => self.wing_said = false,
+            HealthCall::SaveFuel => self.fuel_said_lap = None,
+        }
     }
 
     /// Pacote de danos do carro do piloto.
@@ -126,61 +200,56 @@ impl CarHealth {
         out
     }
 
-    /// Pacote de estado do carro, com a volta em que o piloto vai e as voltas da corrida
-    /// (`total_laps` 0 = não é corrida ou não se sabe: não se fala de combustível).
-    /// `in_pits`: nas boxes ou na garagem (essa volta não conta para o consumo).
-    pub fn on_status(
-        &mut self,
-        fuel_in_tank: f32,
-        lap: u8,
-        total_laps: u8,
-        is_race: bool,
-        in_pits: bool,
-    ) -> Option<HealthCall> {
-        if !is_race
-            || total_laps == 0
+    /// Pacote de estado do carro (fora de uma corrida não se fala de combustível).
+    pub fn on_status(&mut self, now: &FuelNow) -> Option<HealthCall> {
+        let (lap, fuel) = (now.lap, now.fuel_kg);
+        if !now.race
+            || now.total_laps == 0
             // A volta 1 tem a grelha e a volta de formação; depois da meta já não conta.
             || lap < 2
-            || lap > total_laps
-            || !fuel_in_tank.is_finite()
-            || fuel_in_tank < 0.0
+            || lap > now.total_laps
+            || !fuel.is_finite()
+            || fuel < 0.0
         {
             return None;
         }
-        if in_pits {
-            // Volta das boxes: o consumo dela não é o normal.
-            self.fuel_at_lap.retain(|&(l, _)| l != lap);
-            self.fuel_at_lap.push((lap, f32::NAN));
+        if let Some(l) = &mut self.fuel_lap {
+            // Também com a mudança de volta: se está assim ao passar a meta, já vinha assim.
+            l.odd |= now.odd;
+            if l.lap == lap {
+                return None;
+            }
+        }
+        // Volta nova: fecha a conta da anterior.
+        let start_kg = now.at_start.then_some(fuel);
+        let before = self.fuel_lap.replace(FuelLap {
+            lap,
+            start_kg,
+            odd: now.odd,
+        });
+        if before.is_some_and(|b| lap < b.lap) {
+            // A volta andou para trás: só contam as que ficam antes dela.
+            self.fuel_used.retain(|u| u.0 < lap);
+        }
+        if let Some(b) = before.filter(|b| !b.odd && b.lap.checked_add(1) == Some(lap))
+            && let (Some(from), Some(to)) = (b.start_kg, start_kg)
+            && from > to
+        {
+            self.fuel_used.push((b.lap, from - to));
+            if self.fuel_used.len() > FUEL_SAMPLES {
+                self.fuel_used.remove(0);
+            }
+        }
+        if self.fuel_used.len() < FUEL_MIN_SAMPLES {
             return None;
         }
-        if self.fuel_at_lap.last().is_some_and(|&(l, _)| l == lap) {
-            return None;
-        }
-        // Volta nova: guarda o combustível com que começa.
-        if self.fuel_at_lap.last().is_some_and(|&(l, _)| lap < l) {
-            // A volta andou para trás (sessão reposta): começa de novo.
-            self.fuel_at_lap.clear();
-        }
-        self.fuel_at_lap.push((lap, fuel_in_tank));
-        if self.fuel_at_lap.len() > FUEL_SAMPLES + 1 {
-            self.fuel_at_lap.remove(0);
-        }
-        // Consumo das voltas completas medidas (voltas seguidas, sem boxes).
-        let usos: Vec<f32> = self
-            .fuel_at_lap
-            .windows(2)
-            .filter(|w| w[1].0 == w[0].0.wrapping_add(1))
-            .map(|w| w[0].1 - w[1].1)
-            .filter(|u| u.is_finite() && *u > 0.0)
-            .collect();
-        if usos.len() < 2 {
-            return None;
-        }
-        let por_volta = usos.iter().sum::<f32>() / usos.len() as f32;
+        let per_lap = self.fuel_used.iter().map(|u| u.1).sum::<f32>() / self.fuel_used.len() as f32;
         // Voltas que faltam, contando com a que começa agora.
-        let faltam = f32::from(total_laps.saturating_sub(lap).saturating_add(1));
-        let chega_para = fuel_in_tank / por_volta;
-        if chega_para + FUEL_MARGIN_LAPS < faltam
+        let left = f32::from(now.total_laps - lap) + 1.0;
+        let has = fuel / per_lap;
+        self.fuel_laps = Some((lap, has));
+        if !now.odd
+            && has + FUEL_MARGIN_LAPS < left
             && self
                 .fuel_said_lap
                 .is_none_or(|l| lap >= l.saturating_add(FUEL_REPEAT_LAPS))
@@ -229,14 +298,28 @@ mod tests {
         assert_eq!(h.on_damage([0.0; 4], 30, 0), [HealthCall::FrontWing]);
     }
 
-    /// Corrida de 20 voltas a gastar `por_volta` kg, começando com `inicio`.
+    /// O início da volta `lap` de uma corrida de 20, com este combustível.
+    fn start(lap: u8, fuel_kg: f32) -> FuelNow {
+        FuelNow {
+            fuel_kg,
+            lap,
+            total_laps: 20,
+            race: true,
+            at_start: true,
+            odd: false,
+        }
+    }
+
+    /// Voltas de 1 a `ate` a gastar `por_volta` kg, começando com `inicio`.
     fn race(h: &mut CarHealth, inicio: f32, por_volta: f32, ate: u8) -> Vec<(u8, HealthCall)> {
         let mut out = Vec::new();
         for lap in 1..=ate {
             let fuel = inicio - por_volta * f32::from(lap - 1);
             // Vários pacotes por volta.
             for k in 0..3 {
-                if let Some(c) = h.on_status(fuel - 0.1 * k as f32, lap, 20, true, false) {
+                let mut now = start(lap, fuel - 0.1 * k as f32);
+                now.at_start = k == 0;
+                if let Some(c) = h.on_status(&now) {
                     out.push((lap, c));
                 }
             }
@@ -262,41 +345,97 @@ mod tests {
         assert!(race(&mut h, 32.0, 1.5, 20).is_empty());
         // Volta de formação a gastar mais na volta 1 e uma volta de folga: nada.
         let mut h = CarHealth::new();
-        assert_eq!(h.on_status(32.1, 1, 20, true, false), None);
+        assert_eq!(h.on_status(&start(1, 32.1)), None);
         for lap in 2..=20u8 {
             let fuel = 32.1 - 0.6 - 1.5 * f32::from(lap - 1);
-            assert_eq!(h.on_status(fuel, lap, 20, true, false), None, "volta {lap}");
+            assert_eq!(h.on_status(&start(lap, fuel)), None, "volta {lap}");
         }
         // Depois da meta (volta 21 de 20): nada.
-        assert_eq!(h.on_status(0.4, 21, 20, true, false), None);
+        assert_eq!(h.on_status(&start(21, 0.4)), None);
         // Fora da corrida: nada.
         let mut h = CarHealth::new();
         for lap in 1..10 {
-            assert_eq!(
-                h.on_status(5.0 - f32::from(lap), lap, 20, false, false),
-                None
-            );
+            let mut now = start(lap, 5.0 - f32::from(lap));
+            now.race = false;
+            assert_eq!(h.on_status(&now), None);
         }
     }
 
+    /// Dá as voltas `voltas` a 2 kg cada uma com 60 kg na volta 1; `muda` altera o que o jogo
+    /// diz a meio de cada volta. Devolve as voltas que o depósito dava ao começar cada uma.
+    fn has(
+        h: &mut CarHealth,
+        voltas: std::ops::Range<u8>,
+        muda: impl Fn(&mut FuelNow),
+    ) -> Vec<(u8, f32)> {
+        let mut out = Vec::new();
+        for lap in voltas {
+            let mut now = start(lap, 60.0 - 2.0 * f32::from(lap - 1));
+            now.total_laps = 28;
+            h.on_status(&now);
+            out.extend(h.fuel_laps(lap).map(|f| (lap, f)));
+            (now.at_start, now.fuel_kg) = (false, now.fuel_kg - 1.0);
+            muda(&mut now);
+            h.on_status(&now);
+        }
+        out
+    }
+
     #[test]
-    fn pit_laps_and_flashbacks_do_not_count_as_consumption() {
-        // 20 voltas a 1 kg com 21 kg: chega. Na volta 3, nas boxes, o pacote traz um valor
-        // estranho (10 kg); se essa volta contasse, o consumo médio dava para avisar.
+    fn only_whole_normal_laps_count_for_the_consumption() {
+        // Duas voltas inteiras (a 2 e a 3), e daí em diante sempre.
         let mut h = CarHealth::new();
-        assert_eq!(h.on_status(20.0, 2, 20, true, false), None);
-        assert_eq!(h.on_status(10.0, 3, 20, true, true), None);
-        assert_eq!(h.on_status(18.0, 4, 20, true, false), None);
-        assert_eq!(h.on_status(17.0, 5, 20, true, false), None);
-        assert_eq!(
-            h.on_status(16.0, 6, 20, true, false),
-            None,
-            "a volta das boxes não conta"
-        );
-        // Flashback: recomeça a medir (uma medida só não chega).
-        h.on_flashback();
-        assert_eq!(h.on_status(7.0, 7, 20, true, false), None);
-        assert_eq!(h.on_status(f32::NAN, 8, 20, true, false), None);
+        let v = has(&mut h, 1..8, |_| {});
+        assert_eq!(v, [(4, 27.0), (5, 26.0), (6, 25.0), (7, 24.0)]);
+        // Um Safety Car a meio da volta 3, já recolhido ao fechá-la: essa não conta.
+        let mut h = CarHealth::new();
+        let v = has(&mut h, 1..8, |n| n.odd = n.lap == 3);
+        assert_eq!(v[0], (5, 26.0));
+        // Bandeira vermelha a meio da 3: igual.
+        let mut h = CarHealth::new();
+        has(&mut h, 1..4, |_| {});
+        h.lap_is_odd();
+        assert_eq!(has(&mut h, 4..7, |_| {})[0], (5, 26.0));
+        // Um valor estranho numa volta de boxes não entra na média.
+        let mut h = CarHealth::new();
+        let v = has(&mut h, 1..8, |n| {
+            if n.lap == 5 {
+                (n.odd, n.fuel_kg) = (true, 3.0);
+            }
+        });
+        assert!(v.iter().all(|&(l, f)| f == 31.0 - f32::from(l)), "{v:?}");
+    }
+
+    #[test]
+    fn a_lap_that_was_not_seen_to_start_is_not_measured() {
+        // A app abre quase no fim da volta 9: só a 10 e a 11 são inteiras.
+        let mut h = CarHealth::new();
+        let mut now = start(9, 42.3);
+        (now.total_laps, now.at_start) = (28, false);
+        assert_eq!(h.on_status(&now), None);
+        assert_eq!(has(&mut h, 10..14, |_| {})[0], (12, 19.0));
+    }
+
+    #[test]
+    fn a_flashback_only_spoils_its_own_lap() {
+        for (meio, volta) in [(9u8, 9u8), (10, 9)] {
+            let mut h = CarHealth::new();
+            has(&mut h, 1..meio + 1, |_| {});
+            h.on_flashback(volta);
+            // O resto da volta 9 outra vez, a partir de perto do fim.
+            let mut now = start(9, 42.2);
+            (now.total_laps, now.at_start) = (28, false);
+            assert_eq!(h.on_status(&now), None);
+            let v = has(&mut h, 10..14, |_| {});
+            // A média é a das voltas de antes, que aconteceram mesmo.
+            assert_eq!(v[0], (10, 21.0), "flashback na volta {meio}");
+            assert!(v.iter().all(|&(l, f)| f == 31.0 - f32::from(l)), "{v:?}");
+        }
+        // Sem voltas de antes, espera por duas inteiras.
+        let mut h = CarHealth::new();
+        has(&mut h, 1..3, |_| {});
+        h.on_flashback(2);
+        assert_eq!(has(&mut h, 3..8, |_| {})[0], (5, 26.0));
     }
 
     #[test]

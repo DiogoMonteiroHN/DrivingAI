@@ -22,6 +22,27 @@ Quem mexe onde: a **app** só em `agent/`; o **servidor** em `supabase/`; o **si
 As três são **só do dono**: nem os colegas de equipa as veem, mesmo com a volta partilhada.
 São independentes: qualquer uma pode faltar e o site mostra as outras.
 
+### Só depois de o piloto aceitar o texto de privacidade
+
+Os extras só entram no servidor depois de o piloto aceitar, no site, a versão da Política de Privacidade que
+os descreve (`VERSAO_LEGAL` 2026-12-26). A app não sabe nem precisa de saber: grava no PC desde que se
+instala e tenta enviar como sempre; enquanto faltar a aceitação, **o servidor** responde «mais tarde» à linha, ao
+ficheiro e ao quadro, e a app guarda (secção 6). Nunca responde com uma recusa definitiva: o piloto não perde
+dados por ainda não ter aberto o site, dentro dos 14 dias e dos 100 MB que a app guarda. A garantia é a de **não
+guardar**: a linha do carro de uma volta chega ao servidor em cada tentativa e é recusada. Para nem sequer sair do PC
+era preciso mudar a app.
+
+- **A versão que conta** é a de `extras_versao_minima()`, a única função a mudar (uma migração de uma linha). Vale
+  essa ou uma mais nova. Nunca pode ser maior do que a `VERSAO_LEGAL` do site: guarda-o `web/src/legal/legal.test.ts`.
+- **Depois de aceitar** não é preciso reabrir a app nem ligar outra vez a conta: o servidor vê a aceitação em cada
+  pedido, e a app volta a tentar sozinha em **2 minutos no máximo**, ou uns 2 segundos depois da volta
+  seguinte. Se os últimos envios das voltas normais falharam (sem rede), pode demorar até 10 minutos. Com a app
+  fechada, segue 10 segundos depois de a abrir.
+- **Ler, exportar e apagar** o que já lá está não dependem da aceitação. As voltas normais também não.
+- **Quando sair um texto novo que tenha de ser aceite antes** (o dos outros carros, por exemplo), sobe-se a
+  `extras_versao_minima()` com ele: até aceitarem outra vez, esperam no PC todos os extras, também os do carro
+  do próprio.
+
 ### Os outros carros podem estar desligados
 
 A app só junta e envia dados dos outros carros (blocos de rivais no ficheiro e `sessao_concorrentes`) se
@@ -30,7 +51,7 @@ os ficheiros e nenhum quadro; os canais do piloto e a linha do carro seguem na m
 arrancar e de 10 em 10 minutos; sem resposta nenhuma ainda, conta como desligado; 404 conta como desligado.
 Desligar apaga o quadro à espera no PC e tira os rivais dos ficheiros à espera.
 
-**O que o servidor garante, desligado:** recusa o quadro (403). **Não** recusa um ficheiro com traçados de rivais:
+**O que o servidor garante, desligado:** recusa o quadro (403; ou 429 a quem ainda não aceitou o texto novo). **Não** recusa um ficheiro com traçados de rivais:
 guarda-o sem o abrir (200). Quem deixa de os mandar é a app, em 10 minutos no máximo, se conseguir perguntar; sem
 resposta vale a última que teve. Para o servidor também os recusar, os rivais tinham de ir num ficheiro à parte
 (por exemplo `<n>.r.zst`) com uma política própria; só se faz se o Diogo quiser («Por decidir»).
@@ -562,9 +583,13 @@ de hoje. Vale a primeira linha que servir:
 | 402, 408, 5xx, sem rede | guardar | guardar | guardar |
 | os outros 4xx: 400 (`23514`), 403 (`42501`), 413, 415, 422 | fora | fora | fora: a marca e os `extras-<n>.*` dessa volta |
 
+- **Política de Privacidade por aceitar:** é a segunda linha nas tabelas (429 com `limite_envio`) e a dos 5xx no
+  Storage. Como em cada volta a linha do carro vai primeiro, a ronda pára ali: um só pedido pequeno de 2 em 2
+  minutos, recusado sem ficar guardado, e os ficheiros nem se tentam (só os de uma volta sem linha). O quadro leva a
+  mesma resposta, mesmo com os outros carros desligados.
 - No Storage o código verdadeiro vem muitas vezes em `statusCode`, dentro de um HTTP 400: usa-se
   esse, como o `classificar_storage` já faz.
-- O teto do bucket chega como **HTTP 500** e **sem** a palavra `limite_envio`: o Storage esconde a
+- O teto do bucket e a falta de aceitação chegam como **HTTP 500** e **sem** a palavra `limite_envio`: o Storage esconde a
   mensagem da base de dados. Vale a linha dos 5xx, que dá o mesmo (guardar). Respostas vistas num
   Supabase local (Storage 1.84.19, PostgREST 16.5, Postgres 17), pedido a pedido:
 
@@ -573,11 +598,12 @@ de hoje. Vale a primeira linha que servir:
   | linha ou quadro, novo ou repetido | 201 ou 200 | — |
   | JSON recusado | 400 | `23514` |
   | volta ou sessão que não existe, ou de outro piloto | 403 | `42501` |
+  | linha ou quadro, novo ou a mudar, com a Política de Privacidade por aceitar | 429 | `PT429`, `limite_envio` (e `falta aceitar a Política de Privacidade no site` em `details`) |
   | teto por dia das linhas | 429 | `PT429`, `limite diário` |
   | ficheiro repetido | 400 | `statusCode` 409, `The resource already exists` |
   | ficheiro recusado pela política (volta que não existe, pasta de outro, `x-upsert: true` num que existe) | 400 | `statusCode` 403 |
   | ficheiro com outro tipo; grande demais | 400 | `statusCode` 415; 413 |
-  | teto do bucket | 500 | `statusCode` 500, `database error, code: PT429` |
+  | teto do bucket, ou a Política de Privacidade por aceitar | 500 | `statusCode` 500, `database error, code: PT429` |
   | bucket que não existe | 400 | `statusCode` 404, `Bucket not found` |
   | apagar um ficheiro que não existe | 400 | `statusCode` 404 |
   | tabela que não existe | 404 | `PGRST205` |
@@ -617,7 +643,10 @@ Políticas em `storage.objects`, só para `authenticated`:
 1. O nome é exatamente `<uid>/<sessão>/<n>.zst`: uuid em minúsculas, *n* de 0 a 999 sem zeros à
    esquerda, `uid` = `auth.uid()`. Senão, `false`.
 2. Existe `laps` com essa sessão, esse número e esse `user_id`. Senão, `false`.
-3. Tetos, contados em `storage.objects` pelo `metadata->>'size'` (sem tamanho conta 512 KB). Acima
+3. O piloto aceitou a Política de Privacidade que fala destes dados (`extras_aceites(auth.uid())`). Senão,
+   `raise exception 'limite_envio' using errcode = 'PT429'`, como nos tetos: um `false` era uma recusa
+   definitiva e a app deitava o ficheiro fora.
+4. Tetos, contados em `storage.objects` pelo `metadata->>'size'` (sem tamanho conta 512 KB). Acima
    de qualquer um: `raise exception 'limite_envio' using errcode = 'PT429'`.
 
 | Teto | Valor |
@@ -659,6 +688,7 @@ create table public.sessao_concorrentes (
 | `anon` | nada | nada |
 | RLS para ler e apagar | `user_id = auth.uid()` | `user_id = auth.uid()` |
 | RLS para escrever | o mesmo, e a volta existe e é dele | o mesmo, a sessão existe e é dele, **e `extras_concorrentes()` é verdadeiro** (senão 403) |
+| Antes das políticas (trigger `…_aceitacao`) | sem a Política de Privacidade aceite: 429 `limite_envio`, sem gastar o teto por dia | o mesmo, a inserir e a mudar |
 | Teto por dia (`limite_diario`) | `'extras', '3000'` | `'concorrentes', '400'`; mudar conta à parte: `'concorrentes-mudar', '400'` (um quadro por sessão, há no máximo 200 sessões por dia, e o dobro para os que voltam a ir) |
 | Tamanho máximo do JSON como texto | 4096 | 262 144 |
 
@@ -675,6 +705,16 @@ depois de cada `:` e `,`), não no que a app enviou: 22 carros e 57 voltas dão 
 Para as listas grandes usa-se `jsonb_path_exists` em modo **`strict`**: em `lax` o jsonpath abre
 as listas de dentro e aceita `[1,[2]]`. Medido no Postgres local com 22 carros e 57 voltas: 16 a
 46 ms, contra 205 ms elemento a elemento.
+
+### A aceitação da Política de Privacidade
+
+Três funções, fechadas a `anon` e a `authenticated` (diriam a um piloto o que outro aceitou):
+
+| Função | O que faz |
+|---|---|
+| `extras_versao_minima() returns text` | a data da versão, hoje `2026-12-26`. É o único sítio onde está |
+| `extras_aceites(uuid) returns boolean` | `profiles.termos_versao` é essa ou mais nova? Compara-se como texto (`AAAA-MM-DD`): a coluna só confere a forma, e uma data impossível dava um erro que a app tomava por recusa |
+| `extras_exigir_aceitacao()` | o trigger de `lap_extras` e de `sessao_concorrentes`. É um trigger e não uma política porque a política só sabe responder 403, que para a app é definitivo |
 
 ### O interruptor dos outros carros
 
@@ -701,7 +741,8 @@ O site avisa em **todas** as páginas do Super Admin quando os ficheiros passam 
 | `custos_por_piloto`, `admin_metricas` | somar os bytes de `telemetria` aos de `laps` |
 
 Ordem de lançamento: função `apagar-conta` → migração → site (o ecrã e, quando estiver aprovado, o texto de
-privacidade com `VERSAO_LEGAL` novo) → app 0.2.3. A app é a última: é ela que começa a gravar. Ligar o
+privacidade com `VERSAO_LEGAL` novo) → app 0.2.3. Entre a migração e o site ninguém consegue ainda aceitar a
+versão nova, e por isso nenhum extra entra. A app é a última: é ela que começa a gravar. Ligar o
 interruptor dos outros carros é um passo à parte, depois de a política publicada falar deles.
 
 ## 8. Limites e o que se corta primeiro
@@ -752,8 +793,11 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 - A tabela de nomes das equipas (id → nome) é do site (`web/src/lib/equipas-f1.ts`, feita pela lista de ids da
   especificação da EA para o F1 25 e o pacote de 2026); um id desconhecido mostra só «Carro 7». O id do
   piloto e o número de um carro da IA **não** saem do servidor.
-- Sem extras (voltas antigas, outra app, fila por enviar, servidor sem a migração), a página fica como é hoje,
-  sem separadores nem avisos.
+- Sem extras (voltas antigas, outra app, fila por enviar, servidor sem a migração), não há separadores. Se a
+  sessão é do F1 25 e tem menos de 14 dias, o cartão «A tua equipa», o modo avançado e uma volta sem dados do
+  carro dizem que eles **podem ainda estar a chegar do PC** (`podemChegar`, em `web/src/lib/extras-ecra.ts`): é o caso
+  de quem acabou de aceitar o texto novo. O site não sabe se vêm a caminho, por isso só diz «podem». Depois disso,
+  ou nos outros jogos, diz como antes que a sessão não os tem.
 - **Vezes no limitador** é uma conta do site, não do jogo: a rotação a 98,5 % ou mais do máximo **desta
   volta**, parada durante pelo menos 25 m, a fundo e fora da mudança mais alta. O jogo tem o valor certo
   (`m_maxRPM`, CarStatus), mas esta versão não o grava. O ecrã diz que é uma medida nossa.
@@ -794,8 +838,8 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
    gravam-se. Se preferires respeitar a intenção, não se grava o **traçado** desses humanos (o quadro
    fica): perde-se quase todo o traçado em corridas online, porque «Restricted» é o valor de fábrica.
 3. **Textos legais.** A política de privacidade tem de falar destes dados antes de sair a app 0.2.3,
-   com revisão jurídica. A proposta, em duas partes (o teu carro; os outros carros), está em
-   [`docs/legal/extras-da-volta.md`](../legal/extras-da-volta.md); nada disto está no site.
+   com revisão jurídica. A parte do carro do piloto já está escrita em `web/src/legal/`, à espera do sim do Diogo; a
+   dos outros carros é só proposta. Tudo em [`docs/legal/extras-da-volta.md`](../legal/extras-da-volta.md).
 4. **Plano do Supabase.** Com o travão de 300 MB cabem perto de 15 000 voltas de 20 KB, de **todos**
    os pilotos juntos.
 5. **Nomes dos pilotos da IA no site.** São pessoas reais e marcas: guardar o id não obriga a
@@ -806,12 +850,12 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 
 ## Texto para a política de privacidade
 
-**Condição para publicar a app 0.2.3.** A frase de hoje só fala do carro do piloto e do «número de
-adversários». A proposta nas quatro línguas, onde entra, o que o Diogo decide e o que um jurista confirma estão
-em [`docs/legal/extras-da-volta.md`](../legal/extras-da-volta.md). Está em duas partes:
+**Condição para publicar a app 0.2.3.** O texto nas quatro línguas, o que o Diogo decide e o que um jurista
+confirma estão em [`docs/legal/extras-da-volta.md`](../legal/extras-da-volta.md). Está em duas partes:
 
-- **A, o teu carro:** antes de sair a app 0.2.3;
-- **B, os outros carros:** antes de ligar o interruptor.
+- **A, o teu carro:** já em `web/src/legal/`, com a `VERSAO_LEGAL` 2026-12-26. Espera pelo sim do Diogo e publica-se com o
+  site, antes da app 0.2.3;
+- **B, os outros carros:** por escrever no site. Antes de ligar o interruptor.
 
 ## Por confirmar no jogo
 
