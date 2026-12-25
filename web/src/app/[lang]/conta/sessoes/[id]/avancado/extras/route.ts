@@ -7,8 +7,8 @@ import { abrir, CABECALHOS, erro } from "../guarda";
 
 // Os extras da volta (docs/formatos/EXTRAS-DA-VOLTA.md), só quando o piloto abre o separador do carro
 // ou o dos concorrentes. Sem parâmetros: os textos, a linha do carro de cada volta e o quadro. Com
-// `volta=<id>`: o ficheiro dela já descomprimido e conferido, que o browser lê com o mesmo leitor (o
-// browser não tem zstd). Com os concorrentes desligados, os rivais que o ficheiro traga não saem daqui.
+// `volta=<id>`: o ficheiro dela já conferido e em gzip, que o browser lê com o mesmo leitor (o browser
+// não tem zstd). Com os concorrentes desligados, os rivais que o ficheiro traga não saem daqui.
 
 export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes/[id]/avancado/extras">) {
   const q = new URL(req.url).searchParams;
@@ -24,8 +24,6 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
   const [f, ligados] = await Promise.all([ficheiroDeExtras(c, volta), concorrentesLigados(c.supabase)]);
   const raw = f && (ligados ? f.raw : semRivais(f.raw));
   if (!raw) return erro(404, "semFicheiro");
-  const gzip = /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "");
-  return new Response(new Uint8Array(gzip ? gzipSync(raw) : raw), {
-    headers: { ...CABECALHOS, "Content-Type": "application/octet-stream", Vary: "Accept-Encoding", ...(gzip ? { "Content-Encoding": "gzip" } : {}) },
-  });
+  // O gzip é o próprio conteúdo: o Next tira o Content-Encoding das respostas das rotas.
+  return new Response(new Uint8Array(gzipSync(raw)), { headers: { ...CABECALHOS, "Content-Type": "application/gzip" } });
 }

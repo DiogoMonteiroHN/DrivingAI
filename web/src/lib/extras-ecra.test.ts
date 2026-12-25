@@ -132,7 +132,10 @@ test("ritmo volta a volta: a escala não se estraga com uma ida às boxes", () =
   assert.ok(r);
   assert.equal(r.voltas.length, 6);
   assert.equal(r.voltas[2].difMs, -200);
-  assert.deepEqual([r.min, r.max], [90000, 96300]);
+  // Nem a primeira volta (95,0) nem as de boxes (108,0 e 92,0) contam para o topo.
+  assert.deepEqual([r.min, r.max], [90000, 91000]);
+  const soUma = ritmoLadoALado(voltasDoCarro(EU).slice(0, 1), []);
+  assert.deepEqual([soUma?.min, soUma?.max], [95000, 95000]);
   assert.equal(ritmoLadoALado([], []), null);
   assert.equal(ritmoLadoALado(voltasDoCarro(EU), [])?.voltas[0].difMs, null);
 });

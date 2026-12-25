@@ -1448,7 +1448,7 @@
       "apagaTitulo": "O que excluímos",
       "apaga": [
         "O perfil: nome, sobrenome, data de nascimento, nome público, endereço, idioma e preferências.",
-        "As sessões e as voltas, com a telemetria de cada volta, os clipes, o traçado e os setups.",
+        "As sessões e as voltas, com a telemetria e os extras de cada volta, o quadro dos outros carros, os clipes, o traçado e os setups.",
         "O debrief, as transcrições do rádio, a licença, o progresso, os desafios, os campeonatos e a avaliação.",
         "Os setups que você compartilhou na biblioteca, suas notas de setups, os convites e os pedidos de idioma.",
         "Os PCs conectados (o app para de enviar) e o acesso: seu e-mail deixa de entrar."
@@ -1530,10 +1530,11 @@
       "entra": [
         "A conta e o perfil: e-mail, data de criação da conta, último acesso, se você tem verificação em duas etapas, nome, sobrenome, data de nascimento, nome público, idioma, endereço e dados de cobrança.",
         "As sessões e as voltas (tempos, setores, microssetores, traçado, setup e consumo), as medidas por curva e os resumos das sessões.",
+        "Os extras de cada volta: motor, câmbio, pneus, freios, bateria e danos do seu carro. Se os dados dos outros carros estiverem ligados, também o quadro da sessão, sem nomes: só o número do carro e a equipe.",
         "O debrief, as transcrições do rádio, a licença e o histórico de pontos, o progresso, os desafios, os campeonatos, a avaliação e o beta.",
         "Os setups que você compartilhou (com a média e o número de avaliações), as avaliações e cópias que você fez, as preferências do engenheiro, os PCs conectados, os avisos e os pedidos de idioma.",
         "A assinatura, o seu identificador de cliente no Stripe e os pagamentos por Multibanco e MB WAY. As faturas dos pagamentos com cartão são baixadas no portal de pagamentos, em Meu plano.",
-        "Os arquivos da telemetria de cada volta e os clipes, como links que valem 15 minutos."
+        "Os arquivos da telemetria e dos extras de cada volta e os clipes, como links que valem 15 minutos."
       ],
       "foraTitulo": "O que não entra, e por quê",
       "fora": [
@@ -1968,7 +1969,8 @@
           "ritmo": "Ritmo",
           "setores": "Melhores setores",
           "setor": "Setor {n}",
-          "pneus": "Pneus",
+          "pneus": "Pneus (voltas)",
+          "lider": "líder",
           "paragens": "Paradas",
           "penalizacoes": "Punição",
           "distancia": "Para o 1º",
@@ -1993,7 +1995,7 @@
           "boxes": "boxes",
           "anulada": "anulada",
           "grafico": "Tempo de cada volta",
-          "mais": "Quem está mais embaixo é mais rápido. Voltas muito lentas (boxes, safety car) saem pelo topo.",
+          "mais": "Quem está mais embaixo é mais rápido. Voltas muito lentas (a primeira, boxes, safety car) podem sair pelo topo.",
           "tabela": "Ver os tempos em uma tabela"
         },
         "pista": {

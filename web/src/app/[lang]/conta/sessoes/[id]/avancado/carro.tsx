@@ -252,14 +252,16 @@ function PneusETravoes({ f, carro, pista, t, num, compostos }: Parte & { compost
           <tbody>
             {linhas.map(([nome, v, casas]) => {
               // A roda mais alta fica a negrito, se não estiverem todas iguais.
-              const lidos = (v ?? []).filter((x) => x !== null);
+              // Conta o que está escrito: 1,62 e 1,58 leem-se os dois "1,6".
+              const escrito = (x: number) => Number(x.toFixed(casas));
+              const lidos = (v ?? []).filter((x) => x !== null).map(escrito);
               const maior = Math.max(...lidos);
               const destaca = lidos.length > 1 && Math.min(...lidos) !== maior;
               return (
                 <tr key={nome} className="border-b border-linha">
                   <th scope="row" className="py-2 pr-2 text-sm font-normal text-texto-2 @2xl:text-base">{nome}</th>
                   {v?.map((x, i) => (
-                    <td key={RODAS[i].id} className={`px-1 py-2 text-right last:pr-0 @2xl:px-2 ${destaca && x === maior ? "font-bold" : ""}`}>{x === null ? "—" : num(x, casas)}</td>
+                    <td key={RODAS[i].id} className={`px-1 py-2 text-right last:pr-0 @2xl:px-2 ${destaca && x !== null && escrito(x) === maior ? "font-bold" : ""}`}>{x === null ? "—" : num(x, casas)}</td>
                   ))}
                 </tr>
               );
@@ -292,7 +294,7 @@ function QuatroRodas({ rodas, passo, nome, unidade, f, pista, t }: {
         className="grid grid-cols-2 gap-x-3 gap-y-3 @2xl:gap-x-6" {...p.eventos}>
         {canais.map((c, i) => (
           <div key={c.id} className="flex min-w-0 flex-col justify-end">
-            <div aria-hidden className="ml-9 flex flex-wrap items-baseline justify-between gap-x-2 text-sm leading-5">
+            <div aria-hidden className="ml-9 flex flex-col justify-between gap-x-2 text-sm leading-5 @2xl:flex-row @2xl:items-baseline">
               <span className="text-texto-2">{c.nome}</span>
               <span className="font-titulo text-base font-semibold whitespace-nowrap tabular-nums"><Valor c={c} cursor={cursor} /></span>
             </div>

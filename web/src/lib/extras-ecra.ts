@@ -276,8 +276,9 @@ export function distanciaAoLider(carros: CarroQuadro[], final: boolean): Map<num
   return out;
 }
 
-/** Os dois carros volta a volta. Escala: das voltas que se fizeram a andar (até 7 % acima da mais
- *  rápida das duas); as outras (boxes, safety car) saem pelo topo e estão na tabela. */
+/** Os dois carros volta a volta. Escala: das voltas de ritmo, sem a primeira nem as de boxes e até 7 %
+ *  acima da mais rápida; as outras (também as de safety car) saem pelo topo e estão na tabela. Senão,
+ *  uma só volta lenta esmagava as diferenças que interessam. */
 const ESCALA_RITMO = 1.07;
 export function ritmoLadoALado(eu: VoltaCarro[], outro: VoltaCarro[]): {
   voltas: { n: number; a: VoltaCarro | null; b: VoltaCarro | null; difMs: number | null }[]; min: number; max: number;
@@ -290,5 +291,7 @@ export function ritmoLadoALado(eu: VoltaCarro[], outro: VoltaCarro[]): {
   const tempos = voltas.flatMap((v) => [v.a?.ms, v.b?.ms]).filter((v): v is number => v != null);
   if (tempos.length === 0) return null;
   const min = Math.min(...tempos);
-  return { voltas, min, max: Math.min(Math.max(...tempos), Math.round(min * ESCALA_RITMO)) };
+  const deRitmo = voltas.slice(1).flatMap((v) => [v.a, v.b]).flatMap((v) => (v?.ms != null && !v.boxes ? [v.ms] : []));
+  const max = Math.max(...(deRitmo.length ? deRitmo : tempos));
+  return { voltas, min, max: Math.min(max, Math.round(min * ESCALA_RITMO)) };
 }

@@ -1448,7 +1448,7 @@
       "apagaTitulo": "What we delete",
       "apaga": [
         "Your profile: first name, surname, date of birth, public name, address, language and preferences.",
-        "Your sessions and laps, with each lap's telemetry, clips, track outline and setups.",
+        "Your sessions and laps, with each lap's telemetry and extras, the board of the other cars, clips, track outline and setups.",
         "The debrief, radio transcripts, licence, progress, challenges, championships and your review.",
         "Setups you shared in the library, your setup ratings, invitations and language requests.",
         "Linked PCs (the app stops uploading) and your access: your email can no longer sign in."
@@ -1530,10 +1530,11 @@
       "entra": [
         "Your account and profile: email, when you created the account, last sign-in, whether you use two-step verification, first name, surname, date of birth, public name, language, address and billing details.",
         "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
+        "The extras of each lap: your car's engine, gearbox, tyres, brakes, battery and damage. If data about the other cars is turned on, also the session board, without names: only the car number and the team.",
         "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
         "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
         "Your subscription, your Stripe customer ID and your Multibanco and MB WAY payments. Invoices for card payments can be downloaded from the payment portal, in My plan.",
-        "Each lap's telemetry files and your clips, as links valid for 15 minutes."
+        "Each lap's telemetry and extras files and your clips, as links valid for 15 minutes."
       ],
       "foraTitulo": "What's not included, and why",
       "fora": [
@@ -1968,7 +1969,8 @@
           "ritmo": "Pace",
           "setores": "Best sectors",
           "setor": "Sector {n}",
-          "pneus": "Tyres",
+          "pneus": "Tyres (laps)",
+          "lider": "leader",
           "paragens": "Stops",
           "penalizacoes": "Penalty",
           "distancia": "To P1",
@@ -1993,7 +1995,7 @@
           "boxes": "pits",
           "anulada": "invalid",
           "grafico": "Time of each lap",
-          "mais": "Lower on the chart is faster. Very slow laps (pits, safety car) run off the top.",
+          "mais": "Lower on the chart is faster. Very slow laps (the first, pits, safety car) can run off the top.",
           "tabela": "See the times in a table"
         },
         "pista": {

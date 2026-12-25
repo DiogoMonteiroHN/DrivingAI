@@ -1448,7 +1448,7 @@
       "apagaTitulo": "Qué eliminamos",
       "apaga": [
         "El perfil: nombre, apellidos, fecha de nacimiento, nombre público, dirección, idioma y preferencias.",
-        "Las sesiones y las vueltas, con la telemetría de cada vuelta, los clips, el trazado y los reglajes.",
+        "Las sesiones y las vueltas, con la telemetría y los extras de cada vuelta, el cuadro de los demás coches, los clips, el trazado y los reglajes.",
         "El debrief, las transcripciones de la radio, la licencia, el progreso, los desafíos, los campeonatos y la valoración.",
         "Los reglajes que compartiste en la biblioteca, tus valoraciones de reglajes, las invitaciones y las peticiones de idioma.",
         "Los PC conectados (la app deja de enviar) y el acceso: tu correo deja de poder entrar."
@@ -1530,10 +1530,11 @@
       "entra": [
         "La cuenta y el perfil: correo, fecha de creación de la cuenta, último acceso, si tienes verificación en dos pasos, nombre, apellidos, fecha de nacimiento, nombre público, idioma, dirección y datos de facturación.",
         "Las sesiones y las vueltas (tiempos, sectores, microsectores, trazada, reglaje y consumo), las medidas por curva y los resúmenes de las sesiones.",
+        "Los extras de cada vuelta: motor, caja de cambios, neumáticos, frenos, batería y daños de tu coche. Si los datos de los demás coches están activados, también el cuadro de la sesión, sin nombres: solo el número del coche y el equipo.",
         "El debrief, las transcripciones de la radio, la licencia y el historial de puntos, el progreso, los desafíos, los campeonatos, la valoración y la beta.",
         "Los reglajes que compartiste (con la media y el número de valoraciones), las valoraciones y copias que hiciste, las preferencias del ingeniero, los PC vinculados, los avisos y las peticiones de idioma.",
         "La suscripción, tu identificador de cliente en Stripe y los pagos con Multibanco y MB WAY. Las facturas de los pagos con tarjeta se descargan en el portal de pagos, en Mi plan.",
-        "Los archivos de telemetría de cada vuelta y los clips, como enlaces válidos durante 15 minutos."
+        "Los archivos de telemetría y de los extras de cada vuelta y los clips, como enlaces válidos durante 15 minutos."
       ],
       "foraTitulo": "Qué no incluye, y por qué",
       "fora": [
@@ -1968,7 +1969,8 @@
           "ritmo": "Ritmo",
           "setores": "Mejores sectores",
           "setor": "Sector {n}",
-          "pneus": "Neumáticos",
+          "pneus": "Neumáticos (vueltas)",
+          "lider": "líder",
           "paragens": "Paradas",
           "penalizacoes": "Sanción",
           "distancia": "Con el 1.º",
@@ -1993,7 +1995,7 @@
           "boxes": "boxes",
           "anulada": "anulada",
           "grafico": "Tiempo de cada vuelta",
-          "mais": "Quien está más abajo es más rápido. Las vueltas muy lentas (boxes, safety car) salen por arriba.",
+          "mais": "Quien está más abajo es más rápido. Las vueltas muy lentas (la primera, boxes, safety car) pueden salir por arriba.",
           "tabela": "Ver los tiempos en una tabla"
         },
         "pista": {

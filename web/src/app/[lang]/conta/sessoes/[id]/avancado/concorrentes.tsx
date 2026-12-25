@@ -18,6 +18,8 @@ import type { PropsExtra } from "./separadores";
 
 type T = RespostaExtras["textos"]["concorrentes"];
 type ParVisto = { pedido: string; par: Par; mapa: MapaAvancado | null };
+/** "Carro 7" (ou "Tu") e a equipa, se se souber. */
+type Partes = [string, string | undefined];
 type Falhou = { pedido: string; falha: string };
 const caixa = "min-h-11 w-full rounded-lg border border-linha-forte bg-superficie px-3 text-base";
 
@@ -28,11 +30,11 @@ export default function Concorrentes(props: PropsExtra) {
   const t = extras.textos.concorrentes;
   const { quadro } = extras;
   const linhas = useMemo(() => (quadro ? linhasDoQuadro(quadro.carros) : []), [quadro]);
-  const nome = (carro: number) => {
+  const partes = (carro: number): Partes => {
     const l = linhas.find((x) => x.carro === carro);
-    const equipa = l?.equipa == null ? undefined : extras.equipas[String(l.equipa)];
-    return `${l?.eu ? t.tu : t.n.replace("{n}", String(carro + 1))}${equipa ? ` · ${equipa}` : ""}`;
+    return [l?.eu ? t.tu : t.n.replace("{n}", String(carro + 1)), l?.equipa == null ? undefined : extras.equipas[String(l.equipa)]];
   };
+  const nome = (carro: number) => partes(carro).filter(Boolean).join(" · ");
   // Só se os dados dos outros carros foram desligados entretanto.
   if (!quadro) return <Cartao><p>{base.textos.separadores.falhou}</p></Cartao>;
   const eu = linhas.find((l) => l.eu);
@@ -40,7 +42,7 @@ export default function Concorrentes(props: PropsExtra) {
     <>
       <Cartao titulo={t.quadro.titulo} idTitulo="avancado-quadro">
         {!quadro.final && <p className="text-sm text-texto-3">{t.quadro.provisorio}</p>}
-        <Quadro linhas={linhas} quadro={quadro} compostos={extras.compostos} t={t} sep={sep} nome={nome} melhor={base.textos.comparar.melhor} />
+        <Quadro linhas={linhas} quadro={quadro} compostos={extras.compostos} t={t} sep={sep} partes={partes} melhor={base.textos.comparar.melhor} />
         <p className="max-w-prose text-sm text-texto-3">{t.quadro.nota}</p>
       </Cartao>
       {eu && linhas.length > 1 && <Ritmo eu={eu} linhas={linhas} compostos={extras.compostos} t={t} sep={sep} nome={nome} />}
@@ -52,8 +54,8 @@ export default function Concorrentes(props: PropsExtra) {
 const ou = (v: number | null | undefined, f: (x: number) => string = String) => (v == null ? "—" : f(v));
 
 /** Uma linha por carro. No telemóvel ficam a posição, o carro e a melhor volta; o resto abre por baixo. */
-function Quadro({ linhas, quadro, compostos, t, sep, nome, melhor }: {
-  linhas: LinhaQuadro[]; quadro: NonNullable<RespostaExtras["quadro"]>; compostos: Record<string, string>; t: T; sep: Sep; nome: (carro: number) => string; melhor: string;
+function Quadro({ linhas, quadro, compostos, t, sep, partes, melhor }: {
+  linhas: LinhaQuadro[]; quadro: NonNullable<RespostaExtras["quadro"]>; compostos: Record<string, string>; t: T; sep: Sep; partes: (carro: number) => Partes; melhor: string;
 }) {
   const [aberto, setAberto] = useState<number | null>(null);
   const q = t.quadro;
@@ -69,17 +71,17 @@ function Quadro({ linhas, quadro, compostos, t, sep, nome, melhor }: {
     ...(linhas.some((l) => l.setores.some((x) => x !== null)) ? [0, 1, 2].map((k): [string, (l: LinhaQuadro) => ReactNode] =>
       [q.setor.replace("{n}", String(k + 1)), (l) => comMarca(ou(l.setores[k], segundos), l.setores[k] !== null && l.setores[k] === topo.setores[k])]) : []),
     [q.ritmo, (l) => ou(l.ritmo?.ms, (ms) => tempoVolta(ms, sep))],
-    [q.pneus, (l) => l.pneus.map((p) => `${compostos[String(p.comp)] ?? "—"} ${p.voltas}`).join(" · ") || "—"],
+    [q.pneus, (l) => (l.pneus.length ? l.pneus.map((p, i) => <span key={i} className="block whitespace-nowrap">{compostos[String(p.comp)] ?? "—"} {p.voltas}</span>) : "—")],
     ...(quadro.corrida ? [
       [q.paragens, (l) => ou(l.paragens)],
       [q.distancia, (l) => {
         const d = distancias?.get(l.carro);
-        return !d ? "—" : "ms" in d ? deltaMs(d.ms, sep) : d.voltas === 1 ? q.umaVolta : q.voltas.replace("{n}", String(d.voltas));
+        return !d ? (l.pos === 1 && distancias?.size ? q.lider : "—") : "ms" in d ? deltaMs(d.ms, sep) : d.voltas === 1 ? q.umaVolta : q.voltas.replace("{n}", String(d.voltas));
       }],
     ] as [string, (l: LinhaQuadro) => ReactNode][] : []),
     ...(linhas.some((l) => l.penS) ? [[q.penalizacoes, (l) => ou(l.penS, (x) => `${x} s`)] as [string, (l: LinhaQuadro) => ReactNode]] : []),
   ];
-  const celula = "hidden p-2 text-right leading-snug @4xl:table-cell";
+  const celula = "hidden px-1.5 py-2 text-right text-sm leading-snug @4xl:table-cell @5xl:px-2 @5xl:text-base";
   return (
     <div className="relative overflow-x-auto" tabIndex={0} role="group" aria-labelledby="avancado-quadro">
       <table className="w-full text-left tabular-nums">
@@ -88,7 +90,7 @@ function Quadro({ linhas, quadro, compostos, t, sep, nome, melhor }: {
             <th scope="col" className="py-2 pr-2">{q.pos}</th>
             <th scope="col" className="p-2">{q.carro}</th>
             <th scope="col" className="p-2 text-right">{q.melhor}</th>
-            {colunas.map(([x]) => <th key={x} scope="col" className={celula}>{x}</th>)}
+            {colunas.map(([x]) => <th key={x} scope="col" className={`${celula} @5xl:text-sm`}>{x}</th>)}
             <th scope="col" className="w-11 @4xl:hidden"><span className="sr-only">{q.titulo}</span></th>
           </tr>
         </thead>
@@ -96,18 +98,20 @@ function Quadro({ linhas, quadro, compostos, t, sep, nome, melhor }: {
           {linhas.map((l) => {
             const estado = l.estado === null ? undefined : (q.estados as Record<string, string>)[String(l.estado)];
             const css = l.eu ? "bg-superficie-2 font-semibold" : "";
+            const [quem, equipa] = partes(l.carro);
             return (
               <Fragment key={l.carro}>
                 <tr className={`border-b border-linha ${css}`}>
                   <td className="py-2 pr-2 pl-1 font-titulo text-xl font-bold">{ou(l.pos)}</td>
                   <th scope="row" className={`p-2 leading-snug ${l.eu ? "font-semibold" : "font-normal"}`}>
-                    {nome(l.carro)}
-                    {estado && <span className="block text-sm font-normal text-texto-3">{estado}</span>}
+                    <span className="whitespace-nowrap">{quem}</span>
+                    {equipa && <span className="block text-sm font-normal text-texto-2">{equipa}</span>}
+                    {estado && <span className="block text-sm font-semibold text-texto-2">{estado}</span>}
                   </th>
                   <td className="p-2 text-right whitespace-nowrap">{comMarca(ou(l.melhor?.ms, (ms) => tempoVolta(ms, sep)), !!l.melhor && l.melhor.ms === topo.volta)}</td>
                   {colunas.map(([x, f]) => <td key={x} className={celula}>{f(l)}</td>)}
                   <td className="text-right @4xl:hidden">
-                    <button type="button" aria-expanded={aberto === l.carro} aria-label={q.mais.replace("{nome}", () => nome(l.carro))}
+                    <button type="button" aria-expanded={aberto === l.carro} aria-label={q.mais.replace("{nome}", () => quem)}
                       onClick={() => setAberto(aberto === l.carro ? null : l.carro)}
                       className="inline-grid size-11 cursor-pointer place-items-center rounded-lg text-texto-2 hover:bg-superficie-2">
                       <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={aberto === l.carro ? "rotate-180" : ""} />
@@ -303,7 +307,10 @@ function ContraRival({ extras, leitor, modo, base, url, sep, metros, escolhida, 
               <select className={caixa} value={chaveDe(rival)} onChange={(e) => setEscolhido(e.target.value)}>
                 {rivais.map((r) => (
                   <option key={chaveDe(r)} value={chaveDe(r)}>
-                    {`${nome(r.carro)}: ${PAPEIS.filter(([k]) => r[k]).map(([, p]) => t.papeis[p]).join(", ")} (${t.voltaDele.replace("{n}", String(r.volta))}${r.tempoMs ? `, ${tempoVolta(r.tempoMs, sep)}` : ""})`}
+                    {[
+                      `${nome(r.carro)}: ${PAPEIS.filter(([k]) => r[k]).map(([, p]) => t.papeis[p]).join(", ")}`,
+                      r.volta !== numero && t.voltaDele.replace("{n}", String(r.volta)), r.tempoMs && tempoVolta(r.tempoMs, sep),
+                    ].filter(Boolean).join(" · ")}
                   </option>
                 ))}
               </select>

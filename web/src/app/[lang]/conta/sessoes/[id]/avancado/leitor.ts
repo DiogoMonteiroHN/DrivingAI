@@ -10,11 +10,11 @@ export type Leitor = {
   volta: (id: string) => Promise<Resposta<ExtrasFicheiro | null>>;
 };
 
-/** O corpo inteiro, sem passar do maior ficheiro possível: o que vem da rede também se confere. */
+/** O corpo inteiro (vem em gzip), sem passar do maior ficheiro possível: o que vem da rede também se confere. */
 async function lerCorpo(r: Response): Promise<Uint8Array> {
   const bocados: Uint8Array[] = [];
   let total = 0;
-  const leitor = r.body?.getReader();
+  const leitor = r.body?.pipeThrough(new DecompressionStream("gzip")).getReader();
   for (let x = await leitor?.read(); leitor && x && !x.done; x = await leitor.read()) {
     total += x.value.byteLength;
     if (total > MAX_EXTRAS_DESCOMPRIMIDO) {
