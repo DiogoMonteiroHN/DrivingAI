@@ -35,6 +35,9 @@ const MAX_RESERVAS: u8 = 8;
 const PACOTES_NA_META: u8 = 60;
 /// A isto (m) do fim da pista, uma distância que cai para a primeira metade é a passagem da meta.
 const PERTO_DA_META_M: f32 = 100.0;
+/// O relógio de uma volta não pode ter começado mais do que isto (ms) antes de se ver o fim da
+/// anterior: se começou, ainda é o da anterior.
+const FOLGA_DO_RELOGIO_MS: f64 = 2_000.0;
 
 /// Os extras de uma volta do piloto, ainda por comprimir.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,12 +69,13 @@ struct NaVolta {
     em_pista: bool,
     /// NaN = o que o pacote diz não é um sítio desta volta (ver [`NaMeta`]).
     d: f32,
-    t_ms: u32,
+    /// O relógio da volta; `None` = é o de outra volta (ver [`NaMeta`]).
+    t_ms: Option<u32>,
 }
 
 /// Onde um carro vai na volta dele, para nunca prender à volta errada o que se passa na meta: o
-/// número novo pode vir ainda com a distância do fim da volta, e o antigo já com a do princípio
-/// da seguinte.
+/// número novo pode vir ainda com a distância ou com o relógio do fim da volta, e o antigo já com os
+/// do princípio da seguinte.
 #[derive(Debug, Clone, Copy, Default)]
 struct NaMeta {
     volta: Option<u8>,
@@ -81,6 +85,11 @@ struct NaMeta {
     espera: u8,
     /// Já passou a meta e o número ainda não mudou: há quantos pacotes.
     passou: Option<u8>,
+    /// O último relógio (ms) que era desta volta, e o instante da sessão (ms) em que se leu.
+    t_ms: u32,
+    visto_ms: f64,
+    /// Até o relógio desta volta começar: o último instante em que se viu a anterior.
+    anterior_ms: Option<f64>,
 }
 
 impl NaMeta {
@@ -91,16 +100,51 @@ impl NaMeta {
             && self.d.is_some_and(|x| x > pista_m - PERTO_DA_META_M)
     }
 
-    /// A distância `d` da volta `n` numa pista de `pista_m`, ou NaN se não for dela.
-    fn distancia(&mut self, n: u8, d: f32, pista_m: f32) -> f32 {
+    /// Onde o carro vai na volta dele em `agora_ms` (instante da sessão), só com o que é dela.
+    fn ler(&mut self, l: &LapData, agora_ms: f64, pista_m: f32) -> NaVolta {
+        let n = l.current_lap_num;
         if self.volta != Some(n) {
             let seguinte = self.volta.is_some_and(|v| v.checked_add(1) == Some(n));
             *self = Self {
                 volta: Some(n),
                 espera: if seguinte { PACOTES_NA_META } else { 0 },
+                anterior_ms: seguinte.then_some(self.visto_ms),
                 ..Self::default()
             };
         }
+        NaVolta {
+            em_pista: (2..=7).contains(&l.result_status),
+            d: self.distancia(n, l.lap_distance_m, pista_m),
+            t_ms: self.relogio(l.current_lap_time_ms, agora_ms, pista_m),
+        }
+    }
+
+    /// O relógio `t_ms` recomeçou ao pé da meta: já é o da volta seguinte, com o resto por mudar.
+    fn recomecou(&self, t_ms: u32, pista_m: f32) -> bool {
+        self.d.is_some_and(|x| x > pista_m - PERTO_DA_META_M) && t_ms < self.t_ms
+    }
+
+    /// O relógio `t_ms`, se for o desta volta.
+    fn relogio(&mut self, t_ms: u32, agora_ms: f64, pista_m: f32) -> Option<u32> {
+        if self.passou.is_some() {
+            return None;
+        }
+        let comecou = agora_ms - f64::from(t_ms);
+        if self
+            .anterior_ms
+            .is_some_and(|a| comecou < a - FOLGA_DO_RELOGIO_MS)
+        {
+            return None;
+        }
+        if self.recomecou(t_ms, pista_m) {
+            return None;
+        }
+        (self.anterior_ms, self.t_ms, self.visto_ms) = (None, t_ms, agora_ms);
+        Some(t_ms)
+    }
+
+    /// A distância `d` da volta `n` numa pista de `pista_m`, ou NaN se não for dela.
+    fn distancia(&mut self, n: u8, d: f32, pista_m: f32) -> f32 {
         if pista_m <= 0.0 || !d.is_finite() {
             return d;
         }
@@ -419,7 +463,11 @@ impl Gravador {
             Packet::CarStatus(p) if f1 => {
                 if let Some(q) = &mut self.quadro {
                     for (i, c) in p.cars.iter().enumerate() {
-                        q.idade(i, c.tyres_age_laps);
+                        // Depois da meta e com o número por mudar, os pneus já têm mais uma volta do
+                        // que a que acabou.
+                        if self.na_volta[i].t_ms.is_some() {
+                            q.idade(i, c.tyres_age_laps);
+                        }
                     }
                 }
                 if let Some(i) = self.meu(header) {
@@ -528,8 +576,13 @@ impl Gravador {
         let recuou = self.f1 && self.relogio.is_some_and(|(t, _, g)| geral > g && agora < t);
         let pista_m = self.grelhas.as_ref().map_or(0.0, |g| f32::from(g.pista_m));
         let na_linha = |(n, d): (u8, f32)| {
-            self.eu
-                .is_some_and(|i| self.na_meta[i].e_a_meta(n, d, pista_m))
+            self.eu.is_some_and(|i| {
+                let m = &self.na_meta[i];
+                m.e_a_meta(n, d, pista_m)
+                    || (m.volta == Some(n)
+                        && d > pista_m / 2.0
+                        && m.recomecou(p.cars[i].current_lap_time_ms, pista_m))
+            })
         };
         // O relógio da volta a zero, com o da sessão a andar: é a meta, não é um flashback.
         if !recuou && flashback.is_some_and(na_linha) {
@@ -539,12 +592,9 @@ impl Gravador {
         }
         self.relogio = Some((agora, quadro, geral));
 
+        let agora_ms = f64::from(agora) * 1_000.0;
         for ((x, m), l) in self.na_volta.iter_mut().zip(&mut self.na_meta).zip(&p.cars) {
-            *x = NaVolta {
-                em_pista: (2..=7).contains(&l.result_status),
-                d: m.distancia(l.current_lap_num, l.lap_distance_m, pista_m),
-                t_ms: l.current_lap_time_ms,
-            };
+            *x = m.ler(l, agora_ms, pista_m);
         }
         self.volta_nova = true;
 
@@ -558,7 +608,8 @@ impl Gravador {
             self.no_quadro(|q| q.piloto(i));
             self.minha_volta(i, p);
         }
-        self.no_quadro(|q| q.passagem(p));
+        let relogios = self.na_volta.map(|x| x.t_ms);
+        self.no_quadro(|q| q.passagem(p, &relogios));
         self.passagem_dos_rivais(p);
         self.juntar();
     }
@@ -607,16 +658,15 @@ impl Gravador {
         let agora_ms = f64::from(p.header.session_time) * 1_000.0;
         let mut acabou = false;
         for (i, l) in p.cars.iter().enumerate() {
-            // Depois da meta e ainda com o número antigo, o pacote já não fala desta volta.
-            if Some(i) == eu
-                || !(2..=7).contains(&l.result_status)
-                || self.na_meta[i].passou.is_some()
-            {
+            // Sem o relógio da volta (na meta, um pacote que mistura duas) não se sabe quando ela
+            // começou, nem quando acabou a anterior: espera-se pelo pacote que o traz.
+            let NaVolta { em_pista, t_ms, .. } = self.na_volta[i];
+            let Some(tempo_ms) = t_ms.filter(|_| em_pista && Some(i) != eu) else {
                 continue;
-            }
+            };
             let passagem = Passagem {
                 volta: l.current_lap_num,
-                tempo_ms: l.current_lap_time_ms,
+                tempo_ms,
                 ultima_ms: l.last_lap_time_ms,
                 anulada: l.current_lap_invalid,
                 boxes: nas_boxes(l),
@@ -734,14 +784,14 @@ impl Gravador {
             return;
         };
         for (i, (l, x)) in self.na_volta.iter().zip(&self.pedais).enumerate() {
-            if Some(i) == self.eu || !l.em_pista {
+            let Some(t_ms) = l.t_ms.filter(|_| l.em_pista && Some(i) != self.eu) else {
                 continue;
-            }
+            };
             pista.amostra(
                 i,
                 Ponto {
                     d: l.d,
-                    t: l.t_ms as f32,
+                    t: t_ms as f32,
                     v: lim(f32::from(x.v), 0.0, 500.0),
                     a: lim(x.a, 0.0, 1.0) * 200.0,
                     b: lim(x.b, 0.0, 1.0) * 200.0,

@@ -5,7 +5,7 @@ import { TriangleAlert } from "lucide-react";
 import { HTML_LANG } from "@/i18n/config";
 import type { CurvaAvancada, Par, Serie } from "@/lib/avancado-grafico";
 import {
-  componentes, danos, diferencaRodas, escala, escalaRodas, ligado, maximo, passagens, pontas, porRoda, RODAS, subidas, toquesNoLimitador,
+  componentes, danos, escala, escalaRodas, escritor, gastoNaVolta, ligado, maximo, passagens, pontas, porRoda, RODAS, subidas, toquesNoLimitador,
   type CarroDaVolta, type RespostaExtras,
 } from "@/lib/extras-ecra";
 import type { Coluna, ExtrasFicheiro, Rodas } from "@/lib/extras-formato";
@@ -25,10 +25,7 @@ type Num = (v: number, casas?: number) => string;
  *  se foi medida. */
 export default function Carro({ extras, leitor, modo, base, lang, sep, metros, volta, par, mapa, aCarregar, cursor, janela, mudarJanela, escolherVolta, estado }: PropsExtra) {
   const t = extras.textos.carro;
-  const num = useMemo<Num>(() => {
-    const f = [0, 1, 2].map((n) => new Intl.NumberFormat(HTML_LANG[lang], { minimumFractionDigits: n, maximumFractionDigits: n }));
-    return (v, casas = 0) => f[casas].format(v).replace("-", "−");
-  }, [lang]);
+  const num = useMemo<Num>(() => escritor(HTML_LANG[lang]), [lang]);
   const numero = base.voltas.find((v) => v.id === volta)?.n ?? 0;
   const carro = extras.linhas.find((l) => l.numero === numero)?.carro;
   const { ficheiro, tentar } = useVolta(leitor, extras.ficheiros.includes(numero) ? volta : null);
@@ -198,12 +195,11 @@ function PneusETravoes({ f, carro, pista, t, num, compostos }: Parte & { compost
   const linhas: [string, (number | null)[] | null, number][] = [];
   const junta = (nome: string, v: (number | null)[] | null, casas = 0) => v && linhas.push([nome, v, casas]);
   const daPista = (r: Rodas | undefined, q: (c: Coluna) => number | null) => porRoda(r?.map(q));
-  const [d0, d1] = [porRoda(ini?.desg), porRoda(fim?.desg)];
   const c = f?.canais;
   const l = t.pneus.linhas;
-  junta(l.desgIni, d0, 1);
-  junta(l.desgFim, d1, 1);
-  junta(l.desgMais, diferencaRodas(d0, d1), 1);
+  junta(l.desgIni, porRoda(ini?.desg), 1);
+  junta(l.desgFim, porRoda(fim?.desg), 1);
+  junta(l.desgMais, gastoNaVolta(carro), 1);
   junta(l.intIni, daPista(c?.pneu_int_c, (x) => pontas(x).ini));
   junta(l.intFim, daPista(c?.pneu_int_c, (x) => pontas(x).fim));
   junta(l.intMax, porRoda(carro?.pneu_max_c) ?? daPista(c?.pneu_int_c, maximo));

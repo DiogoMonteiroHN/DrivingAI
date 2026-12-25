@@ -4,6 +4,7 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod diretor;
 mod meta;
 
 const LEN: f32 = 4000.0;
@@ -2471,8 +2472,11 @@ fn the_steward_calls_track_limits_and_penalties() {
         (5_000, (1, 5, 1)),
         (15_000, (1, 5, 1)),
     ] {
-        let l = com_contadores((1, 500.0, 10_000), t as f32 / 1_000.0, conta);
-        said.extend(diz(&mut p, &l, t));
+        // Cada valor em dois pacotes seguidos, como no jogo.
+        for t in [t, t + 16] {
+            let l = com_contadores((1, 500.0, 10_000), t as f32 / 1_000.0, conta);
+            said.extend(diz(&mut p, &l, t));
+        }
     }
     assert_eq!(
         said,

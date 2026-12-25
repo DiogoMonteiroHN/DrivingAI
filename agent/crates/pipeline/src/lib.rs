@@ -2557,7 +2557,12 @@ impl Pipeline {
             sessao_s: h.session_time,
             pc_ms: now_ms,
         };
+        // Sem o id da sessão os campos podem vir a 0 (bug do F1 25): os contadores iam a zero e
+        // voltavam, e dizia-se tudo outra vez.
+        let sem_sessao = |h: &Header| h.session_uid == 0;
         let calls: Vec<StewardCall> = match packet {
+            Packet::LapData(l) if sem_sessao(&l.header) => return,
+            Packet::Event(e) if sem_sessao(&e.header) => return,
             Packet::LapData(l) => {
                 let Some(i) = l.header.player_index() else {
                     return;
@@ -2635,11 +2640,11 @@ impl Pipeline {
             self.radio.clear();
         }
         // Nada do que estava para ser dito se diz, a não ser uma penalização de antes desse
-        // momento, que continua a contar. O diretor não se zera: os contadores do jogo voltam
-        // atrás sozinhos, e zerá-lo engolia a penalização do pacote seguinte.
+        // momento, que continua a contar. O diretor não se zera: ele sabe o que valia nesse
+        // momento, e zerá-lo engolia a penalização do pacote seguinte.
         let diretor = &self.steward;
         self.arbiter.clear_except(|m| {
-            m.from == Specialist::Steward && diretor.ainda_vale(&m.text, sessao_s)
+            m.from == Specialist::Steward && diretor.ainda_vale(m.created_ms, &m.text, sessao_s)
         });
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;

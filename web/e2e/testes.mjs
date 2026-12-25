@@ -1270,7 +1270,7 @@ const ligarConcorrentes = (sim) => rest(process.env.E2E_SERVICE_ROLE_KEY, "PATCH
 
 /** Uma corrida SINTÉTICA de 5 voltas com os extras como a app 0.2.3 os envia: motor, caixa, pneus,
  *  travões e bateria, o traçado de dois rivais na volta 2 e o quadro. A volta 4 só tem a linha do
- *  carro, e a 5 não tem extras. */
+ *  carro e trocou de pneus a meio, e a 5 não tem extras. */
 async function sessaoComExtras(ctx) {
   const opcoes = [{}, { mexer: { 8: { antes: 14, kmh: -4, tarde: 16 } } }, { motor: 1.004 }, { motor: 1.008 }, { motor: 1.012 }];
   const s = await sessaoComTelemetria(ctx, opcoes);
@@ -1291,7 +1291,7 @@ async function sessaoComExtras(ctx) {
     verifica(r.ok, `Storage dos extras: ${r.texto}`);
   }
   await rest(s.token, "POST", "lap_extras?on_conflict=session_id,numero", [1, 2, 3, 4].map((n) => (
-    { session_id: s.id, numero: n, carro: linhaDoCarro(voltas[n - 1], { numero: n, calor: n * 2, dano: n > 1 ? 12 : 0 }) })), { Prefer: "resolution=ignore-duplicates,return=minimal" });
+    { session_id: s.id, numero: n, carro: linhaDoCarro(voltas[n - 1], { numero: n, calor: n * 2, dano: n > 1 ? 12 : 0, trocou: n === 4 }) })), { Prefer: "resolution=ignore-duplicates,return=minimal" });
   const corpo = { session_id: s.id, dados: quadro({ meus: voltas.map((v) => v.tempoMs) }) };
   return { ...s, user, enviarQuadro: (extra = {}) => fetch(`${SB}/rest/v1/sessao_concorrentes?on_conflict=session_id`, {
     method: "POST", body: JSON.stringify({ ...corpo, ...extra }),
@@ -1319,6 +1319,9 @@ await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os
   // Sem extras: o modo avançado de sempre, sem separadores nem pedidos a mais.
   await abrirAvancado(`/pt/conta/sessoes/${simples.id}`);
   verifica(await pa.getByRole("tablist").count() === 0, "há separadores numa sessão sem extras");
+  // A equipa só diz que não há dados dos pneus, da energia e dos sistemas a quem não tem os extras.
+  const semDados = async () => /Sem dados guardados desta sessão: [^.]*/.exec(await pa.locator("section[aria-labelledby=equipa-titulo]").innerText())?.[0] ?? "";
+  verifica(/Pneus.*Energia.*Sistemas/.test(await semDados()), `sem extras, falta a linha dos sem dados: ${await semDados()}`);
 
   // Outros carros desligados (é como nasce, ver supabase/tests/630): o servidor recusa o quadro e o site não mostra os rivais que
   // o ficheiro traga; o carro do piloto aparece todo.
@@ -1333,6 +1336,7 @@ await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os
   await abrirAvancado(url);
   verifica(pedidos === 0, "os extras vieram antes de se abrir o separador");
   verifica(await separador("Concorrentes").count() === 0, "desligado, há separador dos concorrentes");
+  verifica(/Setup/.test(await semDados()) && !/Pneus|Energia|Estratega|Sistemas/.test(await semDados()), `com extras, a equipa diz que não há dados que o separador mostra: ${await semDados()}`);
   const volta2 = s.voltas.find((v) => v.numero === 2).id;
   const cru = async () => gunzipSync(await (await ctxA.request.get(`${dados}/extras?volta=${volta2}`)).body());
   verifica((await cru())[17] === 0, "desligado, o ficheiro saiu com os rivais");
@@ -1351,8 +1355,11 @@ await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os
   verifica((await texto("caixa")).includes("Vezes no limitador 1"), `limitador: ${(await texto("caixa")).slice(0, 200)}`);
   verifica((await texto("danos")).includes("Asa da frente, lado esquerdo"), "falta o dano da asa");
   verifica(!/undefined|NaN|\bnull\b/.test(await pa.locator("main").innerText()), "há valores por preencher no separador do carro");
+  verifica((await texto("pneus")).includes("Gasto na volta (%) 1,6 1,6 1,3 1,4"), `gasto na volta: ${(await texto("pneus")).slice(-700)}`);
+  // Trocou de pneus a meio da volta 4: vê-se o princípio e o fim, e nenhum gasto (dava negativo).
   await escolha.selectOption(s.voltas.find((v) => v.numero === 4).id);
   await pa.getByText("Desta volta só há os números do início e do fim.").waitFor({ timeout: 10_000 });
+  verifica((await texto("pneus")).includes("Desgaste no fim (%)") && !(await texto("pneus")).includes("Gasto na volta"), "uma volta com troca de pneus mostra um gasto");
   await escolha.selectOption(volta2);
   await pa.setViewportSize({ width: 390, height: 844 });
   await semLargura("Carro a 390 px");
@@ -1392,7 +1399,8 @@ await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os
     verifica(conteudo <= largura, `${l}: o quadro não cabe a 1280 px (${conteudo} > ${largura})`);
   }
 
-  // Só o dono; e os extras saem com o "Exportar os meus dados".
+  // Só o dono; e os extras saem com o "Exportar os meus dados", mesmo com os outros carros desligados outra vez.
+  await ligarConcorrentes(false);
   verifica((await ctxB.request.get(`${dados}/extras`)).status() === 404, "outro piloto leu os extras");
   verifica((await ctxB.request.get(`${dados}/extras?volta=${volta2}`)).status() === 404, "outro piloto leu o ficheiro dos extras");
   const exporta = async (formato, qual) => {
@@ -1403,7 +1411,6 @@ await passo("extras", "Extras da volta: separadores Carro e Concorrentes, com os
   verifica(linhas.corpo.includes('"rpm_max"'), `a linha do carro não saiu na exportação (${linhas.estado})`);
   verifica(quadros.corpo.includes('"sessao_concorrentes"') && quadros.corpo.includes('"grelha"'), `o quadro não saiu na exportação (${quadros.estado})`);
   verifica(links.corpo.includes(`/telemetria/${s.user.id}/${s.id}/2.zst`), `o ficheiro dos extras não saiu nos links (${links.estado})`);
-  await ligarConcorrentes(false);
 }, { depende: ["registo", "registo-b"] });
 
 await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => {

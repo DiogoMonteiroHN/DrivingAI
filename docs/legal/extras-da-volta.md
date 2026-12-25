@@ -12,7 +12,7 @@ São duas partes, que se podem publicar juntas ou uma de cada vez:
 | Parte | O que cobre | Quando tem de estar publicada |
 |---|---|---|
 | **A. O teu carro** | motor, caixa, pneus, travões, bateria, desgaste e danos do carro do piloto | **antes** de sair a app 0.2.3, que grava isto sempre |
-| **B. Os outros carros** | tempos, pneus, paragens e parte do traçado dos outros carros da sessão | **antes** de ligar o interruptor em Super Admin → Extras da volta. Está desligado: sem ele, a app não junta nada dos outros e o servidor recusa |
+| **B. Os outros carros** | tempos, pneus, paragens e parte do traçado dos outros carros da sessão | **antes** de ligar o interruptor em Super Admin → Extras da volta. Está desligado: sem ele, a app não junta nada dos outros e o servidor recusa o quadro. Os ficheiros das voltas o servidor não os abre: quem deixa de pôr lá o traçado dos rivais é a app |
 
 - **Se ainda não sabes o que fazer com os outros carros:** publica só a A. A 0.2.3 pode sair com o interruptor
   desligado e o site não mostra concorrentes.
@@ -25,8 +25,9 @@ São duas partes, que se podem publicar juntas ou uma de cada vez:
 1. **Secção 2 (Que dados guardamos):** dois pontos novos, a seguir a «Sessões enviadas pela app».
 2. **Secção 4 (Quem vê os teus dados):** hoje diz que os colegas de equipa veem a «telemetria». Os extras não:
    juntar a frase do ponto 3 de cada língua ao fim do ponto dos colegas de equipa.
-3. **Secção 5 (Durante quanto tempo):** não muda. Os extras seguem a sessão: ficam enquanto a conta existir e
-   saem com ela. Já está assim no código (função `apagar-conta` e a base de dados).
+3. **Secção 5 (Durante quanto tempo):** não muda. Os extras ficam enquanto a conta existir e saem com ela. Já
+   está assim no código (função `apagar-conta` e a base de dados). Hoje o site não tem botão para apagar uma
+   sessão; se um dia tiver, os ficheiros das voltas têm de sair com ela (ver «O que o código já garante»).
 4. **Secção 6 (Os teus direitos):** não muda. Já saem em «Exportar os meus dados».
 5. `VERSAO_LEGAL` novo em `web/src/legal/tipos.ts`, com a data da publicação.
 
@@ -105,7 +106,8 @@ São duas partes, que se podem publicar juntas ou uma de cada vez:
 3. **Informar quem não é cliente** (RGPD, art. 14.º). Não temos contacto dessas pessoas nem as conseguimos
    identificar. Confirmar se o texto na política e o e-mail chegam, com o art. 11.º e o art. 14.º, n.º 5, alínea b.
 4. **Pedidos dessas pessoas.** Se alguém escrever a pedir para apagar, só o conseguimos fazer se disser em que
-   sessão e que carro era, e o quadro é um só por sessão. Confirmar o que responder.
+   sessão e que carro era, e o quadro é um só por sessão. O traçado está dentro dos ficheiros das voltas: apaga-se
+   à parte, ficheiro a ficheiro, e com ele os extras do piloto nessas voltas. Confirmar o que responder.
 5. **Quem escolheu «Your Telemetry: Restricted» no jogo.** O jogo esconde aos outros algumas coisas desse carro
    (desgaste, combustível, setup) e nós também não as temos. A velocidade, os pedais e os tempos o jogo
    publica-os na mesma. «Restricted» é o valor de fábrica, não é sinal de que a pessoa escolheu. Confirmar se
@@ -127,5 +129,11 @@ São duas partes, que se podem publicar juntas ou uma de cada vez:
   (Supabase e Vercel).
 - A base de dados recusa qualquer chave que não esteja no contrato, e recusa o piloto e o número de um carro
   que não seja da IA.
-- Desligado o interruptor: a app não junta, o servidor recusa e o site não mostra o que já lá estivesse. O que
-  já estava guardado fica até se apagar a sessão ou a conta.
+- Desligado o interruptor: o servidor recusa o quadro logo; o traçado dos rivais deixa de ser enviado pela app em
+  10 minutos, no máximo, se ela conseguir perguntar ao servidor (sem resposta, vale a última). O site não mostra o
+  que já lá estivesse.
+- **O servidor não garante sozinho que não entram traçados de rivais:** eles vão dentro do ficheiro da volta, que o
+  servidor guarda sem o abrir. Uma app adulterada podia continuar a enviá-los, só para a pasta do próprio. Para
+  o servidor os recusar é preciso mandá-los num ficheiro à parte: só se faz se o Diogo quiser.
+- O que já estava guardado: o quadro fica até se apagar a sessão ou a conta. **Os ficheiros das voltas ficam até se
+  apagar a conta**, mesmo que a volta ou a sessão sejam apagadas antes.

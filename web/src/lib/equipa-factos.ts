@@ -37,6 +37,9 @@ export type LeiturasEquipa = {
   resumo: ResumoSessao | null | undefined;
   consumo: ConsumoFactos[] | undefined;
   setups: SetupFactos[] | undefined;
+  /** A sessão tem os extras da volta (`lap_extras`, app 0.2.3): pneus, bateria, combustível e danos
+   *  estão no separador Carro do modo avançado, mesmo quando daqui não sai facto nenhum. */
+  extras: boolean | undefined;
 };
 export type DadosEquipa = LeiturasEquipa & {
   jogo: string; tipo_sessao: string; condicoes: unknown; voltas: VoltaFactos[];
@@ -141,6 +144,9 @@ type Junta = (e: IdEspecialista, c: ChaveFacto, v: Facto["valores"], medidas: nu
 function semFactos(id: IdEspecialista, d: DadosEquipa): "nada" | "dados" | null {
   // Sem dados é certo quando o jogo não os manda; senão, sem leitura não se afirma nada.
   const nada = VE[d.jogo]?.includes(id) ? "nada" : "dados";
+  // Com os extras da volta há dados do carro guardados: "sem dados" seria mentira (e sem os
+  // conseguir ler, não se afirma).
+  const semCarro = d.extras === false ? "dados" : null;
   switch (id) {
     case "performance":
       return d.voltas.some((v) => (v.corner_metrics ?? []).length > 0) ? null : "dados";
@@ -149,21 +155,22 @@ function semFactos(id: IdEspecialista, d: DadosEquipa): "nada" | "dados" | null 
       return d.resumo === undefined ? null : d.resumo ? nada : "dados";
     case "pneus":
       // Medidas de vários pneus sem nome: há dados, mas não uma média que se possa dizer.
-      return d.consumo === undefined || desgastes(d).size > 0 ? null : "dados";
+      return d.consumo === undefined || desgastes(d).size > 0 ? null : semCarro;
     case "energia":
-      return d.consumo === undefined ? null : "dados";
+      return d.consumo === undefined ? null : semCarro;
     case "setup":
       // Com o setup de uma só volta não se sabe se mudou.
       return d.setups === undefined ? null : setupsLidos(d.setups).length > 1 ? "nada" : "dados";
     case "estratega":
       // Em corrida, não ver uma troca não prova que não houve paragem (o mesmo composto não se
       // distingue, e há voltas por medir).
-      if (eCorrida(d)) return d.consumo === undefined ? null : "dados";
+      if (eCorrida(d)) return d.consumo === undefined ? null : semCarro;
       break;
   }
   // Na equipa que a app guarda só vem quem observou alguma coisa: quem observou e ficou sem
   // frase não está "sem nada", está sem dados guardados.
-  return d.equipa === undefined ? null : d.equipa && !d.equipa.some((l) => l.id === id) ? nada : "dados";
+  const estado = d.equipa === undefined ? null : d.equipa && !d.equipa.some((l) => l.id === id) ? nada : "dados";
+  return id === "sistemas" && estado === "dados" ? semCarro : estado;
 }
 
 function performance(voltas: VoltaFactos[], junta: Junta) {

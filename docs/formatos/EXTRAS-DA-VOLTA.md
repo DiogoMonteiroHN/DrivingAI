@@ -28,13 +28,27 @@ A app só junta e envia dados dos outros carros (blocos de rivais no ficheiro e 
 `extras_concorrentes()` responder `true`. **Por omissão está desligado.** Desligado: `n_rivais = 0` em todos
 os ficheiros e nenhum quadro; os canais do piloto e a linha do carro seguem na mesma. A resposta lê-se ao
 arrancar e de 10 em 10 minutos; sem resposta nenhuma ainda, conta como desligado; 404 conta como desligado.
-Desligar apaga o quadro à espera no PC e tira os rivais dos ficheiros à espera. O servidor também recusa o
-quadro (403) enquanto estiver desligado.
+Desligar apaga o quadro à espera no PC e tira os rivais dos ficheiros à espera.
+
+**O que o servidor garante, desligado:** recusa o quadro (403). **Não** recusa um ficheiro com traçados de rivais:
+guarda-o sem o abrir (200). Quem deixa de os mandar é a app, em 10 minutos no máximo, se conseguir perguntar; sem
+resposta vale a última que teve. Para o servidor também os recusar, os rivais tinham de ir num ficheiro à parte
+(por exemplo `<n>.r.zst`) com uma política própria; só se faz se o Diogo quiser («Por decidir»).
 
 O valor muda-se em **Super Admin → Extras da volta** (com 2FA, fica na auditoria), sem migração nem app nova.
 O site segue a mesma regra: desligado, não mostra o separador dos concorrentes e tira os rivais dos ficheiros
 antigos antes de os entregar ao browser. O que já estava guardado **não** se apaga: fica fora de vista até se
-ligar outra vez, e sai com a sessão, com a conta ou com uma migração, se se decidir não guardar.
+ligar outra vez.
+
+### Quando saem do servidor
+
+- **Apagar a volta ou a sessão** apaga as linhas (`lap_extras` e o quadro), mas **não os ficheiros `.zst`**: ficam no
+  Storage até se apagar a conta, e contam para os 30 MB do piloto e os 300 MB de todos. É o mesmo que já acontece
+  com os de `laps`. Só a app apaga o da volta que um flashback desfez. O site não usa um ficheiro sem volta, mas a
+  exportação leva-o.
+- **Apagar a conta** apaga tudo (função `apagar-conta`).
+- Se se decidir **não guardar os outros carros**, uma migração apaga os quadros; os traçados estão dentro dos
+  ficheiros e pedem uma limpeza à parte.
 
 Palavras usadas aqui:
 
@@ -338,15 +352,19 @@ Quem lê trata o que falta no fim como `null`.
 |---|---|---|
 | `t`, `s1`, `s2`, `s3` | ms, 1 a 3 600 000 | pacote 11 (minutos × 60 000 + ms); 0 = `null` |
 | `ok` | 1 válida, 0 anulada | pacote 11, bit `0x01` de `m_lapValidBitFlags`; `null` sem `t` |
-| `meta` | ms, 0 a 86 400 000: instante da sessão em que **acabou** a volta | na primeira LapData da volta seguinte, `m_sessionTime` × 1000 − `m_currentLapTimeInMS` |
-| `pos` | 1 a 24 | LapData nessa altura; se faltar, pacote 15 (0 = `null`) |
+| `meta` | ms, 0 a 86 400 000: instante da sessão em que **acabou** a volta | na primeira LapData em que o relógio já é o da volta seguinte, `m_sessionTime` × 1000 − `m_currentLapTimeInMS`; `null` se ele nunca recomeçar |
+| `pos` | 1 a 24 | LapData em que o número da volta muda; se faltar, pacote 15 (0 = `null`) |
 | `comp` | id visual, 1 a 255 (16 macio, 17 médio, 18 duro, 7 intermédio, 8 chuva) | pacote 11, `m_tyreStintsHistoryData` (`m_endLap` 255 = até agora) |
-| `idade` | voltas do jogo de pneus, 0 a 200 | CarStatus `m_tyresAgeLaps` na última amostra dessa volta com o carro fora das boxes: se o lugar dele for antes da meta, contam os pneus velhos, que fizeram a volta |
+| `idade` | voltas do jogo de pneus, 0 a 200 | CarStatus `m_tyresAgeLaps` na última amostra dessa volta (o relógio ainda é o dela) com o carro fora das boxes: se o lugar dele for antes da meta, contam os pneus velhos, que fizeram a volta |
 | `box` | paragens **até aí**, 0 a 99 | LapData na meta |
 | `pen` | segundos de penalização **até aí**, 0 a 255 | LapData na meta |
 
 - Só entram voltas **acabadas** (o pacote 11 conta também a que vai a meio). Uma volta com `t` 0
   é `null`, mesmo com os bits de validade ligados.
+- **Na meta, o número da volta, o relógio (`m_currentLapTimeInMS`) e a distância podem não mudar no mesmo
+  pacote.** Cada carro espera pelo seu relógio: um relógio que diga que a volta começou mais de 2 s antes de a
+  anterior acabar ainda é o da anterior. Até recomeçar não há `meta` nem pontos do traçado dessa volta, e não se
+  perde a ordem: se for só o relógio a mudar primeiro, ao pé da linha, também não é um flashback.
 - **Diferenças** (só corridas): para o carro *x* na volta *n*, `meta de x − meta do líder`, com o
   líder = quem tem `pos` 1 nessa volta, e `meta de x − meta do piloto`. Fazem-se ao ler; não se
   guardam, para não haver duas verdades.
@@ -408,7 +426,9 @@ desconhecida faz recusar. Com só `v` e `boxes`, a app não envia a linha.
 - `ers_mguh_mj` só vai depois de se ver o MGU-H a dar energia nesta sessão: o carro de 2026 não o
   tem, e um 0 aí seria inventado.
 - `m_tyresDamage` não se guarda: o desgaste já diz o que interessa.
-- O gasto na volta é `fim − ini`; não se guarda. A volta já tem
+- O gasto na volta é `fim − ini`, e **só com o mesmo jogo de pneus**: se o composto mudar, a idade descer (ou, com
+  `boxes`, subir mais de uma volta) ou alguma roda der negativo, o carro trocou de pneus a meio e não há gasto
+  que se possa dizer. Não se guarda. A volta já tem
   `combustivel_kg` e `desgaste_pct` (em `lap_consumo`): onde o site já os usa, continuam a ser esses.
 
 ## 5. Casos especiais
@@ -448,7 +468,7 @@ pacote depois dele (`T`).
    volta normal **não** é desfeita também não desfaz os extras.
 4. **Rivais, traçado:** na volta em curso de cada carro, apagam-se os pontos com
    `início da volta + t > T`. O início (`m_sessionTime` − `m_currentLapTimeInMS`) refaz-se a cada
-   pacote: na grelha o relógio da sessão já anda e o da volta 1 ainda está a zero. Se `T` for antes
+   pacote que traga o relógio dessa volta: na grelha o relógio da sessão já anda e o da volta 1 ainda está a zero. Se `T` for antes
    do início dessa volta, deitam-se fora as voltas em memória que acabaram depois de `T`, e a que ele
    retoma fica sem traçado (incompleta). Se a volta mais rápida acabou depois de `T`, deita-se fora
    também.
@@ -781,6 +801,9 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 5. **Nomes dos pilotos da IA no site.** São pessoas reais e marcas: guardar o id não obriga a
    mostrar o nome.
 
+6. **Fazer o servidor recusar também os traçados dos rivais** quando a parte dos outros carros está desligada
+   (os rivais num ficheiro à parte, com política própria). Hoje só recusa o quadro e confia na app para o resto.
+
 ## Texto para a política de privacidade
 
 **Condição para publicar a app 0.2.3.** A frase de hoje só fala do carro do piloto e do «número de
@@ -811,6 +834,7 @@ Nada disto está provado com o F1 25 ligado. Para cada linha: o que fazer e o qu
 | 13 | Danos desligados nas opções | o desgaste conta e os danos ficam a 0, não ausentes |
 | 14 | Fim da corrida | ordem do pacote 8 e do último 11; se o 8 vem uma ou várias vezes; `final` verdadeiro |
 | 15 | iRacing, ACC e LMU | só `rpm`; as voltas normais continuam a chegar ao site |
+| 16 | Passar a meta, em corrida | por que ordem mudam o número da volta, o relógio e a distância, e em quantos pacotes; a app aguenta qualquer ordem, mas nenhuma foi vista no jogo |
 
 Os códigos com que o Storage responde ao teto, a uma recusa da política e a um bucket que não
 existe já se viram num Supabase local (secção 6). A confirmar em produção, que pode ter outra

@@ -67,6 +67,8 @@ struct Carro {
     avisos: Option<u8>,
     /// Volta em curso.
     atual: Option<u8>,
+    /// A volta que já acabou e de que ainda não se sabe quando.
+    sem_meta: Option<u8>,
     /// Idade dos pneus na última amostra fora das boxes, e a volta em que se leu.
     idade: Option<(u8, u8)>,
     /// Está na via das boxes ou na garagem.
@@ -85,6 +87,7 @@ const LUGAR: Carro = Carro {
     pen_s: None,
     avisos: None,
     atual: None,
+    sem_meta: None,
     idade: None,
     nas_boxes: false,
 };
@@ -182,8 +185,13 @@ impl Quadro {
         c.idade = c.atual.filter(|_| idade <= 200).map(|n| (n, idade));
     }
 
-    /// Um pacote LapData. Devolve se mudou alguma coisa que se guarde.
-    pub(crate) fn passagem(&mut self, p: &PacketLapData) -> bool {
+    /// Um pacote LapData. `relogios`: o da volta de cada carro, se já for mesmo o dela. Devolve se
+    /// mudou alguma coisa que se guarde.
+    pub(crate) fn passagem(
+        &mut self,
+        p: &PacketLapData,
+        relogios: &[Option<u32>; MAX_CARS],
+    ) -> bool {
         let mut mudou = false;
         let agora_ms = f64::from(p.header.session_time) * 1_000.0;
         for (i, l) in p.cars.iter().enumerate() {
@@ -212,15 +220,19 @@ impl Quadro {
             let antes = c.atual.replace(l.current_lap_num);
             let idade = c.idade;
             // A volta acabou à nossa frente: é o único momento em que se sabe a meta.
-            if let Some(n) = antes
-                && n.checked_add(1) == Some(l.current_lap_num)
-                && (1..=MAX_VOLTAS).contains(&usize::from(n))
-            {
+            let acabada = antes.filter(|&n| {
+                n.checked_add(1) == Some(l.current_lap_num)
+                    && (1..=MAX_VOLTAS).contains(&usize::from(n))
+            });
+            if antes != Some(l.current_lap_num) {
+                c.sem_meta = acabada;
+            }
+            // Só com o relógio da volta nova se sabe quando a outra acabou: pode vir uns pacotes
+            // depois do número.
+            let meta = relogios[i].and_then(|t| Some((c.sem_meta.take()?, t)));
+            if let Some(n) = acabada {
                 let v = &mut self.da(i)[usize::from(n) - 1];
-                let meta = agora_ms - f64::from(l.current_lap_time_ms);
-                v.meta = (0.0..=MAX_META_MS)
-                    .contains(&meta)
-                    .then_some(meta.round() as u32);
+                v.meta = None;
                 v.pos = posicao(l.car_position).unwrap_or(0);
                 v.idade = idade.filter(|&(volta, _)| volta == n).map_or(SEM, |x| x.1);
                 v.boxes = if l.num_pit_stops <= 99 {
@@ -230,6 +242,13 @@ impl Quadro {
                 };
                 v.pen = Some(l.penalties_s);
                 mudou = true;
+            }
+            if let Some((n, t)) = meta {
+                let ms = agora_ms - f64::from(t);
+                let ms = (0.0..=MAX_META_MS)
+                    .contains(&ms)
+                    .then_some(ms.round() as u32);
+                mudou |= mudar(&mut self.da(i)[usize::from(n) - 1].meta, ms);
             }
         }
         mudou
@@ -327,6 +346,7 @@ impl Quadro {
             }
             let c = &mut self.carros[i];
             c.atual = None;
+            c.sem_meta = None;
             c.idade = None;
             c.nas_boxes = false;
         }

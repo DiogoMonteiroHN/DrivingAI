@@ -115,16 +115,17 @@ export function ficheiroExtras(volta, { numero, rivais = [], ...opcoes }) {
   return zstdCompressSync(Buffer.concat(partes));
 }
 
-/** A linha do carro (`lap_extras.carro`) da volta `n`. `dano`: % na asa da frente no fim. */
-export function linhaDoCarro(volta, { numero: n, dano = 0, ...opcoes }) {
+/** A linha do carro (`lap_extras.carro`) da volta `n`. `dano`: % na asa da frente no fim. `trocou`: entrou e
+ *  saiu das boxes nesta volta, com pneus novos. */
+export function linhaDoCarro(volta, { numero: n, dano = 0, trocou = false, ...opcoes }) {
   const c = canais(volta, opcoes);
   const desg = (k) => [1.31, 1.36, 1.62, 1.55].map((x) => Math.round(x * k * 100) / 100);
   const comum = { comp: 17, comp_real: 19, bolhas: [0, 0, 0, 0], asa_fd: 0, asa_t: 0, fundo: 0, difusor: 0, lateral: 0, caixa: 2, motor: 1, ice: 12, mguk: 7, es: 5, ce: 6, tc: 9, avarias: 0 };
   const maior = (l) => Math.max(...l);
   return {
-    v: 1, boxes: false,
+    v: 1, boxes: trocou,
     ini: { ...comum, idade: n, comb_kg: 62 - n * 1.4, ers_mj: 3.6, desg: desg(n), trav: [0, 0, 1, 1], asa_fe: 0 },
-    fim: { ...comum, idade: n + 1, comb_kg: 60.6 - n * 1.4, ers_mj: c.ers_kj.at(-1) / 1000, desg: desg(n + 1), trav: [0, 0, 1, 1], asa_fe: dano, ice: 13 },
+    fim: { ...comum, idade: n + 1, comb_kg: 60.6 - n * 1.4, ers_mj: c.ers_kj.at(-1) / 1000, desg: desg(n + 1), trav: [0, 0, 1, 1], asa_fe: dano, ice: 13, ...(trocou ? { comp: 18, comp_real: 17, idade: 1, desg: desg(1) } : {}) },
     ers_gasto_mj: 3.35, ers_mguk_mj: 2.64, rpm_max: maior(c.rpm), motor_max_c: maior(c.motor_c),
     pneu_max_c: c.pneu_int_c.map(maior), travao_max_c: c.travao_c.map(maior),
   };

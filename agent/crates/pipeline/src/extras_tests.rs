@@ -476,82 +476,200 @@ fn o_tempo_que_so_chega_depois_do_fim_da_sessao_leva_os_extras() {
     assert!(depois.canais == antes.canais && depois.rivais == antes.rivais);
 }
 
-#[test]
-fn na_meta_nada_passa_de_uma_volta_para_a_outra() {
-    /// O que os pacotes da meta dizem de diferente.
-    #[derive(Debug, Clone, Copy, PartialEq)]
-    enum Meta {
-        /// O número já é o novo, a distância ainda é a do fim da volta.
-        DistanciaAntiga,
-        /// O número ainda é o antigo, a distância já é a da volta nova.
-        NumeroAntigo,
-        /// O mesmo, e o relógio também já recomeçou.
-        NumeroAntigoRelogioNovo,
-    }
-    for meta in [
-        Meta::DistanciaAntiga,
-        Meta::NumeroAntigo,
-        Meta::NumeroAntigoRelogioNovo,
-    ] {
-        // Os mesmos rivais e voltas que com a meta certa: sem o cuidado, uma volta deles ficava
-        // incompleta e não saía.
-        let rivais = |b: &Banco, k: usize| -> Vec<(u8, u8, u8)> {
+/// O que os primeiros três pacotes depois da meta dizem de diferente, em todos os carros. Não se sabe
+/// se o jogo o faz: o que não pode é dar dados errados.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Meta {
+    Certa,
+    /// O número já é o novo, a distância ainda é a do fim da volta.
+    DistanciaAntiga,
+    /// O número ainda é o antigo, a distância já é a da volta nova.
+    NumeroAntigo,
+    /// O mesmo, e o relógio também já recomeçou.
+    NumeroAntigoRelogioNovo,
+    /// O número e a distância já são os novos, o relógio ainda é o da volta anterior.
+    RelogioAntigo,
+    /// Só o número é novo.
+    SoNumeroNovo,
+    /// Só o relógio é novo.
+    SoRelogioNovo,
+}
+
+const METAS: [Meta; 6] = [
+    Meta::DistanciaAntiga,
+    Meta::NumeroAntigo,
+    Meta::NumeroAntigoRelogioNovo,
+    Meta::RelogioAntigo,
+    Meta::SoNumeroNovo,
+    Meta::SoRelogioNovo,
+];
+
+/// Troca os pacotes da meta; e o motor do piloto ferve na volta 2, desde o primeiro instante dela.
+fn na_meta(meta: Meta) -> Mexer {
+    let mut voltas = [1u8; 24];
+    let mut faltam = [0u8; 24];
+    Box::new(move |sim, d| {
+        if id(d) == 6 && sim.onde(0).0 == 2 {
+            d[MOTOR] = A_FERVER;
+        }
+        if id(d) != 2 || meta == Meta::Certa {
+            return true;
+        }
+        for i in 0..sim.o.em_pista {
+            let n = sim.onde(i).0;
+            // Um flashback também muda o número.
+            if n != voltas[i] {
+                faltam[i] = if n > voltas[i] { 3 } else { 0 };
+                voltas[i] = n;
+            }
+            if faltam[i] == 0 || n == 1 {
+                continue;
+            }
+            faltam[i] -= 1;
+            let (distancia, numero, relogio) = match meta {
+                Meta::Certa => (false, false, false),
+                Meta::DistanciaAntiga => (true, false, false),
+                Meta::NumeroAntigo => (false, true, true),
+                Meta::NumeroAntigoRelogioNovo => (false, true, false),
+                Meta::RelogioAntigo => (false, false, true),
+                Meta::SoNumeroNovo => (true, false, true),
+                Meta::SoRelogioNovo => (true, true, false),
+            };
+            if distancia {
+                let fim = f32::from(sim.o.pista_m) - 1.0;
+                por(d, i, DISTANCIA, &fim.to_le_bytes());
+            }
+            if numero {
+                por(d, i, NUMERO, &[n - 1]);
+            }
+            if relogio {
+                let (ultima, _) = sim.tempos(i)[usize::from(n) - 2];
+                let o = CABECALHO + i * LAP_DATA + RELOGIO;
+                let t = u32::from_le_bytes(d[o..o + 4].try_into().unwrap());
+                por(d, i, RELOGIO, &(ultima + t).to_le_bytes());
+            }
+        }
+        true
+    })
+}
+
+/// Os mesmos rivais, com os mesmos traçados, e as mesmas metas no quadro que com a meta certa.
+fn os_mesmos_rivais(b: &Banco, certo: &Banco, nome: &str) {
+    assert_eq!(b.numeros(), certo.numeros(), "{nome}");
+    let perto = |a: u32, b: u32, folga: u32| a.abs_diff(b) <= folga;
+    for k in 0..b.voltas.len() {
+        // Sem o cuidado, uma volta deles ficava incompleta (e não saía) ou era a de um flashback.
+        let quem = |b: &Banco| -> Vec<(u8, u8, u8)> {
             let r = &b.ficheiro(k).rivais;
             r.iter().map(|r| (r.carro, r.volta, r.papeis)).collect()
         };
-        let mut certo = Banco::novo(curta());
-        certo.ate(4, 900.0);
+        assert_eq!(quem(b), quem(certo), "{nome}, saída {k}");
+        for (r, c) in b.ficheiro(k).rivais.iter().zip(&certo.ficheiro(k).rivais) {
+            let quem = format!("{nome}, saída {k}, carro {}", r.carro);
+            inteira(&r.t, &quem);
+            assert!(r.t.windows(2).all(|w| w[0] <= w[1]), "{quem}");
+            // Três pacotes são 50 ms.
+            let mut par = r.t.iter().zip(&c.t);
+            assert!(par.all(|(&a, &b)| b.ausente() || perto(a, b, 60)), "{quem}");
+        }
+    }
+    let quadro = |b: &Banco| b.quadros.last().expect("quadro").1.json().unwrap();
+    let (q, c) = (quadro(b), quadro(certo));
+    for (q, c) in q["carros"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(c["carros"].as_array().unwrap())
+    {
+        let (m, certas) = (&q["voltas"]["meta"], &c["voltas"]["meta"]);
+        let (m, certas) = (m.as_array().unwrap(), certas.as_array().unwrap());
+        assert_eq!(m.len(), certas.len(), "{nome}: {}", q["carro"]);
+        for (a, b) in m.iter().zip(certas) {
+            let igual = match (a.as_u64(), b.as_u64()) {
+                (Some(a), Some(b)) => perto(a as u32, b as u32, 2),
+                (a, b) => a == b,
+            };
+            assert!(igual, "{nome}, carro {}: {m:?} {certas:?}", q["carro"]);
+        }
+        for chave in ["pos", "idade", "box", "pen", "t"] {
+            let (a, b) = (&q["voltas"][chave], &c["voltas"][chave]);
+            assert_eq!(a, b, "{nome}, carro {}: {chave}", q["carro"]);
+        }
+    }
+}
+
+#[test]
+fn na_meta_nada_passa_de_uma_volta_para_a_outra() {
+    let corrida = |meta| {
         let mut b = Banco::novo(curta());
-        let mut voltas = [1u8; 24];
-        let mut faltam = [0u8; 24];
-        b.mexer = Box::new(move |sim, d| {
-            // O motor ferve na volta 2, desde o primeiro instante dela.
-            if id(d) == 6 && sim.onde(0).0 == 2 {
-                d[MOTOR] = A_FERVER;
-            }
-            if id(d) != 2 {
-                return true;
-            }
-            for i in 0..sim.o.em_pista {
-                let n = sim.onde(i).0;
-                if n != voltas[i] {
-                    (voltas[i], faltam[i]) = (n, 3);
-                }
-                if faltam[i] == 0 {
-                    continue;
-                }
-                faltam[i] -= 1;
-                if meta == Meta::DistanciaAntiga {
-                    let fim = f32::from(sim.o.pista_m) - 1.0;
-                    por(d, i, DISTANCIA, &fim.to_le_bytes());
-                    continue;
-                }
-                por(d, i, NUMERO, &[n - 1]);
-                if meta == Meta::NumeroAntigo {
-                    let (ultima, _) = sim.tempos(i)[usize::from(n) - 2];
-                    let o = CABECALHO + i * LAP_DATA + RELOGIO;
-                    let relogio = u32::from_le_bytes(d[o..o + 4].try_into().unwrap());
-                    por(d, i, RELOGIO, &(ultima + relogio).to_le_bytes());
-                }
-            }
-            true
-        });
-        b.ate(4, 900.0);
-        assert_eq!(b.numeros(), [1, 2, 3], "{meta:?}");
-        for k in 0..3 {
-            let x = b.voltas[k].extras.as_ref().expect("com extras");
+        b.mexer = na_meta(meta);
+        b.acabar();
+        b
+    };
+    let certo = corrida(Meta::Certa);
+    assert_eq!(certo.numeros(), [1, 2, 3, 4]);
+    for meta in METAS {
+        let b = corrida(meta);
+        os_mesmos_rivais(&b, &certo, &format!("{meta:?}"));
+        for (k, v) in b.voltas.iter().enumerate() {
             let f = b.ficheiro(k);
             inteira(&f.canais.rpm, &format!("{meta:?}, volta {}", k + 1));
             let ferve = k == 1;
             let dela = |&t: &u8| (t == A_FERVER) == ferve;
             assert!(f.canais.motor_c.iter().all(dela), "{meta:?}, volta {k}");
-            let maximo = x.carro.motor_max_c.expect("medido");
-            assert_eq!(maximo == A_FERVER, ferve, "{meta:?}, volta {k}");
-            assert_eq!(rivais(&b, k), rivais(&certo, k), "{meta:?}, volta {k}");
-            for r in &f.rivais {
-                inteira(&r.t, &format!("{meta:?}, rival {}", r.carro));
-                assert!(r.t.windows(2).all(|w| w[0] <= w[1]));
-            }
+            let maximo = v.extras.as_ref().unwrap().carro.motor_max_c;
+            assert_eq!(maximo == Some(A_FERVER), ferve, "{meta:?}, volta {k}");
+        }
+    }
+}
+
+/// O flashback apaga a volta que os rivais acabaram depois do momento para onde se voltou: tem de se
+/// saber quando a acabaram, mesmo com a meta trocada.
+#[test]
+fn um_flashback_apaga_as_voltas_dos_rivais_mesmo_com_a_meta_trocada() {
+    let corrida = |meta, de: f64| {
+        let mut b = Banco::novo(curta());
+        b.mexer = na_meta(meta);
+        b.ate(2, 1_500.0);
+        let antes = b.sim.clone();
+        b.ate(3, de);
+        b.sim.voltar_a(&antes);
+        b.sim.o.ritmo[0] = 0.95;
+        b.acabar();
+        b
+    };
+    // Pouco depois da meta (só alguns a passaram) ou bem depois.
+    for de in [120.0, 600.0] {
+        let certo = corrida(Meta::Certa, de);
+        for meta in METAS {
+            os_mesmos_rivais(&corrida(meta, de), &certo, &format!("{meta:?}, {de} m"));
+        }
+    }
+}
+
+/// Se o relógio da volta nova de um carro nunca recomeçar, não se inventa quando ele passou a meta nem
+/// os tempos dele ao longo da volta.
+#[test]
+fn sem_o_relogio_da_volta_nova_nao_ha_meta_nem_tracado() {
+    let mut b = Banco::novo(curta());
+    b.mexer = Box::new(|sim, d| {
+        if id(d) == 2 && sim.onde(1).0 == 2 {
+            let o = CABECALHO + LAP_DATA + RELOGIO;
+            let t = u32::from_le_bytes(d[o..o + 4].try_into().unwrap());
+            por(d, 1, RELOGIO, &(sim.tempos(1)[0].0 + t).to_le_bytes());
+        }
+        true
+    });
+    b.acabar();
+    let q = b.quadros.last().expect("quadro").1.json().unwrap();
+    let meta: Vec<bool> = (q["carros"][1]["voltas"]["meta"].as_array().unwrap().iter())
+        .map(|m| m.is_null())
+        .collect();
+    assert_eq!(meta, [true, false, false, false]);
+    assert_eq!(q["carros"][1]["voltas"]["pos"].as_array().unwrap().len(), 4);
+    for k in 0..b.voltas.len() {
+        for r in b.ficheiro(k).rivais.iter().filter(|r| r.carro == 1) {
+            assert_ne!(r.volta, 2, "saída {k}");
         }
     }
 }

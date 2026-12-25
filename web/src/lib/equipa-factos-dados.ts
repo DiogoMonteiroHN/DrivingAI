@@ -17,7 +17,7 @@ async function ler<T>(pedido: PromiseLike<Resposta>, transformar: (data: unknown
 const uma = <T>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] : x) ?? null;
 
 export async function lerLeiturasEquipa(supabase: SupabaseClient, userId: string, sessao: string): Promise<LeiturasEquipa> {
-  const [equipa, resumo, consumo, setups] = await Promise.all([
+  const [equipa, resumo, consumo, setups, extras] = await Promise.all([
     ler(supabase.from("sessao_equipa").select("resumo").eq("session_id", sessao).maybeSingle(),
       (d) => (d ? lerEquipa((d as { resumo?: unknown }).resumo) : null)),
     ler(supabase.from("session_summaries").select("contactos, penalizacoes, saidas_pista, voltas_apagadas")
@@ -29,6 +29,9 @@ export async function lerLeiturasEquipa(supabase: SupabaseClient, userId: string
     ler(supabase.from("laps").select("numero, lap_setups!inner(setup)").eq("session_id", sessao).eq("user_id", userId), (d) =>
       ((d ?? []) as { numero: number; lap_setups: { setup: unknown } | { setup: unknown }[] }[])
         .flatMap((v): SetupFactos[] => { const s = uma(v.lap_setups); return s ? [{ numero: v.numero, setup: s.setup }] : []; })),
+    // Só se há; um servidor ainda sem a tabela responde erro, que é "não se sabe".
+    ler(supabase.from("lap_extras").select("numero").eq("session_id", sessao).eq("user_id", userId).limit(1),
+      (d) => ((d ?? []) as unknown[]).length > 0),
   ]);
-  return { equipa, resumo, consumo, setups };
+  return { equipa, resumo, consumo, setups, extras };
 }
