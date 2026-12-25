@@ -162,16 +162,28 @@ export function porConfirmar(antes: FalaConversa[], agora: FalaConversa[], imedi
   return imediatas.filter((f, i) => i >= confirmadas && pedidoEm - f.em <= TEMPOS.velha);
 }
 
-/** O que o piloto disse no fim e que não ficou no servidor: das últimas para trás, até à primeira que
- *  lá está. Uma fala guardada pode ter outra pontuação ou vir junta com a seguinte, e de uma muito
- *  comprida o servidor só guarda o fim. */
+/** O que o piloto disse no fim e que não ficou no servidor. Vai pela ordem, e cada fala guardada conta
+ *  para uma só: um "sim" no fim não é o "sim" de outra que já lá está. */
 export function porResponder(noEcra: FalaConversa[], guardadas: FalaConversa[]): string | null {
-  const limpa = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const doPiloto = (fs: FalaConversa[]) => fs.filter((f) => f.papel === "piloto").map((f) => f.texto);
-  const ultima = limpa(doPiloto(guardadas).at(-1) ?? "");
+  const doPiloto = (fs: FalaConversa[]) => fs.filter((f) => f.papel === "piloto" && COM_LETRAS.test(f.texto)).map((f) => f.texto);
+  /** Só as palavras, com um espaço antes de cada uma. */
+  const limpa = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}`;
   const ditas = doPiloto(noEcra);
-  const i = ditas.findLastIndex((t) => ultima.includes(limpa(t).slice(-200)));
-  return ditas.slice(i + 1).join(" ") || null;
+  const palavras = ditas.map(limpa);
+  /** Quantas de `ditas` já lá estão. */
+  let i = 0;
+  for (const g of doPiloto(guardadas).map(limpa)) {
+    /** Até onde vão as primeiras que, sozinhas ou juntas com as seguintes, servem (0 = nenhuma). */
+    const ate = (serve: (t: string) => boolean) => {
+      for (let de = i; de < ditas.length; de++)
+        for (let fim = de, t = ""; fim < ditas.length && t.length <= g.length; fim++) if (serve((t += palavras[fim]))) return fim + 1;
+      return 0;
+    };
+    // As mesmas palavras. Se não houver, o fim delas: a guardada pode trazer mais alguma coisa antes, e
+    // de uma muito comprida só ficou o fim.
+    i = ate((t) => t === g) || ate((t) => g.endsWith(t) || (t.length > 200 && g.endsWith(t.slice(-200)))) || i;
+  }
+  return ditas.slice(i).join(" ") || null;
 }
 
 // ---- A máquina ----------------------------------------------------------------------------
@@ -364,9 +376,10 @@ export function criarConversa(m: Meios): Conversa {
     const em = m.agora();
     if (papel === "engenheiro" && aFrente) partes = [];
     aFrente = false;
-    const vistas = [...servidor.filter((x) => x.papel === "piloto").slice(-1), ...imediatas];
+    // O SDK pode repetir o que o piloto escreveu. Depois de uma resposta, já é ele a dizê-lo outra vez.
+    const todas = falas();
+    const vistas = papel === "piloto" ? todas.slice(todas.findLastIndex((x) => x.papel === "engenheiro") + 1) : imediatas;
     for (const p of partes) {
-      // O SDK pode repetir o que o piloto escreveu.
       if (vistas.some((x) => x.papel === papel && x.texto === p.texto)) continue;
       imediatas = [...imediatas, { papel, ...p, em }];
     }

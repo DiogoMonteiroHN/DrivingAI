@@ -315,6 +315,11 @@ test("escrever a meio: vai pela mesma conversa, aparece logo e o eco do SDK não
   await passar(500);
   sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Trava mais tarde na 8?" });
   assert.deepEqual(c.estado().falas, [pil("Trava mais tarde na 8?")]);
+  // Depois de uma resposta já não é o eco: disse mesmo outra vez.
+  x.servidor!.falas = [pil("Trava mais tarde na 8?"), eng("Não, na 9.")];
+  await passar(TEMPOS.leitura);
+  sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Trava mais tarde na 8?" });
+  assert.deepEqual(c.estado().falas, [...x.servidor!.falas, pil("Trava mais tarde na 8?")]);
 });
 
 test("silenciar e voltar a ligar o microfone", async () => {
@@ -410,8 +415,12 @@ test("por guardar: sair da página manda fechar, outro separador fica com ela, e
 });
 
 test("a última fala do piloto, sem resposta: fica à vista até se saber, e só se diz que se perdeu quando é certo", async () => {
-  const JANTAR = "Pronto, vou jantar.";
-  const falas = [eng("Boas."), pil("E os pneus?"), eng("Aguentaram.")];
+  // Uma fala curta no fim pode ter as letras, ou as palavras todas, de outra que já lá está.
+  for (const [antes, ultima] of [["E os pneus?", "Pronto, vou jantar."], ["Acho que sim, foi isso", "Sim."], ["Não travei tarde", "Não."], ["Acho que sim.", "Sim."], ["Sim.", "Sim."]])
+    await ultimaFala(antes, ultima);
+});
+async function ultimaFala(antes: string, JANTAR: string) {
+  const falas = [eng("Boas."), pil(antes), eng("Aguentaram.")];
   /** Termina com a última fala ainda só no ecrã; o servidor fica no estado `estado`. */
   const terminada = async (estado: "terminada" | "liquidada" = "terminada") => {
     const a = await aberta();
@@ -431,9 +440,10 @@ test("a última fala do piloto, sem resposta: fica à vista até se saber, e só
   certa.x.servidor = null;
   await certa.passar(6000);
   assert.deepEqual(certa.ver(), ["acabada", [...falas, pil(JANTAR)], true, null], "uma leitura que falha não é uma resposta");
-  certa.x.servidor = { estado: "liquidada", resta_s: 0, falas: [...falas, pil("pronto, vou jantar")], decisoes: [] };
+  const doServidor = pil(JANTAR.toLowerCase().replace(".", ""));
+  certa.x.servidor = { estado: "liquidada", resta_s: 0, falas: [...falas, doServidor], decisoes: [] };
   await certa.passar(10_000);
-  assert.deepEqual(certa.ver(), ["acabada", [...falas, pil("pronto, vou jantar")], false, null], "fica o texto do servidor");
+  assert.deepEqual(certa.ver(), ["acabada", [...falas, doServidor], false, null], "fica o texto do servidor");
   assert.equal(certa.relogios.size, 0, "já não há nada a perguntar");
   // A transcrição já se leu e não a traz: perdeu-se mesmo, e diz-se qual foi.
   const tarde = await terminada();
@@ -448,10 +458,10 @@ test("a última fala do piloto, sem resposta: fica à vista até se saber, e só
   assert.deepEqual([...nunca.ver(), nunca.x.lidas - lidas, nunca.relogios.size], ["acabada", [...falas, pil(JANTAR)], true, null, TEMPOS.confirmada.length, 0]);
   // Saiu da página: não se pergunta mais.
   const saiu = await terminada();
-  const antes = saiu.x.lidas;
+  const jaLidas = saiu.x.lidas;
   saiu.c.largar();
   await saiu.passar(60_000);
-  assert.deepEqual([saiu.x.lidas, saiu.feitos("fechar").length], [antes, 1]);
+  assert.deepEqual([saiu.x.lidas, saiu.feitos("fechar").length], [jaLidas, 1]);
 
   // Guardada logo no fecho, com resposta ou sem ela: não há nada a esperar.
   for (const resto of [[], [eng("Até amanhã.")]]) {
@@ -462,7 +472,7 @@ test("a última fala do piloto, sem resposta: fica à vista até se saber, e só
     await passar(100);
     assert.deepEqual([c.estado().fase, c.estado().falas, c.estado().aConfirmar, c.estado().perdida, relogios.size], ["acabada", x.servidor.falas, false, null, 0]);
   }
-});
+}
 
 test("porResponder: só as do fim, com outra pontuação, juntas ou cortadas pelo servidor", () => {
   const antes = [eng("Boas."), pil("E os pneus?"), eng("Bem.")];
@@ -474,6 +484,31 @@ test("porResponder: só as do fim, com outra pontuação, juntas ou cortadas pel
   assert.equal(porResponder([], antes), null);
   const comprida = `${"muita conversa ".repeat(80)}e foi assim`;
   assert.equal(porResponder([pil(comprida)], [pil(comprida.slice(-1000))]), null);
+  assert.equal(porResponder([...antes, pil(comprida), pil("Assim.")], [...antes, pil(comprida.slice(-1000))]), "Assim.");
+});
+
+test("porResponder: cada fala guardada conta para uma só, pela ordem", () => {
+  const falta = (ditas: string[], guardadas: string[]) => porResponder(ditas.map(pil), guardadas.map(pil));
+  assert.equal(falta(["Acho que sim, foi isso", "Sim"], ["Acho que sim, foi isso"]), "Sim");
+  assert.equal(falta(["Acho que sim.", "Sim."], ["acho que sim"]), "Sim.");
+  assert.equal(falta(["Não travei tarde", "Não"], ["Não travei tarde"]), "Não");
+  assert.equal(falta(["Foi assim", "Sim"], ["Foi assim"]), "Sim", "só palavras inteiras");
+  assert.equal(falta(["Sim", "Sim"], ["Sim"]), "Sim", "a segunda é outra");
+  assert.equal(falta(["Sim", "E o fim?", "Sim"], ["Sim", "E o fim?"]), "Sim");
+  assert.equal(falta(["Sim", "E o fim?", "Sim"], ["Sim", "E o fim?", "sim"]), null);
+  // Uma que se perdeu lá atrás não faz repetir as que já lá estão.
+  assert.equal(falta(["Sim", "E o fim?", "Sim"], ["E o fim?", "Sim"]), null);
+  assert.equal(falta(["Olá", "E o fim?", "Vou jantar."], ["Olá", "Então e o fim?"]), "Vou jantar.", "e o servidor pode ter mais palavras");
+  // Um silêncio não é uma fala: não se perdeu nada.
+  assert.equal(falta(["Sim", "..."], ["Sim"]), null);
+  assert.equal(falta(["Sim", "...", "Não"], ["Sim"]), "Não");
+  // Uma conversa inteira com as falas todas diferentes não pode prender a página.
+  const muitas = (nome: string) => Array.from({ length: 100 }, (_, n) => `${nome} ${n}: travei tarde na curva quatro e o carro fugiu de frente`);
+  const inicio = performance.now();
+  assert.equal(falta(muitas("Dita"), muitas("Guardada")), muitas("Dita").join(" "));
+  assert.ok(performance.now() - inicio < 1000);
+  // Do que ele disse só cá está o princípio.
+  assert.equal(falta(["Olá", "Pronto, vou jantar."], ["Olá", "Pronto"]), "Pronto, vou jantar.");
 });
 
 test("a rede falha a meio: diz-se logo, não se escreve para ninguém, e se voltar continua", async () => {

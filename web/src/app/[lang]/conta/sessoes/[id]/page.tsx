@@ -119,8 +119,8 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const zonas = zonasDaSessao(voltas);
   const onde = new Map(voltas.filter((v) => !v.valida).map((v) => [v.numero, ondeAnulada(anuladas.get(v.numero), zonas)]));
   const tiposOnde = new Set([...onde.values()].map((o) => o?.tipo));
-  // Simples ou avançado (modo.tsx): o avançado só se carrega a quem o liga.
   const { idade, tentativas, limite_piloto, teto } = t.conversa.erros;
+  // Simples ou avançado (modo.tsx): o avançado só se carrega a quem o liga.
   const analise = analiseValida((await cookies()).get(COOKIE_ANALISE)?.value);
   return (
     <>
