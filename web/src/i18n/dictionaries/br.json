@@ -1448,7 +1448,7 @@
       "apagaTitulo": "O que excluímos",
       "apaga": [
         "O perfil: nome, sobrenome, data de nascimento, nome público, endereço, idioma e preferências.",
-        "As sessões e as voltas, com a telemetria de cada volta, os clipes, o traçado e os setups.",
+        "As sessões e as voltas, com a telemetria e os extras de cada volta, o quadro dos outros carros, os clipes, o traçado e os setups.",
         "O debrief, as transcrições do rádio, a licença, o progresso, os desafios, os campeonatos e a avaliação.",
         "Os setups que você compartilhou na biblioteca, suas notas de setups, os convites e os pedidos de idioma.",
         "Os PCs conectados (o app para de enviar) e o acesso: seu e-mail deixa de entrar."
@@ -1530,10 +1530,11 @@
       "entra": [
         "A conta e o perfil: e-mail, data de criação da conta, último acesso, se você tem verificação em duas etapas, nome, sobrenome, data de nascimento, nome público, idioma, endereço e dados de cobrança.",
         "As sessões e as voltas (tempos, setores, microssetores, traçado, setup e consumo), as medidas por curva e os resumos das sessões.",
+        "Os extras de cada volta: motor, câmbio, pneus, freios, bateria e danos do seu carro. Se os dados dos outros carros estiverem ligados, também o quadro da sessão, sem o nome nem o número de corrida das outras pessoas.",
         "O debrief, as transcrições do rádio, a licença e o histórico de pontos, o progresso, os desafios, os campeonatos, a avaliação e o beta.",
         "Os setups que você compartilhou (com a média e o número de avaliações), as avaliações e cópias que você fez, as preferências do engenheiro, os PCs conectados, os avisos e os pedidos de idioma.",
         "A assinatura, o seu identificador de cliente no Stripe e os pagamentos por Multibanco e MB WAY. As faturas dos pagamentos com cartão são baixadas no portal de pagamentos, em Meu plano.",
-        "Os arquivos da telemetria de cada volta e os clipes, como links que valem 15 minutos."
+        "Os arquivos da telemetria e dos extras de cada volta e os clipes, como links que valem 15 minutos."
       ],
       "foraTitulo": "O que não entra, e por quê",
       "fora": [
@@ -1653,9 +1654,11 @@
       "nomes": {
         "s": "Volta {n}",
         "m": "Você, {data}",
+        "r": "Carro {n}",
         "naFrase": {
           "s": "a volta {n}",
           "m": "sua volta de {data}",
+          "r": "a do Carro {n}",
           "outro": "a volta de {nome}"
         }
       },
@@ -1837,6 +1840,178 @@
         "sem": "Esta sessão não tem consumo de combustível nem desgaste dos pneus por volta.",
         "falhou": "Não foi possível ler o combustível e o desgaste desta sessão. Tente mais tarde."
       },
+      "separadores": {
+        "rotulo": "O que você quer ver",
+        "pilotagem": "Pilotagem",
+        "carro": "Carro",
+        "concorrentes": "Concorrentes",
+        "aCarregar": "Carregando os dados…",
+        "falhou": "Não foi possível carregar estes dados."
+      },
+      "carro": {
+        "volta": "Volta que você está vendo",
+        "semDados": "sem dados do carro",
+        "semVolta": "Esta volta não tem dados do carro. Escolha outra.",
+        "semPista": "Desta volta só há os números do início e do fim. Não há gráficos ao longo da pista.",
+        "caixa": {
+          "titulo": "Motor e câmbio",
+          "passagens": "Trocas de marcha",
+          "limitador": "Vezes no limitador",
+          "rpmMax": "Rotação máxima",
+          "motorMax": "Motor, máximo",
+          "rpm": "Rotação",
+          "potencia": "Potência do motor",
+          "temperatura": "Temperatura do motor",
+          "drs": "DRS",
+          "aero": "Asas em modo de reta",
+          "ultrapassagem": "Modo de ultrapassagem",
+          "ligado": "ligado",
+          "desligado": "desligado",
+          "subida": "Subida de marcha",
+          "descida": "Redução de marcha",
+          "noLimitador": "No limitador",
+          "subidas": "Em que rotação você sobe",
+          "mudanca": "Marcha",
+          "vezes": "Vezes",
+          "media": "Média",
+          "menor": "Menor",
+          "maior": "Maior",
+          "nota": "No limitador: a rotação parou no máximo desta volta, com você no fundo. É uma medida nossa e não conta na marcha mais alta."
+        },
+        "pneus": {
+          "titulo": "Pneus e freios",
+          "texto": "As quatro rodas na mesma escala, para você ver qual esquenta mais.",
+          "medida": "O que mostrar",
+          "interior": "Interior",
+          "superficie": "Superfície",
+          "travoes": "Freios",
+          "pressao": "Pressão",
+          "rodas": {
+            "fe": "Dianteira esquerda",
+            "fd": "Dianteira direita",
+            "te": "Traseira esquerda",
+            "td": "Traseira direita"
+          },
+          "curtas": {
+            "fe": "DE",
+            "fd": "DD",
+            "te": "TE",
+            "td": "TD"
+          },
+          "tabela": "Cada roda, do início ao fim da volta",
+          "coluna": "Medida",
+          "linhas": {
+            "desgIni": "Desgaste no início (%)",
+            "desgFim": "Desgaste no fim (%)",
+            "desgMais": "Gasto na volta (%)",
+            "intIni": "Interior no início (°C)",
+            "intFim": "Interior no fim (°C)",
+            "intMax": "Interior, máximo (°C)",
+            "supMax": "Superfície, máximo (°C)",
+            "psiIni": "Pressão no início (psi)",
+            "psiFim": "Pressão no fim (psi)",
+            "travMax": "Freio, máximo (°C)",
+            "travDano": "Dano no freio (%)",
+            "bolhas": "Bolhas (%)"
+          },
+          "jogo": "{pneu}, com {n} voltas.",
+          "jogoUma": "{pneu}, com 1 volta."
+        },
+        "bateria": {
+          "titulo": "Bateria",
+          "energia": "Energia guardada",
+          "eletrico": "Motor elétrico (MGU-K)",
+          "gasta": "Gasta na volta",
+          "recuperada": "Recuperada na volta",
+          "inicio": "No início da volta",
+          "fim": "No fim da volta"
+        },
+        "danos": {
+          "titulo": "Danos e desgaste do motor",
+          "danos": "Danos no fim da volta",
+          "sem": "Sem danos no fim da volta.",
+          "pecas": {
+            "asa_fe": "Asa dianteira, lado esquerdo",
+            "asa_fd": "Asa dianteira, lado direito",
+            "asa_t": "Asa traseira",
+            "fundo": "Assoalho",
+            "difusor": "Difusor",
+            "lateral": "Laterais",
+            "caixa": "Câmbio",
+            "motor": "Motor"
+          },
+          "avarias": {
+            "drs": "DRS com defeito",
+            "ers": "ERS com defeito",
+            "partiu": "Motor quebrado",
+            "gripou": "Motor travado"
+          },
+          "nesta": "+{x} nesta volta",
+          "componentes": "Desgaste do motor",
+          "partes": {
+            "ice": "Motor a combustão",
+            "tc": "Turbo",
+            "mguh": "MGU-H",
+            "mguk": "MGU-K",
+            "es": "Bateria",
+            "ce": "Eletrônica"
+          }
+        }
+      },
+      "concorrentes": {
+        "n": "Carro {n}",
+        "tu": "Você",
+        "quadro": {
+          "titulo": "Quadro da sessão",
+          "pos": "Pos.",
+          "carro": "Carro",
+          "melhor": "Melhor volta",
+          "ritmo": "Ritmo",
+          "setores": "Melhores setores",
+          "setor": "Setor {n}",
+          "pneus": "Pneus (voltas)",
+          "lider": "líder",
+          "paragens": "Paradas",
+          "penalizacoes": "Punição",
+          "distancia": "Para o 1º",
+          "voltas": "+{n} voltas",
+          "umaVolta": "+1 volta",
+          "estados": {
+            "4": "não terminou",
+            "5": "desclassificado",
+            "6": "não classificado",
+            "7": "abandonou"
+          },
+          "mais": "Mais sobre: {nome}",
+          "provisorio": "Este quadro é de antes do fim da sessão.",
+          "nota": "Ritmo: o tempo do meio das voltas válidas, sem a primeira nem as de boxes (a partir de 3). Setores: o melhor de cada um, em qualquer volta. Das outras pessoas não guardamos o nome nem o número de corrida: “Carro 3” é só a ordem na lista do jogo."
+        },
+        "ritmo": {
+          "titulo": "Volta a volta",
+          "com": "Comparar com",
+          "volta": "Volta",
+          "diferenca": "Diferença",
+          "pneu": "Pneu",
+          "boxes": "boxes",
+          "anulada": "anulada",
+          "grafico": "Tempo de cada volta",
+          "mais": "Quem está mais embaixo é mais rápido. Voltas muito lentas (a primeira, boxes, safety car) podem sair pelo topo.",
+          "tabela": "Ver os tempos em uma tabela"
+        },
+        "pista": {
+          "titulo": "Contra um rival, metro a metro",
+          "rival": "Rival",
+          "papeis": {
+            "frente": "o da frente",
+            "tras": "o de trás",
+            "lider": "o líder",
+            "rapida": "a volta mais rápida"
+          },
+          "voltaDele": "volta {n} dele",
+          "sem": "Esta volta não tem o traçado de nenhum rival. Escolha outra.",
+          "nota": "Freada e acelerador: menos de 5 m de diferença conta como igual."
+        }
+      },
       "falta": "Esta sessão não tem por volta: temperaturas e pressões dos pneus, desgaste do motor e do câmbio."
     }
   },
@@ -1908,6 +2083,7 @@
       "exportar": "Exportar meus dados",
       "perfil": "Meu perfil",
       "auditoria": "Auditoria",
+      "extrasAdmin": "Extras da volta",
       "metricas": "Métricas"
     },
     "planos": {
@@ -2302,6 +2478,7 @@
       "voz": "Voz por idioma",
       "voz_modelo": "Voz: modelo e chave",
       "ia": "IA do debrief",
+      "extras": "Extras da volta",
       "custos": "Preços dos custos",
       "pagamentos": "Anomalias de pagamento",
       "avaliacoes": "Avaliações no site",
@@ -2321,6 +2498,29 @@
       "pesquisar_utilizadores": "Pesquisou contas",
       "ver_utilizador": "Abriu uma conta"
     }
+  },
+  "adminExtras": {
+    "titulo": "Extras da volta",
+    "intro": "Motor, pneus, freios e bateria de cada volta e, se você ligar, os dados dos outros carros. O espaço é de todos os pilotos juntos.",
+    "espaco": "Espaço usado",
+    "valor": "{x} de {y}",
+    "ficheiros": "Voltas com arquivo",
+    "quadros": "Quadros de concorrentes",
+    "aviso": "Os extras das voltas já ocupam {p}% do espaço que têm ({x} de {y}). Quando encher, o app para de enviar extras novos. As voltas normais continuam entrando.",
+    "ver": "Ver os extras",
+    "folga": "Avisamos aqui e em todo o Super Admin a partir de {p}%.",
+    "concorrentes": "Dados dos outros carros",
+    "explica": "Ligado, o app também guarda os tempos, os pneus e parte do traçado dos outros carros da sessão. Das outras pessoas não guarda o nome nem o número de corrida: aparecem como “Carro 3”, com a equipe. Os apps abertos sabem da mudança em até 10 minutos.",
+    "ligado": "Está ligado.",
+    "desligado": "Está desligado: o app não guarda nada dos outros carros, e o site não mostra nada deles.",
+    "confirmo": "A política de privacidade publicada já fala destes dados.",
+    "ligar": "Ligar",
+    "desligar": "Desligar",
+    "aoDesligar": "Desligar esconde o que já foi guardado, mas não apaga.",
+    "mudou": "Salvo.",
+    "naoMudou": "Não foi possível mudar. Tente outra vez.",
+    "falta": "Para ligar, marque primeiro a caixa da política de privacidade.",
+    "erro": "Não foi possível ler os extras."
   },
   "adminMetricas": {
     "titulo": "Métricas",

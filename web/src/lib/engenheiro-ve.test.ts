@@ -59,6 +59,12 @@ test("poucas amostras: uma diferença de travagem menor do que a malha é ruído
   assert.equal(factos(rala, rala, c(22)).length, 1);
 });
 
+test("contra um rival, medido de 5 em 5 m, menos de 5 m a travar não é diferença", () => {
+  const c = (m: number) => [curva(1, 950, { travagemM: 1000 - m }, 200)];
+  const contra = (m: number) => claros(analisar(IGUAL, IGUAL, c(m), 2000, 5)).length;
+  assert.deepEqual([contra(4), contra(5), contra(12)], [0, 0, 1]);
+});
+
 test("um buraco antes da travagem: o metro arredondado não o esconde", () => {
   // A volta A não tem nada entre os 970,6 e os 1000,6 m: trava aos 1000,6 m, que se lê 1001.
   const s = IGUAL.map((x) => ({ ...x, d: x.d + 0.6 }));

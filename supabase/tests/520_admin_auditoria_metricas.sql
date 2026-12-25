@@ -467,7 +467,7 @@ end $$;
 
 -- Todas as tabelas do Super Admin têm o trigger.
 do $$ begin
-  assert (select count(*) from pg_trigger t where t.tgfoid = 'public.auditar_alteracao_admin()'::regprocedure) = 19,
+  assert (select count(*) from pg_trigger t where t.tgfoid = 'public.auditar_alteracao_admin()'::regprocedure) = 20,
     'número de tabelas auditadas: ' || (select count(*) from pg_trigger t where t.tgfoid = 'public.auditar_alteracao_admin()'::regprocedure);
   assert exists (select 1 from pg_trigger where tgrelid = 'public.empresa'::regclass and tgname = 'auditoria_empresa'), 'empresa sem trigger';
   assert exists (select 1 from pg_trigger where tgrelid = 'public.super_admins'::regclass and tgname = 'auditoria_super_admins'), 'super_admins sem trigger';

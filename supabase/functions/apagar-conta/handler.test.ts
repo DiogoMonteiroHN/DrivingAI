@@ -2,7 +2,7 @@
 // O Stripe, o Storage, a base de dados e o Auth são simulados: nada sai daqui.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmacaoCerta, type Deps, entrouEm, handle, SESSAO_RECENTE_MS, sessaoRecente, type Utilizador } from "./handler.ts";
+import { type Bucket, confirmacaoCerta, type Deps, entrouEm, handle, SESSAO_RECENTE_MS, sessaoRecente, type Utilizador } from "./handler.ts";
 
 const ID = "00000000-0000-0000-0000-0000000000a1";
 const OUTRO = "00000000-0000-0000-0000-0000000000b2";
@@ -133,7 +133,7 @@ function simulado(o: Partial<Opcoes> = {}) {
   return { deps, estado, op };
 }
 
-const muitos = (n: number, bucket: "laps" | "clips", dono = ID) =>
+const muitos = (n: number, bucket: Bucket, dono = ID) =>
   Array.from({ length: n }, (_, i) => ({ bucket, nome: `${dono}/s/${String(i).padStart(5, "0")}.zst` }));
 
 test("sessão recente: amr do JWT, 15 minutos", () => {
@@ -202,7 +202,7 @@ test("caminho completo: cancela já, fecha pagamentos abertos, apaga ficheiros a
     ],
     abertas: ["cs_test_aberta1"],
     cartoes: ["pm_Cartao1", "pm_Cartao2"],
-    ficheiros: [...muitos(1200, "laps"), ...muitos(30, "clips"), ...muitos(5, "laps", OUTRO)],
+    ficheiros: [...muitos(1200, "laps"), ...muitos(30, "clips"), ...muitos(700, "telemetria"), ...muitos(5, "telemetria", OUTRO)],
   });
   const res = await handle(eu(), { confirmacao: "ANA_APAGA", user_id: OUTRO }, deps);
   assert.deepEqual(res, { status: 200, corpo: { ok: true } });
