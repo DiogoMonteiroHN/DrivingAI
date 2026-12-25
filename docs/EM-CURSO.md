@@ -20,6 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- Afinar a conversa por voz do debrief depois da primeira conversa: factos ditos em frases inteiras, o que fazer para ganhar tempo, especialistas sem anúncio, menos espera (sem migração) — ramo `passo/conversa-natural` (25/12)
 - "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)
