@@ -208,8 +208,7 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   - gravar frases novas (custa créditos de voz): as que faltam ao diretor de corrida e uma para dizer que os pneus estão bem e chegam ao fim do stint.
 - **O que falta:**
   - tudo o que está em «Antes de começar» e a publicação. Os extras e o diretor de corrida já tiveram uma revisão independente (11 achados, todos corrigidos, com um teste cada menos os que eram só texto). A junção com a voz também (14 achados: 8 na voz, corrigidos com um teste cada, e 6 em textos); falta o revisor confirmar estas correções;
-  - rever os textos novos em pt-BR, es-ES e en-GB;
-  - ao juntar os ramos `passo/chamada*` e `passo/conversa-*`: trazem uma **cópia antiga** da `20261220058000`, sem o interruptor. Fica a deste ramo; e somam-se as contagens do teste `520_admin_auditoria_metricas.sql`.
+  - rever os textos novos em pt-BR, es-ES e en-GB.
 - **Gravado e ainda por ligar**, por falta de uma medida segura: bateria (a especificação não diz a capacidade), Overtake (a app já lê e grava, e vê-se no separador Carro; falta uma regra segura para falar dele), furo, dupla amarela e bandeira preta e branca (o jogo não as diz), troca para slicks ou chuva (o jogo diz o céu, não a pista), limites de pista com detalhe (é do diretor de corrida), "Box, box" e atacar/defender. "Melhor volta pessoal!" também não: a app só conhece as voltas da sessão.
 - **⚠️ Por confirmar no jogo, além do que os testes mostram** (só visto na especificação e em pacotes simulados; a lista dos extras está no contrato, «Por confirmar no jogo»):
   - se, depois da primeira paragem, a janela que o jogo publica (`m_pitStopWindowIdealLap`) passa a ser a da paragem seguinte. Enquanto não se souber, "Poupa os pneus" cala-se quando essa volta já passou;
@@ -306,19 +305,27 @@ Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). 
 Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
 
 - **O ramo tem tudo junto:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
-  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o `main` (`41ca85ac`, com a 0.2.2 e a #467) e o ramo `passo/app-0.2.3`. A app não muda: a pasta `agent/` é igual à da 0.2.3.
+  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o ramo da 0.2.3 (`passo/app-0.2.3-voz`, `6320b6b5`, PR 468), que já traz o `main` (`14e9c13b`, com os dois passos da conta). A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
   o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala;
   no debrief não fica uma resposta que o piloto não chegou a ouvir, venha ela vazia, cortada ou nem venha no que a ElevenLabs conta; uma fala a que ninguém respondeu a tempo não desaparece se a conversa seguir em frente; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
-  Com a 0.2.3: numa sessão que tenha os extras da volta, o engenheiro não diz que os pneus e os travões não foram medidos; diz que não os tem ali e que estão no separador Carro.
   Com a #467: também sabe a curva onde o piloto mais variou e o ritmo que perdeu no mesmo jogo de pneus.
+- **O que diz dos dados do carro (0.2.3).** Só chegam ao servidor depois de o piloto aceitar o texto novo, por isso há três casos, na conversa e no debrief escrito:
+  - já chegaram: diz que não os tem ali e que estão no modo Avançado, no separador Carro;
+  - uma sessão do F1 25 com menos de 14 dias, sem eles: diz que ainda não os tem. Não diz que não foram medidos nem promete que chegam;
+  - as outras: diz que não foram medidos.
+- **Os dois passos da conta valem aqui três vezes.** Quem tem 2FA e só fez o primeiro passo não fala, não religa, não fecha e não lê a conversa: recusa-o o site (`sessaoCompleta`), a função `chamada` (pergunta `falta_2fa()` com a sessão do piloto) e a base de dados (`estado_chamada`, e a regra da `060000` na tabela `debrief_chamadas`).
+  As outras funções da base de dados da conversa não se chamam com a sessão do piloto: ou são só do servidor, ou do Super Admin, que já pede os dois passos.
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
   (`E2E_MIGRACOES_ATE=20261220058000`): o debrief escrito continua, o botão não aparece e a página do Super Admin diz que falta a base de dados.
 - **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato. Só uma conversa verdadeira as responde.
 - **A esclarecer:** em duas provas locais do ecrã (24 e 25/12) o browser tentou ligar-se ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
   Desviar o nome no Chromium (`--host-resolver-rules`) não chega: usar só a voz a fingir do repositório.
-- **Fica para passos próprios:** `exigirConta` (todas as páginas da conta) ainda vê o 2FA pelos fatores do cookie; a rota `debrief/voz` não pede os Termos atuais; e os ids dos modelos (da IA e da voz) estão escritos no código, no `main` e neste ramo: se não devem estar num repositório público, tiram-se dos dois de uma vez.
+- **Fica para passos próprios:**
+  - as outras funções da base de dados e Edge Functions que ainda não pedem os dois passos (lista em [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md));
+  - um botão para apagar só uma conversa (hoje só por e-mail ou com a conta): é uma pergunta para o jurista;
+  - os ids dos modelos (da IA e da voz) estão escritos no código, no `main` e neste ramo: se não devem estar num repositório público, tiram-se dos dois de uma vez.
 
 ### Ordem de publicação da conversa (para quem publica)
 
@@ -326,7 +333,8 @@ Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o a
 
 **Antes de começar**
 - A **0.2.3 publicada** pelo menos até ao passo 3 dela (a migração `20261220058000` é precisa: sem ela a 059000 dá erro e não muda nada).
-- Trazer para este ramo o que o `passo/app-0.2.3` tiver recebido depois de `cd5de4a8`, e correr tudo outra vez. A 0.2.3 ainda não tem a #467: os conflitos entre as duas já estão resolvidos aqui. Se a 0.2.3 entrar no `main` num só commit, há conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff` confirmar que esse commit e o `passo/app-0.2.3` (já junto aqui) têm os mesmos ficheiros.
+- **A ordem das três migrações é `058000`, `059000`, `060000`** (a dos dois passos da conta vai a seguir a esta). Se a `060000` já estiver aplicada quando esta entrar, não faz mal: aplica-se a `059000` e **repete-se a `060000` no fim** (o mesmo texto; pode repetir-se). Sem isso, a tabela `debrief_chamadas` fica sem a regra dos dois passos. Ensaiado numa base local das duas maneiras.
+- Trazer para este ramo o que o `passo/app-0.2.3-voz` ou o `main` tiverem recebido depois de `6320b6b5`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, aparecem conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff 6320b6b5 <esse commit>` dar vazio.
 - Revisão independente deste ramo e o PR aberto e verde. **Juntar o PR ao `main` publica o site:** só no passo 3.
 
 **1. Migração** — só esta, nunca com `supabase db push`: `apply_migration` com o nome `chamada_debrief` e o texto exato de `supabase/migrations/20261220059000_chamada_debrief.sql`.
@@ -349,7 +357,7 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
 
   As três primeiras são as que a 0.2.3 deixa. A `custos_por_piloto` de produção é a mesma sem os comentários, e por isso tem outro md5; a de depois é igual, porque é escrita de novo.
   A `guardar_debrief` e a `pedir_debrief` de produção não têm os comentários e têm os fins de linha do Windows (auditoria de 21/12). Como só se lhes troca um bocado do texto, ficam diferentes também depois, e está certo.
-  Os seus valores de produção são calculados numa base local posta nessa forma (a migração entra e os testes passam), não lidos: confirmar os de antes com esta consulta. Se algum md5 de antes não for nenhum dos dois, comparar sem comentários e sem CRLF antes de avançar.
+  Os valores «em produção» de depois são calculados numa base local posta nessa forma, onde a migração entra (feito outra vez a 25/12, já com a 0.2.3 e os dois passos: os md5 da tabela não mudaram). Se algum md5 de antes não for nenhum dos dois, comparar sem comentários e sem CRLF antes de avançar.
 - **Depois,** a mesma consulta e esta, que resume as funções novas:
 
   ```sql
@@ -362,9 +370,10 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
          bool_or(anon) as anon, string_agg(nome, ', ' order by nome collate "C") filter (where piloto) as piloto from f;
   ```
 
-  Tem de dar **27** funções, md5 **e07cb6b0**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
+  Tem de dar **27** funções, md5 **f626d385**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
 - `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
 - As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
+- **Se a `060000` já lá estava:** repeti-la agora, também com `apply_migration`. A pergunta de «Aplicar e conferir» do [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md) dá uma linha antes (`debrief_chamadas`, por causa desta migração; mais, se faltava alguma da 0.2.3) e **zero** depois.
 - A ronda está marcada: `select schedule, active from cron.job where jobname = 'rever-chamadas';` → `*/5 * * * *`, `true`. Passados 5 minutos, `cron.job_run_details` diz `succeeded`. Se não houver linha, faltam `pg_cron` ou `pg_net`: parar aqui.
 - O debrief **escrito** de uma sessão responde como antes (as suas duas funções mudaram: contam só as mensagens escritas).
 - **Voltar atrás:** não é preciso. Desligada, esta parte não faz nada, e o site de hoje funciona com ela. Se for o debrief escrito a falhar, repor `pedir_debrief` e `guardar_debrief` com o corpo da `20261220005000_debrief.sql`.
@@ -375,7 +384,7 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
 |---|---|---|---|---|
 | `chamada-fim` | desligado | a ElevenLabs, no fim | assinatura do aviso | `chamada-fim/index.ts`, `chamada-fim/handler.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts` |
 | `chamada-modelo` | desligado | a ElevenLabs, a cada resposta | segredo do modelo | `chamada-modelo/index.ts`, `chamada-modelo/handler.ts`, `_shared/chamada-regras.ts`, `_shared/chamada-frases.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts`, `voz/falado.ts` |
-| `chamada` | desligado | o servidor do site, o Super Admin e a ronda | código do site, ou sessão com 2FA; a ronda não leva nem devolve nada | `chamada/index.ts`, `chamada/handler.ts`, `_shared/chamada-agente.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-frases.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts`, `voz/falado.ts` |
+| `chamada` | desligado | o servidor do site, o Super Admin e a ronda | código do site e a sessão do piloto, com os dois passos se os tiver; ou a sessão do Super Admin, com 2FA; a ronda não leva nem devolve nada | `chamada/index.ts`, `chamada/handler.ts`, `_shared/chamada-agente.ts`, `_shared/chamada-elevenlabs.ts`, `_shared/chamada-frases.ts`, `_shared/chamada-tipos.ts`, `site-servidor/handler.ts`, `voz/falado.ts` |
 
 - **Segredos:** nenhum novo para pôr à mão nas funções.
   - `SITE_SERVIDOR_TOKEN`: já está no Supabase e na Vercel (Production). Tem de ser o mesmo nos dois e ter 32 caracteres ou mais.
@@ -406,30 +415,30 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
 - Nos registos das três funções não há falas, ids nem segredos.
 - Responder às dúvidas da secção 5 do contrato e escrevê-las lá. Repetir em Chrome, Safari, iPhone e Android.
 
-**6. Textos legais** nas 4 línguas (`web/src/legal/`, com a `VERSAO_LEGAL` nova: todos voltam a aceitar). O texto em vigor diz que a ElevenLabs recebe só o texto a dizer; com a conversa recebe também a voz do piloto.
-Tem de dizer isso, que a conversa passa pela IA, o que se guarda e quando se apaga, também com a conta apagada (secção 1.5 do contrato).
+**6. Textos legais** nas 4 línguas. A proposta está escrita, **por aprovar**, em [`legal/conversa-por-voz.md`](legal/conversa-por-voz.md), com o que falta confirmar e as perguntas para o jurista. O texto em vigor diz que a ElevenLabs recebe só o texto a dizer; com a conversa recebe também a voz do piloto.
+Depois do sim do Diogo: passar os textos para `web/src/legal/`, com a `VERSAO_LEGAL` nova (todos voltam a aceitar; nunca mais antiga do que a que o servidor pede para os extras da volta) e a frase «O que mudou».
 
 **7. Abrir aos pilotos** — só depois do 5 e do 6, e decide o Diogo. Antes, subir os 15 minutos por mês de todos.
 
 ### Os passos do Diogo (sem termos técnicos)
 
-O Claude avisa-te quando os passos 1 a 3 de cima estiverem feitos. Até lá não há nada para fazeres. Conta com meia hora.
+Isto só começa depois de a 0.2.3 estar publicada. O Claude avisa-te quando os passos 1 a 3 de cima estiverem feitos; até lá não há nada para fazeres. Conta com meia hora.
 
-**Tem à mão:** um computador com microfone e o Chrome; o telemóvel com os códigos do segundo passo; e a conta da ElevenLabs aberta noutro separador. A tua conta do LapsMate tem de ter plano pago (ou beta) e a tua data de nascimento.
+**Tem à mão:** um computador com microfone e o Chrome; o telemóvel com os códigos do segundo passo; e a conta da ElevenLabs aberta noutro separador. A tua conta do LapsMate tem de ter plano pago (ou beta), a tua data de nascimento e os textos novos da 0.2.3 já aceites (o site pede-tos quando entras).
 
-1. **Na ElevenLabs, desliga o treino.** Menu da conta → *Terms and Privacy* → *Data use* → desliga o uso dos teus conteúdos para treino. Aponta o dia e a hora.
+1. **Na ElevenLabs, desliga o treino.** Em *Terms and Privacy* → *Data use*, desliga o uso dos teus conteúdos para treino (os nomes são os da ElevenLabs; se já não forem estes, pergunta ao Claude). Aponta o dia e a hora.
 2. **Na ElevenLabs, cria uma chave nova** só para isto, com permissão para agentes, webhooks e leitura da conta. Copia-a. **Nunca a mandes no chat nem por e-mail:** só se cola na página do passo 4.
-3. **No LapsMate, abre Super Admin → Conversa por voz.** A página tem passos numerados e abre sozinha o que falta. No cimo diz "Desligada" e a lista do que falta.
+3. **No LapsMate, abre Super Admin → Conversa por voz.** A página tem oito passos numerados e abre sozinha o próximo que falta. No cimo diz "Desligada" e "Para a ligares, falta:", com a lista.
 4. **Na página, por esta ordem:**
-   - **1, treino:** escreve o dia e a hora que apontaste → "Guardar a data".
-   - **2, chave:** cola a chave → "Guardar".
-   - **3, vozes:** ouve e escolhe quatro vozes diferentes, uma para o engenheiro e três para os especialistas → "Guardar as vozes". Ouvir gasta alguns créditos.
-   - **4, agente:** "Aplicar o agente" e espera até um minuto, sem fechar a página. Tem de dizer "Agente criado na ElevenLabs".
-   - Espera 5 minutos e recarrega a página. No cimo tem de dizer "Está tudo pronto".
-   - **5, ensaio:** escreve uma pergunta, por exemplo "Como foram os pneus?". Ele responde por escrito, sobre uma sessão inventada. Não gasta voz.
-   - **6 e 7, limites e línguas:** deixa como está. Dá para 15 minutos por mês, no máximo 10 de cada vez. Se a tua conta for beta ou oferta são 10 por mês: para teres mais, sobe "Minutos da beta e das ofertas" no 6.
-   - **8, ligar:** carrega em **"Ligar só para mim"**. **Não carregues em "Abrir aos pilotos".**
-5. **Fala com ele.** Abre uma sessão tua com voltas feitas → "Debrief com o engenheiro" → **"Falar com o engenheiro"**. Lê o aviso, carrega em "Começar a falar" e deixa o browser usar o microfone. Ele fala primeiro.
+   - **1. Desligar o treino na ElevenLabs:** escreve o dia e a hora que apontaste → "Guardar a data".
+   - **2. Guardar a chave da ElevenLabs:** cola a chave → "Guardar". Não abras "Os outros dois segredos": criam-se sozinhos.
+   - **3. Escolher as vozes:** ouve e escolhe quatro vozes diferentes, uma para o engenheiro e três para os especialistas → "Guardar as vozes". Ouvir gasta alguns créditos.
+   - **4. Aplicar o agente:** carrega em "Aplicar o agente" e espera até um minuto, sem fechar a página. Tem de dizer "Agente criado na ElevenLabs."
+   - Espera 5 minutos e recarrega a página. No cimo tem de dizer "Está tudo pronto. Liga-a no passo 8."
+   - **5. Ensaiar por texto:** escreve uma pergunta, por exemplo "Como foram os pneus?" → "Perguntar". Ele responde por escrito, sobre uma sessão inventada. Não gasta voz.
+   - **6. Limites e reserva** e **7. Línguas:** deixa como está. Dá para 15 minutos por mês, no máximo 10 de cada vez. Se a tua conta for beta ou oferta são 10 por mês: para teres mais, sobe "Minutos da beta e das ofertas" no 6 → "Guardar os limites".
+   - **8. Ligar e escolher quem a vê:** carrega em **"Ligar só para mim"**. No cimo passa a dizer "Ligada só para ti". **Não carregues em "Abrir aos pilotos".**
+5. **Fala com ele.** Abre uma sessão tua com voltas feitas → "Debrief com o engenheiro" → **"Falar com o engenheiro"**. Lê o aviso, carrega em "Começar a falar" e deixa o browser usar o microfone. Ele fala primeiro. (Se o site te pedir o código do segundo passo, escreve-o primeiro: sem ele a conversa não abre.)
    - Pergunta pelos pneus ou pela volta mais rápida. Interrompe-o a meio de uma frase. Combina uma coisa com ele ("fica combinado travar mais cedo na curva 4"). Fica uma vez calado uns 30 segundos.
    - No fim diz mais uma frase e carrega logo em "Terminar conversa", sem esperar pela resposta.
 6. **Conta ao Claude o que viste:**
@@ -441,7 +450,7 @@ O Claude avisa-te quando os passos 1 a 3 de cima estiverem feitos. Até lá não
 
 **Se algo correr mal:** Super Admin → Conversa por voz → **"Desligar já"**. Pára tudo na resposta seguinte e o debrief escrito continua a funcionar.
 
-**O que só tu decides:** as quatro vozes (o plano dizia "só voz masculina" e uma das propostas é feminina); quanto queres gastar por mês; mandar rever os textos legais por um jurista; e quando abre aos pilotos.
+**O que só tu decides:** as quatro vozes (o plano dizia "só voz masculina" e uma das propostas é feminina); quanto queres gastar por mês; se os textos novos de privacidade estão bem ([`legal/conversa-por-voz.md`](legal/conversa-por-voz.md), o começo diz o que decidir) e se os lê um jurista; e quando abre aos pilotos. Só depois de esses textos estarem no site é que podes marcar a confirmação e carregar em "Abrir aos pilotos".
 
 ## Dois passos da conta (por publicar, 25/12/2026, ramo `passo/dois-passos-conta`)
 

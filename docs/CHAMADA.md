@@ -122,7 +122,7 @@ Incluem as reservas. A primeira ninguém lê; a segunda, o Super Admin.
 | `config_chamada_servidor()` | service_role | jsonb `ConfigServidor` |
 | `guardar_endereco_chamada(p_endereco text)` | service_role | void |
 | `rever_chamadas()` | service_role e pg_cron | boolean (chamou a ronda?) |
-| `estado_chamada(p_chamada uuid default null, p_lingua text default 'pt-PT')` | authenticated | jsonb `Disponibilidade` ou `EstadoPiloto`; `null` se a chamada não é dele |
+| `estado_chamada(p_chamada uuid default null, p_lingua text default 'pt-PT')` | authenticated, com os dois passos se os tiver | jsonb `Disponibilidade` ou `EstadoPiloto`; `null` se a chamada não é dele |
 | `definir_chamada_config(p jsonb)` | Super Admin 2FA | void |
 | `guardar_segredo_chamada(p_nome text, p_valor text)` | Super Admin 2FA | void |
 | `admin_chamada()` | Super Admin 2FA | jsonb (ver abaixo) |
@@ -253,6 +253,8 @@ ela manda o segredo antigo e `chamada-modelo` responde 401. Só se troca com a c
 `{"estado":"aberta","resta_s":412,"falas":[{"papel":"engenheiro","especialista":"pneus","texto":"…"}],"decisoes":[]}`.
 Em `a_tocar`/`aberta` lê os turnos (a fala do piloto aparece logo, mesmo com a resposta por fazer, e o `depois` também); depois lê
 `debrief_mensagens` com essa `chamada_id`, e `decisoes` fica `[]` (já estão no debrief).
+É a única função da conversa que se chama com a sessão do piloto. Quem tem 2FA e só fez o primeiro passo (`falta_2fa()`) recebe
+`42501` `precisa_2fa`; a sessão de um PC ligado também não serve (a app não a usa).
 
 ### 1.3 Funções que já existem e mudam
 
@@ -312,7 +314,8 @@ cada pedido. Quem manda no interruptor é a base de dados. Depois de trocar o se
 `POST /functions/v1/chamada`, corpo ≤ 64 KB (413), só POST (405). Com `X-Piloto` é o site; sem ele, o Super Admin.
 
 **Site** — `Authorization: Bearer <SITE_SERVIDOR_TOKEN>`, `X-Piloto: <JWT do piloto>` (validado com
-`auth.getUser`; anónimo ou inválido → 401 `sessao`; Auth em baixo → 502 `falhou`).
+`auth.getUser`; anónimo ou inválido → 401 `sessao`; Auth em baixo → 502 `falhou`). A seguir, antes de ler o corpo, a função pergunta
+`falta_2fa()` com esse JWT: só `false` deixa passar (senão 401 `sessao`; base de dados em baixo → 502 `falhou`).
 
 ```json
 {"acao":"ligar","sessao":"00000000-0000-4000-8000-0000000000b1","lingua":"pt-PT",
@@ -576,7 +579,7 @@ mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
 - Não há `supabase/config.toml`: `verify_jwt = false` diz-se ao publicar cada uma das três funções.
 - Falta alguma coisa no contrato? Pede-se a quem junta; não se inventa de um lado só.
 - O que o servidor pedia ao site e já está feito: `chamada_teto` em `web/src/lib/novidades.ts`; o **assunto no texto de cada valor** (2.1), com teste nas 4 línguas; as **100 mensagens mais recentes** em `web/src/lib/debrief-dados.ts`.
-- **Falta** nos textos legais dizer o que acontece às transcrições, também com a conta apagada (1.5).
+- **Falta** nos textos legais dizer o que acontece às transcrições, também com a conta apagada (1.5). A proposta está em [`legal/conversa-por-voz.md`](legal/conversa-por-voz.md), por aprovar.
 
 **Cenários que têm de ter teste** (além de cada recusa e de cada linha da tabela 1.4)
 - BASE: dois pedidos ao mesmo tempo não passam o teto; as canceladas contam; apagar a sessão ou a conta não devolve minutos no total; outro piloto não lê; aviso que nunca chega não cobra a reserva inteira ao piloto; religar usa o tempo que resta; mensagens corrigidas quando a última fala foi interrompida; resposta cortada (repetida, seguida em frente, e com a despedida por ouvir); histórico mais curto; conta apagada com uma conversa por acertar; quem não é o dono não espera pelo trinco, e o dono que perde a conta enquanto espera; a última fala sem resposta: em curso, só na transcrição, repetida, cortada, curta ("Sim"), antes e depois de o piloto escrever mais, com o debrief apagado; a última resposta interrompida e vazia, que não apaga a de antes; uma resposta que nunca se acabou, com a conversa a seguir.
@@ -642,8 +645,12 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - `GET ?chamada=` e `religar` só respondem na página da **sessão dessa conversa**: noutra sessão, ou com o id de outro piloto, 400 `pedido`. `fechar` aceita qualquer conversa do próprio piloto (é assim que se termina a que ficou aberta noutra sessão).
 - Limite por minuto e por piloto: 120 leituras, 10 aberturas e, à parte, 60 fechos (429 `tentativas`). É por processo do site: trava um programa a repetir, não um ataque a sério.
 - `ligar` e `religar` pedem a versão atual dos Termos (`VERSAO_LEGAL`), como as páginas da conta; sem ela, 401 `sessao`. `fechar` e as leituras passam sempre.
-- O que não vem nos valores (temperaturas dos pneus, travões, outros carros) vai escrito nas notas. Se a sessão tem os extras da volta (`lap_extras`, app 0.2.3), o engenheiro diz que não o tem ali e que está no separador Carro; se não se conseguiu ler, só que não o tem; sem extras, que não foi medido.
-- O segundo passo (2FA) vê-se pelos fatores que o servidor de Auth devolve (`getUser`), nunca pelos do cookie, que quem pede pode mudar.
+- O que não vem nos valores (temperaturas dos pneus, travões, outros carros) vai escrito nas notas. Depende dos extras da volta (`lap_extras`, app 0.2.3):
+  - a sessão tem-nos: o engenheiro diz que não os tem ali e que estão no separador Carro;
+  - não os tem, mas ainda podem chegar (F1 25 e menos de 14 dias, `podemChegar`; só entram depois de o piloto aceitar o texto novo): diz que ainda não os tem. Nunca que não foram medidos, nem que vão chegar. O mesmo no debrief escrito (`montarContexto`);
+  - não se conseguiu ler: só que não os tem;
+  - nenhum destes casos: que não foram medidos.
+- O segundo passo (2FA) confirma-o `sessaoCompleta` no servidor de Auth, nunca pelos fatores do cookie, que quem pede pode mudar; tudo o que a rota lê e pede vai com o cliente preso a esse token. A quem o tem por fazer, 401 `sessao`, também em `fechar` e nas leituras. A função e a base de dados confirmam-no outra vez (2.1 e 1.2).
 - Precisa de `SITE_SERVIDOR_TOKEN` (32 caracteres ou mais, o mesmo do Supabase).
 
 ### 6.2 O que o engenheiro sabe (`web/src/lib/chamada-valores.ts`)
