@@ -85,6 +85,11 @@ impl UsageLog {
             .fold(0, u32::saturating_add)
     }
 
+    /// Quantas frases deste tema já se disseram.
+    pub fn said_count(&self, t: Topic) -> u32 {
+        self.counts[idx(t)].said
+    }
+
     /// O engenheiro disse uma frase deste tema.
     pub fn said(&mut self, t: Topic) {
         let c = &mut self.counts[idx(t)];

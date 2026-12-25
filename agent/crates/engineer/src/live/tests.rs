@@ -2,6 +2,8 @@ use super::*;
 use crate::testlaps::*;
 use crate::{DrivingMode, PrefChange};
 
+mod chicane;
+
 /// Passa as amostras de uma volta ao treinador, de pouco em pouco, como ao vivo.
 fn drive(coach: &mut LiveCoach, lap: &Lap, prefs: &DriverPrefs) -> Vec<(f32, Call)> {
     let s = lap.samples();
@@ -436,4 +438,19 @@ fn a_phrase_that_is_not_recorded_gives_its_turn_to_the_next_one() {
     // Sem gravações, não há conselhos.
     let (live, end) = calls(Recorded::new(|_| false));
     assert!(live.is_empty() && end.is_empty());
+}
+
+#[test]
+fn a_tip_for_a_corner_has_a_place_to_be_said() {
+    let len = 5_000.0;
+    // Travagem aos 1 600 m: de 400 a 100 m antes.
+    for (d, tarde) in [(1_250.0, false), (1_500.0, false), (1_501.0, true)] {
+        assert_eq!(too_late_for(1_600.0, d, len), tarde, "{d}");
+    }
+    assert!(too_late_for(1_600.0, 1_700.0, len), "já passou");
+    // Logo a seguir à meta: diz-se no fim da volta anterior.
+    assert!(!too_late_for(80.0, 4_800.0, len));
+    assert!(too_late_for(80.0, 4_990.0, len) && too_late_for(80.0, 200.0, len));
+    // Sem distância ou sem pista não se sabe: não se cala por isso.
+    assert!(!too_late_for(80.0, f32::NAN, len) && !too_late_for(80.0, 10.0, 0.0));
 }

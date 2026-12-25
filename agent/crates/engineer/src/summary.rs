@@ -6,10 +6,11 @@
 
 use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 
-use crate::corners::{Corner, CornerAdvice, compare, detect_corners, renumber_like};
+use crate::corners::{Corner, CornerAdvice, compare, renumber_like};
 use crate::lingua::Lingua;
 use crate::live::{Condition, MIN_LOSS_MS};
 use crate::para_voz::decimas;
+use crate::zones::Zones;
 
 /// Máximo de coisas a melhorar no resumo.
 pub const MAX_TIPS: usize = 3;
@@ -124,8 +125,9 @@ pub fn session_summary(
     if let Some(bem) = went_well(&oficiais, best, race, mudou, l) {
         out.push(bem);
     }
-    // Curvas da melhor volta, com a numeração da sessão.
-    let detetadas = detect_corners(best);
+    // Curvas da melhor volta, com a numeração da sessão (e nos sítios da sessão).
+    let zonas = Zones::known(fixed).with_reference(best);
+    let detetadas = zonas.corners().to_vec();
     let corners = if fixed.is_empty() {
         detetadas
     } else {

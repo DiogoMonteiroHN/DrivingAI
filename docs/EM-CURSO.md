@@ -22,6 +22,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 - App 0.2.3: motor, caixa, pneus, travões e diretor de corrida, com o servidor e o site juntos e os outros carros desligados até o Diogo decidir — ramo `passo/app-0.2.3`, migração `20261220058000` (25/12). Achados da revisão independente corrigidos; falta alguém de fora confirmar as correções, a privacidade e publicar pela ordem do `ESTADO.md`
 - Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/chamada`, migração `20261220059000` (24/12)
+- O engenheiro fala quando ajuda: observador, pneus, energia, estratega e zonas das curvas — ramo `passo/voz-equilibrada`, só `agent/` (25/12)
 
 ## Conta B (línguas, vozes, marketing)
 
