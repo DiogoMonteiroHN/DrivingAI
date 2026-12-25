@@ -5,7 +5,7 @@
 export type IdModulo = "sessoes" | "licenca" | "equipa" | "plano" | "pcs" | "admin";
 export type IdPagina =
   | "sessoes" | "clips" | "progresso" | "desafios" | "desafioSemanal" | "campeonatos" | "treino" | "estilo" | "licenca" | "convites" | "avaliacao" | "paginaPublica" | "equipa" | "duelo" | "minhaEquipa" | "plano" | "beta" | "perfil" | "exportar" | "apagarConta" | "pcs" | "ligar" | "linguas"
-  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "voltasSuspeitas" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "precosAdmin" | "betaAdmin" | "recompensasAdmin" | "auditoria" | "metricas";
+  | "voz" | "ia" | "empresa" | "relatorios" | "custos" | "linguasPedidas" | "desafiosSemanais" | "campeonatosAdmin" | "voltasSuspeitas" | "avaliacoes" | "paises" | "utilizadores" | "pagamentos" | "precosAdmin" | "betaAdmin" | "recompensasAdmin" | "auditoria" | "metricas" | "extrasAdmin";
 /** Cor do módulo: um dos tokens de globals.css. */
 export type CorModulo = "cobre" | "roxo" | "vermelho-dado" | "verde" | "texto-2";
 
@@ -70,6 +70,7 @@ export const MODULOS: readonly Modulo[] = [
       { id: "empresa", caminho: "/admin/empresa" },
       { id: "relatorios", caminho: "/admin/relatorios" },
       { id: "custos", caminho: "/admin/custos" },
+      { id: "extrasAdmin", caminho: "/admin/extras" },
       { id: "linguasPedidas", caminho: "/admin/linguas" },
       { id: "avaliacoes", caminho: "/admin/avaliacoes" },
       { id: "desafiosSemanais", caminho: "/admin/desafios" },
