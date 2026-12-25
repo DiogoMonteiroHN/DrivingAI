@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { createServerClient } from "@supabase/ssr";
 import { faltaSegundoPasso, ondeEntrar, sessaoVerificada } from "./segundo-passo.ts";
 
+process.env.SUPABASE_URL = "https://exemplo.supabase.co";
+process.env.SUPABASE_ANON_KEY = "anon";
+
 const TOTP = { id: "f1", factor_type: "totp", status: "verified" };
 
 test("falta o segundo passo só a quem o tem ligado e ainda não o fez nesta sessão", () => {
@@ -41,21 +44,25 @@ function cliente(sessao: { token: string; user: unknown } | null, noAuth: Record
   const guardado = sessao && {
     access_token: sessao.token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: 4_102_444_800, user: sessao.user,
   };
+  // O mesmo servidor a fingir para o cliente dos cookies e para o do token confirmado.
+  globalThis.fetch = async (url, opcoes) => {
+    pedidos.push({ caminho: new URL(String(url)).pathname, token: new Headers(opcoes?.headers).get("authorization") });
+    return noAuth
+      ? Response.json(noAuth)
+      : Response.json({ code: 403, error_code: "session_not_found", msg: "Session not found" }, { status: 403 });
+  };
   const supabase = createServerClient("https://exemplo.supabase.co", "anon", {
     cookies: {
       getAll: () => (guardado ? [{ name: "sb-exemplo-auth-token", value: `base64-${b64(guardado)}` }] : []),
       setAll: () => {},
     },
-    global: {
-      fetch: async (url, opcoes) => {
-        pedidos.push({ caminho: new URL(String(url)).pathname, token: new Headers(opcoes?.headers).get("authorization") });
-        return noAuth
-          ? Response.json(noAuth)
-          : Response.json({ code: 403, error_code: "session_not_found", msg: "Session not found" }, { status: 403 });
-      },
-    },
+    global: { fetch: (url, opcoes) => fetch(url, opcoes) },
   });
-  return { supabase, pedidos };
+  /** A sessão guardada passa a ser outra, a meio do pedido. */
+  const trocarSessao = (token: string) => {
+    if (guardado) guardado.access_token = token;
+  };
+  return { supabase, pedidos, trocarSessao };
 }
 
 const PILOTO = { id: "p1", aud: "authenticated" };
@@ -97,4 +104,24 @@ test("sem sessão, ou com uma que o Auth não reconhece: null", async () => {
   assert.equal(fora.pedidos.length, 0);
   const falsa = cliente({ token: jwt({ sub: "p1", aal: "aal2" }), user: PILOTO }, undefined);
   assert.equal(await sessaoVerificada(falsa.supabase), null);
+});
+
+test("depois de confirmada, só se fala em nome do token confirmado", async () => {
+  const token = jwt({ sub: "p1", aal: "aal2" });
+  const { supabase, pedidos, trocarSessao } = cliente({ token, user: PILOTO }, PILOTO);
+  const s = await sessaoVerificada(supabase);
+  assert.ok(s);
+  pedidos.length = 0;
+  trocarSessao(jwt({ sub: "outro", aal: "aal1" }));
+  await s.supabase.from("profiles").select("id");
+  await s.supabase.rpc("minha_equipa");
+  await s.supabase.storage.from("laps").download("p1/x/1.zst");
+  assert.deepEqual(pedidos, [
+    { caminho: "/rest/v1/profiles", token: `Bearer ${token}` },
+    { caminho: "/rest/v1/rpc/minha_equipa", token: `Bearer ${token}` },
+    { caminho: "/storage/v1/object/laps/p1/x/1.zst", token: `Bearer ${token}` },
+  ]);
+  assert.equal(s.supabase.tokenConfirmado, token);
+  // Este cliente nem sabe de sessões: quem lhe pedir uma (ou a quiser renovar) dá por isso logo.
+  assert.throws(() => s.supabase.auth.getSession());
 });

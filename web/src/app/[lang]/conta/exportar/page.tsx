@@ -21,8 +21,8 @@ export default async function Exportar({ params, searchParams }: PageProps<"/[la
   let recente = false;
   let paginas: Record<string, number> = { conta: 1, voltas: 0, conversas: 0, ficheiros: 1 };
   if (conta) {
-    const [{ data }, resumo] = await Promise.all([conta.supabase.auth.getSession(), conta.supabase.rpc("exportar_resumo")]);
-    recente = sessaoRecente(corpoJwt(data.session?.access_token).amr, new Date().getTime());
+    const resumo = await conta.supabase.rpc("exportar_resumo");
+    recente = sessaoRecente(corpoJwt(conta.token).amr, new Date().getTime());
     const r = resumo.data as Record<string, unknown> | null;
     const n = (k: string) => (typeof r?.[k] === "number" ? Math.max(0, Math.min(r[k] as number, 2000)) : 0);
     paginas = { conta: 1, voltas: n("voltas"), conversas: n("conversas"), ficheiros: Math.max(1, n("ficheiros")) };

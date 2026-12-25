@@ -10,6 +10,7 @@
 
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { corpoJwt } from "./apagar-conta.ts";
+import { type ClienteConfirmado, criarClienteDoToken } from "./supabase-cliente.ts";
 
 /** Tem 2FA ligado e esta sessão não passou o segundo passo? `fatores` são os do servidor de Auth.
  *  Sem fatores (o Auth nem manda o campo), não falta nada: quem não usa 2FA nunca fica preso.
@@ -24,6 +25,8 @@ export function faltaSegundoPasso(
 
 export type Sessao = {
   user: User;
+  /** Para falar com a base de dados e o Storage por este piloto: só leva o token confirmado. */
+  supabase: ClienteConfirmado;
   /** O token que o Auth confirmou (para chamar as funções do Supabase em nome do piloto). */
   token: string;
   /** "aal1" (só o primeiro passo), "aal2" (os dois), ou null se o token não o disser. */
@@ -33,17 +36,20 @@ export type Sessao = {
 };
 
 /** A sessão deste pedido, confirmada no servidor de Auth (um pedido, o do `getUser`); null se não
- *  há ou não vale. Quem chama tem de olhar para `falta`. */
+ *  há ou não vale. Quem chama tem de olhar para `falta` e, daí em diante, usar só o `supabase` e o
+ *  `token` que vêm daqui: o cliente dos cookies volta a lê-los em cada pedido e pode renovar a
+ *  sessão pelo meio, e o que se confirmou foi só este token. */
 export async function sessaoVerificada(supabase: { auth: Pick<SupabaseClient["auth"], "getSession" | "getUser"> }): Promise<Sessao | null> {
   const { data: s } = await supabase.auth.getSession();
   const token = s.session?.access_token;
   if (!token) return null;
   // Com o token à vista: o nível lido a seguir é o do token que o Auth acabou de confirmar.
   const { data: u } = await supabase.auth.getUser(token);
-  if (!u.user) return null;
+  const confirmado = u.user ? criarClienteDoToken(token) : null;
+  if (!u.user || !confirmado) return null;
   const { aal } = corpoJwt(token);
   const nivel = typeof aal === "string" ? aal : null;
-  return { user: u.user, token, nivel, falta: faltaSegundoPasso(u.user.factors, nivel) };
+  return { user: u.user, supabase: confirmado, token, nivel, falta: faltaSegundoPasso(u.user.factors, nivel) };
 }
 
 /** Para onde vai quem não pode seguir: só o código, se já entrou; senão, entrar. */

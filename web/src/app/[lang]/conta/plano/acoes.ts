@@ -10,10 +10,11 @@ export async function abrirPagamento(dados: FormData): Promise<void> {
   const l = String(dados.get("lang") ?? "");
   const lang = hasLocale(l) ? l : "pt";
   const aqui = `/${lang}/conta/plano`;
-  await exigirConta(lang, aqui);
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?erro=falhou`);
   const periodo = dados.get("periodo") === "anual" ? "anual" : "mensal";
   const plano = dados.get("plano") === "equipa" ? "equipa" : "pro";
-  const r = await chamarPagamentos({ acao: "checkout", plano, periodo, lang });
+  const r = await chamarPagamentos(conta.supabase, { acao: "checkout", plano, periodo, lang });
   const url = typeof r.corpo?.url === "string" ? r.corpo.url : null;
   if (r.status === 200 && url && /^https:\/\/checkout\.stripe\.com\//.test(url)) redirect(url);
   redirect(`${aqui}?erro=${erroPagamento(r)}`);
@@ -24,8 +25,9 @@ export async function abrirPortal(dados: FormData): Promise<void> {
   const l = String(dados.get("lang") ?? "");
   const lang = hasLocale(l) ? l : "pt";
   const aqui = `/${lang}/conta/plano`;
-  await exigirConta(lang, aqui);
-  const r = await chamarPagamentos({ acao: "portal", lang });
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?erro=falhouPortal`);
+  const r = await chamarPagamentos(conta.supabase, { acao: "portal", lang });
   const url = typeof r.corpo?.url === "string" ? r.corpo.url : null;
   if (r.status === 200 && url && /^https:\/\/billing\.stripe\.com\//.test(url)) redirect(url);
   const e = erroPagamento(r);
@@ -37,8 +39,9 @@ export async function criarReferencia(dados: FormData): Promise<void> {
   const l = String(dados.get("lang") ?? "");
   const lang = hasLocale(l) ? l : "pt";
   const aqui = `/${lang}/conta/plano`;
-  await exigirConta(lang, aqui);
-  const r = await chamarReferencia({
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?erro=falhou`);
+  const r = await chamarReferencia(conta.supabase, {
     acao: "criar",
     plano: dados.get("plano") === "equipa" ? "equipa" : "pro",
     periodo: dados.get("periodo") === "anual" ? "anual" : "mensal",
@@ -53,8 +56,9 @@ export async function verificarReferencia(dados: FormData): Promise<void> {
   const l = String(dados.get("lang") ?? "");
   const lang = hasLocale(l) ? l : "pt";
   const aqui = `/${lang}/conta/plano`;
-  await exigirConta(lang, aqui);
-  const r = await chamarReferencia({ acao: "verificar", id: String(dados.get("id") ?? "") });
+  const conta = await exigirConta(lang, aqui);
+  if (!conta) redirect(`${aqui}?erro=falhou`);
+  const r = await chamarReferencia(conta.supabase, { acao: "verificar", id: String(dados.get("id") ?? "") });
   if (r.status !== 200) redirect(`${aqui}?erro=${erroPagamento(r)}`);
   const e = r.corpo?.estado;
   redirect(`${aqui}?referencia=${e === "pago" ? "pago" : e === "pago_sem_efeito" ? "sem_efeito" : e === "expirado" || e === "recusado" || e === "incerto" ? e : "pendente"}&ref=${encodeURIComponent(String(dados.get("id") ?? ""))}`);
@@ -95,6 +99,8 @@ export async function resolverContrato(dados: FormData): Promise<void> {
 /** O mesmo, pedido pela própria página enquanto espera: sem mudar de endereço nem de mensagem.
  *  A função confirma a sessão e só pergunta pelos pedidos do próprio piloto. */
 export async function perguntarPeloPagamento(id: string): Promise<void> {
-  if (typeof id !== "string" || !/^LM[0-9A-F]{12}$/.test(id) || !(await sessaoCompleta())) return;
-  await chamarReferencia({ acao: "verificar", id });
+  if (typeof id !== "string" || !/^LM[0-9A-F]{12}$/.test(id)) return;
+  const s = await sessaoCompleta();
+  if (!s) return;
+  await chamarReferencia(s.supabase, { acao: "verificar", id });
 }

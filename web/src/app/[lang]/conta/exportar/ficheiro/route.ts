@@ -1,8 +1,9 @@
 import { hasLocale } from "@/i18n/config";
 import { voltasDeCategoriaCerta } from "@/lib/carros-dados";
 import { erroExportar, ficheirosDoPiloto, nomeFicheiro, origemDoSite, pedidoExportar, VALIDADE_LINKS_S, voltasCsv } from "@/lib/exportar";
-import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar } from "@/lib/segundo-passo";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 
 // Exportar os meus dados: POST de um formulário da página, uma parte de cada vez (uma
 // resposta da Vercel tem no máximo 4,5 MB). Tudo o que entra vem de `exportar_meus_dados`,
@@ -24,10 +25,10 @@ export async function POST(pedido: Request, ctx: RouteContext<"/[lang]/conta/exp
   const dados = await pedido.formData().catch(() => null);
   const p = pedidoExportar(dados?.get("formato"), dados?.get("parte"), dados?.get("pagina"));
   if (!p) return new Response(null, { status: 400 });
-  const supabase = await supabaseServidor();
-  if (!supabase) return voltar(lang, "falhou");
-  const s = await sessaoVerificada(supabase);
+  if (!supabaseConfigurado()) return voltar(lang, "falhou");
+  const s = await sessaoDoPedido();
   if (!s || s.falta) return para(ondeEntrar(lang, s, `/${lang}/conta/exportar`));
+  const { supabase } = s;
   const { data, error } = await supabase.rpc("exportar_meus_dados", { p_parte: p.parte, p_pagina: p.pagina });
   if (error || !data || typeof data !== "object") return voltar(lang, erroExportar(error?.message));
   const tudo = data as Record<string, unknown>;

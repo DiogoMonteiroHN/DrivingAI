@@ -29,7 +29,7 @@ export async function novoPreco(dados: FormData): Promise<void> {
   if (mudancaGrande(valorDeReferencia(chave, linhas), valor) && dados.get("grande") !== String(valor)) {
     voltar(lang, `?erro=grande&chave=${chave}&valor=${valor}#${chave}`);
   }
-  const r = await chamarPagamentos({ acao: "admin_preco", plano, periodo, valor });
+  const r = await chamarPagamentos(supabase, { acao: "admin_preco", plano, periodo, valor });
   if (r.status === 200) voltar(lang, r.corpo?.mudou === false ? "?ok=igual" : "?ok=preco");
   const erro = typeof r.corpo?.erro === "string" ? r.corpo.erro : null;
   const CODIGOS: Record<string, string> = {
@@ -94,7 +94,7 @@ export async function ligarFornecedor(dados: FormData): Promise<void> {
   if (ligado && modo === "real" && dados.get("confirmo") !== "sim") return voltar(lang, "?erro=real#fornecedores");
   // Prepara a ronda (pergunta pelos pagamentos cujo aviso se perdeu); em modo real é obrigatória.
   if (ligado) {
-    const r = await chamarReferencia({ acao: "admin_ronda" });
+    const r = await chamarReferencia(supabase, { acao: "admin_ronda" });
     if (r.status !== 200) return voltar(lang, "?erro=ronda#fornecedores");
   }
   const { error } = await supabase.rpc("definir_fornecedor_pagamento", {
@@ -107,17 +107,17 @@ export async function ligarFornecedor(dados: FormData): Promise<void> {
 /** Pede ao ifthenpay para nos avisar dos pagamentos (as chaves ficam no servidor). */
 export async function ativarAviso(dados: FormData): Promise<void> {
   const lang = lingua(dados);
-  await exigirSuperAdmin();
-  const r = await chamarReferencia({ acao: "admin_aviso" });
+  const supabase = await exigirSuperAdmin();
+  const r = await chamarReferencia(supabase, { acao: "admin_aviso" });
   voltar(lang, r.status === 200 ? "?ok=aviso#fornecedores" : r.corpo?.erro === "chaves" ? "?erro=faltam#fornecedores" : "?erro=avisoFalhou#fornecedores");
 }
 
 /** Verificar um pagamento no fornecedor, ou simulá-lo (só em modo de teste). */
 export async function referenciaAdmin(dados: FormData): Promise<void> {
   const lang = lingua(dados);
-  await exigirSuperAdmin();
+  const supabase = await exigirSuperAdmin();
   const acao = dados.get("acao") === "admin_simular" ? "admin_simular" : "admin_verificar";
-  const r = await chamarReferencia({ acao, id: String(dados.get("id") ?? "") });
+  const r = await chamarReferencia(supabase, { acao, id: String(dados.get("id") ?? "") });
   const estado = typeof r.corpo?.estado === "string" ? r.corpo.estado : "";
   if (r.status !== 200) return voltar(lang, `?erro=${r.corpo?.erro === "espera" ? "espera" : "refFalhou"}#referencias`);
   voltar(lang, estado === "pago" ? "?ok=refPago#referencias" : estado === "pago_sem_efeito" ? "?erro=semEfeito#referencias"

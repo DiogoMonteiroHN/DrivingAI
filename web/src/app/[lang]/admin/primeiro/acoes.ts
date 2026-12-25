@@ -1,5 +1,6 @@
 "use server";
 
+import { sessaoCompleta, sessaoDoPedido } from "@/lib/conta";
 import { verificarCodigo2fa } from "@/lib/dois-passos";
 import { supabaseServidor } from "@/lib/supabase";
 
@@ -28,9 +29,9 @@ export async function confirmar2fa(antes: Estado, dados: FormData): Promise<Esta
   const fator = String(dados.get("fator") ?? "");
   const codigo = String(dados.get("codigo") ?? "").replace(/\s/g, "");
   if (!/^[0-9a-f-]{36}$/.test(fator) || !/^\d{6}$/.test(codigo)) return { ...antes, erro: "Escreve os 6 algarismos da app." };
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return { erro: "Entra primeiro." };
-  const r = await verificarCodigo2fa(supabase, u.user.id, fator, codigo);
+  const s = await sessaoDoPedido();
+  if (!s) return { erro: "Entra primeiro." };
+  const r = await verificarCodigo2fa(supabase, s, fator, codigo);
   if (r === "limite") return { ...antes, erro: "Demasiadas tentativas. Tenta daqui a uma hora." };
   if (r === "sessao") return { erro: "A sessão terminou. Entra outra vez." };
   if (r !== "ok") return { ...antes, erro: "Código errado ou expirado. Tenta com o código novo da app." };
@@ -41,16 +42,14 @@ export async function confirmar2fa(antes: Estado, dados: FormData): Promise<Esta
 export async function criarAdmin(_antes: Estado, dados: FormData): Promise<Estado> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return { erro: "Serviço por configurar." };
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return { erro: "Entra primeiro." };
+  if (!url || !anon) return { erro: "Serviço por configurar." };
+  const s = await sessaoCompleta();
+  if (!s) return { erro: "Entra primeiro." };
   const codigo = String(dados.get("codigo") ?? "").slice(0, 200);
   try {
     const r = await fetch(`${url}/functions/v1/primeiro-admin`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${s.token}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify({ codigo }),
       signal: AbortSignal.timeout(15_000),
       cache: "no-store",

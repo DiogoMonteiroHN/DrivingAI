@@ -3,8 +3,8 @@ import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { criarLimite, idDeVolta, lerReferencia } from "@/lib/avancado";
 import { carregarArranque, carregarPar, lerContexto } from "@/lib/avancado-dados";
-import { sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 
 // Modo avançado de uma sessão: os números para os gráficos, a pedido (o modo simples nunca passa
 // por aqui). Sem parâmetros: o arranque (escolhas possíveis, consumo e o par que abre). Com
@@ -27,16 +27,15 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
   const [a, b] = [idDeVolta(q.get("a")), lerReferencia(q.get("b"))];
   if (!hasLocale(lang) || !id || (q.has("a") && !a) || (q.has("b") && (!b || !a))) return erro(400, "pedido");
 
-  const supabase = await supabaseServidor();
-  if (!supabase) return erro(503, "configurar");
-  const s = await sessaoVerificada(supabase);
+  if (!supabaseConfigurado()) return erro(503, "configurar");
+  const s = await sessaoDoPedido();
   if (!s) return erro(401, "sessao");
   // Quem tem 2FA tem de o ter passado, como nas páginas da conta (exigirConta).
   if (s.falta) return erro(403, "2fa");
   const espera = limite(s.user.id);
   if (espera > 0) return erro(429, "limite", { "Retry-After": String(Math.ceil(espera / 1000)) });
 
-  const c = await lerContexto(supabase, s.user.id, id, lang, await getDictionary(lang));
+  const c = await lerContexto(s.supabase, s.user.id, id, lang, await getDictionary(lang));
   if (c === "erro") return erro(502, "falhou");
   if (!c) return erro(404, "naoEncontrada");
   if (!a) return NextResponse.json(await carregarArranque(c), { headers: CABECALHOS });

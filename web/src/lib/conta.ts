@@ -2,24 +2,28 @@ import "server-only";
 import { redirect } from "next/navigation";
 import type { Locale } from "@/i18n/config";
 import { VERSAO_LEGAL } from "@/legal/tipos";
-import { ondeEntrar, sessaoVerificada } from "./segundo-passo";
-import { supabaseServidor } from "./supabase";
+import { ondeEntrar, type Sessao, sessaoVerificada } from "./segundo-passo";
+import { supabaseConfigurado, supabaseServidor } from "./supabase";
+
+/** A sessão deste pedido, confirmada no Auth (null se não há). Quem chama tem de olhar para `falta`. */
+export async function sessaoDoPedido(): Promise<Sessao | null> {
+  const cookies = await supabaseServidor();
+  return cookies && sessaoVerificada(cookies);
+}
 
 /** Sessão iniciada e, a quem tem 2FA, o segundo passo feito nela; senão, manda fazer o que falta e
  *  volta a `aqui`. Sem Supabase configurado: null. */
 export async function exigirSessao(lang: Locale, aqui: string) {
-  const supabase = await supabaseServidor();
-  if (!supabase) return null;
-  const s = await sessaoVerificada(supabase);
+  if (!supabaseConfigurado()) return null;
+  const s = await sessaoDoPedido();
   if (!s || s.falta) redirect(ondeEntrar(lang, s, aqui));
-  return { supabase, user: s.user, nivel: s.nivel };
+  return s;
 }
 
 /** O mesmo sem mandar ninguém para lado nenhum: null se falta entrar ou o segundo passo. */
 export async function sessaoCompleta() {
-  const supabase = await supabaseServidor();
-  const s = supabase ? await sessaoVerificada(supabase) : null;
-  return supabase && s && !s.falta ? { supabase, user: s.user, nivel: s.nivel } : null;
+  const s = await sessaoDoPedido();
+  return s && !s.falta ? s : null;
 }
 
 /** Área "conta": sessão (com o 2FA de quem o tem), registo acabado e os Termos de agora aceites. */

@@ -43,7 +43,7 @@ export default async function VozAdmin({ params, searchParams }: PageProps<"/[la
   ]);
   const config = new Map(((cfg ?? []) as Config[]).map((c) => [c.lingua, c]));
   const modelo = (mod as Modelo | null) ?? null;
-  const vozes = modelo?.chave_em ? await listarVozes() : null;
+  const vozes = modelo?.chave_em ? await listarVozes(supabase) : null;
   const quando = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" });
   const chaveMsg = Object.keys(MENSAGENS).find((k) => {
     const [a, b] = k.split("=");

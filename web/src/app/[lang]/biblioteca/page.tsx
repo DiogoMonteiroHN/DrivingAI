@@ -6,8 +6,9 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { CONDICOES, lerFiltros, lerNivel, ORDENS, TIPOS } from "@/lib/biblioteca";
 import { nomeCarro } from "@/lib/carros";
 import { pistasF1, rotuloPista } from "@/lib/pistas";
-import { ondeEntrar, type Sessao, sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar, type Sessao } from "@/lib/segundo-passo";
+import { criarClienteAnonimo } from "@/lib/supabase-cliente";
 import { tempoVolta } from "@/lib/tempos";
 
 // Biblioteca de setups da comunidade (passo 2.8, PLANO §4.12): página pública, sem conta.
@@ -33,17 +34,17 @@ export default async function Biblioteca({ params, searchParams }: PageProps<"/[
   const t = d.biblioteca;
   const q = await searchParams;
   const f = lerFiltros(q);
-  const supabase = await supabaseServidor();
+  const supabase = criarClienteAnonimo();
   // "Do meu nível": o nível da licença de quem está a ver (só com sessão iniciada).
   // "sem-conta" / "sem-licenca": o filtro não se aplica e a página diz porquê.
   let nivel: string | null = null;
   let semNivel: "sem-conta" | "sem-licenca" | null = null;
   let sessao: Sessao | null = null;
   if (f.meuNivel && supabase) {
-    sessao = await sessaoVerificada(supabase);
+    sessao = await sessaoDoPedido();
     if (!sessao || sessao.falta) semNivel = "sem-conta";
     else {
-      const { data: lic } = await supabase.from("licenses").select("nivel").eq("user_id", sessao.user.id).maybeSingle();
+      const { data: lic } = await sessao.supabase.from("licenses").select("nivel").eq("user_id", sessao.user.id).maybeSingle();
       nivel = lerNivel((lic as { nivel?: unknown } | null)?.nivel);
       if (!nivel) semNivel = "sem-licenca";
     }

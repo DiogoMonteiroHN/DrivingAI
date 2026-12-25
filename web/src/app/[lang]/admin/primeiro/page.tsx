@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
-import { sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 import { Ativar2fa, CriarAdmin } from "./formularios";
 
 // Criar o primeiro Super Admin (só enquanto não há nenhum). Ferramenta interna: português.
@@ -13,15 +13,14 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function PrimeiroAdmin({ params }: PageProps<"/[lang]/admin/primeiro">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const supabase = await supabaseServidor();
-  if (!supabase) notFound();
-  const s = await sessaoVerificada(supabase);
-  const { data: ha } = s ? await supabase.rpc("ha_super_admin") : { data: null };
+  if (!supabaseConfigurado()) notFound();
+  const s = await sessaoDoPedido();
+  const { data: ha } = s ? await s.supabase.rpc("ha_super_admin") : { data: null };
   // Já há um Super Admin: a página deixa de existir.
   if (ha === true) notFound();
   // Sem perfil (registo por acabar) o servidor recusa: dizer já. Só se vê depois do segundo passo.
   const { data: perfil } = s && !s.falta
-    ? await supabase.from("profiles").select("id").eq("id", s.user.id).maybeSingle()
+    ? await s.supabase.from("profiles").select("id").eq("id", s.user.id).maybeSingle()
     : { data: null };
   const aqui = `/${lang}/admin/primeiro`;
   const passo = !s ? 1 : s.falta ? 25 : s.nivel !== "aal2" ? 2 : 3;

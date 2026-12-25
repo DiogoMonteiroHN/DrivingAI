@@ -78,7 +78,7 @@ export default async function Precos({ params, searchParams }: PageProps<"/[lang
   const [h, m, e, fr, rf, empresa] = await Promise.all([
     supabase.rpc("admin_precos"),
     supabase.rpc("admin_metodos_pais"),
-    chamarPagamentos({ acao: "estado" }),
+    chamarPagamentos(supabase, { acao: "estado" }),
     supabase.rpc("admin_fornecedores_pagamento"),
     supabase.rpc("admin_pagamentos_referencia"),
     dadosEmpresaFrescos(),

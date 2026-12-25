@@ -6,8 +6,9 @@ import { linhasDoSetup, textoDoSetup } from "@/lib/biblioteca";
 import { nomeParametro } from "@/lib/setup-ia";
 import { nomeCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
-import { ondeEntrar, type Sessao, sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar } from "@/lib/segundo-passo";
+import { criarClienteAnonimo } from "@/lib/supabase-cliente";
 import { tempoVolta } from "@/lib/tempos";
 import { avaliarSetup, retirarAvaliacao, retirarSetup } from "../acoes";
 import { descarregavel, ficheiroDoSetup } from "@/lib/setup-ficheiro";
@@ -36,13 +37,15 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
   const d = await getDictionary(lang);
   const t = d.biblioteca;
   const sep = SEP_DECIMAL[lang];
-  const supabase = UUID.test(id) ? await supabaseServidor() : null;
   let s: Setup | null = null;
   let autor = "";
   // Quem está a ver (se tem sessão): o autor não copia nem avalia; só avalia quem copiou.
   // Quem tem 2FA e ainda não o passou vê a página como quem não entrou.
-  let sessao: Sessao | null = null;
-  let quem: string | null = null;
+  const valido = UUID.test(id);
+  const sessao = valido ? await sessaoDoPedido() : null;
+  const conta = sessao && !sessao.falta ? sessao : null;
+  const supabase = conta?.supabase ?? (valido ? criarClienteAnonimo() : null);
+  const quem = conta?.user.id ?? null;
   let copiou = false;
   let minhaNota: number | null = null;
   // Conferido com as regras do jogo de agora? (null: sem a migração 20261220017000, ou erro.)
@@ -63,8 +66,6 @@ export default async function SetupBiblioteca({ params, searchParams }: PageProp
       const { data: v } = await supabase.rpc("estado_regras_setup", { sid: s.id });
       verificacao = typeof v === "string" ? v : null;
       autor = s.autor ?? "";
-      sessao = await sessaoVerificada(supabase);
-      quem = sessao && !sessao.falta ? sessao.user.id : null;
       if (quem && !s.meu) {
         const [{ data: c }, { data: r }] = await Promise.all([
           supabase.from("setup_copies").select("setup_id").eq("setup_id", s.id).eq("user_id", quem).maybeSingle(),

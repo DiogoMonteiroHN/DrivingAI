@@ -6,8 +6,9 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { lerIdSetup } from "@/lib/biblioteca";
 import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
-import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar } from "@/lib/segundo-passo";
+import { criarClienteAnonimo } from "@/lib/supabase-cliente";
 import { Importar, type Base } from "./importar";
 
 // Setups em ficheiro .json (2.8): importar para comparar ou partilhar. O F1 25 não lê
@@ -29,8 +30,8 @@ export default async function FicheiroSetup({ params, searchParams }: PageProps<
   if (!hasLocale(lang)) notFound();
   const d = await getDictionary(lang);
   const t = d.biblioteca.ficheiro;
-  const supabase = await supabaseServidor();
-  const sessao = supabase ? await sessaoVerificada(supabase) : null;
+  const supabase = criarClienteAnonimo();
+  const sessao = await sessaoDoPedido();
   // Comparar com um setup da biblioteca (?com=<id>): só os valores e o que a página pública mostra.
   const com = lerIdSetup(q.com);
   let base: Base | null = null;

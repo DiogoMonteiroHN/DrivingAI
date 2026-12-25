@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasLocale, HTML_LANG } from "@/i18n/config";
 import { VERSAO_LEGAL } from "@/legal/tipos";
-import { sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
 import { MAX_PEDACO, partirTexto, pcmParaWav } from "@/lib/voz-debrief";
 
 // Voz do debrief (3.3): uma resposta do engenheiro dita pela ElevenLabs, através da função
@@ -27,13 +26,13 @@ export async function GET(req: Request, ctx: RouteContext<"/[lang]/conta/sessoes
 
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return erro(503, "configurar");
-  const s = await sessaoVerificada(supabase);
+  if (!url || !anon) return erro(503, "configurar");
+  const s = await sessaoDoPedido();
   if (!s) return erro(401, "sessao");
   // Como nas páginas da conta (exigirConta), que esta rota não atravessa: o segundo passo de quem o
   // tem e os Termos de agora aceites. Sem conseguir ler o perfil não se gasta voz nenhuma.
   if (s.falta) return erro(403, "2fa");
+  const { supabase } = s;
   const { data: perfil, error: ePerfil } = await supabase.from("profiles").select("termos_versao").eq("id", s.user.id).maybeSingle();
   if (ePerfil) return erro(502, "falhou");
   if (perfil?.termos_versao !== VERSAO_LEGAL) return erro(403, "termos");

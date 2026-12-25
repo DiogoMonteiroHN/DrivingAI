@@ -4,8 +4,8 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { codigoConvite, linkConvite, linkConviteCurto } from "@/lib/convites";
 import { type Licenca, nivelValido } from "@/lib/licenca";
 import { qrSvgDataUri } from "@/lib/qr";
-import { sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoCompleta } from "@/lib/conta";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 
 // Cartão da licença para partilhar nas redes (passo 4.3, PLANO §6C.4): imagem PNG do próprio,
 // com o link de convite e o QR (gerado no servidor). Só com sessão; mostra o que a licença pública mostra (nome público,
@@ -20,10 +20,10 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/con
   const { lang, formato } = await ctx.params;
   if (!hasLocale(lang) || !Object.hasOwn(FORMATOS, formato)) return new Response(null, { status: 404 });
   const size = FORMATOS[formato as keyof typeof FORMATOS];
-  const supabase = await supabaseServidor();
-  if (!supabase) return new Response(null, { status: 503 });
-  const s = await sessaoVerificada(supabase);
-  if (!s || s.falta) return new Response(null, { status: 401 });
+  if (!supabaseConfigurado()) return new Response(null, { status: 503 });
+  const s = await sessaoCompleta();
+  if (!s) return new Response(null, { status: 401 });
+  const { supabase } = s;
   const [{ data: perfil }, { data: lic }, { data: c }] = await Promise.all([
     supabase.from("profiles").select("nome_publico").eq("id", s.user.id).maybeSingle(),
     supabase.from("licenses").select("nivel, pontos, seguranca, ritmo, consistencia, corridas_limpas")

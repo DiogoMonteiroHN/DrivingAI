@@ -7,8 +7,8 @@ import { lerFeito, letraDetalhe, textoCartao } from "@/lib/feitos-id";
 import { nivelValido } from "@/lib/licenca";
 import { rotuloPista } from "@/lib/pistas";
 import { qrSvgDataUri } from "@/lib/qr";
-import { sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoCompleta } from "@/lib/conta";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 
 // Cartão de um feito (passo 4.3): subiu de licença, completou um programa de treino ou ficou
 // em 1.º numa ronda. Só do próprio e só quando ele o pede (privado, sem cache); o servidor
@@ -25,10 +25,10 @@ export async function GET(pedido: Request, ctx: RouteContext<"/[lang]/conta/conv
   const q = new URL(pedido.url).searchParams;
   const pedidoFeito = lerFeito(q.get("tipo"), q.get("id"));
   if (!pedidoFeito) return new Response(null, { status: 404 });
-  const supabase = await supabaseServidor();
-  if (!supabase) return new Response(null, { status: 503 });
-  const s = await sessaoVerificada(supabase);
-  if (!s || s.falta) return new Response(null, { status: 401 });
+  if (!supabaseConfigurado()) return new Response(null, { status: 503 });
+  const s = await sessaoCompleta();
+  if (!s) return new Response(null, { status: 401 });
+  const { supabase } = s;
   const [{ data: perfil }, { data: c }, feitos] = await Promise.all([
     supabase.from("profiles").select("nome_publico").eq("id", s.user.id).maybeSingle(),
     supabase.rpc("meu_convite"),

@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar } from "@/lib/segundo-passo";
 import { caminhoSeguinte } from "@/lib/seguinte";
-import { supabaseServidor } from "@/lib/supabase";
+import { supabaseConfigurado } from "@/lib/supabase-cliente";
 import { Cabecalho } from "../../cabecalho";
 import { Formulario2fa } from "./formulario";
 
@@ -14,9 +15,8 @@ export default async function DoisPassos({ params, searchParams }: PageProps<"/[
   const d = await getDictionary(lang);
   const q = await searchParams;
   const seguinte = caminhoSeguinte(lang, typeof q.seguinte === "string" ? q.seguinte : null);
-  const supabase = await supabaseServidor();
-  if (!supabase) notFound();
-  const s = await sessaoVerificada(supabase);
+  if (!supabaseConfigurado()) notFound();
+  const s = await sessaoDoPedido();
   if (!s) redirect(ondeEntrar(lang, s, seguinte));
   // Já verificado, ou conta sem 2FA: nada a fazer aqui. É a mesma conta que manda para cá
   // (exigirSessao), por isso as duas páginas nunca se mandam uma para a outra.

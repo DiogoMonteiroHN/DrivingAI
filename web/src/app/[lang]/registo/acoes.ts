@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { enviarLink, type EstadoLink } from "@/lib/link-entrada";
 import { linguasDisponiveis } from "@/lib/linguas";
-import { ondeEntrar, sessaoVerificada } from "@/lib/segundo-passo";
-import { supabaseServidor } from "@/lib/supabase";
+import { sessaoDoPedido } from "@/lib/conta";
+import { ondeEntrar } from "@/lib/segundo-passo";
 import { VERSAO_LEGAL } from "@/legal/tipos";
 import { codigoConvite } from "@/lib/convites";
 import { seguinteOpcional } from "@/lib/seguinte";
@@ -45,14 +45,12 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   if (!hasLocale(lang)) return { erro: "erro" };
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  const supabase = await supabaseServidor();
-  if (!url || !anon || !supabase) return { erro: "erro" };
-  const s = await sessaoVerificada(supabase);
+  if (!url || !anon) return { erro: "erro" };
+  const s = await sessaoDoPedido();
   if (s?.falta) redirect(ondeEntrar(lang, s, `/${lang}/registo`));
-  const token = s?.token;
   const valores = Object.fromEntries(CAMPOS.map((k) => [k, campo(dados, k, 200)]));
   const falha = (e: Omit<EstadoRegisto, "valores">): EstadoRegisto => ({ ...e, valores });
-  if (!token) return falha({ erro: "sessao" });
+  if (!s) return falha({ erro: "sessao" });
   // Sem aceitar os Termos e a Política de Privacidade não há conta.
   if (dados.get("aceito") !== "1") return falha({ erro: "termos" });
   // Numa língua em preparação não se cria conta (a função `registo` e a base de dados também
@@ -81,7 +79,7 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   try {
     r = await fetch(`${url}/functions/v1/registo`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: anon, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${s.token}`, apikey: anon, "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
@@ -92,12 +90,12 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
   }
   if (r.ok && j?.ok) {
     // Guardar a versão e a data aceites. Se falhar, o painel pede a aceitação na entrada.
-    const { error: eTermos } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
+    const { error: eTermos } = await s.supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
     if (eTermos) console.error("registo: aceitação dos termos não guardada", eTermos.code);
     // Quem convidou (se veio por um convite). Falhar aqui não impede a conta.
     const convite = codigoConvite(dados.get("convite"));
     if (convite) {
-      const { error: eConvite } = await supabase.rpc("registar_convite", { p_codigo: convite });
+      const { error: eConvite } = await s.supabase.rpc("registar_convite", { p_codigo: convite });
       if (eConvite) console.error("registo: convite não registado", eConvite.code);
     }
     redirect(seguinteOpcional(lang, String(dados.get("seguinte") ?? "")) ?? `/${lang}/conta/sessoes`);
