@@ -2,14 +2,31 @@ import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
-import { Download, Monitor } from "lucide-react";
+import type { ClienteConfirmado } from "@/lib/supabase-cliente";
+import { Download, Monitor, MonitorOff } from "lucide-react";
 import { versaoPublicadaApp } from "@/lib/app-download";
 import { COR_MODULO, TRACO } from "../../_painel/icones";
 import { desligarPc } from "./acoes";
 
-type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string };
+type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string; ligado: boolean };
 
-// Os PCs ligados à conta (PLANO §4.35), com "Desligar" (apaga a sessão desse PC).
+/** Os PCs do piloto e se ainda estão ligados: a sessão de um PC pode ter acabado sem ele carregar em
+ *  "Desligar" (docs/PC-LIGADO-COM-2FA.md). null se não se conseguiu ler. */
+async function lerPcs(supabase: ClienteConfirmado): Promise<Pc[] | null> {
+  const { data, error } = await supabase.rpc("meus_pcs");
+  if (!error) return (data ?? []) as Pc[];
+  // Só enquanto a migração 20261220061000 não estiver aplicada (a função ainda não existe): a lista de sempre.
+  if (error.code !== "PGRST202") return null;
+  const antiga = await supabase
+    .from("app_dispositivos")
+    .select("id, pais, versao_app, ligado_em")
+    .order("ligado_em", { ascending: false })
+    .limit(50);
+  return antiga.error ? null : (antiga.data ?? []).map((pc) => ({ ...(pc as Omit<Pc, "ligado">), ligado: true }));
+}
+
+// Os PCs ligados à conta (PLANO §4.35), com "Desligar" (apaga a sessão desse PC). Os que já não estão
+// ligados dizem-no, e tiram-se da lista com o mesmo botão.
 export default async function MeusPcs({ params, searchParams }: PageProps<"/[lang]/conta/pcs">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -22,17 +39,9 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
   // A última versão publicada da app (GitHub Releases), pedida ao mesmo tempo que os PCs;
   // sem nenhuma, "em preparação".
   const appPedido = conta ? versaoPublicadaApp() : Promise.resolve(null);
-  let pcs: Pc[] = [];
-  let falhou = false;
-  if (conta) {
-    const { data: lista, error } = await conta.supabase
-      .from("app_dispositivos")
-      .select("id, pais, versao_app, ligado_em")
-      .order("ligado_em", { ascending: false })
-      .limit(50);
-    falhou = !!error;
-    pcs = (lista ?? []) as Pc[];
-  }
+  const lidos = conta ? await lerPcs(conta.supabase) : [];
+  const falhou = lidos === null;
+  const pcs = lidos ?? [];
   const app = await appPedido;
   const loc = HTML_LANG[lang];
   const fmtData = new Intl.DateTimeFormat(loc, {
@@ -71,7 +80,7 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
               {app ? <p className="w-full text-sm text-texto-3">{t.app.nota}</p> : null}
             </section>
             <p role="status" className="text-texto-2">
-              {q.desligado ? t.desligado : q.erro ? t.erro : ""}
+              {q.desligado ? t.desligado : q.tirado ? t.tirado : q.erro ? t.erro : ""}
             </p>
             {falhou ? (
               <p role="alert">{t.erroLista}</p>
@@ -87,20 +96,22 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
                   return (
                   <li key={pc.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div className="flex items-center gap-3">
-                      <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${COR_MODULO.verde.fundo} ${COR_MODULO.verde.texto}`}>
-                        <Monitor size={20} strokeWidth={TRACO} />
+                      <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${pc.ligado ? `${COR_MODULO.verde.fundo} ${COR_MODULO.verde.texto}` : "bg-superficie-2 text-texto-3"}`}>
+                        {pc.ligado ? <Monitor size={20} strokeWidth={TRACO} /> : <MonitorOff size={20} strokeWidth={TRACO} />}
                       </span>
                       <div>
-                      <p className="font-titulo text-xl">{t.pc.replace("{data}", quando)}</p>
+                      <p className={`font-titulo text-xl ${pc.ligado ? "" : "text-texto-2"}`}>{t.pc.replace("{data}", quando)}</p>
                       <p className="text-sm text-texto-2">{onde}</p>
+                      {pc.ligado ? null : <p className="mt-1">{t.semSessao}</p>}
                       </div>
                     </div>
                     <form action={desligarPc}>
                       <input type="hidden" name="lang" value={lang} />
                       <input type="hidden" name="id" value={pc.id} />
-                      <button type="submit" aria-label={t.desligarEste.replace("{data}", quando)}
+                      {pc.ligado ? null : <input type="hidden" name="tirar" value="1" />}
+                      <button type="submit" aria-label={(pc.ligado ? t.desligarEste : t.tirarEste).replace("{data}", quando)}
                         className="min-h-11 cursor-pointer rounded-lg border border-linha-forte px-4 font-titulo font-bold uppercase tracking-wider hover:bg-superficie-2">
-                        {t.desligar}
+                        {pc.ligado ? t.desligar : t.tirar}
                       </button>
                     </form>
                   </li>
