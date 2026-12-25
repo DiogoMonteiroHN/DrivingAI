@@ -20,7 +20,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Voltas sem tempo e conselhos que não se podem dizer (0.2.2) — ramo `passo/voltas-sem-tempo-final`, sem migração (24/12)
 - Motor, caixa, pneus e concorrentes (0.2.3) — ramo `passo/extras-final`, migração `20261220058000` (24/12)
 - Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/chamada`, migração `20261220059000` (24/12)
 
