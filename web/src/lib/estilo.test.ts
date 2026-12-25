@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, sessoesDoPerfil, temposConsistencia, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -119,15 +120,19 @@ test("ideal mais lenta do que a melhor não se mostra", () => {
 
 test("pneus e combustível: última sessão contra as anteriores, por pista e composto", () => {
   const vc = (kg: number | null, pct: number | null, composto: number | null = 17) => ({ combustivel_kg: kg, desgaste_pct: pct, composto });
-  const s = (created_at: string, laps: ReturnType<typeof vc>[], pista = "pista:10", jogo = "f1-25") => ({ created_at, jogo, pista, laps });
+  const s = (created_at: string, laps: ReturnType<typeof vc>[], pista = "pista:10", jogo = "f1-25", carro = "f1") => ({ created_at, jogo, pista, carro, laps });
   const linhas = pneusEstilo([
     s("2026-12-18T10:00:00Z", [vc(1.7, 2.2), vc(1.6, 2.0), vc(1.8, 2.4)]),
     s("2026-12-20T10:00:00Z", [vc(1.5, 1.8), vc(1.6, 1.6), vc(1.4, 1.7), vc(null, 1.9), vc(1.5, null, 16)]),
     s("2026-12-19T10:00:00Z", [vc(1.9, 2.6)]),
     // Outra pista com 2 voltas só: não chega.
     s("2026-12-21T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)], "pista:3"),
+    // A mesma pista e composto com um F2: outra linha, sem entrar no "antes" do F1.
+    s("2026-12-17T10:00:00Z", [vc(1.0, 3.0), vc(1.0, 3.0), vc(1.0, 3.0)], "pista:10", "f1-25", "f2"),
   ]);
-  assert.equal(linhas.length, 1);
+  assert.deepEqual(linhas.map((x) => x.carro), ["f1", "f2"]);
+  assert.equal(linhas[1].combustivel, 1);
+  assert.equal(linhas[1].combustivelAntes, null);
   const l = linhas[0];
   assert.equal(l.quando, "2026-12-20T10:00:00Z");
   assert.equal(l.voltas, 4);
@@ -139,7 +144,7 @@ test("pneus e combustível: última sessão contra as anteriores, por pista e co
 
 test("pneus e combustível: valores estranhos e composto desconhecido não contam", () => {
   const s = (laps: { combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null }[]) =>
-    ({ created_at: "2026-12-20T10:00:00Z", jogo: "f1-25", pista: "pista:10", laps });
+    ({ created_at: "2026-12-20T10:00:00Z", jogo: "f1-25", pista: "pista:10", carro: "f1", laps });
   assert.deepEqual(pneusEstilo([s([
     { combustivel_kg: 50, desgaste_pct: 1, composto: null },
     { combustivel_kg: Number.NaN, desgaste_pct: -1, composto: 17 },
@@ -155,7 +160,7 @@ test("pneus e combustível: valores estranhos e composto desconhecido não conta
 test("pneus e combustível: uma sessão curta não esconde as anteriores; zeros e contrarrelógio não contam", () => {
   const vc = (kg: number | null, pct: number | null) => ({ combustivel_kg: kg, desgaste_pct: pct, composto: 17 });
   const s = (created_at: string, laps: ReturnType<typeof vc>[], tipo_sessao = "treino") =>
-    ({ created_at, jogo: "f1-25", pista: "pista:10", tipo_sessao, laps });
+    ({ created_at, jogo: "f1-25", pista: "pista:10", carro: "f1", tipo_sessao, laps });
   const dez = Array.from({ length: 10 }, () => vc(1.6, 2.0));
   // 20/12 com 2 voltas; 18/12 com 10: a "última" é a de 18/12.
   const l = pneusEstilo([s("2026-12-20T10:00:00Z", [vc(1.5, 1.5), vc(1.5, 1.5)]), s("2026-12-18T10:00:00Z", dez)]);
@@ -179,9 +184,11 @@ test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas
     { ...base, minha_melhor_ms: -1 }, null, "x", { ...base, nivel: "" },
   ]);
   assert.equal(l.length, 4);
-  assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
+  assert.deepEqual(l[0], { jogo: "f1-25", pista: "pista:10", carro: null, condicao: "seco", nivel: "nacional", minhaMelhorMs: 90010,
     pilotos: 20, medianaMs: 90011, p25Ms: 90006, p75Ms: 90015 });
   for (const x of l.slice(1)) assert.ok(x.pilotos === null && x.medianaMs === null && x.p25Ms === null, JSON.stringify(x));
+  // Com a migração 20261220056000 cada linha diz o carro: F1 e F2 ficam em linhas diferentes.
+  assert.deepEqual(lerParecidos([{ ...base, carro: "f1" }, { ...base, carro: "f2" }]).map((x) => x.carro), ["f1", "f2"]);
   // Quartis fora de ordem: sem grupo.
   assert.equal(lerParecidos([{ ...base, pilotos: 30, mediana_ms: 90000, p25_ms: 90010, p75_ms: 90020 }])[0].medianaMs, null);
   // O quarto: 90 010 entre q1 90 006 e a mediana 90 011 → 2.º quarto.
@@ -191,4 +198,40 @@ test("pilotos parecidos: só agregados completos de 20 ou mais; linhas estranhas
   assert.equal(quarto({ ...l[0], minhaMelhorMs: 90016 }), 4);
   assert.equal(quarto(l[1]), null);
   assert.deepEqual(lerParecidos(null), []);
+});
+
+test("o perfil do F1 25 não junta a F2 com o F1", () => {
+  const s = [{ carro: "f2", n: 1 }, { carro: "f1", n: 2 }, { carro: "f2", n: 3 }];
+  assert.deepEqual(sessoesDoPerfil("f1-25", s).map((x) => x.n), [1, 3], "só o carro da mais recente");
+  assert.deepEqual(sessoesDoPerfil("iracing", s).map((x) => x.n), [1, 2, 3], "os outros jogos como antes");
+  assert.deepEqual(sessoesDoPerfil("f1-25", []), []);
+});
+
+test("a consistência é do mesmo jogo e carro do perfil", () => {
+  const sessao = (jogo: string, carro: string, ...tempos: number[]) =>
+    ({ jogo, carro, laps: tempos.map((tempo_ms) => ({ valida: true, tempo_ms })) });
+  const f2 = sessao("f1-25", "f2", 100000, 100100, 100200);
+  const f1 = sessao("f1-25", "f1", 90000, 90500, 91000);
+  const poucas = sessao("f1-25", "f1", 89000);
+  const gt3 = sessao("iracing", "gt3", 80000, 80010, 80020);
+  // O perfil é do F1: a F2 e o outro jogo, mais recentes, não contam.
+  assert.deepEqual(temposConsistencia("f1-25", "f1", [poucas, gt3, f2, f1]), [90000, 90500, 91000]);
+  assert.deepEqual(temposConsistencia("f1-25", "f2", [f1, f2]), [100000, 100100, 100200]);
+  assert.deepEqual(temposConsistencia("f1-25", "f1", [poucas, f2]), [], "antes ficar sem valor do que usar outro carro");
+  assert.deepEqual(temposConsistencia("f1-25", null, [f2, f1]), [100000, 100100, 100200], "sem perfil");
+  assert.deepEqual(temposConsistencia("iracing", "outro", [f1, gt3]), [80000, 80010, 80020], "os outros jogos juntam os carros");
+  assert.deepEqual(temposConsistencia(null, null, []), []);
+  // Uma volta que não conta não faz a terceira.
+  const anulada = { ...f1, laps: f1.laps.map((l, i) => ({ ...l, valida: i > 0 })) };
+  assert.deepEqual(temposConsistencia("f1-25", "f1", [anulada, f1]), [90000, 90500, 91000]);
+});
+
+test("os pneus da F2 têm nome nas 4 línguas (senão o consumo medido não aparecia)", () => {
+  for (const l of ["pt", "br", "es", "en"]) {
+    const d = JSON.parse(readFileSync(new URL(`../i18n/dictionaries/${l}.json`, import.meta.url), "utf8"));
+    // Compostos visuais da F2 na especificação da EA: 15 chuva, 19 supermacio, 20 a 22.
+    for (const c of ["7", "8", "15", "16", "17", "18", "19", "20", "21", "22"]) {
+      assert.ok(d.conta.estilo.compostos[c], `${l}: composto ${c}`);
+    }
+  }
 });

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
 import {
-  area, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, IGUAL_MS, indiceEm, janela as fazerJanela, janelaDoTroco, linha, marcas, MEIA_JANELA_M, valorEm,
+  area, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, IGUAL_MS, indiceEm, janela as fazerJanela, janelaDoTroco, linha, marcas, MEIA_JANELA_M, nomeDaCurva,
+  numerosNaPista, valorEm,
   type Canais, type CurvaAvancada, type Janela, type MapaAvancado, type Par, type Serie, type TextosAvancado,
 } from "@/lib/avancado-grafico";
 import { deltaMs, type Sep } from "@/lib/tempos";
@@ -44,7 +45,7 @@ export function Graficos({ par, mapa, cursor, janela, mudarJanela, t, sep, palco
 }) {
   const { passo, comprimentoM, curvas, canaisA: A, canaisB: B } = par;
   const j = useMemo(() => janela ?? { de: 0, ate: comprimentoM }, [janela, comprimentoM]);
-  const centrada = janela && curvas.find((c) => janela.desde === c.w0);
+  const centrada = janela && curvas.find((c) => janela.desde === c.w0 && janela.ate === janelaDoTroco(c, comprimentoM).ate);
   const desde = janela?.desde ?? janela?.de ?? 0;
   const dif = useMemo(() => par.dif && (janela ? difDesde(par.dif, passo, desde) : par.dif), [par.dif, janela, passo, desde]);
 
@@ -247,7 +248,7 @@ function Fichas({ curvas, atual, janela, t, sep, total, mudar }: {
       {curvas.map((c) => (
         <button key={c.curva} type="button" aria-pressed={atual?.curva === c.curva} className={css(atual?.curva === c.curva)}
           onClick={() => mudar(atual?.curva === c.curva ? null : c)}>
-          <span className="mt-1 px-2 font-titulo text-lg leading-none font-bold"><span className="sr-only">{t.curva.replace("{n}", "")}</span>{c.curva}</span>
+          <span className="mt-1 px-2 font-titulo text-lg leading-none font-bold"><span className="sr-only">{t.curva.replace("{n}", "")}</span>{nomeDaCurva(c)}</span>
           {valor(c.difMs)}
         </button>
       ))}
@@ -257,7 +258,7 @@ function Fichas({ curvas, atual, janela, t, sep, total, mudar }: {
 
 const onde = (curvas: CurvaAvancada[], d: number, t: T) => {
   const c = curvaEm(curvas, d);
-  return c ? t.curva.replace("{n}", String(c.curva)) : t.reta;
+  return c ? t.curva.replace("{n}", nomeDaCurva(c)) : t.reta;
 };
 const palavra = (ms: number, t: T) => (Math.abs(ms) < 1 ? t.igual : ms > 0 ? t.atras : t.frente);
 
@@ -380,21 +381,22 @@ function LinhaCursor({ cursor, j }: { cursor: Cursor; j: Janela }) {
   return x < 0 || x > 100 ? null : <span aria-hidden className="absolute inset-y-0 w-px bg-texto" style={{ left: `${x}%` }} />;
 }
 
-/** Os números das curvas por cima dos gráficos, em duas linhas para não se atropelarem. */
+/** Os números das curvas por cima dos gráficos, em duas linhas para não se atropelarem: as
+ *  medidas primeiro, e das que só o mapa tem as que ainda couberem. */
 function NumerosCurvas({ curvas, j, area: ref }: { curvas: CurvaAvancada[]; j: Janela; area: Ref<HTMLDivElement> }) {
-  const fim = [-9, -9];
-  const lugares = curvas.flatMap((c) => {
-    const x = pct(c.apice, j);
+  const filas: number[][] = [[], []];
+  const lugares = numerosNaPista(curvas).flatMap(({ n, em, forte }) => {
+    const x = pct(em, j);
     if (x < 0 || x > 100) return [];
-    const fila = fim[0] + 4.5 <= x ? 0 : fim[1] + 4.5 <= x ? 1 : -1;
+    const fila = filas.findIndex((f) => f.every((y) => Math.abs(y - x) >= 4.5));
     if (fila < 0) return [];
-    fim[fila] = x;
-    return [{ c, x, fila }];
+    filas[fila].push(x);
+    return [{ n, x, fila, forte }];
   });
   return (
     <div ref={ref} aria-hidden className={`relative ml-9 ${lugares.some((l) => l.fila) ? "h-8" : "h-4"}`}>
-      {lugares.map(({ c, x, fila }) => (
-        <span key={c.curva} className={`absolute -translate-x-1/2 font-titulo text-sm leading-4 font-semibold text-texto-2 ${fila ? "top-0" : "bottom-0"}`} style={{ left: `${x}%` }}>{c.curva}</span>
+      {lugares.map(({ n, x, fila, forte }) => (
+        <span key={n} className={`absolute -translate-x-1/2 font-titulo text-sm leading-4 ${forte ? "font-semibold text-texto-2" : "text-texto-3"} ${fila ? "top-0" : "bottom-0"}`} style={{ left: `${x}%` }}>{n}</span>
       ))}
     </div>
   );

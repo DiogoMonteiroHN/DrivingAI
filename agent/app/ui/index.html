@@ -87,14 +87,26 @@
 
 <section class="card">
   <h2 data-t="botao.titulo">Botão do volante para falar</h2>
-  <label for="botao">UDP Action</label>
-  <select id="botao"></select>
-  <p class="muted" data-t="botao.ajuda">No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem.</p>
-  <h3 data-t="volante.titulo">iRacing e ACC</h3>
-  <p data-t="volante.ajuda">Nestes jogos a app lê o botão diretamente do volante (o jogo continua a recebê-lo). Carrega em "Escolher botão" e depois, em 10 segundos, carrega e larga um botão que não uses no jogo.</p>
+  <ol>
+    <li data-t="volante.comoEscolher">Carrega em "Escolher botão", aqui em baixo.</li>
+    <li data-t="volante.comoCarregar">No volante (ou comando), carrega e larga o botão que queres usar. Tens 10 segundos. Escolhe um que não uses no jogo.</li>
+    <li data-t="volante.comoUsar">A conduzir, segura esse botão para falar com o engenheiro. Um toque curto repete a última mensagem.</li>
+  </ol>
+  <p class="muted" data-t="volante.todos">O mesmo botão serve em todos os jogos, F1 25 incluído, sem mexeres nos controlos do jogo.</p>
   <p id="volante-escolhido" aria-live="polite"></p>
   <button type="button" id="volante-escolher" data-t="volante.escolher">Escolher botão</button>
-  <button type="button" id="volante-esquecer" data-t="volante.esquecer">Não usar</button>
+  <button type="button" id="volante-esquecer" data-t="volante.esquecer" hidden>Deixar de usar</button>
+  <p class="aviso" id="volante-erro" role="alert"></p>
+  <!-- Alternativa só do F1 25, para quem a app não consiga ler o volante. -->
+  <details>
+    <summary data-t="udp.titulo">O LapsMate não encontra o teu volante?</summary>
+    <p class="muted" data-t="udp.intro">No F1 25 há outra maneira: é o jogo que avisa o LapsMate quando carregas no botão. O jogo chama-lhe "UDP Action". Nos outros jogos não existe.</p>
+    <ol class="muted">
+      <li><span data-t="udp.comoEscolher">Escolhe aqui uma UDP Action. Se não sabes qual, deixa a 1.</span> <select id="botao" aria-label="UDP Action"></select></li>
+      <li data-t="udp.comoAssociar">No jogo, em Controlos, procura essa UDP Action e associa-lhe um botão livre do volante.</li>
+    </ol>
+    <p class="muted" data-t="udp.nota">Só conta quando não há um botão escolhido em cima, ou quando esse volante não está ligado.</p>
+  </details>
 </section>
 
 <section class="card" id="clips">
@@ -113,7 +125,8 @@
   <p class="muted" id="clips-so_leve" data-t="clips.soLeve" hidden>Este PC é mais fraco: os clips gravam em modo leve (menos qualidade, só a volta recorde).</p>
   <p class="muted" id="clips-cheia" data-t="clips.cheia" hidden>A pasta dos clips está cheia (2 GB): apaga clips para guardar novos. Nada é apagado automaticamente.</p>
   <p class="muted" id="clips-cloud_cheia" data-t="clips.cloudCheia" hidden>O teu espaço de clips na cloud está cheio: os clips novos ficam neste PC. Apaga clips no site para enviar mais. Nada é apagado automaticamente.</p>
-  <p class="muted" id="clips-a_gravar" data-t="clips.aGravar" hidden>A gravar a janela do jogo.</p>
+  <p class="muted" id="clips-situacao" role="status" hidden></p>
+  <p class="muted" id="clips-ultimo" hidden></p>
   <p class="muted" id="clips-guardados"></p>
   <button type="button" id="clips-pasta" data-t="clips.pasta">Abrir a pasta dos clips</button>
 </section>

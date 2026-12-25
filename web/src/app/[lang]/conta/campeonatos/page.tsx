@@ -7,6 +7,7 @@ import {
   type Regiao, type Ronda,
 } from "@/lib/campeonatos";
 import { exigirConta } from "@/lib/conta";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { lerRegras, textoRegra } from "@/lib/recompensas";
 import { tempoVolta } from "@/lib/tempos";
@@ -148,7 +149,7 @@ export default async function Campeonatos({ params, searchParams }: PageProps<"/
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               <dt className="text-texto-3">{t.paises}</dt><dd>{atual.paises.map(fmtPais).join(", ")}</dd>
               {atual.regiao && (<><dt className="text-texto-3">{t.regiao}</dt><dd>{nomeRegiao(atual)}</dd></>)}
-              <dt className="text-texto-3">{t.carro}</dt><dd>{atual.carro}</dd>
+              <dt className="text-texto-3">{t.carro}</dt><dd>{rotuloCarro(atual.carro, lang, atual.jogo)}</dd>
               <dt className="text-texto-3">{t.nivel}</dt><dd>{atual.nivel ? niveis[atual.nivel] ?? atual.nivel : t.todosNiveis}</dd>
               {atual.seguranca_minima !== null && (<><dt className="text-texto-3">{t.seguranca}</dt><dd>{atual.seguranca_minima}</dd></>)}
               <dt className="text-texto-3">{t.pontos}</dt><dd className="tabular-nums">{atual.pontos.join(" · ")}</dd>

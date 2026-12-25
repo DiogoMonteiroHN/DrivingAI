@@ -7,6 +7,8 @@ import { ondeMaisPerco } from "@/lib/duelo";
 import { carregarDuelo, type Duelo, type OpcaoDuelo } from "@/lib/duelo-dados";
 import { idValido } from "@/lib/equipa";
 import { tracadoDaPista } from "@/lib/pista-real";
+import { nomeCarroCerto } from "@/lib/carros";
+import { voltasDeCategoriaCerta } from "@/lib/carros-dados";
 import { rotuloPista } from "@/lib/pistas";
 import { idPista, tempoVolta } from "@/lib/tempos";
 import pistasOsm from "../../../../../../public/dados/pistas-osm.json";
@@ -35,6 +37,7 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
   let falhou = false;
   let escolhida: OpcaoDuelo | null = null;
   let duelo: Duelo | null = null;
+  let certas = new Set<string>();
   if (conta) {
     const { data: membro, error: e1 } = await conta.supabase
       .from("team_members")
@@ -57,12 +60,20 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
       opcoes = (o.data ?? []) as OpcaoDuelo[];
       // Só um par que a função devolveu; sem escolha, o primeiro.
       escolhida = opcoes.find((x) => x.minha_volta === a && x.volta_colega === b) ?? opcoes[0] ?? null;
-      if (escolhida) duelo = await carregarDuelo(conta.supabase, escolhida);
+      // A função não diz se a categoria do carro é certa: vê-se nas sessões das voltas de F1.
+      const deF1 = opcoes.filter((x) => x.jogo === "f1-25" && x.carro === "f1").flatMap((x) => [x.minha_volta, x.volta_colega]);
+      [duelo, certas] = await Promise.all([
+        escolhida && carregarDuelo(conta.supabase, escolhida),
+        voltasDeCategoriaCerta(conta.supabase, deF1),
+      ]);
     }
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
-  const tituloGrupo = (o: OpcaoDuelo) =>
-    [rotuloPista(o.pista, d.conta.sessoes.pistaId, lang, o.jogo), o.carro, condicoes[o.condicao] ?? o.condicao].join(" · ");
+  // "F1 2026" só com a categoria confirmada em todas as voltas de que se fala.
+  const carro = (o: OpcaoDuelo, os: OpcaoDuelo[]) =>
+    nomeCarroCerto(o.carro, os.every((x) => certas.has(x.minha_volta) && certas.has(x.volta_colega)), lang, o.jogo) ?? o.carro;
+  const tituloGrupo = (o: OpcaoDuelo, os = [o]) =>
+    [rotuloPista(o.pista, d.conta.sessoes.pistaId, lang, o.jogo), carro(o, os), condicoes[o.condicao] ?? o.condicao].join(" · ");
   const link = (o: OpcaoDuelo) =>
     `/${lang}/conta/equipa/duelo?equipa=${equipa?.id}&a=${o.minha_volta}&b=${o.volta_colega}`;
   // Agrupado pelo jogo, pista, carro e condição (não pelo título: dois jogos podem dar o mesmo).
@@ -110,7 +121,7 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
               <ul className="flex flex-col gap-3">
                 {grupos.map((os) => (
                   <li key={chave(os[0])} className="flex flex-col gap-1">
-                    <span className="text-sm text-texto-3">{tituloGrupo(os[0])}</span>
+                    <span className="text-sm text-texto-3">{tituloGrupo(os[0], os)}</span>
                     <ul className="flex flex-wrap gap-2">
                       {os.map((o) => {
                         const atual = o === escolhida;
@@ -152,7 +163,7 @@ export default async function DueloPage({ params, searchParams }: PageProps<"/[l
               </Cartao>
               {duelo.mapa && (
                 <Cartao titulo={t.mapaTitulo} idTitulo="duelo-mapa">
-                  <MapaDuelo mapa={duelo.mapa.mapa} curvas={duelo.curvas} colega={escolhida.colega} sep={sep} t={t} curvaLonga={curvaLonga}
+                  <MapaDuelo mapa={duelo.mapa.mapa} curvas={duelo.curvas} colega={escolhida.colega} sep={sep} t={t} curvaLonga={curvaLonga} oficiais={duelo.oficiais}
                     real={tracadoDaPista(pistasOsm, escolhida.jogo, idPista(escolhida.pista))} osm={d.conta.sessoes.mapa.real} />
                 </Cartao>
               )}

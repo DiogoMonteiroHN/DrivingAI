@@ -931,7 +931,57 @@ fn an_invalid_lap_does_not_count() {
     let t = drive(&[(220.0, false), (200.0, true), (219.0, false)]);
     let laps = t.laps().laps();
     assert!(laps[0].valid && !laps[1].valid);
+    // Onde o jogo a anulou: a meio da volta (a pontuação chega de 0,2 em 0,2 s).
+    assert_eq!(laps[0].invalidated_m, None);
+    assert!(
+        laps[1]
+            .invalidated_m
+            .is_some_and(|m| (m - LEN as f32 / 2.0).abs() < 25.0)
+    );
     assert_eq!(t.laps().best_lap().unwrap().number, 1);
+}
+
+#[test]
+fn a_lap_that_starts_invalid_is_told_so_even_at_full_speed() {
+    // A volta 1 é anulada perto do fim e a 2 já começa anulada, a 320 km/h na meta: o jogo só
+    // conta 1 s depois da pontuação que muda a volta (até 0,2 s atrasada).
+    let v = 320.0 / 3.6;
+    let secs = LEN / v;
+    for fase in 0..10 {
+        let mut m = Mem::new();
+        let mut src = LmuSource::new();
+        let mut tracker = F1SessionTracker::new();
+        m.t_f64(TI_LOCAL_VEL + 16, -v);
+        for i in 0..(secs * 50.0 * 2.1) as i32 {
+            let et = f64::from(i) / 50.0;
+            let volta = (et / secs).floor();
+            m.t_f64(TI_ELAPSED_TIME, et);
+            m.t_f64(TI_LAP_START_ET, volta * secs);
+            if (i + fase) % 10 == 0 {
+                m.si_f64(SI_CURRENT_ET, et);
+                m.me_f64(VS_LAP_DIST, (et - volta * secs) * v);
+                m.me_i16(VS_TOTAL_LAPS, volta as i16);
+                m.me_f64(VS_LAST_LAP_TIME, volta * (secs + volta / 100.0));
+                let conta = if et > secs * 0.9 {
+                    0
+                } else {
+                    COUNT_LAP_AND_TIME
+                };
+                m.me_u8(VS_COUNT_LAP_FLAG, conta);
+            }
+            for p in src.poll_bytes(&m.b).packets {
+                tracker.push(&p);
+            }
+        }
+        let laps = tracker.laps().laps();
+        assert_eq!(laps.len(), 2, "fase {fase}");
+        assert!(
+            laps[0]
+                .invalidated_m
+                .is_some_and(|m| (m - LEN as f32 * 0.9).abs() < 25.0)
+        );
+        assert_eq!(laps[1].invalidated_m, Some(0.0), "fase {fase}");
+    }
 }
 
 #[test]
@@ -978,4 +1028,51 @@ fn game_ids() {
         game_id("Porsche 963 #6:LM").as_deref(),
         Some("porsche_963_6lm")
     );
+}
+
+#[test]
+fn track_conditions_without_wind() {
+    use drivingai_telemetry_f1::Piso;
+    let mut m = Mem::new();
+    m.si_f64(SI_RAINING, 0.3);
+    m.si_f64(SI_AVG_PATH_WETNESS, 0.2);
+    let p = m.poll(&mut LmuSource::new());
+    let a = p
+        .iter()
+        .find_map(|p| match p {
+            Packet::Ambiente(a) => Some(*a),
+            _ => None,
+        })
+        .expect("vai com a sessão");
+    assert_eq!(a.session_uid, uid(&p));
+    assert_eq!((a.pista_c, a.ar_c), (Some(31.0), Some(22.0)));
+    assert_eq!((a.chuva, a.piso), (Some(true), Some(Piso::Molhado)));
+    // O LMU publica `mWind` sem dizer a unidade: não se mostra.
+    assert_eq!(a.vento_ms, None);
+    assert_eq!(crate::ambiente::piso(0.0), Some(Piso::Seco));
+    assert_eq!(crate::ambiente::piso(0.7), Some(Piso::MuitoMolhado));
+}
+
+/// Chuvisco: o jogo diz que chove, mesmo abaixo do que conta para a aderência. O ecrã nunca
+/// diz "sem chuva" nem "pista seca" com chuva ou água.
+#[test]
+fn a_drizzle_is_rain_and_a_little_water_is_not_dry() {
+    use drivingai_telemetry_f1::Piso;
+    let ler = |chuva: f64, agua: f64| {
+        let mut m = Mem::new();
+        m.si_f64(SI_RAINING, chuva);
+        m.si_f64(SI_AVG_PATH_WETNESS, agua);
+        m.poll(&mut LmuSource::new())
+            .iter()
+            .find_map(|p| match p {
+                Packet::Ambiente(a) => Some((a.chuva, a.piso)),
+                _ => None,
+            })
+            .expect("vai com a sessão")
+    };
+    assert_eq!(ler(0.08, 0.14), (Some(true), Some(Piso::Humido)));
+    assert_eq!(ler(0.0, 0.01), (Some(false), Some(Piso::Humido)));
+    assert_eq!(ler(0.0, 0.0), (Some(false), Some(Piso::Seco)));
+    // Valores impossíveis: não se diz nada.
+    assert_eq!(ler(-0.5, -0.5), (None, None));
 }

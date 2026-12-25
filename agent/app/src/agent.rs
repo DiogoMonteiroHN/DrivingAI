@@ -5,12 +5,14 @@
 
 use std::net::UdpSocket;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
+use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
@@ -19,6 +21,9 @@ use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_telemetry_lmu::LmuSource;
 use drivingai_voice::{Library, Speech};
+
+use crate::paragem::{Fazer, Paragem};
+use crate::volante::{Aviso, BotaoVolante, Estado, Falha, Volante};
 
 /// Margem para a voz gerada na hora (arranque e ritmo estimado).
 const GENERATED_MARGIN: Duration = Duration::from_millis(1_500);
@@ -101,8 +106,9 @@ impl ShmGames {
 
 /// Sem pacotes há mais do que isto: o jogo não está a enviar.
 const GAME_TIMEOUT: Duration = Duration::from_secs(2);
-/// Sem pacotes do jogo há tanto tempo: a última volta fechada segue para a fila.
-const FLUSH_LAPS_AFTER: Duration = Duration::from_secs(60);
+/// Quem fecha a app e a abre logo a seguir: a anterior ainda tem a porta do jogo durante o
+/// último envio (até 3,3 s, ver `voltas::ao_sair`). Só depois disto se diz que é outra app.
+const PORTA_OCUPADA: Duration = Duration::from_secs(6);
 
 pub struct Agent {
     inner: Mutex<Inner>,
@@ -119,8 +125,8 @@ pub struct Agent {
     usage_io: Mutex<bool>,
     /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
     clips: Mutex<Option<Arc<crate::clips::Clips>>>,
-    /// Botão do volante lido diretamente (iRacing, ACC).
-    volante: std::sync::OnceLock<crate::volante::Volante>,
+    /// Botão do volante lido diretamente (todos os jogos).
+    volante: std::sync::OnceLock<Volante>,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -133,16 +139,14 @@ struct Inner {
     udp_error: Option<String>,
     live_url: Option<String>,
     last_radio: String,
-    listening: bool,
+    /// Como está o botão do volante (a janela avisa quando o volante se desliga).
+    volante: Estado,
     /// Pedaços de voz gravados da língua do piloto (`None`: só a voz gerada na hora).
     library: Option<Library>,
     /// O que a janela diz sobre a biblioteca de voz.
     library_note: String,
-    /// A voz é portuguesa (lê o texto do motor). ES e EN: só pedaços gravados (ver
-    /// `drivingai_voice::reads_portuguese_text`).
-    voz_le_pt: bool,
     /// Frases que ficaram por dizer por não estarem gravadas na língua da voz.
-    caladas: u64,
+    caladas: Arc<AtomicU64>,
     /// Ficheiro das preferências do piloto e o que lá está (para só escrever quando mudam).
     prefs_file: Option<PathBuf>,
     prefs_saved: String,
@@ -187,6 +191,8 @@ pub struct Status {
     pub ideal_ms: Option<u32>,
     pub radio: String,
     pub a_ouvir: bool,
+    /// Como está o botão do volante (ver `volante::Estado::id`).
+    pub volante: &'static str,
     /// O reconhecimento de voz está pronto (a janela mostra os exemplos de pedidos).
     pub microfone: bool,
     pub ecra_url: Option<String>,
@@ -239,25 +245,119 @@ fn mode_help(m: DrivingMode) -> &'static str {
 
 impl Agent {
     /// A volta fechada que está à espera segue já para a fila (jogo parado, app a fechar).
-    /// Nunca espera: se a fila estiver cheia, perde-se.
-    pub fn flush_laps(&self) {
-        let (fechadas, resumos, equipas) = {
-            let mut s = self.lock();
-            s.pipe.flush_closed_laps();
-            (
-                s.pipe.take_closed_laps(),
-                s.pipe.take_licence_summaries(),
-                s.pipe.take_team_summaries(),
+    /// Nunca espera: se a fila estiver cheia, perde-se. `fim`: a app vai mesmo fechar, e as
+    /// voltas ainda sem medidas por curva medem-se já (numa pausa, não).
+    pub fn flush_laps(&self, fim: bool) {
+        let mut s = self.lock();
+        s.pipe.flush_closed_laps();
+        self.registar_tempos(&mut s);
+        if fim {
+            s.pipe.finish_corner_metrics();
+        }
+        self.entregar_voltas(&mut s, false);
+    }
+
+    /// O jogo está parado há muito (ver `paragem`): a sessão conta como acabada e o resumo
+    /// dela pode seguir para a cloud. As voltas ainda sem medidas por curva medem-se já: é
+    /// agora que o piloto vai ver a sessão ao site, e numa em que nenhuma volta contou elas não
+    /// chegavam lá antes de fechar a app. Se ele voltar à mesma sessão, as voltas novas
+    /// medem-se como sempre, com os mesmos números de curva; estas só ficam sem a diferença
+    /// para uma referência feita depois da pausa.
+    fn close_session(&self) {
+        let mut s = self.lock();
+        s.pipe.flush_closed_laps();
+        self.registar_tempos(&mut s);
+        s.pipe.finish_corner_metrics();
+        self.entregar_voltas(&mut s, true);
+        self.log.info(
+            "voltas",
+            "jogo parado há muito: a sessão conta como acabada",
+        );
+    }
+
+    /// O que faltou para fechar cada volta sem o tempo oficial, nos registos (poucas linhas por
+    /// volta e só com números da telemetria).
+    fn registar_tempos(&self, s: &mut Inner) {
+        while let Some(nota) = s.pipe.take_lap_note() {
+            self.log.info("voltas", nota);
+        }
+    }
+
+    /// Passa à fila das voltas (outra thread: comprimir, guardar e enviar nunca atrasam a
+    /// telemetria nem a voz) e aos clips o que saiu do pipeline. Nunca espera: com a fila
+    /// cheia, perde-se. `acabou`: a sessão em curso conta como acabada.
+    fn entregar_voltas(&self, s: &mut Inner, acabou: bool) {
+        use crate::voltas::Entrega;
+        // Primeiro as que um flashback apagou: a mesma volta pode vir outra vez a seguir.
+        let desfeitas = s.pipe.take_undone_laps();
+        let fechadas = s.pipe.take_closed_laps();
+        // Medidas por curva de voltas que já seguiram (só agora houve com que as medir).
+        let curvas = s.pipe.take_late_corners();
+        let resumos = s.pipe.take_licence_summaries();
+        let equipas = s.pipe.take_team_summaries();
+        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
+        if !fechadas.is_empty()
+            && let Some(c) = self
+                .clips
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+        {
+            for v in &fechadas {
+                c.volta(crate::clips::resumo(v), v.lap.number);
+            }
+        }
+        if desfeitas.is_empty()
+            && fechadas.is_empty()
+            && curvas.is_empty()
+            && resumos.is_empty()
+            && equipas.is_empty()
+            && !acabou
+        {
+            return;
+        }
+        // O resumo de uma sessão que já não é a de agora: essa acabou.
+        let atual = s.pipe.generation();
+        let mut acabadas: Vec<u32> = resumos.iter().map(|r| r.0).collect();
+        acabadas.retain(|g| *g != atual);
+        acabadas.extend(acabou.then_some(atual));
+        // Voltas, depois as medidas tardias, os resumos finais da licença e os da equipa virtual.
+        let entregas = desfeitas
+            .into_iter()
+            .map(|(geracao, numero)| Entrega::Desfeita { geracao, numero })
+            .chain(fechadas.into_iter().map(|v| Entrega::Volta(Box::new(v))))
+            .chain(
+                curvas
+                    .into_iter()
+                    .map(|(geracao, voltas)| Entrega::Curvas { geracao, voltas }),
             )
-        };
+            .chain(
+                resumos
+                    .into_iter()
+                    .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
+            )
+            .chain(
+                equipas
+                    .into_iter()
+                    .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
+            )
+            .chain(
+                acabadas
+                    .into_iter()
+                    .map(|geracao| Entrega::Acabou { geracao }),
+            );
         if let Some(tx) = self
             .voltas
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
         {
-            for e in entregas(fechadas, resumos, equipas) {
-                crate::voltas::entregar(tx, e);
+            for e in entregas {
+                if !crate::voltas::entregar(tx, e) {
+                    self.log
+                        .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
+                    break;
+                }
             }
         }
     }
@@ -297,6 +397,8 @@ impl Agent {
         let voz_le_pt = drivingai_voice::reads_portuguese_text(lang);
         let lingua = drivingai_engineer::Lingua::from_code(lang);
         let traduzir = tradutor(lingua, voz_le_pt, library.as_ref());
+        let caladas = Arc::new(AtomicU64::new(0));
+        let gravadas = gravadas(voz_le_pt, library.as_ref(), caladas.clone());
         // As preferências do piloto ficam de uma vez para a outra (estragadas: o padrão).
         // Lê só o princípio (um ficheiro enorme ou estragado não enche a memória).
         let prefs_saved = prefs_file
@@ -355,6 +457,7 @@ impl Agent {
                 pipe: {
                     let mut p = Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ);
                     p.set_language(lingua, traduzir);
+                    p.set_recorded(gravadas);
                     p.set_usage(drivingai_engineer::learn::UsageLog::from_text(&usage_saved));
                     p
                 },
@@ -363,11 +466,10 @@ impl Agent {
                 udp_error: None,
                 live_url: live.as_ref().map(|s| s.url("127.0.0.1")),
                 last_radio: String::new(),
-                listening: false,
+                volante: Estado::default(),
                 library,
                 library_note,
-                voz_le_pt,
-                caladas: 0,
+                caladas,
                 prefs_file,
                 prefs_saved,
                 prefs_checked: Instant::now(),
@@ -384,15 +486,13 @@ impl Agent {
             clips: Mutex::new(None),
             volante: std::sync::OnceLock::new(),
         });
-        // Botão do volante (iRacing, ACC): a thread só guarda uma referência fraca ao agente.
+        // Botão do volante: a thread só guarda uma referência fraca ao agente.
         let fraco = Arc::downgrade(&agent);
-        let _ = agent
-            .volante
-            .set(crate::volante::Volante::arrancar(move |carregado| {
-                if let Some(a) = fraco.upgrade() {
-                    a.on_wheel_button(carregado);
-                }
-            }));
+        let _ = agent.volante.set(Volante::arrancar(move |aviso| {
+            if let Some(a) = fraco.upgrade() {
+                a.on_wheel(aviso);
+            }
+        }));
         // Medidor do próprio processo, numa thread à parte (barato: só este processo).
         let m = agent.clone();
         if let Err(e) = thread::Builder::new()
@@ -557,7 +657,7 @@ impl Agent {
     }
 
     fn run(&self) {
-        let socket = match UdpSocket::bind(("127.0.0.1", DEFAULT_UDP_PORT)) {
+        let socket = match abrir_porta(DEFAULT_UDP_PORT, PORTA_OCUPADA) {
             Ok(s) => s,
             Err(e) => {
                 let msg = format!(
@@ -578,8 +678,7 @@ impl Agent {
         let mut buf = vec![0u8; 64 * 1024];
         let mut connected = false;
         let mut shm = ShmGames::new();
-        // Último pacote para o qual já se fez o "jogo parado há 1 min".
-        let mut flushed_for: Option<Instant> = None;
+        let mut paragem = Paragem::default();
         loop {
             self.poll_shm(&mut shm, &socket);
             let got = socket.recv_from(&mut buf);
@@ -634,30 +733,32 @@ impl Agent {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
                     }
-                    // Jogo parado há 1 min (fim da sessão, menus, jogo fechado): a última
-                    // volta fechada já não volta atrás com um flashback; segue para a fila.
-                    // (Não aos 2 s: no menu do flashback o jogo pode parar de enviar.)
-                    // Uma vez por paragem (com o iRacing aberto, o ciclo acorda a cada 10 ms).
-                    if s.last_packet
-                        .is_some_and(|t| t.elapsed() > FLUSH_LAPS_AFTER)
-                        && s.last_packet != flushed_for
-                    {
-                        flushed_for = s.last_packet;
+                    // Jogo parado (fim da sessão, menus, jogo fechado): ver `paragem`.
+                    let fase = s.pipe.session_phase();
+                    match paragem.ver(s.last_packet, Instant::now(), fase) {
+                        None => {}
+                        Some(Fazer::Voltas) => {
+                            drop(s);
+                            self.flush_laps(false);
+                        }
                         // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
                         // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
                         // primeira mensagem nova corta-o: é o que se quer.
-                        let resumo = s.pipe.session_summary(false);
-                        // Escrito na língua da voz (ver `tradutor`).
-                        if !resumo.is_empty() {
-                            let texto = resumo.join(" ");
-                            let said = self.plan_conversation(&mut s, &texto);
-                            self.speaker.say(said);
-                            self.log.info("engenheiro", "resumo do fim da sessão");
-                            s.last_radio = texto;
+                        Some(Fazer::Resumo) => {
+                            let resumo = s.pipe.session_summary(false);
+                            // Escrito na língua da voz (ver `tradutor`).
+                            if !resumo.is_empty() {
+                                let texto = resumo.join(" ");
+                                let said = self.plan_conversation(&mut s, &texto);
+                                self.speaker.say(said);
+                                self.log.info("engenheiro", "resumo do fim da sessão");
+                                s.last_radio = texto;
+                            }
                         }
-                        drop(s);
-                        self.flush_laps();
-                        continue;
+                        Some(Fazer::Fechar) => {
+                            drop(s);
+                            self.close_session();
+                        }
                     }
                 }
             }
@@ -667,6 +768,11 @@ impl Agent {
     /// Depois de cada pacote (de qualquer jogo): diz o que o engenheiro decidiu, o resumo e o
     /// plano de corrida, e manda as voltas fechadas para a fila.
     fn after_packet(&self, s: &mut Inner, decs: Vec<Decision>, now_ms: u64) {
+        // O carro de cada sessão fica no registo, para se conferir com o que o jogo mostra.
+        if let Some((f, pista)) = s.pipe.take_category() {
+            self.log.info("telemetria", nota_categoria(f, pista));
+        }
+        self.registar_tempos(s);
         // A partida começou com o plano de corrida ainda a falar: cala-o antes
         // de dizer o que vem a seguir (um aviso da partida não se corta).
         if s.pipe.take_cut_conversation() {
@@ -676,17 +782,9 @@ impl Agent {
         }
         for d in decs {
             let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+            // Só chegam aqui frases todas gravadas (ver [`gravadas`]) ou, sem biblioteca de voz,
+            // as que a voz do Windows lê.
             let said = self.plan_speech(s, &m.text);
-            // Voz ES/EN e frase não gravada nessa língua: não se diz (a voz gerada
-            // leria o texto português); fica contada para a tarefa das vozes.
-            // O árbitro já a deu como dita: duração zero liberta-o já (senão
-            // ficava calado o tempo estimado da frase). O ecrã ao vivo também não a
-            // mostra (não há texto nessa língua). Limitação: o "repete" ainda usa esta frase.
-            if !s.voz_le_pt && matches!(said, Speech::Generated { .. }) {
-                s.caladas = s.caladas.saturating_add(1);
-                s.pipe.set_speech_duration(now_ms, Duration::ZERO);
-                continue;
-            }
             // A duração diz ao árbitro quando a voz acaba. A voz gerada demora
             // a começar e o ritmo dela é estimado: dar-lhe margem.
             let mut dur = said.duration();
@@ -731,56 +829,22 @@ impl Agent {
             self.log.info("engenheiro", "plano de corrida");
             s.last_radio = texto;
         }
-        // Voltas fechadas: seguem para outra thread (comprimir e guardar nunca
-        // atrasa a telemetria nem a voz). Fila cheia: perde-se essa volta.
-        let fechadas = s.pipe.take_closed_laps();
-        let resumos = s.pipe.take_licence_summaries();
-        // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
-        if !fechadas.is_empty()
-            && let Some(c) = self
-                .clips
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .as_ref()
-        {
-            for v in &fechadas {
-                c.volta(crate::clips::resumo(v), v.lap.number);
-            }
-        }
-        let equipas = s.pipe.take_team_summaries();
-        if !(fechadas.is_empty() && resumos.is_empty() && equipas.is_empty())
-            && let Some(tx) = self
-                .voltas
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .as_ref()
-        {
-            for e in entregas(fechadas, resumos, equipas) {
-                if !crate::voltas::entregar(tx, e) {
-                    self.log
-                        .warn("voltas", "a fila de voltas parou: as voltas não se guardam");
-                    break;
-                }
-            }
-        }
+        self.entregar_voltas(s, false);
         let talk = s.pipe.take_talk_events();
         self.sync_listener(s, &talk, now_ms);
         for ev in talk {
             match ev {
                 PttEvent::TalkStart => {
-                    s.listening = true;
                     // O piloto vai falar: a voz cala-se, exceto um aviso crítico.
                     if !s.pipe.saying_critical() {
                         self.speaker.stop();
                     }
                 }
-                PttEvent::TalkEnd { .. } => s.listening = false,
                 PttEvent::Stuck => {
-                    s.listening = false;
                     self.log
                         .warn("botão", "botão para falar preso mais de 20 s");
                 }
-                PttEvent::Repeat => {}
+                PttEvent::TalkEnd { .. } | PttEvent::Repeat => {}
             }
         }
     }
@@ -881,17 +945,20 @@ impl Agent {
             alvo_ms: snap.target_ms,
             ideal_ms: snap.ideal_ms,
             radio: s.last_radio.clone(),
-            a_ouvir: s.listening,
+            // O estado do botão agora (não o último evento: uma sessão nova ou a troca da
+            // fonte do botão esquecem-no sem evento, e a janela ficava "a ouvir").
+            a_ouvir: snap.listening,
+            volante: s.volante.id(),
             microfone: s.ouvido.is_some(),
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
             voz_estado: {
                 let mut nota = self.voice_note(&s.library_note);
-                if s.caladas > 0 {
+                let caladas = s.caladas.load(Ordering::Relaxed);
+                if caladas > 0 {
                     nota.push_str(&format!(
-                        " · {} mensagens por dizer (não gravadas nesta língua)",
-                        s.caladas
+                        " · {caladas} mensagens por dizer (não gravadas nesta língua)"
                     ));
                 }
                 nota
@@ -926,17 +993,11 @@ impl Agent {
         match s.library.as_mut() {
             Some(lib) => lib.plan(
                 pieces.as_deref(),
-                text,
+                &drivingai_engineer::para_voz(text, self.lingua),
                 u16::from(prefs.voice_rate_pct),
                 prefs.voice_volume_pct,
             ),
-            None => Speech::Generated {
-                text: text.to_string(),
-                speed: (f32::from(prefs.voice_rate_pct) / 100.0)
-                    .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
-                volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
-                conversation: false,
-            },
+            None => voz_gerada(text, self.lingua, &prefs, false),
         }
     }
 
@@ -948,11 +1009,13 @@ impl Agent {
         s.pipe.quiet_for_briefing(now_ms)
     }
 
-    /// A sessão em curso, a pista e a condição (para o briefing do desafio).
-    pub fn track_now(&self) -> Option<(u32, i8, drivingai_engineer::Condition)> {
+    /// A sessão em curso, a pista, o carro (a categoria: `f1`, `f2`…) e a condição, para o que
+    /// vem da cloud (desafios, duelo, volta-alvo). `None` enquanto o jogo não disser a pista e
+    /// a categoria: nunca se pede a volta de outro carro.
+    pub fn track_now(&self) -> Option<(u32, i8, String, drivingai_engineer::Condition)> {
         let s = self.lock();
         let (g, t) = s.pipe.track_now()?;
-        Some((g, t, s.pipe.condition()))
+        Some((g, t, s.pipe.car_key()?, s.pipe.condition()))
     }
 
     /// Duelo em pista (passo 3.12): a volta do colega para esta sessão e condição.
@@ -1055,14 +1118,7 @@ impl Agent {
     /// O que não é tempo real (resumo do fim da sessão, conversa): voz gerada, que pode ir
     /// à cloud (ElevenLabs pelo nosso servidor). Nunca para o que se diz em pista.
     fn plan_conversation(&self, s: &mut Inner, text: &str) -> Speech {
-        let prefs = s.pipe.prefs_mut().clone();
-        Speech::Generated {
-            text: text.to_string(),
-            speed: (f32::from(prefs.voice_rate_pct) / 100.0)
-                .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
-            volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
-            conversation: true,
-        }
+        voz_gerada(text, self.lingua, s.pipe.prefs_mut(), true)
     }
 
     fn voice_note(&self, library_note: &str) -> String {
@@ -1313,33 +1369,19 @@ impl Agent {
                 "Reinstala o LapsMate para repor a voz gravada.".into(),
             )
         });
-        let voz_le_pt = self.lock().voz_le_pt;
+        // Em pista só frases gravadas; a voz gerada diz o resumo, o desafio e o plano de corrida.
         out.push(match &v.synth_error {
-            // ES/EN: em pista só frases gravadas; a voz gerada diz o resumo, o desafio e o
-            // plano de corrida (escritos nesta língua).
-            None if !voz_le_pt => (
+            None => (
                 "Voz gerada na hora",
                 "verde",
                 "diz o resumo, o desafio e o plano de corrida; em pista, só frases gravadas".into(),
                 String::new(),
             ),
-            None => (
-                "Voz gerada na hora",
-                "verde",
-                "frases sem pedaços gravados ditas pela voz do sistema".into(),
-                String::new(),
-            ),
-            Some(e) if !voz_le_pt => (
-                "Voz gerada na hora",
-                "amarelo",
-                e.clone(),
-                "O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua.".into(),
-            ),
             Some(e) => (
                 "Voz gerada na hora",
                 "amarelo",
                 e.clone(),
-                "As frases sem pedaços gravados ficam por dizer até haver a voz da cloud.".into(),
+                "O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua.".into(),
             ),
         });
         out
@@ -1367,46 +1409,76 @@ impl Agent {
         self.lock().pipe.set_talk_action(action)
     }
 
-    /// O botão do volante lido diretamente mudou (`Some`) ou o tempo passou com ele
-    /// carregado (`None`). iRacing e ACC; no F1 25 o pipeline ignora.
-    pub fn on_wheel_button(&self, carregado: Option<bool>) {
+    /// O que a thread do volante diz: o botão mudou, o tempo passou com ele carregado, ou o
+    /// volante ligou-se, desligou-se ou está a ser escolhido.
+    pub fn on_wheel(&self, aviso: Aviso) {
         let mut s = self.lock();
         let now_ms = s.started.elapsed().as_millis() as u64;
-        match carregado {
-            Some(c) => s.pipe.on_wheel_button(c, now_ms),
-            None => s.pipe.tick_wheel_button(now_ms),
+        aviso.aplicar(&mut s.pipe, now_ms);
+        if let Aviso::Estado(e) = aviso {
+            s.volante = e;
+            match e {
+                Estado::Ligado => self.log.info("botão", "volante ligado"),
+                Estado::Desligado => self.log.warn(
+                    "botão",
+                    "volante escolhido não encontrado; no F1 25 conta a UDP Action",
+                ),
+                Estado::SemBotao | Estado::AEscolher => {}
+            }
         }
         self.after_packet(&mut s, Vec::new(), now_ms);
     }
 
     /// Botão do volante a seguir (`None`: nenhum).
-    pub fn set_wheel_button(&self, b: Option<&crate::volante::BotaoVolante>) -> Result<(), String> {
-        match self.volante.get() {
-            Some(v) => {
-                v.usar(b)?;
-                match b {
-                    Some(b) => self.log.info(
-                        "botão",
-                        format!("volante {} ({}), botão {}", b.nome, b.dispositivo, b.botao),
-                    ),
-                    None => self.log.info("botão", "sem botão do volante"),
-                }
-                Ok(())
-            }
-            None => Err("A leitura do volante não arrancou.".into()),
+    pub fn set_wheel_button(&self, b: Option<&BotaoVolante>) -> Result<(), Falha> {
+        self.volante.get().ok_or(Falha::parou())?.usar(b)?;
+        match b {
+            Some(b) => self.log.info(
+                "botão",
+                format!("volante {} ({}), botão {}", b.nome, b.dispositivo, b.botao),
+            ),
+            None => self.log.info("botão", "sem botão do volante"),
         }
+        Ok(())
     }
 
     /// Espera que o piloto carregue num botão do volante (bloqueia até 10 s).
-    pub fn choose_wheel_button(&self) -> Result<crate::volante::BotaoVolante, String> {
-        self.volante
-            .get()
-            .ok_or_else(|| "A leitura do volante não arrancou.".to_string())?
-            .escolher()
+    pub fn choose_wheel_button(&self) -> Result<BotaoVolante, Falha> {
+        let r = self.volante.get().ok_or(Falha::parou())?.escolher();
+        if let Err(f) = &r {
+            // Vai com o "Reportar problema": diz que volantes o Windows deixou abrir.
+            self.log.warn(
+                "botão",
+                format!(
+                    "nenhum botão escolhido ({}); volantes abertos: [{}]",
+                    f.erro,
+                    f.volantes.join(", ")
+                ),
+            );
+        }
+        r
     }
 
     pub fn live_url(&self) -> Option<String> {
         self.lock().live_url.clone()
+    }
+}
+
+/// Uma frase para a voz gerada na hora. O `text` é o que a janela mostra ("1 minuto e 35,306
+/// segundos"); a voz recebe-o com os tempos por extenso e às décimas ("um minuto e trinta e
+/// cinco vírgula três"): em algarismos saíam gaguejados.
+fn voz_gerada(
+    text: &str,
+    lingua: drivingai_engineer::Lingua,
+    prefs: &drivingai_engineer::DriverPrefs,
+    conversation: bool,
+) -> Speech {
+    Speech::Generated {
+        text: drivingai_engineer::para_voz(text, lingua),
+        speed: (f32::from(prefs.voice_rate_pct) / 100.0)
+            .clamp(drivingai_voice::MIN_SPEED, drivingai_voice::MAX_SPEED),
+        volume: f32::from(prefs.voice_volume_pct.min(100)) / 100.0,
+        conversation,
     }
 }
 
@@ -1426,6 +1498,23 @@ fn tradutor(
         .unwrap_or_default();
     Arc::new(move |m: &str| {
         drivingai_engineer::speech::advice_in(m, lingua, voz_le_pt, &|id| textos.get(id).cloned())
+    })
+}
+
+/// As frases que se podem dizer em pista: as que têm todos os pedaços nesta biblioteca (`caladas`
+/// conta as outras). Sem biblioteca (instalação estragada), a voz do Windows lê as portuguesas.
+fn gravadas(voz_le_pt: bool, library: Option<&Library>, caladas: Arc<AtomicU64>) -> Recorded {
+    let ids: Option<std::collections::HashSet<String>> =
+        library.map(|l| l.texts().map(|(id, _)| id.to_string()).collect());
+    Recorded::new(move |text| {
+        let sim = match &ids {
+            Some(ids) => speech::pieces(text).is_some_and(|p| p.iter().all(|id| ids.contains(id))),
+            None => voz_le_pt,
+        };
+        if !sim {
+            caladas.fetch_add(1, Ordering::Relaxed);
+        }
+        sim
     })
 }
 
@@ -1463,25 +1552,99 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
-/// Voltas primeiro, depois os resumos finais da licença e os da equipa virtual (a ordem em
-/// que a fila as guarda).
-fn entregas(
-    fechadas: Vec<drivingai_pipeline::ClosedLap>,
-    resumos: Vec<(u32, drivingai_pipeline::ResumoLicenca)>,
-    equipas: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
-) -> impl Iterator<Item = crate::voltas::Entrega> {
-    use crate::voltas::Entrega;
-    fechadas
-        .into_iter()
-        .map(|v| Entrega::Volta(Box::new(v)))
-        .chain(
-            resumos
-                .into_iter()
-                .map(|(geracao, resumo)| Entrega::Resumo { geracao, resumo }),
-        )
-        .chain(
-            equipas
-                .into_iter()
-                .map(|(geracao, linhas)| Entrega::Equipa { geracao, linhas }),
-        )
+/// Abre a porta do jogo no próprio PC; ocupada, insiste até `prazo`.
+fn abrir_porta(porta: u16, prazo: Duration) -> std::io::Result<UdpSocket> {
+    let inicio = Instant::now();
+    loop {
+        match UdpSocket::bind(("127.0.0.1", porta)) {
+            Err(_) if inicio.elapsed() < prazo => thread::sleep(Duration::from_millis(100)),
+            r => return r,
+        }
+    }
+}
+
+/// O que fica no registo de cada sessão do F1 25: o valor de `m_formula` tal como o jogo o
+/// mandou, o nome dele na especificação e o carro com que as voltas se guardam.
+fn nota_categoria(f: drivingai_telemetry_f1::Formula, pista: i8) -> String {
+    format!(
+        "sessão: m_formula {} ({}), carro {}, pista:{pista}",
+        f.0,
+        f.spec_name(),
+        f.car_key()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use drivingai_telemetry_f1::Formula;
+
+    #[test]
+    fn abrir_a_app_logo_depois_de_a_fechar_espera_pela_porta_do_jogo() {
+        // A app anterior ainda está no último envio, com a porta aberta.
+        let anterior = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let porta = anterior.local_addr().unwrap().port();
+        assert!(abrir_porta(porta, Duration::ZERO).is_err(), "ocupada");
+        let fecha = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(anterior);
+        });
+        assert!(abrir_porta(porta, Duration::from_secs(30)).is_ok());
+        fecha.join().unwrap();
+    }
+
+    #[test]
+    fn o_registo_diz_a_categoria_de_cada_sessao() {
+        assert_eq!(
+            nota_categoria(Formula::F2, 3),
+            "sessão: m_formula 2 (F2), carro f2, pista:3"
+        );
+        assert_eq!(
+            nota_categoria(Formula(8), 3),
+            "sessão: m_formula 8 (F1 World), carro formula-8, pista:3"
+        );
+    }
+
+    #[test]
+    fn the_generated_voice_gets_the_times_in_words_and_tenths() {
+        let prefs = drivingai_engineer::DriverPrefs::default();
+        let mostrado = "A tua melhor volta foi a volta 3: 1 minuto e 35,306 segundos.";
+        let Speech::Generated {
+            text, conversation, ..
+        } = voz_gerada(mostrado, drivingai_engineer::Lingua::PtPt, &prefs, true)
+        else {
+            panic!("não é voz gerada");
+        };
+        assert!(conversation);
+        assert_eq!(
+            text,
+            "A tua melhor volta foi a volta 3: um minuto e trinta e cinco vírgula três."
+        );
+    }
+    #[test]
+    fn on_track_only_what_is_recorded_is_said_in_any_language() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let mut lib = Library::load(&voz.join(lingua)).unwrap();
+            let le_pt = drivingai_voice::reads_portuguese_text(lingua);
+            let caladas = Arc::new(AtomicU64::new(0));
+            let g = gravadas(le_pt, Some(&lib), caladas.clone());
+            for (frase, sim) in [
+                ("Curva 1: trava 100 metros mais tarde.", true),
+                ("Curva 1: trava 105 metros mais tarde.", false),
+                ("Carro do lado esquerdo.", true),
+                ("Uma frase que ninguém gravou.", false),
+            ] {
+                assert_eq!(g.has(frase), sim, "{lingua}: {frase}");
+                // O mesmo que a voz faria: nunca chega à voz gerada.
+                let dita = lib.plan(speech::pieces(frase).as_deref(), frase, 100, 100);
+                assert_eq!(matches!(dita, Speech::Recorded { .. }), sim, "{lingua}");
+            }
+            assert_eq!(caladas.load(Ordering::Relaxed), 2, "{lingua}");
+        }
+        // Sem biblioteca, a voz do Windows lê os avisos em português; nas outras línguas, nada.
+        let conta = || Arc::new(AtomicU64::new(0));
+        assert!(gravadas(true, None, conta()).has("Carro do lado esquerdo."));
+        assert!(!gravadas(false, None, conta()).has("Carro do lado esquerdo."));
+    }
 }

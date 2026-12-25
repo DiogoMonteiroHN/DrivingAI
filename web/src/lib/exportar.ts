@@ -1,6 +1,7 @@
 // Exportar os meus dados (RGPD art. 15/20): a função `exportar_meus_dados` (base de dados)
 // junta tudo o que é do piloto; aqui só se transforma para descarregar (JSON, CSV das voltas
 // e links curtos para os ficheiros), sem rede (testado em Node).
+import { nomeCarroCerto } from "./carros.ts";
 
 /** Validade dos links dos ficheiros (telemetria e clips), em segundos. */
 export const VALIDADE_LINKS_S = 15 * 60;
@@ -36,15 +37,18 @@ export function tempo(ms: unknown): string {
   return `${m}:${String(s).padStart(2, "0")}.${String(Math.round(ms % 1000)).padStart(3, "0")}`;
 }
 
-const COLUNAS = ["sessao", "data", "jogo", "pista", "carro", "tipo_sessao", "volta", "tempo", "tempo_ms", "s1_ms", "s2_ms", "s3_ms", "valida", "combustivel_kg", "desgaste_pct", "ficheiro"];
+const COLUNAS = ["sessao", "data", "jogo", "pista", "carro", "tipo_sessao", "volta", "tempo", "tempo_ms", "s1_ms", "s2_ms", "s3_ms", "valida", "combustivel_kg", "desgaste_pct", "ficheiro", "carro_nome"];
 
-/** CSV das voltas (uma por linha), com os dados da sessão. Separador vírgula, UTF-8 com BOM. */
-export function voltasCsv(dados: Linha): string {
+/** CSV das voltas (uma por linha), com os dados da sessão; `carro_nome` (F1 2026, F2…) no fim,
+ *  para as colunas de antes não mudarem de sítio. `certas`: os ids das voltas em que se
+ *  sabe a categoria (sem isso, uma de F1 fica por confirmar). Separador vírgula, UTF-8 com BOM. */
+export function voltasCsv(dados: Linha, certas: ReadonlySet<string> = new Set()): string {
   const sessoes = new Map(lista(dados.sessions).map((s) => [String(s.id), s]));
   const linhas = lista(dados.laps).map((l) => {
     const s = sessoes.get(String(l.session_id)) ?? {};
     return [l.session_id, s.created_at, s.jogo, s.pista, s.carro, s.tipo_sessao, l.numero, tempo(l.tempo_ms), l.tempo_ms,
-      l.s1_ms, l.s2_ms, l.s3_ms, l.valida, l.combustivel_kg, l.desgaste_pct, l.ficheiro_storage].map(celula).join(",");
+      l.s1_ms, l.s2_ms, l.s3_ms, l.valida, l.combustivel_kg, l.desgaste_pct, l.ficheiro_storage,
+      typeof s.carro === "string" ? nomeCarroCerto(s.carro, certas.has(String(l.id)), "pt", String(s.jogo)) ?? s.carro : null].map(celula).join(",");
   });
   return "\uFEFF" + [COLUNAS.join(","), ...linhas].join("\r\n") + "\r\n";
 }

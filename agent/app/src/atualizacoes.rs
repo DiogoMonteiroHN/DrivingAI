@@ -200,8 +200,10 @@ pub fn configurada(app: &AppHandle) -> bool {
 }
 
 /// O atualizador. Antes de o instalador fechar a app (no Windows corre e a app sai com
-/// `exit(0)`, sem passar pelo `RunEvent::Exit`) guarda as voltas, as preferências e os
-/// registos, e faz a limpeza do Tauri (ícone da bandeja, janelas), que este gancho substitui.
+/// `exit(0)`, sem passar pelo `RunEvent::Exit`) faz o mesmo que ao sair: guarda e envia as
+/// voltas, guarda as preferências e os registos, e faz a limpeza do Tauri (ícone da bandeja,
+/// janelas), que este gancho substitui. Se o instalador não chegar a abrir, as voltas feitas
+/// depois disto ficam na fila até ao arranque seguinte.
 fn atualizador(
     app: &AppHandle,
     a: &Arc<Atualizacoes>,
@@ -212,9 +214,7 @@ fn atualizador(
     app.updater_builder()
         .timeout(TEMPO_VERIFICAR)
         .on_before_exit(move || {
-            agent.flush_laps();
-            agent.save_prefs_now();
-            crate::voltas::esperar_fila(Duration::from_millis(800));
+            crate::voltas::ao_sair(&agent);
             log.info("app", "saída para instalar a versão nova");
             let _ = log.flush_to_disk(&crate::data_dir());
             handle.cleanup_before_exit();

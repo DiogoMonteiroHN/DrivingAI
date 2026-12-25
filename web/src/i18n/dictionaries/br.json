@@ -210,8 +210,16 @@
       "aMelhor": "A melhor",
       "valida": "Válida",
       "invalida": "Inválida (o jogo anulou)",
+      "anulada": {
+        "curva": "Anulada na curva\u00a0{n}",
+        "km": "Anulada no km\u00a0{km}",
+        "inicio": "Já começou anulada",
+        "notaCurva": "A curva é aproximada: onde o carro estava, ou a que ele tinha acabado de passar, quando o jogo anulou a volta.",
+        "notaInicio": "“Já começou anulada”: a falta foi no fim da volta anterior ou logo depois da linha de chegada."
+      },
       "semTempo": "Sem tempo oficial",
       "notaDetalhe": "Só contam as voltas válidas com o tempo oficial do jogo. As curvas são numeradas pela ordem na volta.",
+      "notaDetalheOficial": "Só contam as voltas válidas com o tempo oficial do jogo. Os números das curvas são os oficiais do circuito; na tabela só entram as que têm medidas.",
       "curvas": {
         "titulo": "Curva a curva",
         "texto": "Tempo ganho (−) ou perdido (+) no trecho de cada curva (da frenagem à saída), comparado com a mesma curva na volta de referência que o engenheiro usava naquele momento (a melhor volta válida na mesma condição).",
@@ -220,6 +228,7 @@
         "ganhou": "ganhou tempo",
         "perdeu": "perdeu tempo",
         "igual": "igual",
+        "semReferencia": "Sem comparação: ainda não havia volta de referência nessas condições.",
         "curvaLonga": "Curva {n}"
       },
       "microsetores": {
@@ -237,9 +246,13 @@
       "mapa": {
         "titulo": "Mapa da pista",
         "texto": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm a mesma numeração da tabela curva a curva.",
+        "textoOficial": "Desenhado com as posições do carro que o jogo envia, na volta {volta}. As curvas têm os números oficiais do circuito, os mesmos da tabela curva a curva. Em destaque, as que têm medidas nesta sessão.",
         "partida": "Linha de chegada",
         "curvaLonga": "Curva {n}",
         "descricao": "Mapa da pista desenhado na volta {volta}, com {n} curvas numeradas.",
+        "descricaoOficial": "Mapa da pista desenhado na volta {volta}, com as {n} curvas do circuito e os números oficiais. Com medidas nesta sessão: {medidas}.",
+        "comMedidas": "Curva com medidas nesta sessão",
+        "semMedidas": "Outra curva do circuito, sem medidas",
         "travagem": "Frenagem (ou tirar o pé) até a curva, na volta {volta}",
         "curvaReal": "Curva {n} (no traçado real: curva {real})",
         "descricaoReal": "Traçado real da pista, do OpenStreetMap, com {n} curvas numeradas.",
@@ -250,7 +263,8 @@
           "semVoltas": "Traçado real da pista (OpenStreetMap). Ainda não há nenhuma volta com mapa nesta sessão: a chegada, as curvas do jogo e as zonas de frenagem aparecem quando houver.",
           "numeracaoOsm": "Os números das curvas são os do OpenStreetMap e podem não coincidir com os da tabela curva a curva.",
           "contribuidores": "colaboradores do OpenStreetMap",
-          "dados": "dados do traçado (ODbL)"
+          "dados": "dados do traçado (ODbL)",
+          "dadosCurvas": "posições das curvas (ODbL)"
         }
       },
       "todas": "Todas",
@@ -359,7 +373,7 @@
           "plano": "As sugestões de setup do engenheiro ainda estão em preparação. Vão fazer parte dos planos Pro e Equipe.",
           "limite": "Limite de pedidos atingido por agora. Tente mais tarde.",
           "configurar": "As sugestões de setup ainda não estão disponíveis. Tente mais tarde.",
-          "semRegras": "Ainda não há regras para este jogo ou esta temporada, por isso o engenheiro não sugere nada.",
+          "semRegras": "Ainda não há regras para este jogo, este carro ou esta temporada, por isso o engenheiro não sugere nada.",
           "demorado": "O engenheiro está demorando. Recarregue a página daqui a um minuto; se a sugestão não aparecer, peça de novo.",
           "falhou": "Não foi possível falar com o engenheiro. Tente de novo."
         }
@@ -406,13 +420,43 @@
       },
       "equipa": {
         "titulo": "Sua equipe",
-        "texto": "O que cada especialista viu nesta sessão. Durante a pilotagem, só o engenheiro de corrida fala com você: o resto da equipe passa para ele o que vê.",
-        "contagem": "Viu {o} · disse {d}",
-        "ultima": "Último",
-        "importante": "Mais importante",
-        "semFrase": "Sem frase para mostrar.",
-        "semNada": "Nada a relatar nesta sessão.",
-        "nota": "Salvo pelo app no fim da sessão. Só você vê.",
+        "texto": "O que cada especialista mediu nesta sessão. No debrief, o engenheiro recebe estes dados; durante a pilotagem, só ele fala com você.",
+        "semNada": "Nada a relatar: {lista}.",
+        "semDados": "Sem dados salvos desta sessão: {lista}.",
+        "nota": "Medido e salvo pelo app durante a sessão. Só você vê.",
+        "factos": {
+          "medidas": "{n}\u00a0voltas medidas",
+          "medidas_poucas": "só {n}\u00a0voltas medidas",
+          "medidas_1": "só 1\u00a0volta medida",
+          "melhor_volta": "Melhor volta: a {volta}, em {tempo} (entre {n}\u00a0voltas válidas com tempo).",
+          "melhor_volta_1": "Uma única volta válida com tempo: a {volta}, em {tempo}.",
+          "sem_valida": "{n}\u00a0voltas com tempo, nenhuma válida.",
+          "sem_valida_1": "1\u00a0volta com tempo, que não foi válida.",
+          "curva_perde": "A curva\u00a0{curva} é onde você costuma perder mais tempo: {s}\u00a0s por volta em relação à sua volta de referência ({medidas}).",
+          "contactos": "{n}\u00a0contatos.",
+          "contactos_1": "1\u00a0contato.",
+          "penalizacoes": "{n}\u00a0punições; o motivo não ficou gravado.",
+          "penalizacoes_1": "1\u00a0punição; o motivo não ficou gravado.",
+          "saidas_pista": "{n}\u00a0saídas de pista.",
+          "saidas_pista_1": "1\u00a0saída de pista.",
+          "voltas_anuladas": "{n}\u00a0voltas não contaram para o jogo.",
+          "voltas_anuladas_1": "1\u00a0volta não contou para o jogo.",
+          "desgaste": "{composto}: {pct}% de desgaste por volta no pneu mais gasto ({medidas}).",
+          "desgaste_sem_composto": "{pct}% de desgaste por volta no pneu mais gasto ({medidas}).",
+          "combustivel": "{kg}\u00a0kg de combustível por volta ({medidas}).",
+          "paragem": "Parada entre as voltas {de} e {ate}: de {a} para {b}.",
+          "mudou_pneus": "Você trocou de {a} para {b} entre as voltas {de} e {ate}.",
+          "temp_pista": "Pista a {c}\u00a0°C.",
+          "chuva_prevista": "Chuva prevista em {min}\u00a0min; não ficou gravado se ela chegou.",
+          "chuva_aviso": "Chuva prevista em {min}\u00a0min.",
+          "setup_mudou": "{campo}: de {de} para {para} na volta\u00a0{volta}.",
+          "setup_mudou_entre": "{campo}: de {de} para {para}, entre as voltas {antes} e {volta}.",
+          "setup_mais": "E mais {n}\u00a0mudanças.",
+          "setup_mais_1": "E mais 1\u00a0mudança.",
+          "dano_asa_frente": "Dano na asa dianteira.",
+          "assinalou": "Registrou: “{frase}”."
+        },
+        "compostos": {"7": "Intermediários", "8": "Pneus de chuva", "15": "Pneus de chuva"},
         "nomes": {
           "performance": "Performance",
           "spotter": "Spotter",
@@ -589,7 +633,7 @@
       "curva": "Onde você mais perde",
       "curvaPerda": "Curva {n} ({s})",
       "voltas": "Voltas",
-      "nota": "Últimos 90 dias. Volta ideal: a soma dos seus melhores microssetores medidos (nunca acima da melhor volta). A curva onde você mais perde é da sessão mais recente com pelo menos 3 voltas medidas nela: a mediana em relação à sua melhor volta dessa sessão até aquele momento (a numeração das curvas muda de uma sessão para outra; clique para ver a sessão e o mapa). Só voltas válidas com o tempo oficial do jogo.",
+      "nota": "Últimos 90 dias. Volta ideal: a soma dos seus melhores microssetores medidos (nunca acima da melhor volta). A curva onde você mais perde é da sessão mais recente com pelo menos 3 voltas medidas nela: a mediana em relação à sua melhor volta dessa sessão até aquele momento (a numeração das curvas pode mudar de uma sessão para outra; clique para ver a sessão e o mapa). Só voltas válidas com o tempo oficial do jogo.",
       "carro": "Carro"
     },
     "registo": {
@@ -1171,14 +1215,14 @@
       "semMedida": "sem medida",
       "semCurvas": "Não foi possível encontrar curvas nesta volta.",
       "numeracao": "A numeração das curvas é a da sua sessão (a mesma do mapa). Em cada célula, em cima a sua medida e embaixo a do colega.",
-      "numeracaoPropria": "Esta volta não tem medidas por curva: as curvas foram encontradas na própria volta e o mapa não aparece. Em cada célula, em cima a sua medida e embaixo a do colega.",
+      "numeracaoPropria": "Esta volta não tem medidas por curva: as curvas foram encontradas na própria volta e são contadas por ordem (podem não ter o número oficial), e o mapa não aparece. Em cada célula, em cima a sua medida e embaixo a do colega.",
       "nota": "Cada curva é medida no mesmo trecho para os dois: de 50 m antes da sua frenagem até 100 m depois de você acelerar no fundo. Frenagem e aceleração em metros desde a linha de chegada. Só medidas da telemetria do jogo: o que não foi medido aparece como —.",
       "escala": "Topo do gráfico: {v} km/h",
       "resumoSemMedidas": "Não foi possível medir nenhuma curva nas duas voltas: veja o gráfico abaixo."
     },
     "estilo": {
       "titulo": "Meu estilo",
-      "texto": "Como você pilota, medido nas suas próprias voltas: a melhor volta com telemetria de cada uma das suas sessões mais recentes no jogo da última sessão ({n} de no máximo {max}). Só contam curvas com frenagem. Muda conforme você pilota.",
+      "texto": "Como você pilota, medido nas suas próprias voltas: a melhor volta com telemetria de cada uma das suas sessões mais recentes no jogo da última sessão e, no F1 25, com o mesmo carro ({n} de no máximo {max}). Só contam curvas com frenagem. Muda conforme você pilota.",
       "erro": "Não foi possível mostrar seu estilo. Tente de novo.",
       "perfilTitulo": "Perfil de estilo",
       "semVoltas": "Ainda não há voltas com telemetria na nuvem: conecte o app à sua conta e pilote.",
@@ -1217,9 +1261,15 @@
         "17": "Médios",
         "18": "Duros",
         "7": "Intermediários",
-        "8": "Chuva"
+        "8": "Chuva",
+        "15": "Chuva",
+        "19": "Supermacios",
+        "20": "Macios",
+        "21": "Médios",
+        "22": "Duros"
       },
       "poucasMedidas": "Ainda há poucas medidas (são necessárias pelo menos 5 curvas com frenagem medidas).",
+      "poucasVoltas": "Ainda há poucas voltas (são necessárias pelo menos 3 válidas na mesma sessão).",
       "notaPerfil": "Só com a telemetria do jogo. Limites provisórios, ainda a ajustar: frenagem agressiva até 0,15 s do início a 80% do pico e progressiva a partir de 0,4 s; frear virando a partir de 20 m; curva em V até 40 m perto da velocidade mínima (a menos de 5 km/h) e em U a partir de 80 m; acelerador rápido até 0,4 s e suave a partir de 1 s.",
       "alvoTitulo": "Volta-alvo",
       "alvoTexto": "Em cada pista, carro e condição: sua melhor volta menos uma parte do que falta para a sua volta ideal (a soma dos seus melhores microssetores). A parte depende do seu nível ({nivel}): quem está começando sobe devagar; no topo, o alvo é a própria volta ideal. Quando você bate o alvo, ele sobe.",
@@ -1241,7 +1291,7 @@
       "parecidosQuarto3": "Você está abaixo da mediana, mas fora dos 25% mais lentos.",
       "parecidosQuarto4": "Você está nos 25% mais lentos do grupo.",
       "parecidosPoucos": "Ainda não há pilotos suficientes (são necessários pelo menos 20).",
-      "notaParecidos": "Só entram pilotos que já mostram publicamente essa melhor volta e o nível (as mesmas regras das classificações), e só com 20 ou mais por pista, condição e nível. Só pistas públicas do F1 25. Os tempos dos outros pilotos são atualizados a cada hora.",
+      "notaParecidos": "Só entram pilotos que já mostram publicamente essa melhor volta e o nível (as mesmas regras das classificações), e só com 20 ou mais por pista, carro, condição e nível. Só pistas públicas do F1 25. Os tempos dos outros pilotos são atualizados a cada hora.",
       "falhouLeitura": "Não foi possível ler a telemetria das suas voltas. Tente de novo mais tarde.",
       "alvoTextoSemNivel": "Em cada pista, carro e condição: sua melhor volta menos uma parte do que falta para a sua volta ideal (a soma dos seus melhores microssetores). Sem licença ainda, usamos a parte do primeiro nível: o alvo sobe devagar. Quando você bate o alvo, ele sobe.",
       "alvoMais": "Mostramos as 30 com mais voltas, de {n}."
@@ -1584,6 +1634,7 @@
         "ninguem": "Sem comparação",
         "iguais": "Mesma pista, mesmo carro e mesma condição no início da sessão ({c}).",
         "semCondicao": "O app não registrou a condição desta sessão. Por isso você só compara voltas desta sessão.",
+        "semCarro": "O app não registrou o carro desta sessão. Por isso você só compara voltas desta sessão.",
         "semNinguem": "Você ainda não tem outra volta válida com telemetria nesta pista, com este carro e esta condição. Dê mais voltas e compare aqui.",
         "semOutros": "Ainda não há voltas de outros pilotos nesta pista com este carro e esta condição. Compartilhe as voltas com {equipa} ou procure {abertas}.",
         "equipa": "sua equipe",
@@ -1593,7 +1644,8 @@
         "semFicheiro": "Não foi possível ler a telemetria de uma das voltas. Escolha outra ou tente mais tarde.",
         "outraPista": "As duas voltas são de versões diferentes desta pista. Não dá para as comparar metro a metro.",
         "naoEncontrada": "Essa volta não está mais disponível. Escolha outra.",
-        "iguaisSemEquipa": "Fora desta sessão: mesma pista e mesma condição no início da sessão ({c}). No F1 25 o app não registra a equipe: o carro pode ser outro.",
+        "iguaisSemEquipa": "Fora desta sessão: mesma pista, mesma categoria ({carro}) e mesma condição no início da sessão ({c}). O app não registra a equipe: o carro pode ser de outra.",
+        "iguaisSemCategoria": "Fora desta sessão: mesma pista e mesma condição no início da sessão ({c}). O carro pode ser outro: o app não registra a equipe e, nas sessões mais antigas, nem a categoria.",
         "falhaMinhas": "Não foi possível ver suas outras sessões. Atualize a página para tentar de novo.",
         "semOutrosCortada": "Nenhuma das 100 voltas abertas mais rápidas desta pista é deste carro e desta condição. Pode haver outras: procure nas {abertas} ou compartilhe as voltas com {equipa}.",
         "espera": "Muitos pedidos seguidos: esta comparação abre sozinha em {s} s. Até lá você vê a anterior."
@@ -1615,7 +1667,8 @@
         "pneus": "Pneus diferentes: {a} com {ca}, {b} com {cb}.",
         "longe": "Há {n} voltas entre as duas: o combustível e os pneus já podiam não ser os mesmos.",
         "semCurvas": "Não foi possível encontrar curvas nesta volta.",
-        "equipa": "No F1 25 o app não registra a equipe: as duas voltas podem ser de carros diferentes."
+        "equipa": "As duas voltas são de {carro}, mas o app não registra a equipe: os carros podem ser diferentes.",
+        "categoria": "As duas voltas podem ser de carros diferentes: o app não registra a equipe e, nas sessões mais antigas, nem a categoria (F1 2026, F1 2025 ou F2)."
       },
       "engenheiro": {
         "titulo": "O que o engenheiro vê",
@@ -1630,7 +1683,7 @@
         "menos": "{a} foi {s} s mais rápida do que {b}.",
         "igual": "{a} fez o mesmo tempo que {b}.",
         "semPerda": "Não há nenhuma perda clara numa curva ou reta.",
-        "ganho": "Onde você mais ganha: curva {n}, {s} s.",
+        "ganho": "Onde você mais ganha: {lugar}, {s} s.",
         "semProva": "Onde você mais perde: {lugar}, {s} s. Aí nenhuma medida mostra uma diferença clara.",
         "semCurvas": "Onde você mais perde: {lugar}, {s} s. Aí não há nenhuma curva medida.",
         "semMedida": "Falta telemetria numa parte da volta ({lugares}): aí não se sabe quanto você perde ou ganha.",
@@ -1664,6 +1717,14 @@
         "aceleracao": {
           "menos": "acelera tudo {x} m mais cedo",
           "mais": "acelera tudo {x} m mais tarde"
+        },
+        "semFundo": {
+          "menos": "anda menos {x} m sem acelerar tudo antes de frear",
+          "mais": "anda mais {x} m sem acelerar tudo antes de frear"
+        },
+        "entrada": {
+          "menos": "entra {x} km/h mais devagar",
+          "mais": "entra {x} km/h mais rápido"
         },
         "entradaReta": {
           "menos": "entra {x} km/h mais devagar",
@@ -1726,6 +1787,7 @@
         "pista": "Ordem na pista",
         "curva": "Curva",
         "travagem": "Frenagem",
+        "semFundo": "Sem acelerar tudo antes",
         "entrada": "Entrada",
         "vmin": "Mínima",
         "saida": "Saída",
@@ -1740,8 +1802,10 @@
         "perdes": "você perde tempo",
         "ganhas": "você ganha tempo",
         "igual": "igual",
-        "nota": "Frenagem e acelerador no fundo: metros desde a linha de chegada. Tira o pé: largou o acelerador sem frear. Entrada e saída: km/h no primeiro e no último metro do trecho, iguais para as duas voltas. Marcha: a mais baixa. Um traço quer dizer sem medida clara.",
+        "nota": "Frenagem e acelerador no fundo: metros desde a linha de chegada. Sem acelerar tudo antes: quantos metros andou assim até frear. Tira o pé: deixou de acelerar tudo, sem frear. Entrada e saída: km/h no primeiro e no último metro do trecho, iguais para as duas voltas. Marcha: a mais baixa. Um traço quer dizer sem medida clara.",
         "numeracao": "Esta sessão não tem medidas por curva: as curvas são contadas 1, 2, 3… e podem não ser as do mapa.",
+        "oficiais": "Os números das curvas são os oficiais do circuito. Em uma curva feita no fundo, o trecho é o que sobra entre as outras: no máximo de 50 m antes a 100 m depois do meio dela.",
+        "juntas": "Curvas com + (como 1+2) são medidas juntas: a segunda vem antes de o acelerador voltar ao fundo, ou logo depois.",
         "nenhuma": "Sem curvas para mostrar nesta volta.",
         "levanta": "tira o pé {m}",
         "sempre": "sempre"
@@ -2009,7 +2073,7 @@
       "semMinha": "Você ainda não tem uma volta válida nesta pista e carro, com a telemetria enviada pelo app, para comparar.",
       "tuMelhor": "Sua melhor volta",
       "numeracao": "A numeração das curvas é a da sua sessão (a mesma do mapa). Em cada célula, em cima a sua medida e embaixo a da volta aberta.",
-      "numeracaoPropria": "Sua volta não tem medidas por curva: as curvas foram encontradas na própria volta e o mapa não aparece. Em cada célula, em cima a sua medida e embaixo a da volta aberta.",
+      "numeracaoPropria": "Sua volta não tem medidas por curva: as curvas foram encontradas na própria volta e são contadas por ordem (podem não ter o número oficial), e o mapa não aparece. Em cada célula, em cima a sua medida e embaixo a da volta aberta.",
       "jogo": "Jogo",
       "carro": "Carro"
     },
@@ -2095,7 +2159,7 @@
     },
     "classificacoes": {
       "titulo": "Rankings",
-      "intro": "A melhor volta de cada piloto que escolheu mostrá-la, por jogo, pista e condição.",
+      "intro": "A melhor volta de cada piloto que escolheu mostrá-la, por jogo, carro, pista e condição.",
       "jogo": "Jogo",
       "pista": "Pista",
       "condicao": "Condição",
@@ -2103,7 +2167,7 @@
       "escolher": "Escolha uma pista",
       "ver": "Ver",
       "escolhaPista": "Escolha uma pista para ver o ranking.",
-      "semPistas": "Ainda nenhum piloto mostra as suas voltas neste jogo.",
+      "semPistas": "Ainda nenhum piloto mostra as suas voltas neste jogo com este carro.",
       "vazio": "Nenhum piloto mostra voltas nesta pista com esta condição.",
       "posicao": "Pos.",
       "piloto": "Piloto",

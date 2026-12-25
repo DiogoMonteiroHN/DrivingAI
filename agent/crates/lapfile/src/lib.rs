@@ -24,7 +24,8 @@ const SAMPLE_BYTES: usize = 4 + 4 + 2 + 1 + 1 + 1 + 1;
 const HEADER_BYTES: usize = 5 + 1 + 1 + 4 + 1 + 2 + 4 + 4;
 /// Ficheiro comprimido maior do que isto não é lido.
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
-/// Nível de compressão (o envio é depois da sessão: compensa comprimir bem).
+/// Nível de compressão: um ficheiro por volta, numa thread à parte. Mais pequeno chega mais
+/// depressa e gasta menos do limite diário de envio.
 const LEVEL: i32 = 9;
 
 /// Comprimento de pista plausível (m): nenhuma pista real passa de 30 km.

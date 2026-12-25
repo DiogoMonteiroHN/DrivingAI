@@ -117,12 +117,6 @@ impl Clipper {
         self.resolver(|p| agora_ms >= p.ate_ms.saturating_add(espera_ms))
     }
 
-    /// Esquece o vídeo e os pedidos (clips desligados ou o jogo fechou).
-    pub fn clear(&mut self) {
-        self.ring.clear();
-        self.pedidos.clear();
-    }
-
     fn resolver(&mut self, pronto: impl Fn(&Pedido) -> bool) -> Vec<Resultado> {
         let (prontos, espera): (Vec<_>, Vec<_>) = self.pedidos.drain(..).partition(|p| pronto(p));
         self.pedidos = espera;

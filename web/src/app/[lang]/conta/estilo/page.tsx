@@ -4,6 +4,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exigirConta } from "@/lib/conta";
 import { quarto } from "@/lib/estilo";
 import { carregarEstilo, type DadosEstilo, MAX_VOLTAS_ESTILO } from "@/lib/estilo-dados";
+import { nomeCarroCerto } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
@@ -41,7 +42,8 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
     { titulo: t.acelerador, valor: e.acelerador.valor ? t[`acelerador_${e.acelerador.valor}`] : null,
       numero: e.acelerador.numero === null ? null : troca(t.aceleradorNum, { s: s(e.acelerador.numero) }), n: e.acelerador.medidas },
     { titulo: t.consistencia, valor: e.consistencia.desvioMs === null ? null : troca(t.consistenciaValor, { s: s(e.consistencia.desvioMs) }),
-      numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas },
+      numero: e.consistencia.desvioMs === null ? null : troca(t.consistenciaNum, { n: e.consistencia.voltas }), n: e.consistencia.voltas,
+      vazio: t.poucasVoltas },
   ] : [];
   const compostos = (d.conta.estilo as unknown as { compostos: Record<string, string> }).compostos;
   // Combustível com 2 casas (as diferenças típicas são de centésimas), desgaste com 1.
@@ -50,6 +52,8 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
     agora === null ? "—" : antes === null ? `${dec(agora, casas)} ${un}`
       : troca(t.pneusAntes, { v: `${dec(agora, casas)} ${un}`, a: `${dec(antes, casas)} ${un}` });
   const fmtDia = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "medium", timeZone: FUSO[lang] });
+  // De que carro é o perfil (só no F1 25: nos outros jogos junta todos os carros).
+  const carroPerfil = dados?.carro && dados.jogo ? nomeCarroCerto(dados.carro, dados.carroCerto, lang, dados.jogo) : null;
   // Só os compostos com nome (F1 25); um código desconhecido do jogo não diz nada ao piloto.
   const linhasPneus = (dados?.pneus ?? []).filter((p) => compostos[String(p.composto)]);
   return (
@@ -65,13 +69,14 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
           <Cartao titulo={t.perfilTitulo} idTitulo="estilo-perfil">
             {dados.voltasEscolhidas === 0 && <p className="text-texto-2">{t.semVoltas}</p>}
             {dados.voltasEscolhidas > 0 && dados.voltasLidas === 0 && <p role="alert">{t.falhouLeitura}</p>}
+            {carroPerfil && <p className="font-semibold">{carroPerfil}</p>}
             <ul className="flex flex-col">
               {tracos.map((x) => (
                 <li key={x.titulo} className="grid gap-1 border-b border-linha py-3 sm:grid-cols-[14rem_1fr] sm:gap-4">
                   <span className="font-semibold">{x.titulo}</span>
                   <span>
                     {x.valor ? <>{x.valor}{x.numero && <span className="text-texto-3"> · {x.numero}</span>}</>
-                      : <span className="text-texto-3">{t.poucasMedidas}</span>}
+                      : <span className="text-texto-3">{x.vazio ?? t.poucasMedidas}</span>}
                   </span>
                 </li>
               ))}
@@ -93,9 +98,9 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                     </thead>
                     <tbody>
                       {linhasPneus.map((p) => (
-                        <tr key={`${p.jogo}|${p.pista}|${p.composto}`} className="border-b border-linha">
+                        <tr key={`${p.jogo}|${p.pista}|${p.carro}|${p.composto}`} className="border-b border-linha">
                           <th scope="row" className="p-2 font-normal">
-                            {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), compostos[String(p.composto)]].join(" · ")}
+                            {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), nomeCarroCerto(p.carro, dados.certa({ jogo: p.jogo, pista: p.pista, carro: p.carro }), lang, p.jogo), compostos[String(p.composto)]].filter(Boolean).join(" · ")}
                             <span className="block text-sm text-texto-3">
                               {troca(t.pneusSessao, { n: p.voltas, data: fmtDia.format(new Date(p.quando)) })}
                             </span>
@@ -129,7 +134,7 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                     {dados.alvos.slice(0, 30).map((a) => (
                       <tr key={`${a.jogo}|${a.pista}|${a.carro}|${a.condicao}`} className="border-b border-linha">
                         <th scope="row" className="p-2 font-normal">
-                          {[rotuloPista(a.pista, d.conta.sessoes.pistaId, lang, a.jogo), a.carro, condicoes[a.condicao] ?? a.condicao].join(" · ")}
+                          {[rotuloPista(a.pista, d.conta.sessoes.pistaId, lang, a.jogo), nomeCarroCerto(a.carro, dados.certa(a), lang, a.jogo) ?? a.carro, condicoes[a.condicao] ?? a.condicao].join(" · ")}
                         </th>
                         <td className="p-2 text-right font-titulo">{tempoVolta(a.melhorMs, sep)}</td>
                         <td className="p-2 text-right font-titulo text-roxo">{tempoVolta(a.idealMs, sep)}</td>
@@ -160,10 +165,11 @@ export default async function EstiloPage({ params }: PageProps<"/[lang]/conta/es
                         </tr>
                       </thead>
                       <tbody>
+                        {/* As voltas dos outros são anónimas: não se sabe se são da mesma categoria. */}
                         {dados.parecidos.map((p) => (
-                          <tr key={`${p.jogo}|${p.pista}|${p.condicao}`} className="border-b border-linha">
+                          <tr key={`${p.jogo}|${p.pista}|${p.carro}|${p.condicao}`} className="border-b border-linha">
                             <th scope="row" className="p-2 font-normal">
-                              {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), condicoes[p.condicao] ?? p.condicao].join(" · ")}
+                              {[rotuloPista(p.pista, d.conta.sessoes.pistaId, lang, p.jogo), p.carro && nomeCarroCerto(p.carro, false, lang, p.jogo), condicoes[p.condicao] ?? p.condicao].filter(Boolean).join(" · ")}
                             </th>
                             <td className="p-2 text-right font-titulo">{tempoVolta(p.minhaMelhorMs, sep)}</td>
                             <td className="p-2">

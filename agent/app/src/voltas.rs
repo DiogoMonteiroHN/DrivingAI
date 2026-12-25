@@ -1,18 +1,20 @@
 //! Voltas para a cloud (passo 2.2, parte 4): cada volta fechada é comprimida e guardada numa
-//! fila no PC (só com a conta ligada) e enviada a cada 2 min, com a sessão do piloto.
-//! Duas threads à parte: nada disto atrasa a telemetria nem a voz.
+//! fila no PC (só com a conta ligada) e enviada logo a seguir, com a sessão do piloto (quando:
+//! ver `drivingai_cloud::envio`). Duas threads à parte: nada disto atrasa a telemetria nem a
+//! voz.
 
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, SyncSender};
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::sync::{Arc, OnceLock};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use drivingai_cloud::envio::{self, AoSair, Modo, Sinal, Tempos};
 use drivingai_cloud::voltas::{self, MetaVolta, NovaSessao};
 use drivingai_cloud::{Config, Https};
 use drivingai_engineer::Condition;
-use drivingai_pipeline::{ClosedLap, ResumoLicenca};
-use drivingai_telemetry_f1::SessionKind;
+use drivingai_pipeline::{ClosedLap, Game, ResumoLicenca};
+use drivingai_telemetry_f1::{Formula, SessionKind};
 use serde_json::json;
 
 use crate::conta::Conta;
@@ -20,8 +22,9 @@ use crate::conta::Conta;
 // A cloud não aceita mais microsetores do que isto: falharia sem aviso.
 const _: () = assert!(drivingai_core::DEFAULT_MICROSECTORS <= voltas::MAX_MICROSETORES);
 
-/// Entre voltas de envio.
-const ENVIO_A_CADA: Duration = Duration::from_secs(120);
+/// Ao fechar a app, o que o último envio pode demorar (a janela já não se vê). O que não
+/// couber segue no arranque seguinte.
+pub const PRAZO_AO_SAIR: Duration = Duration::from_millis(2_500);
 /// Voltas enviadas de cada vez (≈ 330 KB cada): o resto segue na volta seguinte.
 const POR_VEZ: usize = 30;
 /// Voltas à espera de serem guardadas (se a thread se atrasar, as novas perdem-se).
@@ -52,24 +55,34 @@ pub(crate) fn condicao(c: Condition) -> &'static str {
 fn nova_sessao(v: &ClosedLap) -> NovaSessao {
     NovaSessao {
         jogo: v.game.id().into(),
-        // F1 25: a app lê o formato de telemetria 2026 (2026 Season Pack). Nos outros jogos
-        // não há "ano das regras" no jogo: fica o ano em curso (UTC).
-        ano_regras: match v.game {
-            drivingai_pipeline::Game::F1_25 => 2026,
-            _ => ano_atual(),
-        },
+        ano_regras: ano_regras(v.game, v.formula),
         pista: v.track_key.clone().unwrap_or_else(|| "pista:?".into()),
         carro: v.car_key.clone().unwrap_or_else(|| "carro:?".into()),
         tipo_sessao: tipo_sessao(v.session_kind).into(),
-        condicoes: condicoes(v),
+        condicoes: condicoes(v.condition, v.track_temp_c, v.official_corners),
+    }
+}
+
+/// Ano das regras da sessão. F1 25: a app lê o formato de telemetria 2026 (2026 Season Pack);
+/// só o carro de 2025 tem as regras de 2025. Nos outros jogos não há "ano das regras" no
+/// jogo: fica o ano em curso (UTC).
+fn ano_regras(jogo: Game, categoria: Option<Formula>) -> u16 {
+    match jogo {
+        Game::F1_25 => categoria.map_or(2026, Formula::rules_year),
+        _ => ano_atual(),
     }
 }
 
 /// As condições da sessão: a do início e, se o jogo a diz (F1 25), a temperatura da pista
-/// em °C (a biblioteca de setups usa-a ao partilhar; fora de -10..70 não vai).
-fn condicoes(v: &ClosedLap) -> serde_json::Value {
-    let mut c = json!({ "inicio": condicao(v.condition) });
-    if let Some(t) = v.track_temp_c.filter(|t| (-10..=70).contains(t)) {
+/// em °C (a biblioteca de setups usa-a ao partilhar; fora de -10..70 não vai). `curvas:
+/// "oficiais"` diz que os números das curvas (medidas e mapa) são os oficiais da pista; sem
+/// ele são os da app, pela ordem das travagens (todas as sessões até à 0.2.1).
+fn condicoes(c0: Condition, pista_c: Option<i8>, curvas_oficiais: bool) -> serde_json::Value {
+    let mut c = json!({ "inicio": condicao(c0) });
+    if curvas_oficiais {
+        c["curvas"] = json!("oficiais");
+    }
+    if let Some(t) = pista_c.filter(|t| (-10..=70).contains(t)) {
         c["temperatura_pista"] = json!(t);
     }
     c
@@ -98,7 +111,6 @@ fn ano_atual() -> u16 {
 /// Voltas entregues à thread da fila e ainda por guardar (para esperar por elas ao sair).
 static EM_TRANSITO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Entrega uma volta à thread da fila, sem esperar. `false` se a fila parou.
 /// O que segue para a thread da fila, por ordem: as voltas de uma sessão e, no fim dela, o
 /// resumo final da licença (pode haver contagens depois da última volta fechada).
 pub enum Entrega {
@@ -107,13 +119,29 @@ pub enum Entrega {
         geracao: u32,
         resumo: ResumoLicenca,
     },
+    /// Medidas por curva de voltas da sessão que já seguiram (só agora houve com que as medir).
+    /// Uma só entrega para todas: a fila em memória é curta.
+    Curvas {
+        geracao: u32,
+        voltas: drivingai_pipeline::MedidasTardias,
+    },
     /// O que cada especialista da equipa virtual fez na sessão (3.5).
     Equipa {
         geracao: u32,
         linhas: Vec<drivingai_engineer::TeamSummary>,
     },
+    /// Um flashback apagou uma volta que já tinha seguido.
+    Desfeita {
+        geracao: u32,
+        numero: u8,
+    },
+    /// A sessão conta como acabada: o resumo pode seguir para a cloud.
+    Acabou {
+        geracao: u32,
+    },
 }
 
+/// Entrega algo à thread da fila, sem esperar. `false` se a fila parou.
 pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
     use std::sync::atomic::Ordering;
     EM_TRANSITO.fetch_add(1, Ordering::SeqCst);
@@ -126,13 +154,43 @@ pub fn entregar(tx: &SyncSender<Entrega>, v: Entrega) -> bool {
     }
 }
 
+/// A app vai fechar, a sair ou para instalar uma versão nova: a última volta segue para a fila,
+/// as preferências guardam-se e faz-se o último envio. Demora no máximo 3,3 s.
+pub fn ao_sair(agent: &crate::agent::Agent) {
+    agent.flush_laps(true);
+    agent.save_prefs_now();
+    esperar_fila(Duration::from_millis(800));
+    ultimo_envio();
+}
+
 /// Ao fechar a app: espera (no máximo `prazo`) que as voltas entregues fiquem guardadas.
-pub fn esperar_fila(prazo: Duration) {
+fn esperar_fila(prazo: Duration) {
     let fim = std::time::Instant::now() + prazo;
     while EM_TRANSITO.load(std::sync::atomic::Ordering::SeqCst) > 0
         && std::time::Instant::now() < fim
     {
         thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Por onde se acorda a thread do envio.
+static ENVIO: OnceLock<Sender<Sinal>> = OnceLock::new();
+
+/// Há algo novo na fila: o envio acorda (e junta o que chegar entretanto).
+fn acordar_envio() {
+    if let Some(tx) = ENVIO.get() {
+        let _ = tx.send(Sinal::HaVoltas);
+    }
+}
+
+/// Ao fechar a app, depois de [`esperar_fila`]: as sessões acabaram; um último envio, com o
+/// prazo rígido [`PRAZO_AO_SAIR`] (se a rede falhou da última vez, nem tenta).
+fn ultimo_envio() {
+    let Some(tx) = ENVIO.get() else { return };
+    voltas::fechar_todas(&pasta_fila());
+    let (pronto, acabou) = mpsc::channel();
+    if tx.send(Sinal::Sair(pronto)).is_ok() {
+        let _ = acabou.recv_timeout(PRAZO_AO_SAIR);
     }
 }
 
@@ -157,18 +215,16 @@ pub fn iniciar(log: Arc<drivingai_diag::Log>, conta: Arc<Conta>) -> Option<SyncS
         })
         .ok()?;
     let l2 = log.clone();
+    let (acorda, sinais) = mpsc::channel();
+    let _ = ENVIO.set(acorda);
     let _ = thread::Builder::new()
         .name("voltas-envio".into())
         .spawn(move || {
-            loop {
-                thread::sleep(ENVIO_A_CADA);
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    enviar(&cfg, &conta, &l2)
-                }));
-                if r.is_err() {
-                    l2.warn("voltas", "o envio de voltas parou por um erro interno");
-                    return;
-                }
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                envio::correr(&sinais, Tempos::default(), |m| enviar(&cfg, &conta, &l2, m))
+            }));
+            if r.is_err() {
+                l2.warn("voltas", "o envio de voltas parou por um erro interno");
             }
         });
     Some(tx)
@@ -180,6 +236,8 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
     voltas::fechar_todas(&fila);
     // A sessão em curso (geração do pipeline, piloto, pasta).
     let mut atual: Option<(u32, String, PathBuf)> = None;
+    // A sessão que continuou depois de o resumo da licença seguir (para o dizer uma vez).
+    let mut truncada: Option<u32> = None;
     while let Ok(e) = rx.recv() {
         // Seja qual for o fim desta volta (guardada, ignorada, erro), deixa de estar em trânsito.
         struct Feita;
@@ -189,8 +247,51 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             }
         }
         let _feita = Feita;
+        // A sessão em curso na fila, se for esta e a conta for a mesma (uma sessão sem voltas
+        // não tem pasta).
+        let desta = |geracao: u32| {
+            atual
+                .as_ref()
+                .filter(|(g, p_id, _)| {
+                    *g == geracao && conta.piloto().as_deref() == Some(p_id.as_str())
+                })
+                .map(|(_, _, p)| p)
+        };
         let v = match e {
             Entrega::Volta(v) => v,
+            Entrega::Curvas {
+                geracao,
+                voltas: medidas,
+            } => {
+                if let Some(p) = desta(geracao) {
+                    for (n, curvas) in &medidas {
+                        if let Err(e) = voltas::guardar_curvas(p, u16::from(*n), &metricas(curvas))
+                        {
+                            log.warn("voltas", format!("medidas da volta {n} não guardadas: {e}"));
+                        }
+                    }
+                    acordar_envio();
+                }
+                continue;
+            }
+            Entrega::Desfeita { geracao, numero } => {
+                if let Some(p) = desta(geracao) {
+                    if let Err(e) = voltas::desfazer_volta(p, u16::from(numero)) {
+                        log.warn("voltas", format!("volta {numero} por desfazer: {e}"));
+                    }
+                    acordar_envio();
+                }
+                continue;
+            }
+            Entrega::Acabou { geracao } => {
+                if let Some(p) = desta(geracao) {
+                    if let Err(e) = voltas::parar_sessao(p) {
+                        log.warn("voltas", format!("sessão por fechar: {e}"));
+                    }
+                    acordar_envio();
+                }
+                continue;
+            }
             Entrega::Equipa { geracao, linhas } => {
                 if let Some((g, p_id, p)) = &atual
                     && *g == geracao
@@ -199,6 +300,7 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 {
                     log.warn("voltas", format!("equipa da sessão não guardada: {e}"));
                 }
+                acordar_envio();
                 continue;
             }
             Entrega::Resumo { geracao, resumo } => {
@@ -260,21 +362,11 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
                 v.lap
                     .measured_microsectors_ms(drivingai_core::DEFAULT_MICROSECTORS)
             }),
-            s1_ms: None,
-            s2_ms: None,
-            s3_ms: None,
+            s1_ms: v.setores_ms.map(|s| s[0]),
+            s2_ms: v.setores_ms.map(|s| s[1]),
+            s3_ms: v.setores_ms.map(|s| s[2]),
             valida: v.lap.valid,
-            curvas: v
-                .corners
-                .iter()
-                .map(|c| voltas::MetricaCurva {
-                    curva: c.corner,
-                    travagem_m: c.brake_m,
-                    vmin_kmh: c.min_speed_kmh,
-                    aceleracao_m: c.throttle_m,
-                    delta_ms: c.delta_ms,
-                })
-                .collect(),
+            curvas: metricas(&v.corners),
             mapa: v.map.as_ref().map(|m| voltas::Mapa {
                 pontos: m.points.clone(),
                 curvas: m.corners.clone(),
@@ -283,7 +375,16 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
             combustivel_kg: v.consumo.combustivel_kg,
             desgaste_pct: v.consumo.desgaste_pct,
             composto: v.consumo.composto,
+            anulada_m: v.lap.invalidated_m,
         };
+        if voltas::resumo_ja_seguiu(&pasta) && truncada != Some(v.generation) {
+            truncada = Some(v.generation);
+            log.warn(
+                "voltas",
+                "a sessão continuou depois de uma pausa longa: as voltas seguem para a mesma \
+                 sessão, mas o resumo da licença já tinha seguido e só conta até à pausa",
+            );
+        }
         if let Err(e) = voltas::guardar_volta(&pasta, &meta, &ficheiro) {
             log.warn(
                 "voltas",
@@ -295,7 +396,22 @@ fn guardar(rx: &Receiver<Entrega>, conta: &Conta, log: &drivingai_diag::Log) {
         if let Err(e) = voltas::guardar_resumo(&pasta, &resumo_sessao(&v.licenca)) {
             log.warn("voltas", format!("resumo da sessão não guardado: {e}"));
         }
+        acordar_envio();
     }
+}
+
+/// As medidas por curva do motor, com os nomes das colunas da cloud.
+fn metricas(curvas: &[drivingai_engineer::CornerMetric]) -> Vec<voltas::MetricaCurva> {
+    curvas
+        .iter()
+        .map(|c| voltas::MetricaCurva {
+            curva: c.corner,
+            travagem_m: c.brake_m,
+            vmin_kmh: c.min_speed_kmh,
+            aceleracao_m: c.throttle_m,
+            delta_ms: c.delta_ms,
+        })
+        .collect()
 }
 
 /// O setup do jogo para a cloud: nomes curtos e números (a mesma regra da base de dados).
@@ -346,10 +462,26 @@ fn resumo_sessao(r: &drivingai_pipeline::ResumoLicenca) -> voltas::ResumoSessao 
     }
 }
 
-fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
+/// Envia o que houver na fila. Devolve se correu bem (senão o próximo envio espera mais).
+fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log, modo: Modo) -> bool {
     let fila = pasta_fila();
-    if !fila.exists() {
-        return;
+    // Sem conta ligada não há para onde enviar (e não é uma falha).
+    if !fila.exists() || conta.vista() != crate::conta::Vista::Ligada {
+        return true;
+    }
+    if modo == Modo::Sair {
+        // Sem renovar a sessão: um token trocado a meio do fecho podia perder a conta.
+        let Some(token) = conta.access_token() else {
+            return false;
+        };
+        let (https, inicio) = (Https::com_prazo(PRAZO_AO_SAIR), Instant::now());
+        let t = AoSair {
+            transporte: &https,
+            acabou: &|| inicio.elapsed() >= PRAZO_AO_SAIR,
+        };
+        let r = voltas::enviar_fila(&fila, cfg, &t, &token, POR_VEZ);
+        registar(log, &r);
+        return !r.parou && !r.sessao_expirada;
     }
     let podadas = voltas::podar_fila(&fila, MAX_FILA_BYTES);
     if podadas > 0 {
@@ -365,31 +497,44 @@ fn enviar(cfg: &Config, conta: &Conta, log: &drivingai_diag::Log) {
             continue;
         };
         let r = voltas::enviar_fila(&fila, cfg, &https, &token, POR_VEZ);
-        if r.enviadas + r.recusadas + r.curvas_falhadas + r.resumos + r.resumos_recusados > 0
-            || r.adiado.is_some()
-        {
-            log.info(
-                "voltas",
-                format!(
-                    "voltas: {} enviadas, {} recusadas, {} sem as medidas por curva; \
-                     resumos da licença: {} aceites, {} recusados{}",
-                    r.enviadas,
-                    r.recusadas,
-                    r.curvas_falhadas,
-                    r.resumos,
-                    r.resumos_recusados,
-                    r.adiado
-                        .as_deref()
-                        .map(|m| format!("; fica para depois ({m})"))
-                        .unwrap_or_default()
-                ),
-            );
-        }
+        registar(log, &r);
         if r.sessao_expirada && tentativa == 0 {
             conta.renovar();
             continue;
         }
-        return;
+        return !r.parou && !r.sessao_expirada;
+    }
+    // Sem sessão, mesmo depois de a renovar.
+    false
+}
+
+fn registar(log: &drivingai_diag::Log, r: &voltas::ResumoVoltas) {
+    if r.enviadas
+        + r.recusadas
+        + r.curvas_tarde
+        + r.curvas_falhadas
+        + r.resumos
+        + r.resumos_recusados
+        > 0
+        || r.adiado.is_some()
+    {
+        log.info(
+            "voltas",
+            format!(
+                "voltas: {} enviadas, {} recusadas, {} com as medidas por curva enviadas \
+                 depois, {} sem elas; resumos da licença: {} aceites, {} recusados{}",
+                r.enviadas,
+                r.recusadas,
+                r.curvas_tarde,
+                r.curvas_falhadas,
+                r.resumos,
+                r.resumos_recusados,
+                r.adiado
+                    .as_deref()
+                    .map(|m| format!("; fica para depois ({m})"))
+                    .unwrap_or_default()
+            ),
+        );
     }
 }
 
@@ -407,4 +552,31 @@ fn linhas_equipa(linhas: &[drivingai_engineer::TeamSummary]) -> Vec<voltas::Linh
             importante: l.important.as_deref().map(pedacos).unwrap_or_default(),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sessao_diz_se_os_numeros_das_curvas_sao_os_oficiais() {
+        assert_eq!(
+            condicoes(Condition::Dry, Some(30), true),
+            json!({ "inicio": "seco", "curvas": "oficiais", "temperatura_pista": 30 })
+        );
+        // Sem tabela da pista (ou noutro jogo): nada, como nas sessões antigas.
+        assert_eq!(
+            condicoes(Condition::LightRain, None, false),
+            json!({ "inicio": "chuva-fraca" })
+        );
+    }
+
+    #[test]
+    fn ano_das_regras_segue_o_carro() {
+        assert_eq!(ano_regras(Game::F1_25, Some(Formula::F1_2026)), 2026);
+        assert_eq!(ano_regras(Game::F1_25, Some(Formula::F1_2025)), 2025);
+        assert_eq!(ano_regras(Game::F1_25, Some(Formula::F2)), 2026);
+        assert_eq!(ano_regras(Game::F1_25, None), 2026);
+        assert_eq!(ano_regras(Game::Acc, None), ano_atual());
+    }
 }

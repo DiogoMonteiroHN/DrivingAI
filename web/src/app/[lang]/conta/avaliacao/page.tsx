@@ -4,6 +4,8 @@ import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { lerEstadoSite, lerMinhaAvaliacao, type EstadoSite, type MinhaAvaliacao } from "@/lib/avaliacao";
 import { exigirConta } from "@/lib/conta";
+import { nomeCarroCerto } from "@/lib/carros";
+import { lerCategoriaCerta } from "@/lib/carros-dados";
 import { rotuloPista } from "@/lib/pistas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
 import { Cartao } from "../../_painel/blocos";
@@ -35,6 +37,7 @@ export default async function Avaliacao({ params, searchParams }: PageProps<"/[l
   }
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const m = estado?.melhoria ?? null;
+  const certa = conta && m ? await lerCategoriaCerta(conta.supabase, { userId: conta.user.id }) : () => false;
   const a = estado?.avaliacao ?? null;
   const erro = sp.erro === "estrelas" ? t.erroEstrelas : sp.erro === "guardar" ? t.erroGuardar : null;
   return (
@@ -57,7 +60,7 @@ export default async function Avaliacao({ params, searchParams }: PageProps<"/[l
             <Cartao titulo={t.osTeusNumeros} idTitulo="numeros">
               <p className="text-lg">
                 {t.melhoria
-                  .replace("{pista}", `${rotuloPista(m.pista, d.conta.sessoes.pistaId, lang)} (${(condicoes[m.condicao] ?? m.condicao).toLowerCase()})`)
+                  .replace("{pista}", `${rotuloPista(m.pista, d.conta.sessoes.pistaId, lang)} (${nomeCarroCerto(m.carro, certa(m), lang, m.jogo) ?? m.carro}, ${(condicoes[m.condicao] ?? m.condicao).toLowerCase()})`)
                   .replace("{antes}", tempoVolta(m.antes_ms, sep))
                   .replace("{agora}", tempoVolta(m.agora_ms, sep))
                   .replace("{s}", segundosSemSinal(m.antes_ms - m.agora_ms, sep))}

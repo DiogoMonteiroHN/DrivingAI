@@ -11,6 +11,8 @@ pub mod fatigue;
 pub mod learn;
 pub mod lingua;
 pub mod live;
+pub mod official;
+pub mod para_voz;
 pub mod prefs;
 pub mod ptt;
 pub mod race_follow;
@@ -30,12 +32,14 @@ pub mod weekly;
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
-    detect_corners, lap_metrics, renumber_like,
+    detect_corners, lap_measures, lap_metrics, renumber_like,
 };
 pub use duel::{duel_call, mate_gains};
 pub use fatigue::{fatigue_call, in_rhythm, off_track_call};
 pub use lingua::Lingua;
 pub use live::{Call, Condition, LiveCoach};
+pub use official::{OfficialCorner, number_corners, official_corners};
+pub use para_voz::para_voz;
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};

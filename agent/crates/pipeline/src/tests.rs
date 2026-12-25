@@ -4,6 +4,8 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod meta;
+
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
 
@@ -19,12 +21,22 @@ fn header(id: u8) -> Vec<u8> {
     b
 }
 
-fn session(weather: u8, track_temp: i8) -> Vec<u8> {
+pub(crate) fn session(weather: u8, track_temp: i8) -> Vec<u8> {
     let mut b = header(1);
     b.resize(926, 0);
     b[29] = weather;
     b[30] = track_temp as u8;
     b[33..35].copy_from_slice(&(LEN as u16).to_le_bytes());
+    b[FORMULA] = 13;
+    b
+}
+
+/// `m_formula` no pacote de sessão: depois da pista (36).
+const FORMULA: usize = 37;
+
+/// O mesmo pacote com outra categoria de carro (2 = F2, 13 = F1 2026).
+fn with_formula(mut b: Vec<u8>, formula: u8) -> Vec<u8> {
+    b[FORMULA] = formula;
     b
 }
 
@@ -39,8 +51,12 @@ fn motion(x: f32, z: f32) -> Vec<u8> {
 
 /// Posição numa pista circular (só para o mapa nos testes).
 fn circle(d: f32) -> (f32, f32) {
-    let a = d / LEN * std::f32::consts::TAU;
-    let r = LEN / std::f32::consts::TAU;
+    circle_of(LEN, d)
+}
+
+fn circle_of(len: f32, d: f32) -> (f32, f32) {
+    let a = d / len * std::f32::consts::TAU;
+    let r = len / std::f32::consts::TAU;
     (r * a.cos(), r * a.sin())
 }
 
@@ -56,7 +72,7 @@ fn telemetry(v_kmh: f32, thr: f32, brk: f32, gear: i8, steer: f32) -> Vec<u8> {
     b
 }
 
-fn lap_data(lap: u8, d: f32, t: u32, last: u32) -> Vec<u8> {
+pub(crate) fn lap_data(lap: u8, d: f32, t: u32, last: u32) -> Vec<u8> {
     let mut b = header(2);
     b.extend(last.to_le_bytes());
     b.extend(t.to_le_bytes());
@@ -81,7 +97,7 @@ const TRACK: Corners = [
     (3000.0, 120.0, 3, 40.0),
 ];
 
-fn speed(c: &Corners, d: f32) -> (f32, bool) {
+fn speed(c: &[(f32, f32, i8, f32)], d: f32) -> (f32, bool) {
     let mut v = VMAX;
     let mut braking = false;
     for &(apex, vmin, _, decel) in c {
@@ -102,9 +118,19 @@ fn speed(c: &Corners, d: f32) -> (f32, bool) {
 /// Gera os datagramas de uma volta a 60 Hz; devolve-os com o tempo (ms) de cada um e o
 /// tempo da volta.
 fn lap(number: u8, c: &Corners, last_ms: u32, t0_ms: u64) -> (Vec<(u64, Vec<u8>)>, u32) {
+    lap_of(LEN, number, c, last_ms, t0_ms)
+}
+
+fn lap_of(
+    len: f32,
+    number: u8,
+    c: &[(f32, f32, i8, f32)],
+    last_ms: u32,
+    t0_ms: u64,
+) -> (Vec<(u64, Vec<u8>)>, u32) {
     let mut out = Vec::new();
     let (mut d, mut t) = (0.0f32, 0.0f32);
-    while d < LEN {
+    while d < len {
         let (v, braking) = speed(c, d);
         let near = c.iter().find(|x| (d - x.0).abs() < 40.0);
         let gear = near.map_or(8, |x| x.2);
@@ -121,7 +147,7 @@ fn lap(number: u8, c: &Corners, last_ms: u32, t0_ms: u64) -> (Vec<(u64, Vec<u8>)
             now,
             telemetry(v * 3.6, thr, if braking { 1.0 } else { 0.0 }, gear, steer),
         ));
-        let (x, z) = circle(d);
+        let (x, z) = circle_of(len, d);
         out.push((now, motion(x, z)));
         out.push((now, lap_data(number, d, (t * 1000.0) as u32, last_ms)));
         d += v / 60.0;
@@ -926,6 +952,338 @@ fn closed_laps_come_out_once_with_the_session_context() {
     assert!(medidas.is_subset(&no_mapa), "{medidas:?} vs {no_mapa:?}");
 }
 
+/// O jogo dá a volta por anulada neste pacote das voltas.
+fn anulada(mut b: Vec<u8>) -> Vec<u8> {
+    let i = header(2).len() + 37;
+    b[i] = 1;
+    b
+}
+
+/// Conduz voltas seguidas a partir da `primeira`: cada uma com as curvas e, se for o caso, o
+/// sítio (m) onde o jogo a anula. Devolve a hora do último pacote e o tempo da última volta.
+fn conduz(
+    p: &mut Pipeline,
+    primeira: u8,
+    laps: &[(Corners, Option<f32>)],
+    mut now: u64,
+    mut last: u32,
+) -> (u64, u32) {
+    for (i, (c, onde)) in laps.iter().enumerate() {
+        let (packets, t) = lap(primeira + i as u8, c, last, now);
+        for (ts, b) in packets {
+            let falta = onde.is_some_and(|m| dist_of(&b).is_some_and(|d| d >= m));
+            p.on_datagram(&if falta { anulada(b) } else { b }, ts);
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    let seguinte = primeira + laps.len() as u8;
+    p.on_datagram(&lap_data(seguinte, 0.0, 0, last), now + 20);
+    (now + 20, last)
+}
+
+fn numeros(c: &[drivingai_engineer::CornerMetric]) -> Vec<u8> {
+    c.iter().map(|m| m.corner).collect()
+}
+
+#[test]
+fn every_lap_of_the_session_gets_its_corners_measured() {
+    // Como no teste real: duas voltas anuladas, a 3 é a primeira que conta e a 4 é anulada.
+    let mut lenta = TRACK;
+    lenta[0].1 = 75.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let falta = Some(1700.0);
+    conduz(
+        &mut p,
+        1,
+        &[
+            (lenta, falta),
+            (TRACK, falta),
+            (TRACK, None),
+            (TRACK, falta),
+        ],
+        0,
+        0,
+    );
+    let mut voltas = p.take_closed_laps();
+    // A volta 3 já saiu (a 4 fechou): as anteriores medem-se com ela.
+    let tarde = p.take_late_corners();
+    p.flush_closed_laps();
+    voltas.extend(p.take_closed_laps());
+    assert_eq!(
+        voltas.iter().map(|v| v.lap.number).collect::<Vec<_>>(),
+        vec![1, 2, 3, 4]
+    );
+    // Onde foram anuladas (com a folga de um pacote).
+    let onde = |i: usize| voltas[i].lap.invalidated_m;
+    assert!(onde(0).is_some_and(|m| (1700.0..1702.0).contains(&m)));
+    assert_eq!(onde(2), None);
+    // A própria referência: medida, sem uma diferença de zeros inventada.
+    assert_eq!(numeros(&voltas[2].corners), vec![1, 2, 3]);
+    assert!(voltas[2].corners.iter().all(|m| m.delta_ms.is_none()));
+    assert!(voltas[3].corners.iter().all(|m| m.delta_ms.is_some()));
+    // As duas primeiras saíram sem medidas; chegam depois, com a mesma numeração.
+    assert!(voltas[0].corners.is_empty() && voltas[1].corners.is_empty());
+    assert_eq!(tarde.len(), 1);
+    let (geracao, medidas) = &tarde[0];
+    assert_eq!(*geracao, voltas[2].generation);
+    assert_eq!(medidas.iter().map(|m| m.0).collect::<Vec<_>>(), vec![1, 2]);
+    assert!(medidas.iter().all(|m| numeros(&m.1) == vec![1, 2, 3]));
+    let c1 = &medidas[0].1[0];
+    assert!(c1.delta_ms.is_some_and(|d| d > 50), "{c1:?}");
+    assert!((c1.min_speed_kmh - 75.0).abs() < 3.0, "{c1:?}");
+    assert!(p.take_late_corners().is_empty(), "saem uma só vez");
+}
+
+#[test]
+fn a_session_without_a_valid_lap_is_measured_only_when_it_ends() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let mut lenta = TRACK;
+    lenta[1].1 = 120.0;
+    conduz(&mut p, 1, &[(TRACK, Some(700.0)), (lenta, Some(0.0))], 0, 0);
+    // Uma pausa (o jogo calado) não decide nada: ainda pode vir uma volta que conte.
+    p.flush_closed_laps();
+    assert_eq!(p.take_closed_laps().len(), 2);
+    assert!(p.take_late_corners().is_empty());
+    // O jogo diz que a sessão acabou.
+    let mut send = header(3);
+    send.extend(b"SEND");
+    send.resize(45, 0);
+    p.on_datagram(&send, 999_000);
+    let resumo = p.take_end_summary();
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    let medidas = &tarde[0].1;
+    assert_eq!(medidas.iter().map(|m| m.0).collect::<Vec<_>>(), vec![1, 2]);
+    for (_, c) in medidas {
+        assert_eq!(numeros(c), vec![1, 2, 3]);
+        assert!(c.iter().all(|m| m.delta_ms.is_none()));
+    }
+    // A volta anulada só disse onde são as curvas: não há referência nem melhor volta.
+    assert!(p.coach.reference().is_none());
+    assert_eq!(p.snapshot().target_ms, None);
+    assert_eq!(resumo.len(), 1, "{resumo:?}");
+    p.finish_corner_metrics();
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn a_new_session_measures_what_the_old_one_left_behind() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, _) = conduz(
+        &mut p,
+        1,
+        &[(TRACK, Some(700.0)), (TRACK, Some(700.0))],
+        0,
+        0,
+    );
+    p.on_datagram(&with_uid(session(0, 30), 77), now + 100);
+    let voltas = p.take_closed_laps();
+    assert_eq!(voltas.len(), 2);
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    assert_eq!(tarde[0].0, voltas[0].generation, "da sessão que acabou");
+    assert_eq!(tarde[0].1.len(), 2);
+    // A sessão nova não herda a numeração nem voltas por medir.
+    assert!(p.session_corners.is_empty());
+    p.finish_corner_metrics();
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn laps_in_the_rain_wait_for_a_reference_in_the_rain() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, last) = conduz(&mut p, 1, &[(TRACK, None), (TRACK, None)], 0, 0);
+    p.on_datagram(&session(4, 22), now + 10);
+    assert_eq!(p.condition(), Condition::HeavyRain);
+    let mut molhada = TRACK;
+    molhada[0].1 = 70.0;
+    let (now, last) = conduz(
+        &mut p,
+        3,
+        &[(molhada, Some(700.0)), (TRACK, Some(700.0))],
+        now + 20,
+        last,
+    );
+    p.flush_closed_laps();
+    // Há uma referência, mas com a pista seca: não serve para comparar.
+    assert!(p.take_late_corners().is_empty());
+    // Nem quando a pista volta a secar e a referência do seco é outra vez a de agora.
+    p.on_datagram(&session(0, 30), now + 10);
+    assert_eq!(p.condition(), Condition::Dry);
+    conduz(&mut p, 5, &[(TRACK, None)], now + 20, last);
+    p.flush_closed_laps();
+    assert!(p.take_late_corners().is_empty());
+    p.finish_corner_metrics();
+    let tarde = p.take_late_corners();
+    let medidas = &tarde[0].1;
+    assert_eq!(medidas.iter().map(|m| m.0).collect::<Vec<_>>(), vec![3, 4]);
+    assert!(
+        medidas
+            .iter()
+            .all(|m| numeros(&m.1) == vec![1, 2, 3] && m.1.iter().all(|c| c.delta_ms.is_none()))
+    );
+}
+
+#[test]
+fn a_lap_erased_by_a_flashback_is_never_measured() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, _) = conduz(&mut p, 1, &[(TRACK, Some(700.0))], 0, 0);
+    // Volta atrás da meta e o piloto sai antes de a fechar outra vez.
+    p.on_datagram(&lap_data(1, 3900.0, 60_000, 0), now + 50);
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+    assert!(p.take_closed_laps().is_empty());
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn a_lap_saved_by_a_flashback_is_not_measured_against_itself() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Anulada perto do fim; o piloto volta atrás e acaba-a limpa: passa a ser a referência.
+    let (now, t1) = conduz(&mut p, 1, &[(TRACK, Some(3950.0))], 0, 0);
+    let (redo, _) = lap(1, &TRACK, 0, now);
+    for (ts, b) in redo {
+        if dist_of(&b).is_some_and(|d| d >= 3900.0) {
+            p.on_datagram(&b, ts);
+        }
+    }
+    p.on_datagram(&lap_data(2, 0.0, 0, t1 + 5), now + 200_000);
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+    let voltas = p.take_closed_laps();
+    assert_eq!(voltas.len(), 1);
+    assert!(voltas[0].lap.valid);
+    assert_eq!(voltas[0].lap.invalidated_m, None);
+    assert_eq!(numeros(&voltas[0].corners), vec![1, 2, 3]);
+    assert!(voltas[0].corners.iter().all(|m| m.delta_ms.is_none()));
+    assert!(p.take_late_corners().is_empty(), "já saiu medida");
+}
+
+/// Põe o setor e os tempos dos setores 1 e 2 num pacote das voltas, como o jogo os manda.
+fn com_setores(mut b: Vec<u8>, s1: u32, s2: u32) -> Vec<u8> {
+    let Some(d) = dist_of(&b) else { return b };
+    let h = header(2).len();
+    let setor = if d < 1300.0 {
+        0
+    } else if d < 2600.0 {
+        1
+    } else {
+        2
+    };
+    let mut poe = |i: usize, ms: u32| {
+        b[i..i + 2].copy_from_slice(&((ms % 60_000) as u16).to_le_bytes());
+        b[i + 2] = (ms / 60_000) as u8;
+    };
+    poe(h + 8, if setor >= 1 { s1 } else { 0 });
+    poe(h + 11, if setor >= 2 { s2 } else { 0 });
+    b[h + 36] = setor;
+    b
+}
+
+#[test]
+fn closed_laps_carry_the_game_sectors() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (v1, t1) = lap(1, &TRACK, 0, 0);
+    let mut now = 0;
+    for (ts, b) in v1 {
+        p.on_datagram(&com_setores(b, 20_000, 21_500), ts);
+        now = ts;
+    }
+    // Volta 2: flashback do terceiro setor para o primeiro, com um setor 1 novo.
+    let (v2, t2) = lap(2, &TRACK, t1, now);
+    let ate = |b: &[u8], m: f32| dist_of(b).is_some_and(|d| d > m);
+    for (ts, b) in v2.iter().take_while(|(_, b)| !ate(b, 3000.0)) {
+        p.on_datagram(&com_setores(b.clone(), 25_000, 22_000), *ts);
+        now = *ts;
+    }
+    let mut desde = None;
+    for (ts, b) in v2.iter().skip_while(|(_, b)| !ate(b, 1000.0)) {
+        let base = *desde.get_or_insert(*ts);
+        let t = now + 20 + (*ts - base);
+        p.on_datagram(&com_setores(b.clone(), 19_000, 21_000), t);
+    }
+    now += 20 + v2.last().unwrap().0;
+    // Volta 3: sem setores (outro jogo, ou pacotes perdidos). Tempos diferentes ao ms.
+    let t2 = t2 + 1;
+    let (v3, t3) = lap(3, &TRACK, t2, now);
+    for (ts, b) in v3 {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    for k in 0..5u32 {
+        p.on_datagram(&lap_data(4, k as f32 * 10.0, k * 100, t3 + 2), now + 20);
+        now += 20;
+    }
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    let s: Vec<_> = voltas
+        .iter()
+        .map(|c| (c.lap.number, c.setores_ms))
+        .collect();
+    assert_eq!(
+        s,
+        vec![
+            (1, Some([20_000, 21_500, t1 - 41_500])),
+            (2, Some([19_000, 21_000, t2 - 40_000])),
+            (3, None),
+        ]
+    );
+}
+
+#[test]
+fn two_laps_with_exactly_the_same_time_are_both_official() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (mut now, mut last) = (0, 0);
+    for n in 1..=2 {
+        let (v, t) = lap(n, &TRACK, last, now);
+        for (ts, b) in v {
+            p.on_datagram(&com_setores(b, 20_000, 21_500), ts);
+            now = ts;
+        }
+        assert!(last == 0 || last == t, "as duas voltas têm o mesmo tempo");
+        last = t;
+    }
+    // O jogo manda sempre o mesmo valor: não há como ver que mudou. Diz-o o histórico da sessão.
+    for k in 0..70u32 {
+        now += 17;
+        p.on_datagram(&lap_data(3, k as f32, k * 17, last), now);
+    }
+    p.on_datagram(&meta::historico(0, &[last, last]), now);
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    let v: Vec<_> = voltas
+        .iter()
+        .map(|c| (c.lap.number, c.lap.time_ms, c.lap.time_estimated))
+        .collect();
+    assert_eq!(v, vec![(1, last, false), (2, last, false)]);
+    assert_eq!(voltas[1].setores_ms, Some([20_000, 21_500, last - 41_500]));
+}
+
+#[test]
+fn sectors_need_the_official_time_of_the_same_lap() {
+    let mut v = drivingai_core::Lap::new(5, 90_000, true, 4000.0, Vec::new());
+    assert_eq!(
+        crate::setores_da_volta(&v, Some((5, 30_000, 31_000))),
+        Some([30_000, 31_000, 29_000])
+    );
+    assert_eq!(crate::setores_da_volta(&v, None), None);
+    assert_eq!(crate::setores_da_volta(&v, Some((4, 30_000, 31_000))), None);
+    // Setores que não cabem no tempo da volta.
+    assert_eq!(crate::setores_da_volta(&v, Some((5, 60_000, 30_000))), None);
+    assert_eq!(crate::setores_da_volta(&v, Some((5, u32::MAX, 1))), None);
+    v.time_estimated = true;
+    assert_eq!(crate::setores_da_volta(&v, Some((5, 30_000, 31_000))), None);
+}
+
 #[test]
 fn closed_lap_waits_until_the_next_lap_is_past_800_m() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
@@ -1048,6 +1406,288 @@ fn a_flashback_behind_the_line_then_quitting_never_sends_the_erased_lap() {
         p.take_closed_laps().is_empty(),
         "a volta apagada pelo flashback não sai"
     );
+}
+
+/// Duas voltas inteiras e a terceira começada (`metros`); a volta 1 já se leu. Devolve o
+/// pipeline, a hora do último pacote e os tempos das voltas 1 e 2.
+fn duas_voltas_e_o_inicio_da_terceira(metros: f32) -> (Pipeline, u64, u32, u32) {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut now = 0u64;
+    p.on_datagram(&session(0, 30), now);
+    let (packets, t1) = lap(1, &TRACK, 0, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    let (packets, t2) = lap(2, &TRACK, t1, now);
+    for (ts, b) in packets {
+        p.on_datagram(&b, ts);
+        now = ts;
+    }
+    for k in 0..5u32 {
+        now += 20;
+        p.on_datagram(&lap_data(3, metros / 4.0 * k as f32, k * 100, t2 + 3), now);
+    }
+    assert_eq!(voltas_lidas(&mut p), vec![1], "a volta 2 está à espera");
+    (p, now, t1, t2)
+}
+
+fn voltas_lidas(p: &mut Pipeline) -> Vec<u8> {
+    p.take_closed_laps().iter().map(|c| c.lap.number).collect()
+}
+
+#[test]
+fn a_lap_still_leaves_when_the_car_stops_right_after_the_line() {
+    let (mut p, t0, _, t2) = duas_voltas_e_o_inicio_da_terceira(300.0);
+    // Parado aos 300 m (ou na garagem), com o jogo a enviar.
+    let mut saiu_aos = None;
+    for ms in (0..60_000u64).step_by(100) {
+        p.on_datagram(&lap_data(3, 300.0, 400 + ms as u32, t2 + 3), t0 + ms);
+        if !voltas_lidas(&mut p).is_empty() {
+            saiu_aos = Some(ms);
+            break;
+        }
+    }
+    let ms = saiu_aos.expect("a volta 2 tem de sair sem chegar aos 800 m");
+    assert!((19_000..=21_000).contains(&ms), "saiu aos {ms} ms");
+}
+
+#[test]
+fn a_flashback_after_a_lap_already_left_undoes_it_and_it_closes_again_once() {
+    let (mut p, now, t1, t2) = duas_voltas_e_o_inicio_da_terceira(40.0);
+    // O jogo pára de enviar (menu do flashback): a app faz sair a volta 2.
+    p.flush_closed_laps();
+    assert_eq!(voltas_lidas(&mut p), vec![2]);
+    assert!(p.take_undone_laps().is_empty());
+    // Afinal era um flashback, para os 3900 m da volta 2.
+    let (redo, _) = lap(2, &TRACK, t1, 0);
+    let base = now + 15_000;
+    let mut fim = base;
+    for (ts, b) in redo {
+        if dist_of(&b).is_none_or(|d| d < 3900.0) {
+            continue;
+        }
+        fim = base + ts;
+        p.on_datagram(&b, fim);
+        // A ordem é avisada logo, antes de a volta fechar outra vez.
+        if ts > 0 && dist_of(&b).is_some_and(|d| d < 3950.0) {
+            assert!(voltas_lidas(&mut p).is_empty());
+        }
+    }
+    assert_eq!(p.take_undone_laps(), vec![(p.generation(), 2)]);
+    assert!(p.take_undone_laps().is_empty(), "uma só vez");
+    for k in 1..400u64 {
+        p.on_datagram(
+            &lap_data(3, k as f32 * 5.0, k as u32 * 60, t2 + 7),
+            fim + 20 * k,
+        );
+    }
+    let out = p.take_closed_laps();
+    assert_eq!(out.len(), 1, "nem se perde nem vai a dobrar");
+    assert_eq!(out[0].lap.number, 2);
+    assert_eq!(out[0].lap.time_ms, t2 + 7, "é a versão depois do flashback");
+    assert!(p.take_undone_laps().is_empty());
+}
+
+/// Flashback para os 3900 m da volta `n`, que acaba outra vez a partir daí (anulada, se
+/// `anulada_agora`) e passa a meta. Devolve a hora do último pacote e o tempo dela.
+fn refaz_o_fim(
+    p: &mut Pipeline,
+    n: u8,
+    curvas: &Corners,
+    anulada_agora: bool,
+    now: u64,
+    last: u32,
+) -> (u64, u32) {
+    let (packets, t) = lap(n, curvas, last, now);
+    let mut fim = now;
+    for (ts, b) in packets {
+        if dist_of(&b).is_some_and(|d| d >= 3900.0) {
+            p.on_datagram(&if anulada_agora { anulada(b) } else { b }, ts);
+            fim = ts;
+        }
+    }
+    p.on_datagram(&lap_data(n + 1, 0.0, 0, t), fim + 20);
+    (fim + 20, t)
+}
+
+#[test]
+fn late_corners_are_never_measured_against_a_lap_a_flashback_erased() {
+    let mut lenta = TRACK;
+    lenta[0].1 = 75.0;
+    let mut mais_lenta = TRACK;
+    mais_lenta[0].1 = 60.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // A volta 1 é anulada (sai sem medidas); a 2 passa a referência.
+    let (now, last) = conduz(&mut p, 1, &[(lenta, Some(700.0)), (TRACK, None)], 0, 0);
+    // Jogo parado mais do que a app espera: a volta 2 sai. A volta 1 mede-se com ela, mas
+    // ainda não segue: a cloud não deixa mudar medidas já enviadas.
+    p.flush_closed_laps();
+    assert_eq!(voltas_lidas(&mut p), vec![1, 2]);
+    assert!(p.take_late_corners().is_empty());
+    // Era o ecrã de um flashback: a volta 2 acaba outra vez, agora anulada.
+    let (now, last) = refaz_o_fim(&mut p, 2, &TRACK, true, now + 15_000, last);
+    assert_eq!(p.take_undone_laps(), vec![(p.generation(), 2)]);
+    p.flush_closed_laps();
+    assert_eq!(voltas_lidas(&mut p), vec![2]);
+    assert!(p.take_late_corners().is_empty(), "já não há referência");
+    // A volta 3 conta: as duas medem-se com ela, uma só vez, quando a 4 fecha.
+    conduz(&mut p, 3, &[(mais_lenta, None), (TRACK, None)], now, last);
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    let medidas = &tarde[0].1;
+    let mut n: Vec<u8> = medidas.iter().map(|m| m.0).collect();
+    n.sort_unstable();
+    assert_eq!(n, vec![1, 2]);
+    // Com a volta 2 apagada, a volta 1 perdia tempo na curva 1; com a 3 (a boa) ganha-o.
+    for (n, c) in medidas {
+        assert!(c[0].delta_ms.is_some_and(|d| d < -50), "volta {n}: {c:?}");
+    }
+    p.finish_corner_metrics();
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn a_flashback_in_the_rain_does_not_lose_the_dry_reference_that_is_left() {
+    let mut lenta = TRACK;
+    lenta[0].1 = 75.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Seco: a volta 2 é a melhor. Começa a chover na 3, e o piloto volta atrás para a 2, que
+    // acaba à chuva.
+    let (now, last) = conduz(&mut p, 1, &[(lenta, None), (TRACK, None)], 0, 0);
+    p.on_datagram(&session(4, 22), now + 10);
+    let (now, last) = refaz_o_fim(&mut p, 2, &TRACK, false, now + 20, last);
+    assert_eq!(p.condition(), Condition::HeavyRain);
+    // Volta o seco: a volta 1 continua a existir e é com ela que a 3 se compara.
+    p.on_datagram(&session(0, 30), now + 10);
+    assert_eq!(p.condition(), Condition::Dry);
+    assert!(p.snapshot().target_ms.is_some(), "a volta 1 é o alvo");
+    let mut rapida = TRACK;
+    rapida[0].1 = 95.0;
+    conduz(&mut p, 3, &[(rapida, None)], now + 20, last);
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    let v3 = voltas.last().expect("volta 3");
+    assert_eq!((v3.lap.number, numeros(&v3.corners)), (3, vec![1, 2, 3]));
+    let d1 = v3.corners[0].delta_ms;
+    assert!(d1.is_some_and(|d| d < -50), "{d1:?}");
+}
+
+#[test]
+fn a_lap_that_left_early_gets_its_corners_once_they_can_be_measured() {
+    let mut lenta = TRACK;
+    lenta[0].1 = 75.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // A volta 1 (anulada) sai com o jogo parado, sem medidas.
+    let (now, last) = conduz(&mut p, 1, &[(lenta, Some(700.0))], 0, 0);
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    assert_eq!(voltas.len(), 1);
+    assert!(voltas[0].corners.is_empty());
+    // O piloto continua. A 2 é a referência e leva as dela; as da 1 seguem à parte.
+    let (now, last) = conduz(&mut p, 2, &[(TRACK, None)], now + 40_000, last);
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    assert_eq!(numeros(&voltas[0].corners), vec![1, 2, 3]);
+    conduz(&mut p, 3, &[(lenta, Some(700.0))], now, last);
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    assert_eq!(tarde[0].0, p.generation());
+    assert_eq!(tarde[0].1.len(), 1, "só a volta 1");
+    let (n, c) = &tarde[0].1[0];
+    assert_eq!(*n, 1);
+    assert!(c[0].delta_ms.is_some_and(|d| d > 50), "{c:?}");
+}
+
+#[test]
+fn a_session_closed_after_a_long_stop_is_measured_and_can_still_go_on() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let (now, last) = conduz(&mut p, 1, &[(TRACK, Some(700.0))], 0, 0);
+    // Jogo parado há muito: a sessão conta como acabada e a volta diz onde são as curvas.
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+    assert_eq!(voltas_lidas(&mut p), vec![1]);
+    let tarde = p.take_late_corners();
+    assert_eq!(numeros(&tarde[0].1[0].1), vec![1, 2, 3]);
+    assert!(tarde[0].1[0].1.iter().all(|m| m.delta_ms.is_none()));
+    // Afinal o piloto voltou: as voltas novas medem-se, com os mesmos números; a 1 não se
+    // mede outra vez.
+    conduz(
+        &mut p,
+        2,
+        &[(TRACK, None), (TRACK, None)],
+        now + 2_000_000,
+        last,
+    );
+    p.flush_closed_laps();
+    let voltas = p.take_closed_laps();
+    assert_eq!(voltas.len(), 2);
+    for v in &voltas {
+        assert_eq!(numeros(&v.corners), vec![1, 2, 3]);
+        assert_eq!(v.generation, tarde[0].0, "a mesma sessão");
+    }
+    assert!(voltas[1].corners.iter().all(|m| m.delta_ms.is_some()));
+    p.finish_corner_metrics();
+    assert!(p.take_late_corners().is_empty());
+}
+
+#[test]
+fn late_corners_of_a_lap_erased_before_they_are_read_go_away_with_it() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    let laps = [(TRACK, Some(700.0)), (TRACK, Some(700.0))];
+    let (now, last) = conduz(&mut p, 1, &laps, 0, 0);
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+    assert_eq!(voltas_lidas(&mut p), vec![1, 2]);
+    refaz_o_fim(&mut p, 2, &TRACK, true, now + 15_000, last);
+    assert_eq!(p.take_undone_laps(), vec![(p.generation(), 2)]);
+    let tarde = p.take_late_corners();
+    assert_eq!(tarde.len(), 1);
+    assert_eq!(tarde[0].1.iter().map(|m| m.0).collect::<Vec<_>>(), vec![1]);
+}
+
+#[test]
+fn only_a_real_flashback_undoes_a_lap_that_already_left() {
+    // Flashback dentro da volta em curso: a volta 2 aconteceu mesmo.
+    let (mut p, now, _, t2) = duas_voltas_e_o_inicio_da_terceira(400.0);
+    p.flush_closed_laps();
+    assert_eq!(voltas_lidas(&mut p), vec![2]);
+    p.on_datagram(&lap_data(3, 100.0, 50, t2 + 3), now + 15_000);
+    assert!(p.take_undone_laps().is_empty());
+    // Recomeçar (início da volta, relógio a zero): nunca apaga o que já foi guardado.
+    let (mut p, now, t1, _) = duas_voltas_e_o_inicio_da_terceira(40.0);
+    p.flush_closed_laps();
+    assert_eq!(voltas_lidas(&mut p), vec![2]);
+    p.on_datagram(&lap_data(2, 5.0, 0, t1), now + 15_000);
+    assert!(p.take_undone_laps().is_empty());
+    let (mut p, now, t1, _) = duas_voltas_e_o_inicio_da_terceira(40.0);
+    p.flush_closed_laps();
+    p.on_datagram(&lap_data(2, 3900.0, 0, t1), now + 15_000);
+    assert!(p.take_undone_laps().is_empty(), "o relógio não condiz");
+    // Volta lida pela app só depois do flashback: sai daqui, sem nada por desfazer.
+    let (mut p, now, t1, _) = duas_voltas_e_o_inicio_da_terceira(40.0);
+    p.flush_closed_laps();
+    p.on_datagram(&lap_data(2, 3900.0, 60_000, t1), now + 15_000);
+    assert!(p.take_closed_laps().is_empty() && p.take_undone_laps().is_empty());
+}
+
+#[test]
+fn the_session_phase_says_when_it_is_really_over() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session_of_type(18), 0);
+    assert_eq!(p.session_phase(), SessionPhase::Open);
+    p.on_datagram(&session_of_type(15), 1);
+    assert_eq!(p.session_phase(), SessionPhase::RaceUnfinished);
+    p.on_datagram(&lights(b"SEND"), 2);
+    assert_eq!(p.session_phase(), SessionPhase::Over);
+    // Sessão nova: volta ao princípio.
+    p.on_datagram(&with_uid(session_of_type(18), 99), 3);
+    assert_eq!(p.session_phase(), SessionPhase::Open);
 }
 
 #[test]
@@ -1484,6 +2124,101 @@ fn closed_laps_say_which_game_and_track() {
     }
 }
 
+/// Uma sessão de `n` voltas com uma categoria de carro e um id de sessão.
+fn drive_formula(p: &mut Pipeline, uid: u64, formula: u8, n: u8, t0: u64) -> u64 {
+    let mut now = t0;
+    let mut last = 0u32;
+    p.on_datagram(&with_uid(with_formula(session(0, 30), formula), uid), now);
+    for number in 1..=n {
+        let (packets, t) = lap(number, &TRACK, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&with_uid(b, uid), ts);
+            now = ts;
+        }
+        last = t + u32::from(number);
+    }
+    p.on_datagram(&with_uid(lap_data(n + 1, 0.0, 0, last), uid), now + 20);
+    now + 40
+}
+
+#[test]
+fn f2_and_f1_laps_never_share_the_car() {
+    // O teste real de 24/12: uma sessão com F2 e a seguir uma com F1, na mesma pista.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let t = drive_formula(&mut p, 42, 2, 3, 0);
+    assert_eq!(p.car_key().as_deref(), Some("f2"));
+    let t = drive_formula(&mut p, 43, 13, 3, t);
+    // O carro de 2025 e uma categoria sem nome nosso: cada um com a sua chave.
+    let t = drive_formula(&mut p, 44, 0, 2, t);
+    drive_formula(&mut p, 45, 8, 2, t);
+    p.flush_closed_laps();
+    let mut por_carro: Vec<(u32, String, u16)> = p
+        .take_closed_laps()
+        .iter()
+        .map(|c| {
+            let f = c.formula.expect("categoria");
+            (c.generation, c.car_key.clone().unwrap(), f.rules_year())
+        })
+        .collect();
+    por_carro.dedup();
+    assert_eq!(
+        por_carro
+            .iter()
+            .map(|(_, c, a)| (c.as_str(), *a))
+            .collect::<Vec<_>>(),
+        [
+            ("f2", 2026),
+            ("f1", 2026),
+            ("f1-2025", 2025),
+            ("formula-8", 2026)
+        ]
+    );
+    let geracoes: std::collections::HashSet<u32> = por_carro.iter().map(|x| x.0).collect();
+    assert_eq!(geracoes.len(), 4, "uma sessão por carro");
+}
+
+#[test]
+fn another_category_starts_a_new_session_without_the_old_reference() {
+    // A categoria muda sem mudar o id da sessão: a volta da F2 sai com "f2" e a referência
+    // das curvas, a melhor volta e a volta-alvo recomeçam.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let t = drive_formula(&mut p, 42, 2, 3, 0);
+    let (g, _) = p.track_now().expect("pista");
+    assert!(p.coach.reference().is_some());
+    p.on_datagram(&with_formula(session(0, 30), 13), t);
+    assert_ne!(p.generation, g);
+    assert!(
+        p.coach.reference().is_none(),
+        "a volta da F2 não serve ao F1"
+    );
+    assert!(p.tracker.laps().best_lap().is_none());
+    p.set_target(g, p.condition(), Some(100_000));
+    assert!(p.alvo.is_none(), "a volta-alvo pedida para a F2 não entra");
+    let fechadas = p.take_closed_laps();
+    assert_eq!(fechadas.len(), 3);
+    assert!(fechadas.iter().all(|c| c.car_key.as_deref() == Some("f2")));
+}
+
+#[test]
+fn the_car_is_unknown_until_the_game_says_it() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&lap_data(1, 100.0, 1_000, 0), 0);
+    assert_eq!(p.car_key(), None, "nunca «f1» à sorte");
+    assert_eq!(p.take_category(), None);
+    p.on_datagram(&with_formula(session(0, 30), 2), 10);
+    assert_eq!(p.car_key().as_deref(), Some("f2"));
+    // Para o registo da app: uma vez por sessão.
+    assert_eq!(p.take_category(), Some((Formula::F2, 0)));
+    p.on_datagram(&with_formula(session(0, 30), 2), 20);
+    assert_eq!(p.take_category(), None);
+    // Outra sessão: o carro volta a ser desconhecido até ao pacote de sessão dela.
+    p.on_datagram(&with_uid(lap_data(1, 100.0, 1_000, 0), 43), 30);
+    assert_eq!(p.car_key(), None);
+    p.on_datagram(&with_uid(session(0, 30), 43), 40);
+    p.on_datagram(&with_uid(session(0, 30), 43), 50);
+    assert_eq!(p.take_category(), Some((Formula::F1_2026, 0)));
+}
+
 #[test]
 fn other_games_use_the_ids_of_the_source() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
@@ -1715,6 +2450,40 @@ fn the_steward_calls_track_limits_and_penalties() {
 }
 
 #[test]
+fn an_advice_that_is_not_recorded_is_never_counted_as_said() {
+    let mut slow = TRACK;
+    slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2
+    let conduz = |gravadas: Option<Recorded>| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        if let Some(g) = gravadas {
+            p.set_recorded(g);
+        }
+        // A sessão começa depois de se saber o que está gravado: não se esquece.
+        p.on_datagram(&session(0, 30), 0);
+        let (mut now, mut last, mut ditas) = (0, 0, 0);
+        for (i, c) in [TRACK, slow, TRACK].iter().enumerate() {
+            let (packets, t) = lap(i as u8 + 1, c, last, now);
+            for (ts, b) in packets {
+                ditas += p.on_datagram(&b, ts).len();
+                now = ts;
+            }
+            last = t + i as u32;
+        }
+        p.flush_closed_laps();
+        let equipa = p.take_team_summaries();
+        let equipa: u32 = equipa.iter().flat_map(|e| &e.1).map(|t| t.said).sum();
+        let aprendeu = *p.usage() != UsageLog::new();
+        (ditas, p.transcript().len(), equipa as usize, aprendeu)
+    };
+    let (ditas, transcricao, equipa, aprendeu) = conduz(None);
+    assert!(ditas > 0 && aprendeu);
+    assert_eq!((transcricao, equipa), (ditas, ditas));
+    // Sem a frase gravada: nem dita, nem na transcrição, nem na equipa, nem no que se aprende.
+    let nada = Recorded::new(|_| false);
+    assert_eq!(conduz(Some(nada)), (0, 0, 0, false));
+}
+
+#[test]
 fn the_team_summary_is_ready_when_the_session_closes() {
     let mut slow = TRACK;
     slow[0].3 = 22.0; // trava cedo na curva 1 na volta 2: o treinador vê-o
@@ -1774,7 +2543,7 @@ fn keeps_the_player_car_status_and_damage() {
 
 /// Car Status (7) com o carro do piloto (0): composto visual, voltas dos pneus, capacidade
 /// do depósito e combustível em voltas do MFD.
-fn car_status(visual: u8, age: u8, capacity: f32, margin_laps: f32) -> Vec<u8> {
+pub(crate) fn car_status(visual: u8, age: u8, capacity: f32, margin_laps: f32) -> Vec<u8> {
     car_status_fuel(visual, age, capacity, margin_laps, capacity * 0.8)
 }
 
@@ -1796,7 +2565,7 @@ fn car_status_fuel(visual: u8, age: u8, capacity: f32, margin_laps: f32, fuel: f
 }
 
 /// Car Damage (10) com o mesmo desgaste nos 4 pneus de todos os carros.
-fn car_damage(wear: f32) -> Vec<u8> {
+pub(crate) fn car_damage(wear: f32) -> Vec<u8> {
     let mut d = header(10);
     for _ in 0..24 {
         for _ in 0..4 {
@@ -1865,6 +2634,92 @@ fn race_plan_says_tyres_fuel_and_the_wear_measured_in_practice() {
 }
 
 #[test]
+fn wear_and_fuel_measured_with_an_f2_do_not_go_into_the_f1_race_plan() {
+    // Treino com um carro (4 voltas medidas) e corrida, na mesma pista e composto.
+    let plano = |treino: u8, corrida: u8| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let (mut now, mut last) = (0u64, 0u32);
+        p.on_datagram(&with_formula(session_of_type(1), treino), now);
+        for n in 1..=5u8 {
+            let k = f32::from(n - 1);
+            let fuel = 100.0 - 1.6 * k;
+            p.on_datagram(&car_status_fuel(17, n - 1, 110.0, 0.0, fuel), now);
+            p.on_datagram(&car_damage(2.0 * k), now);
+            let (packets, t) = lap(n, &TRACK, last, now);
+            for (ts, b) in packets {
+                p.on_datagram(&b, ts);
+                now = ts;
+            }
+            last = t + u32::from(n);
+        }
+        let corrida = with_formula(race_session(28, 12, 16), corrida);
+        p.on_datagram(&corrida, now + 100);
+        p.on_datagram(&corrida, now + 150);
+        let grelha = car_status_fuel(17, 0, 110.0, 9.0, 44.0);
+        on_grid_with(&mut p, 0.0, now + 200, &grelha, 0.0);
+        p.on_datagram(&corrida, now + 300);
+        p.take_briefing().join(" ")
+    };
+    let mesmo = plano(13, 13);
+    assert!(
+        mesmo.contains("Nos treinos") && mesmo.contains("Combustível"),
+        "{mesmo}"
+    );
+    let outro = plano(2, 13);
+    assert!(outro.starts_with("Plano de corrida: 28 voltas."), "{outro}");
+    assert!(
+        !outro.contains("Nos treinos") && !outro.contains("Combustível"),
+        "{outro}"
+    );
+}
+
+#[test]
+fn an_f2_never_hears_about_intermediates_or_f1_tyre_limits() {
+    let said = |formula: u8| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let corrida = with_formula(race_session(28, 12, 16), formula);
+        let mut chuva = corrida.clone();
+        chuva[29] = 3;
+        // Volta 3, numa reta: seco e depois 20 s de chuva fraca.
+        let mut pacotes = vec![lap_data(3, 100.0, 0, 0), corrida.clone(), corrida];
+        for _ in 0..40 {
+            pacotes.push(chuva.clone());
+            pacotes.push(lap_data(3, 100.0, 0, 0));
+        }
+        let mut out = said_with(&mut p, &pacotes, 1_000);
+        // Saída das boxes com pneus a 50 °C, em seco.
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.on_datagram(&with_formula(session(0, 30), formula), 0);
+        for (t, pit) in [(0u64, 1u8), (500, 0), (4_000, 0), (5_000, 0)] {
+            let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
+                panic!("voltas");
+            };
+            l.cars[0].pit_status = pit;
+            let Ok(Packet::CarTelemetry(mut c)) = parse(&telemetry(120.0, 1.0, 0.0, 3, 0.0)) else {
+                panic!("telemetria");
+            };
+            c.cars[0].tyres_inner_temperature = [50; 4];
+            for pk in [Packet::LapData(l), Packet::CarTelemetry(c)] {
+                for dec in p.on_packet(&pk, t) {
+                    let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+                    out.push(m.text);
+                }
+            }
+        }
+        out
+    };
+    let diz = |v: &[String], t: &str| v.iter().any(|x| x.contains(t));
+    let f1 = said(13);
+    assert!(diz(&f1, "intermédios") && diz(&f1, "Pneus frios"), "{f1:?}");
+    let f2 = said(2);
+    assert!(diz(&f2, "Começa a chover."), "{f2:?}");
+    assert!(
+        !diz(&f2, "intermédios") && !diz(&f2, "Pneus frios"),
+        "{f2:?}"
+    );
+}
+
+#[test]
 fn the_race_plan_waits_up_to_one_second_for_the_car_state() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&race_session(28, 12, 16), 0);
@@ -1907,8 +2762,8 @@ fn wear_and_fuel_are_learned_only_in_practice_and_qualifying() {
         last = t + u32::from(n);
     }
     let t = p.track_id.expect("pista");
-    assert_eq!(p.desgaste.rate(t, 17), None);
-    assert_eq!(p.desgaste.fuel_rate(t), None);
+    assert_eq!(p.desgaste.rate(13, t, 17), None);
+    assert_eq!(p.desgaste.fuel_rate(13, t), None);
 }
 
 #[test]
@@ -1975,6 +2830,7 @@ fn closed_laps_carry_fuel_used_and_tyre_wear() {
 #[test]
 fn cold_tyres_after_leaving_the_pits_through_the_whole_agent() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
     let mut said = Vec::new();
     for (t, pit) in [(0u64, 1u8), (500, 0), (1_000, 0), (4_000, 0), (5_000, 0)] {
         let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 100.0, 1_000, 0)) else {
@@ -2375,25 +3231,17 @@ fn beating_the_target_is_said_once() {
     );
 }
 
-/// Botão do volante lido diretamente (iRacing, ACC): segurar = falar, toque = repete; no
-/// F1 25 só conta o evento `BUTN` (passo 5.1/5.2).
+/// Botão do volante lido diretamente: segurar = falar, toque = repete, igual em todos os
+/// jogos (F1 25 incluído).
 #[test]
-fn the_wheel_button_read_directly_works_outside_f1_only() {
+fn the_wheel_button_read_directly_works_in_every_game() {
     let tick = |p: &mut Pipeline, t: u64| {
         let packet = drivingai_telemetry_f1::parse(&lap_data(1, 100.0, 1_000, 0)).unwrap();
         p.on_packet(&packet, t);
     };
-    // F1 25: ignorado.
-    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-    p.on_wheel_button(true, 0);
-    for t in (100..3_000).step_by(100) {
-        tick(&mut p, t);
-    }
-    p.on_wheel_button(false, 3_000);
-    assert!(p.take_talk_events().is_empty());
-
-    for game in [Game::IRacing, Game::Acc] {
+    for game in [Game::F1_25, Game::IRacing, Game::Acc] {
         let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.set_talk_source(TalkSource::Wheel);
         p.set_source(Source {
             game,
             track: Some("pista:1".into()),
@@ -2426,9 +3274,355 @@ fn the_wheel_button_read_directly_works_outside_f1_only() {
             [PttEvent::TalkEnd { .. }]
         ));
         // Toque curto: é um "repete", não uma pergunta (sem nada dito, não há o que repetir;
-        // o "repete" é o mesmo caminho do F1, testado em `a_short_tap_repeats_the_last_message`).
+        // o "repete" é o mesmo caminho da UDP Action, testado em
+        // `a_short_tap_repeats_the_last_message`).
         p.on_wheel_button(true, 10_000);
         p.on_wheel_button(false, 10_150);
         assert!(p.take_talk_events().is_empty(), "{game:?}");
     }
+}
+
+/// Sakhir como o jogo o mede: comprimento e id da pista.
+const SAKHIR_LEN: f32 = 5412.0;
+/// As oito travagens de uma volta de F1 25 em Sakhir, simuladas: ponto mais lento de cada
+/// uma, com a travagem a começar onde o piloto travou mesmo (584, 1403, 1826, 2161, 2678,
+/// 3346, 4001 e 4793 m, a menos de 40 m).
+const SAKHIR: [(f32, f32, i8, f32); 8] = [
+    (715.0, 80.0, 2, 24.0),
+    (1510.0, 110.0, 3, 26.0),
+    (1920.0, 190.0, 5, 24.0),
+    (2262.0, 75.0, 2, 22.0),
+    (2735.0, 70.0, 2, 42.0),
+    (3450.0, 140.0, 4, 26.0),
+    (4120.0, 125.0, 3, 24.0),
+    (4915.0, 110.0, 3, 24.0),
+];
+
+fn session_at(track: i8, len: f32) -> Vec<u8> {
+    let mut b = session(0, 30);
+    b[33..35].copy_from_slice(&(len as u16).to_le_bytes());
+    b[36] = track as u8;
+    b
+}
+
+/// Corre voltas em Sakhir (ou noutra pista com o mesmo comprimento) e devolve-as fechadas.
+fn run_sakhir(
+    track: i8,
+    laps: &[[(f32, f32, i8, f32); 8]],
+) -> (Pipeline, std::sync::Arc<LiveHub>, Vec<ClosedLap>) {
+    let hub = LiveHub::new();
+    let mut p = Pipeline::new(hub.clone(), DriverPrefs::default(), 25);
+    let (mut now, mut last) = (0u64, 0u32);
+    p.on_datagram(&session_at(track, SAKHIR_LEN), now);
+    for (i, c) in laps.iter().enumerate() {
+        let (packets, t) = lap_of(SAKHIR_LEN, i as u8 + 1, c, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    p.on_datagram(&lap_data(laps.len() as u8 + 1, 0.0, 0, last), now + 20);
+    p.flush_closed_laps();
+    let closed = p.take_closed_laps();
+    (p, hub, closed)
+}
+
+#[test]
+fn sakhir_has_the_official_numbers_in_the_table_the_map_and_the_voice() {
+    // Na volta 2 trava muito cedo na terceira travagem da app (a curva 6) e, na 3, numa curva
+    // que a app chamava 4 (a curva 8).
+    let mut slow = SAKHIR;
+    slow[2].3 = 10.0;
+    let mut slow8 = SAKHIR;
+    slow8[3].3 = 11.0;
+    let (p, hub, closed) = run_sakhir(3, &[SAKHIR, slow, slow8, SAKHIR]);
+    assert_eq!(closed.len(), 4);
+    assert!(closed.iter().all(|l| l.official_corners));
+    let oficiais = [1, 4, 6, 8, 10, 11, 13, 14];
+    for l in &closed[1..] {
+        let n: Vec<u8> = l.corners.iter().map(|m| m.corner).collect();
+        assert_eq!(n, oficiais, "volta {}", l.lap.number);
+    }
+    // As travagens medidas são as da volta real.
+    let reais = [
+        584.0, 1403.0, 1826.0, 2161.0, 2678.0, 3346.0, 4001.0, 4793.0,
+    ];
+    for (m, r) in closed[3].corners.iter().zip(reais) {
+        assert!((m.brake_m - r).abs() < 40.0, "{m:?} vs {r}");
+    }
+    // O mapa leva as 15 curvas, por ordem; as sem travagem no sítio da tabela.
+    let mapa = closed[0].map.as_ref().expect("mapa");
+    let n: Vec<u8> = mapa.corners.iter().map(|c| c.0).collect();
+    assert_eq!(n, (1..=15).collect::<Vec<u8>>());
+    for (n, m) in [(2, 829.0), (3, 940.0), (6, 1920.0), (15, 5006.0)] {
+        let (x, z) = circle_of(SAKHIR_LEN, m);
+        let c = mapa.corners[n - 1];
+        assert!(
+            (c.1 - x).hypot(c.2 - z) < 15.0,
+            "curva {n}: {c:?} vs ({x}, {z})"
+        );
+    }
+    assert!(hub.map_json().contains("[15,"), "também no ecrã ao vivo");
+    // A voz diz os mesmos números, e nunca os da app (a 3 é quase a fundo).
+    let dito = p.transcript();
+    assert!(dito.iter().any(|t| t.contains("urva 6: ")), "{dito:?}");
+    assert!(dito.iter().any(|t| t.contains("urva 8: ")), "{dito:?}");
+    assert!(!dito.iter().any(|t| t.contains("urva 3: ")), "{dito:?}");
+}
+
+#[test]
+fn a_track_without_a_table_keeps_the_app_numbers() {
+    // Áustria invertida: sem numeração oficial, fica 1 a 8 como antes.
+    let (_, _, closed) = run_sakhir(40, &[SAKHIR, SAKHIR]);
+    assert!(closed.iter().all(|l| !l.official_corners));
+    let n: Vec<u8> = closed[1].corners.iter().map(|m| m.corner).collect();
+    assert_eq!(n, (1..=8).collect::<Vec<u8>>());
+    let mapa = closed[0].map.as_ref().expect("mapa");
+    assert_eq!(mapa.corners.len(), 8);
+}
+
+#[test]
+fn a_faster_lap_does_not_change_the_numbers_of_the_session() {
+    // A volta 2 é mais rápida (passa a referência), com o ponto mais lento da travagem 5-6-7
+    // 40 m mais à frente: já mais perto da curva 7, mas na sessão continua a ser a 6.
+    let mut mais = SAKHIR;
+    mais[2].0 = 1960.0;
+    mais[0].1 = 95.0;
+    mais[1].1 = 125.0;
+    let (_, _, closed) = run_sakhir(3, &[SAKHIR, mais, mais]);
+    assert!(closed[1].lap.time_ms < closed[0].lap.time_ms);
+    for l in &closed[1..] {
+        let n: Vec<u8> = l.corners.iter().map(|m| m.corner).collect();
+        assert_eq!(n, [1, 4, 6, 8, 10, 11, 13, 14], "volta {}", l.lap.number);
+    }
+}
+
+#[test]
+fn the_numbering_is_decided_before_the_first_lap_and_never_changes() {
+    // O pacote da sessão (com a pista) só chega depois de a primeira volta fechar: a sessão
+    // já foi guardada com a numeração da app e fica assim até ao fim.
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let (mut now, mut last) = (0u64, 0u32);
+    p.on_datagram(&session_at(40, SAKHIR_LEN), now);
+    for n in 1..=3u8 {
+        let (packets, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
+        for (ts, b) in packets {
+            p.on_datagram(&b, ts);
+            now = ts;
+        }
+        last = t + u32::from(n);
+        if n == 1 {
+            p.on_datagram(&lap_data(2, 0.0, 0, last), now + 5);
+            p.on_datagram(&session_at(3, SAKHIR_LEN), now + 10);
+        }
+    }
+    p.on_datagram(&lap_data(4, 0.0, 0, last), now + 20);
+    p.flush_closed_laps();
+    let closed = p.take_closed_laps();
+    assert!(!closed.is_empty());
+    assert!(closed.iter().all(|l| !l.official_corners));
+}
+
+/// Voltas em Sakhir com uma categoria de carro (o mesmo id de sessão); as `true` são anuladas.
+/// Devolve a hora do último pacote.
+fn sakhir_com(p: &mut Pipeline, formula: u8, laps: &[(Curvas8, bool)], mut now: u64) -> u64 {
+    let sessao = with_formula(session_at(3, SAKHIR_LEN), formula);
+    p.on_datagram(&sessao, now);
+    p.on_datagram(&sessao, now + 500);
+    now += 600;
+    let mut last = 0u32;
+    for (i, (c, falta)) in laps.iter().enumerate() {
+        let (packets, t) = lap_of(SAKHIR_LEN, i as u8 + 1, c, last, now);
+        for (ts, b) in packets {
+            let falta = *falta && dist_of(&b).is_some_and(|d| d > 700.0);
+            p.on_datagram(&if falta { anulada(b) } else { b }, ts);
+            now = ts;
+        }
+        last = t + i as u32;
+    }
+    p.on_datagram(&lap_data(laps.len() as u8 + 1, 0.0, 0, last), now + 20);
+    now + 20
+}
+
+type Curvas8 = [(f32, f32, i8, f32); 8];
+
+#[test]
+fn another_category_never_mixes_references_numbers_or_late_corners() {
+    let oficiais = vec![1u8, 4, 6, 8, 10, 11, 13, 14];
+    let mut lenta = SAKHIR;
+    lenta[0].1 = 65.0;
+    let mut mais_lenta = SAKHIR;
+    mais_lenta[0].1 = 50.0;
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // F2: a volta 1 é anulada e fica por medir; a 2 é a referência.
+    let now = sakhir_com(&mut p, 2, &[(lenta, true), (SAKHIR, false)], 0);
+    assert!(p.take_late_corners().is_empty());
+    // F1 com o mesmo id de sessão: a volta 1 (anulada) é bem mais lenta do que a 2.
+    let now = sakhir_com(
+        &mut p,
+        13,
+        &[(SAKHIR, true), (mais_lenta, false), (SAKHIR, true)],
+        now + 60_000,
+    );
+    // Um recuo na sessão do F1 nunca desfaz a volta 2 da F2.
+    p.on_datagram(&lap_data(2, 5300.0, 90_000, 0), now + 20);
+    assert!(p.take_undone_laps().iter().all(|u| u.0 == p.generation()));
+    p.flush_closed_laps();
+    p.finish_corner_metrics();
+
+    let voltas = p.take_closed_laps();
+    let g = voltas[0].generation;
+    assert_ne!(g, p.generation());
+    for v in &voltas {
+        let f2 = v.generation == g;
+        assert_eq!(v.car_key.as_deref(), Some(if f2 { "f2" } else { "f1" }));
+        assert!(v.official_corners, "a pista tem tabela nos dois carros");
+        if !v.corners.is_empty() {
+            assert_eq!(numeros(&v.corners), oficiais);
+        }
+    }
+    assert_eq!(voltas.iter().filter(|v| v.generation == g).count(), 2);
+    let tarde = p.take_late_corners();
+    let da = |g: u32| {
+        let v: Vec<_> = tarde
+            .iter()
+            .filter(|t| t.0 == g)
+            .flat_map(|t| &t.1)
+            .collect();
+        assert_eq!(v.len(), 1, "a volta 1, uma só vez: {v:?}");
+        assert_eq!((v[0].0, numeros(&v[0].1)), (1, oficiais.clone()));
+        v[0].1[0].delta_ms.expect("há referência")
+    };
+    // Cada volta 1 com a referência do seu carro: a da F2 perde tempo na curva 1; a do F1
+    // ganha-o (com a referência da F2 dava perto de zero).
+    assert!(da(g) > 50, "{}", da(g));
+    assert!(da(p.generation()) < -150, "{}", da(p.generation()));
+    assert!(tarde.iter().all(|t| t.0 == g || t.0 == p.generation()));
+}
+
+#[test]
+fn a_new_session_on_another_track_decides_its_own_numbering() {
+    // Duas sessões seguidas com a app aberta: a numeração de uma não fica presa na outra, nem
+    // de uma pista sem tabela (40) para Sakhir (3), nem ao contrário.
+    let oficiais = vec![1u8, 4, 6, 8, 10, 11, 13, 14];
+    let da_app: Vec<u8> = (1..=8).collect();
+    for pistas in [[40i8, 3], [3, 40]] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let mut now = 0u64;
+        for (uid, pista) in (42u64..).zip(pistas) {
+            // O jogo repete o pacote da sessão várias vezes por segundo.
+            for _ in 0..2 {
+                p.on_datagram(&with_uid(session_at(pista, SAKHIR_LEN), uid), now);
+                now += 20;
+            }
+            let mut last = 0u32;
+            for n in 1..=2u8 {
+                let (packets, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
+                for (ts, b) in packets {
+                    p.on_datagram(&with_uid(b, uid), ts);
+                    now = ts;
+                }
+                last = t + u32::from(n);
+            }
+            p.on_datagram(&with_uid(lap_data(3, 0.0, 0, last), uid), now + 20);
+            now += 40;
+            p.flush_closed_laps();
+            let closed = p.take_closed_laps();
+            assert_eq!(closed.len(), 2, "pista {pista}");
+            let tabela = pista == 3;
+            assert!(
+                closed.iter().all(|l| l.official_corners == tabela),
+                "pista {pista}, em {pistas:?}"
+            );
+            let n: Vec<u8> = closed[1].corners.iter().map(|m| m.corner).collect();
+            assert_eq!(&n, if tabela { &oficiais } else { &da_app }, "{pistas:?}");
+        }
+    }
+}
+
+/// F1 25 com o mesmo botão nas duas fontes (lido do volante e UDP Action 1 no jogo): uma
+/// pressão conta uma vez.
+#[test]
+fn the_same_button_on_both_sources_counts_once() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    p.said.push(Said {
+        lap: 1,
+        distance_m: 0.0,
+        corner: None,
+        text: "olá".into(),
+        conversa: false,
+        topic: None,
+    });
+    p.set_talk_source(TalkSource::Wheel);
+    // Toque: o evento do jogo chega um pouco depois do volante.
+    p.on_wheel_button(true, 1_000);
+    p.on_datagram(&buttons_event(ACTION1), 1_020);
+    p.on_wheel_button(false, 1_100);
+    p.on_datagram(&buttons_event(0), 1_120);
+    assert_eq!(p.take_talk_events(), vec![PttEvent::Repeat]);
+    // Pergunta: o "largar" do jogo não a acaba a meio nem a abre outra vez.
+    p.on_datagram(&buttons_event(ACTION1), 5_000);
+    p.on_wheel_button(true, 5_010);
+    p.tick_wheel_button(5_500);
+    p.on_datagram(&buttons_event(0), 6_000);
+    assert!(p.talk_pressed());
+    p.on_wheel_button(false, 7_010);
+    assert_eq!(
+        p.take_talk_events(),
+        vec![PttEvent::TalkStart, PttEvent::TalkEnd { held_ms: 2_000 }]
+    );
+    // Só a UDP Action (outro botão no jogo): não conta com o volante escolhido.
+    p.on_datagram(&buttons_event(ACTION1), 9_000);
+    assert!(!p.talk_pressed());
+}
+
+/// Sem botão do volante (ou com ele desligado) volta a contar a UDP Action, e nada fica
+/// preso ao trocar de fonte; enquanto se escolhe o botão, nenhuma conta.
+#[test]
+fn changing_the_talk_source_never_leaves_the_driver_talking() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    p.on_datagram(&session(0, 30), 0);
+    // Sem botão escolhido: a UDP Action como sempre; o volante não conta.
+    p.on_wheel_button(true, 100);
+    assert!(!p.talk_pressed());
+    p.on_datagram(&buttons_event(ACTION1), 200);
+    assert!(p.talk_pressed());
+    // O piloto vai escolher o botão com a UDP Action carregada.
+    p.set_talk_source(TalkSource::Choosing);
+    assert!(!p.talk_pressed() && !p.snapshot().listening);
+    p.on_datagram(&buttons_event(ACTION1), 300);
+    p.on_wheel_button(true, 300);
+    p.on_datagram(&lap_data(1, 10.0, 100, 0), 1_000);
+    assert!(!p.talk_pressed());
+    // Escolhido; a falar, o volante desliga-se: larga-se e passa a contar a UDP Action.
+    p.set_talk_source(TalkSource::Wheel);
+    p.take_talk_events();
+    p.on_wheel_button(true, 2_000);
+    p.tick_wheel_button(2_500);
+    assert!(p.snapshot().listening);
+    p.on_wheel_button(false, 3_000);
+    p.set_talk_source(TalkSource::UdpAction);
+    assert!(!p.talk_pressed() && !p.snapshot().listening);
+    assert_eq!(
+        p.take_talk_events(),
+        vec![PttEvent::TalkStart, PttEvent::TalkEnd { held_ms: 1_000 }]
+    );
+    p.on_datagram(&buttons_event(ACTION1), 4_000);
+    assert!(p.talk_pressed());
+    // Outro jogo com a UDP Action carregada: o "largar" já não chega.
+    p.set_source(Source {
+        game: Game::IRacing,
+        track: None,
+        car: None,
+    });
+    assert!(!p.talk_pressed());
+    // Com o volante, mudar de jogo não corta a pergunta: o "largar" chega na mesma.
+    p.set_talk_source(TalkSource::Wheel);
+    p.on_wheel_button(true, 5_000);
+    p.set_source(Source::default());
+    assert!(p.talk_pressed());
+    p.on_wheel_button(false, 7_000);
+    assert!(!p.talk_pressed());
 }

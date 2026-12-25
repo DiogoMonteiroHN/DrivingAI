@@ -113,9 +113,10 @@ export function ficheiro({ amostras: s, tempoMs }, { numero = 1, valida = true, 
   return zstdCompressSync(b);
 }
 
-/** O mapa como a app o manda (um ponto a cada 10 m a partir dos 37 m), com o traçado do
- *  OpenStreetMap que já está no site. */
-export function mapa() {
+/** O mapa como a app o manda (um ponto a cada 10 m a partir de `inicio`), com o traçado do
+ *  OpenStreetMap que já está no site. `todas`: também as curvas feitas a fundo, como nas sessões
+ *  com os números oficiais do circuito. */
+export function mapa({ todas = false, inicio = 37 } = {}) {
   const { pistas } = JSON.parse(readFileSync(new URL("../public/dados/pistas-osm.json", import.meta.url), "utf8"));
   const { lonlat } = pistas.find((p) => p.jogo === "f1-25" && p.pista === 3);
   const [lon0, lat0] = lonlat[0];
@@ -132,7 +133,7 @@ export function mapa() {
     return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k].map((v) => Math.round(v * 10) / 10);
   };
   return {
-    pts: Array.from({ length: Math.floor((COMPRIMENTO - 40) / 10) }, (_, i) => em(37 + i * 10)),
-    curvas: CURVAS.filter((c) => c.kmh !== null).map((c) => [c.n, ...em(c.d)]),
+    pts: Array.from({ length: Math.floor((COMPRIMENTO - 40) / 10) }, (_, i) => em(inicio + i * 10)),
+    curvas: CURVAS.filter((c) => todas || c.kmh !== null).map((c) => [c.n, ...em(c.d)]),
   };
 }

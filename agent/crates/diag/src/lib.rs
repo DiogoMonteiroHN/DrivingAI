@@ -558,6 +558,20 @@ fn redact_email(w: &str) -> String {
     w.to_string()
 }
 
+static APP_VERSION: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// A versão da app, para os relatórios (este crate tem outra). Só a primeira chamada conta.
+pub fn set_app_version(v: &'static str) {
+    let _ = APP_VERSION.set(v);
+}
+
+fn app_version() -> &'static str {
+    APP_VERSION
+        .get()
+        .copied()
+        .unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
 /// Relatório de erro para o Super Admin (PLANO §4.30). Sem dados pessoais.
 #[derive(Debug, Clone, Serialize)]
 pub struct Report {
@@ -583,7 +597,7 @@ impl Report {
     fn with_log(pc_id: &str, kind: &str, area: &str, message: &str, log: Vec<Entry>) -> Self {
         Self {
             pc_id: pc_id.to_string(),
-            app_version: env!("CARGO_PKG_VERSION").to_string(),
+            app_version: app_version().to_string(),
             os: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
             kind: kind.to_string(),
             area: area.to_string(),

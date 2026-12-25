@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { zstdCompressSync } from "node:zlib";
 import { lerVolta, lerVoltaDescomprimida, tempoEm, type Amostra } from "./volta-ficheiro.ts";
 import {
   caminho, compararCurvas, maisVelocidade, medirNoTroco, ondeMaisPerco, tracos, travaMaisTarde,
-  trocosDasMedidas, trocosDetetados,
+  trocosDaSessao, trocosDasMedidas, trocosDetetados,
 } from "./duelo.ts";
 
 /** Uma volta sintética de 1000 m com uma curva: trava em `trava` m, ápice em 450 m com
@@ -75,6 +76,16 @@ test("lê o ficheiro da app (zstd) e recusa ficheiros estragados", () => {
   assert.equal(lerVoltaDescomprimida(new Uint8Array([...c, 0])), null);
 });
 
+test("lê um ficheiro escrito pela app (o mesmo que o teste da função volta-aberta lê)", () => {
+  const f = new Uint8Array(readFileSync(new URL("../../../agent/crates/lapfile/exemplo.zst", import.meta.url)));
+  const v = lerVolta(f);
+  assert.ok(v);
+  assert.deepEqual([v.numero, v.tempoMs, v.valida, v.boxes, v.flashbacks, v.comprimentoM], [7, 92_345, true, true, 2, 4000]);
+  assert.equal(v.amostras.length, 40);
+  assert.deepEqual([v.amostras[0].d, v.amostras[39].d, v.amostras[39].t], [0, 3900, 624]);
+  assert.ok(Math.abs(v.amostras[0].trav - 0.8) < 0.01 && Math.abs(v.amostras[0].kmh - 160) < 0.01);
+});
+
 test("deita fora amostras fora da pista ou a andar para trás", () => {
   const s = volta().slice(0, 10);
   s[3] = { ...s[3], d: 2 };
@@ -111,6 +122,24 @@ test("numa chicane os troços não se sobrepõem", () => {
   assert.ok(t[0].w1 <= t[1].w0, JSON.stringify(t));
   assert.equal(t[0].w1, 475);
   assert.equal(t[1].w0, 475);
+});
+
+test("a melhor volta sem medidas usa os números das curvas da sessão, nunca 1, 2, 3…", () => {
+  // Uma sessão real de Sakhir com números oficiais: a melhor volta foi a primeira (a referência,
+  // sem medidas por curva); a segunda só tem três curvas e a terceira tem-nas todas.
+  const m = (curva: number, travagem_m: number, aceleracao_m: number) => ({ curva, travagem_m, aceleracao_m });
+  const poucas = [m(1, 588, 874), m(4, 1405, 1628), m(6, 1821, 2039)];
+  const todas = [
+    m(1, 584, 782), m(4, 1400, 1632), m(6, 1820, 2030), m(8, 2159, 2339),
+    m(10, 2609, 2788), m(11, 3340, 3568), m(13, 4015, 4179), m(14, 4800, 4983),
+  ];
+  const n = (t: { curva: number }[]) => t.map((x) => x.curva);
+  assert.deepEqual(n(trocosDaSessao([], [poucas, [], todas], 5412)), [1, 4, 6, 8, 10, 11, 13, 14]);
+  // Com medidas próprias, são sempre essas (mesmo que outra volta tenha mais curvas).
+  assert.deepEqual(trocosDaSessao(poucas, [todas], 5412), trocosDasMedidas(poucas, 5412));
+  // Empate: a primeira da lista (a de preferência).
+  assert.equal(trocosDaSessao([], [[m(1, 588, 874)], [m(1, 700, 900)]], 5412)[0].w0, 538);
+  assert.deepEqual(trocosDaSessao([], [[], []], 5412), []);
 });
 
 test("encontra a curva na volta como a app", () => {

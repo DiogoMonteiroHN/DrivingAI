@@ -2,14 +2,15 @@ import { HTML_LANG, type Locale, SEP_DECIMAL } from "@/i18n/config";
 import type { getDictionary } from "@/i18n/dictionaries";
 import { gruposEquipa, type LinhaEquipa } from "@/lib/equipa";
 import { nomePeriodo, type Periodo } from "@/lib/progresso";
+import { type CategoriaCerta, dizerCarro, nomeCarroCerto } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { deltaMs, tempoVolta } from "@/lib/tempos";
 
 type Dic = Awaited<ReturnType<typeof getDictionary>>;
 
 /** Uma tabela por pista, carro e condição: os colegas pela melhor volta do período. */
-export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
-  linhas: LinhaEquipa[]; periodo: Periodo; inicio: string; lang: Locale; d: Dic;
+export function TabelaEquipa({ linhas, certa, periodo, inicio, lang, d }: {
+  linhas: LinhaEquipa[]; certa: CategoriaCerta; periodo: Periodo; inicio: string; lang: Locale; d: Dic;
 }) {
   const sep = SEP_DECIMAL[lang];
   const t = d.conta.equipa;
@@ -17,14 +18,14 @@ export function TabelaEquipa({ linhas, periodo, inicio, lang, d }: {
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const quando = nomePeriodo(periodo, inicio, HTML_LANG[lang], d.conta.progresso.semanaDe);
   if (grupos.length === 0) return <p className="text-lg text-texto-2">{t.nenhum.replace("{periodo}", quando)}</p>;
-  const comCarro = new Set(grupos.map((g) => g.carro)).size > 1;
+  const comCarro = dizerCarro(grupos.map((g) => g.carro));
   return (
     <div className="flex flex-col gap-6">
       <p className="text-texto-3">{quando}</p>
       {grupos.map((g, i) => {
         const titulo = [
           rotuloPista(g.pista, d.conta.sessoes.pistaId, lang),
-          comCarro ? g.carro : null,
+          comCarro ? nomeCarroCerto(g.carro, certa(g), lang) ?? g.carro : null,
           condicoes[g.condicao] ?? g.condicao,
         ].filter(Boolean).join(" · ");
         return (

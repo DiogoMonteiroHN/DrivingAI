@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   contextoSessao, conversaParaModelo, instrucoes, limparTexto, type SessaoDebrief, validarResposta,
 } from "./debrief.ts";
+import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
 
 const volta = (numero: number, tempo_ms: number | null, valida = true, micro: number[] | null = null, curvas: SessaoDebrief["laps"][0]["corner_metrics"] = []) => ({
@@ -42,6 +43,44 @@ test("contexto: só o medido, melhor volta, ideal e curvas", () => {
   assert.match(c, /2026-12-19 \[setup\] Menos asa/);
 });
 
+test("números das curvas: oficiais só nas sessões que o dizem", () => {
+  const g = grelhaMicrosetores(sessao.laps);
+  const daApp = contextoSessao(sessao, "Spa", [], g);
+  assert.match(daApp, /count the corners the app found on this track, in order: they may differ/);
+  assert.doesNotMatch(daApp, /are the circuit's official numbers/);
+  const oficial = contextoSessao({ ...sessao, condicoes: { inicio: "seco", curvas: "oficiais" } }, "Spa", [], g);
+  assert.match(oficial, /Turn numbers are the circuit's official numbers\./);
+  assert.doesNotMatch(oficial, /the app found on this track/);
+  // O sinal não é uma condição da pista.
+  assert.match(oficial, /Conditions: inicio=seco\./);
+});
+
+test("decisões de sessões com outra numeração vão marcadas, nos dois sentidos", () => {
+  const g = grelhaMicrosetores(sessao.laps);
+  const antiga = { tipo: "treino", texto: "Travar mais tarde na curva 2", created_at: "2026-12-20T09:00:00Z", condicoes: { inicio: "seco" } };
+  const nova = { tipo: "treino", texto: "Travar mais tarde na curva 4", created_at: "2026-12-23T09:00:00Z", condicoes: { inicio: "seco", curvas: "oficiais" } };
+  const oficial = contextoSessao({ ...sessao, condicoes: { curvas: "oficiais" } }, "Spa", [nova, antiga], g);
+  assert.match(oficial, /2026-12-23 \[treino\] Travar mais tarde na curva 4/);
+  assert.match(oficial, /2026-12-20 \[treino\] \[other turn numbers\] Travar mais tarde na curva 2/);
+  assert.match(oficial, /NOT the same turn as in this session/);
+  const daApp = contextoSessao(sessao, "Spa", [nova, antiga], g);
+  assert.match(daApp, /2026-12-23 \[treino\] \[other turn numbers\]/);
+  assert.match(daApp, /2026-12-20 \[treino\] Travar/);
+  // Tudo com a mesma numeração: sem aviso.
+  assert.doesNotMatch(contextoSessao(sessao, "Spa", [antiga], g), /other turn numbers/);
+});
+
+test("contexto: o engenheiro sabe a categoria do carro (F1 ou F2)", () => {
+  const carro = (c: string, jogo = "f1-25", condicoes: unknown = { inicio: "seco" }) =>
+    /Car: ([^.]*)\./.exec(contextoSessao({ ...sessao, jogo, carro: c, condicoes }, "Sakhir", [], null))?.[1];
+  assert.equal(carro("f2"), "F2");
+  assert.equal(carro("f1", "f1-25", { inicio: "seco", curvas: "oficiais" }), "F1 2026");
+  assert.equal(carro("carro:132", "iracing"), "carro:132");
+  assert.equal(carro("carro:?"), "Unknown car");
+  // Até à app 0.2.1, a F2 também ficava como "f1".
+  assert.equal(carro("f1"), "F1 25 car, category not recorded (F1 2026, F1 2025 or F2)");
+});
+
 test("ideal: a contagem de microssetores mais comum, como a grelha da página", () => {
   const laps = [
     volta(1, 100_000, true, [100_000]),
@@ -79,6 +118,35 @@ test("volta inválida com curvas: diz onde se estragou, sem ideal de uma só vol
   // Falta a T2: diz que pode faltar uma curva, e que pode ser a da saída de pista.
   assert.match(c, /A turn may be missing because it was not measured, and it can be the one where the driver went off/);
   assert.match(c, /official numbers/);
+});
+
+test("volta anulada: diz ao engenheiro onde, sem inventar o motivo nem o sítio", () => {
+  // Os tempos do teste real no F1 (Sakhir, contrarrelógio): só a volta 3 contou.
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: null },
+    { curva: 4, travagem_m: 1800, vmin_kmh: 151, aceleracao_m: 2030, delta_ms: null },
+  ];
+  const laps = [
+    { ...volta(1, 94_853, false, null, curvas), anulada_m: 2075.4 },
+    { ...volta(2, 98_552, false, null, curvas), anulada_m: 0 },
+    volta(3, 95_306, true, null, curvas),
+    { ...volta(4, 93_739, false, null, curvas), anulada_m: 1200 },
+    { ...volta(5, 92_699, false, null, curvas), anulada_m: null },
+  ];
+  const c = contextoSessao({ ...sessao, laps }, "Sakhir", [], grelhaMicrosetores(laps));
+  assert.match(c, /\n1 \| around T4, 2075 m from the start line/);
+  assert.match(c, /\n2 \| already invalid when it started/);
+  assert.match(c, /\n4 \| not near a known corner, 1200 m from the start line/);
+  assert.match(c, /Other invalid laps: where the game invalidated them is not known/);
+  assert.match(c, /The game does not say why/);
+  // A melhor volta foi a referência: as medidas dela estão lá, sem uma diferença inventada.
+  assert.match(c, /T4 \| — \| 1800 \| 151 \| 2030/);
+  // Voltas de antes desta coluna: diz que não se sabe.
+  const antigas = contextoSessao({ ...sessao, laps: [volta(1, 94_853, false)] }, "Sakhir", [], null);
+  assert.match(antigas, /Invalid laps: where the game invalidated them is not known/);
+  assert.doesNotMatch(antigas, /The game does not say why/);
+  // Sem voltas inválidas não se fala disso.
+  assert.doesNotMatch(contextoSessao({ ...sessao, laps: [volta(1, 94_853)] }, "Sakhir", [], null), /invalidated/);
 });
 
 test("voltas anuladas: diz onde se ganhou, quantas curvas se mediram e o que é a referência", () => {
@@ -146,6 +214,82 @@ test("volta válida sem tempo oficial: as curvas medidas entram nas medianas", (
   assert.match(c, /^T1 \| -500 \| — \| — \| —$/m);
   assert.match(c, /^T2 \| 300 \| /m);
   assert.doesNotMatch(c, /no per-corner measurements/);
+});
+
+test("volta anulada com curvas e sítio: ganhos, sítio e motivo ditos uma só vez, sem se contradizerem", () => {
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: 139 },
+    { curva: 4, travagem_m: 1800, vmin_kmh: 151, aceleracao_m: 2030, delta_ms: -300 },
+  ];
+  const referencia = volta(2, 95_306, true, null, curvas.map((c) => ({ ...c, delta_ms: null })));
+  const ler = (...anuladas: (number | null)[]) => contextoSessao({
+    ...sessao, condicoes: { curvas: "oficiais" },
+    laps: [referencia, ...anuladas.map((anulada_m, i) => ({ ...volta(i + 3, 94_000, false, null, curvas), anulada_m }))],
+  }, "Sakhir", [], null);
+  const vezes = (c: string, re: RegExp) => (c.match(re) ?? []).length;
+  const c = ler(2075, null);
+  assert.match(c, /^3 \| T1 \+139 ms, min 74 km\/h \| T4 -300 ms, min 151 km\/h$/m);
+  assert.match(c, /^3 \| around T4, 2075 m from the start line$/m);
+  assert.match(c, /Other invalid laps: where the game invalidated them is not known\./);
+  assert.equal(vezes(c, /\bwhy\b/g), 1);
+  assert.equal(vezes(c, /circuit's official numbers/g), 1);
+  // Sem o sítio de nenhuma: também uma só vez.
+  assert.equal(vezes(ler(null, null), /\bwhy\b/g), 1);
+  // A primeira referência tem medidas mas não diferenças: não conta como comparada.
+  assert.match(c, /^2 \| 1:35\.306 \| yes \| — \| — \| — \| 0$/m);
+  assert.match(c, /the first reference lap has no deltas/);
+});
+
+test("o debrief diz a mesma curva que a tabela da página para cada volta anulada", () => {
+  // 5,4 km a direito, um ponto a cada 10 m; a 14 está medida e a 15 só no mapa.
+  const mapa = { pts: Array.from({ length: 541 }, (_, i) => [i * 10, 0]), curvas: [[1, 680, 0], [14, 4850, 0], [15, 5030, 0]] };
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: 139 },
+    { curva: 14, travagem_m: 4760, vmin_kmh: 120, aceleracao_m: 4960, delta_ms: -300 },
+  ];
+  const laps = [
+    { ...volta(2, 95_306, true, null, curvas), mapa },
+    ...[5012.4, 4900, 690, 2500, 0].map((anulada_m, i) => ({ ...volta(i + 3, 96_000, false, null, curvas), anulada_m, mapa: null })),
+  ];
+  const c = contextoSessao({ ...sessao, condicoes: { curvas: "oficiais" }, laps }, "Sakhir", [], null);
+  // O que a tabela da página diz.
+  const zonas = zonasDaSessao(laps);
+  assert.deepEqual(laps.slice(1).map((v) => ondeAnulada("anulada_m" in v ? v.anulada_m : null, zonas)), [
+    { tipo: "curva", n: 15 }, { tipo: "curva", n: 14 }, { tipo: "curva", n: 1 }, { tipo: "km", m: 2500 }, { tipo: "inicio" },
+  ]);
+  assert.match(c, /^3 \| around T15, 5012 m from the start line$/m);
+  assert.match(c, /^4 \| around T14, 4900 m/m);
+  assert.match(c, /^5 \| around T1, 690 m/m);
+  assert.match(c, /^6 \| not near a known corner, 2500 m/m);
+  assert.match(c, /^7 \| already invalid when it started/m);
+  // A 15 não foi medida: pode dizer-se que foi lá, sem falar do tempo nem da condução.
+  assert.doesNotMatch(c, /^T15 \|/m);
+  assert.match(c, /say nothing about the time or the driving there, only that a lap was invalidated around one of them/);
+});
+
+test("ganhos, números oficiais, sítio da anulação e categoria do carro: tudo no mesmo contexto, uma vez", () => {
+  const curvas = [
+    { curva: 1, travagem_m: 580, vmin_kmh: 74, aceleracao_m: 780, delta_ms: 139 },
+    { curva: 4, travagem_m: 1800, vmin_kmh: 151, aceleracao_m: 2030, delta_ms: -300 },
+  ];
+  const c = contextoSessao({
+    ...sessao, jogo: "f1-25", carro: "f2", condicoes: { inicio: "seco", curvas: "oficiais" },
+    laps: [volta(2, 95_306, true, null, curvas), { ...volta(3, 96_000, false, null, curvas), anulada_m: 2075 }],
+  }, "Sakhir", [
+    { tipo: "treino", texto: "Curva 4 mais tarde", created_at: "2026-12-23T09:00:00Z", condicoes: { curvas: "oficiais" } },
+    { tipo: "treino", texto: "Curva 2 mais tarde", created_at: "2026-12-20T09:00:00Z", condicoes: { inicio: "seco" } },
+  ], null);
+  const uma = (re: RegExp) => assert.equal((c.match(new RegExp(re, "g")) ?? []).length, 1, `${re}\n${c}`);
+  uma(/Car: F2\./);
+  uma(/Turn numbers are the circuit's official numbers\./);
+  uma(/around T4, 2075 m from the start line/);
+  uma(/Decisions from previous debriefs at this track with this car/);
+  uma(/\[treino\] Curva 4 mais tarde/);
+  uma(/\[treino\] \[other turn numbers\] Curva 2 mais tarde/);
+  uma(/\bwhy\b/);
+  assert.match(c, /^T4 \| -300 \| 1800 \| 151 \| 2030$/m);
+  assert.match(c, /^3 \| T1 \+139 ms, min 74 km\/h \| T4 -300 ms, min 151 km\/h$/m);
+  assert.doesNotMatch(c, /the app found on this track|F1 2026/);
 });
 
 test("instruções: a melhor curva responde-se com os dados, com cuidado nas voltas anuladas", () => {

@@ -10,7 +10,8 @@
 //!   dizer-se depois de reparada (abaixo de [`WING_FIXED_PCT`]).
 //! - **Combustível (só em corrida):** o consumo por volta mede-se pela descida de
 //!   `m_fuelInTank` entre o início de voltas seguidas (não se usa `m_fuelRemainingLaps`, cujo
-//!   significado exato — voltas que restam ou margem para o fim — a especificação não diz).
+//!   significado exato — voltas que restam ou margem para o fim — a especificação não diz; o
+//!   ecrã ao vivo mostra-o conforme a sessão, ver `painel.rs` no `pipeline`).
 //!   Se o que está no depósito não chega às voltas que faltam (com [`FUEL_MARGIN_LAPS`] de
 //!   folga), diz para poupar; no máximo de [`FUEL_REPEAT_LAPS`] em [`FUEL_REPEAT_LAPS`] voltas.
 //!

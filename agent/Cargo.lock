@@ -296,6 +296,7 @@ dependencies = [
  "mp4",
  "windows",
  "windows-capture",
+ "winsafe",
 ]
 
 [[package]]

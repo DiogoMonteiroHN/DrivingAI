@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, TriangleAlert } from "lucide-react";
 import { HTML_LANG, SEP_DECIMAL, type Locale } from "@/i18n/config";
 import {
-  expandirPar, fimDoTroco, janelaDoTroco, type Arranque, type CurvaAvancada, type Janela, type MapaAvancado, type Par, type Referencia, type RespostaPar, type TextosAvancado,
+  aQueAbre, expandirPar, fimDoTroco, janelaDoTroco, type Arranque, type CurvaAvancada, type Janela, type MapaAvancado, type Par, type Referencia, type RespostaPar, type TextosAvancado,
 } from "@/lib/avancado-grafico";
 import { deltaMs, tempoVolta } from "@/lib/tempos";
+import { AtribuicaoOsm } from "../../../../_painel/atribuicao-osm";
 import { Cartao } from "../../../../_painel/blocos";
 import type { Peca, TextosModo } from "../modo";
 import { criarCursor } from "./cursor";
@@ -149,7 +150,8 @@ function Aberto({ base, url, lang, modo, avisar }: {
   function mudarA(a: string) {
     // A volta de comparação não pode ser a mesma: fica a melhor das outras.
     const outra = [...servem].sort((x, y) => (x.ms as number) - (y.ms as number)).find((v) => v.id !== a);
-    const b = sozinha ? "" : escolha.b === `s:${a}` || !escolha.b ? (outra ? `s:${outra.id}` : base.fora.m[0] ? `m:${base.fora.m[0].id}` : "") : escolha.b;
+    const minha = aQueAbre(base.fora.m);
+    const b = sozinha ? "" : escolha.b === `s:${a}` || !escolha.b ? (outra ? `s:${outra.id}` : minha ? `m:${minha.id}` : "") : escolha.b;
     void escolher({ a, b });
   }
 
@@ -263,9 +265,10 @@ function Aberto({ base, url, lang, modo, avisar }: {
               </aside>
             </div>
             <p id="avancado-teclado" className="hidden text-sm text-texto-3 @4xl:block">{t.graficos.teclado}</p>
+            {base.osm && <AtribuicaoOsm t={base.osm} curvas />}
           </Cartao>
           <Cartao titulo={t.curvas.titulo} idTitulo="avancado-curvas">
-            <CurvasDetalhe par={par} t={t.curvas} sep={sep} ver={(c) => mostrar(janelaDoTroco(c, par.comprimentoM), c.apice)} />
+            <CurvasDetalhe par={par} oficiais={!!base.osm} t={t.curvas} sep={sep} ver={(c) => mostrar(janelaDoTroco(c, par.comprimentoM), c.apice)} />
           </Cartao>
         </div>
       )}

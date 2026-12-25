@@ -294,6 +294,22 @@ fn lap_metrics_faster_lap_has_a_negative_delta() {
 }
 
 #[test]
+fn lap_measures_are_the_same_without_a_made_up_delta() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    let com = lap_metrics(&reference, &reference, &corners);
+    let sem = lap_measures(&reference, &corners);
+    assert_eq!(sem.len(), 3);
+    assert!(sem.iter().all(|m| m.delta_ms.is_none()), "{sem:?}");
+    for (a, b) in com.iter().zip(&sem) {
+        assert_eq!(
+            (a.corner, a.brake_m, a.min_speed_kmh, a.throttle_m),
+            (b.corner, b.brake_m, b.min_speed_kmh, b.throttle_m)
+        );
+    }
+}
+
+#[test]
 fn renumber_keeps_the_session_numbering() {
     let fixed = detect_corners(&make_lap(1, &track()));
     // Referência nova com uma curva rápida a mais no início (antes da curva 1).
@@ -322,4 +338,130 @@ fn renumber_never_gives_two_corners_the_same_number() {
     let antes = nums.len();
     nums.dedup();
     assert_eq!(nums.len(), antes, "{r:?}");
+}
+
+/// A volta com o travão largado entre `de` e `ate` metros (a velocidade continua a cair).
+fn com_dois_toques(lap: &Lap, de: f32, ate: f32) -> Lap {
+    let mut s = lap.samples().to_vec();
+    for x in &mut s {
+        if (de..ate).contains(&x.distance_m) {
+            x.brake = 0.0;
+        }
+    }
+    Lap::new(lap.number, lap.time_ms, true, LEN, s)
+}
+
+#[test]
+fn a_second_tap_on_the_brake_is_not_where_the_braking_starts() {
+    let seguida = make_lap(1, &track());
+    let normal = detect_corners(&seguida);
+    let dois = com_dois_toques(&make_lap(2, &track()), 640.0, 665.0);
+    let c = detect_corners(&dois);
+    assert_eq!(c.len(), 3);
+    assert!(
+        (c[0].brake_m - normal[0].brake_m).abs() < 2.0,
+        "começa a travar aos {} m, não aos {}",
+        normal[0].brake_m,
+        c[0].brake_m
+    );
+    // Com ela por referência, as outras voltas continuam a ter a curva 1 medida.
+    assert_eq!(lap_measures(&seguida, &c).len(), 3);
+    assert_eq!(lap_measures(&dois, &normal), lap_measures(&dois, &c));
+}
+
+#[test]
+fn braking_for_two_corners_close_together_stays_two_brakings() {
+    // Chicane: a segunda travagem começa a menos de 60 m da primeira, mas já a acelerar.
+    let mut t = track();
+    t[0] = spec(680.0, 90.0, 2);
+    t.insert(1, spec(750.0, 60.0, 1));
+    let lap = make_lap(1, &t);
+    let c = detect_corners(&lap);
+    assert_eq!(c.len(), 4, "{c:?}");
+    assert!(c[1].brake_m > c[0].apex_m, "{c:?}");
+    assert!(c[1].brake_m - c[0].apex_m < 60.0, "{c:?}");
+}
+
+/// Uma curva da referência e a mesma medida noutra volta, com estas diferenças.
+fn pair(brake: f32, vmin: f32, throttle: f32) -> (Corner, Corner) {
+    let target = Corner {
+        number: 1,
+        apex_m: 1_050.0,
+        min_speed_kmh: 100.0,
+        apex_gear: 3,
+        brake_m: 900.0,
+        turn_in_m: 1_000.0,
+        throttle_m: 1_150.0,
+        window_m: (850.0, 1_250.0),
+    };
+    let mine = Corner {
+        brake_m: target.brake_m + brake,
+        min_speed_kmh: target.min_speed_kmh + vmin,
+        throttle_m: target.throttle_m + throttle,
+        ..target
+    };
+    (mine, target)
+}
+
+#[test]
+fn more_than_a_hundred_metres_is_never_advised() {
+    let told = |brake, vmin, throttle| {
+        let (mine, target) = pair(brake, vmin, throttle);
+        let mut f = findings(&mine, &target);
+        f.retain(can_be_told);
+        f
+    };
+    // Até aos 100 m diz-se; acima, passa ao problema seguinte da mesma curva.
+    assert!(matches!(
+        told(-100.0, 0.0, 0.0)[..],
+        [Finding::BrakesEarly { .. }]
+    ));
+    assert!(told(-101.0, 0.0, 0.0).is_empty());
+    assert!(matches!(
+        told(-150.0, -20.0, 0.0)[..],
+        [Finding::SlowApex { .. }]
+    ));
+    assert!(matches!(
+        told(130.0, -20.0, 0.0)[..],
+        [Finding::SlowApex { .. }]
+    ));
+    assert!(matches!(
+        told(0.0, 0.0, 100.0)[..],
+        [Finding::LateThrottle { .. }]
+    ));
+    assert!(told(0.0, 0.0, 101.0).is_empty());
+    assert!(matches!(
+        told(-150.0, 0.0, 60.0)[..],
+        [Finding::LateThrottle { .. }]
+    ));
+}
+
+#[test]
+fn a_huge_braking_difference_gives_the_next_finding_or_nothing() {
+    let reference = make_lap(1, &track());
+    let corners = detect_corners(&reference);
+    let metres = |a: &CornerAdvice| {
+        a.findings.iter().any(|f| {
+            matches!(
+                f,
+                Finding::BrakesEarly { .. }
+                    | Finding::BrakesLate { .. }
+                    | Finding::LateThrottle { .. }
+            )
+        })
+    };
+    // Trava muito antes na curva 1 (mais de 100 m), com o mesmo ápice: não há nada a dizer.
+    let mut t = track();
+    t[0].decel = 15.0;
+    let lap = make_lap(2, &t);
+    let mine = measure_like(&lap, &corners[0]).unwrap();
+    assert!(corners[0].brake_m - mine.brake_m > 100.0, "{mine:?}");
+    let a = compare(&lap, &reference, &corners, 50.0);
+    assert!(a.iter().all(|a| a.corner != 1), "{a:?}");
+    // Com o ápice também mais lento, diz-se a velocidade.
+    t[0].vmin_kmh = 70.0;
+    let a = compare(&make_lap(2, &t), &reference, &corners, 50.0);
+    let c1 = a.iter().find(|a| a.corner == 1).expect("curva 1");
+    assert!(!metres(c1), "{c1:?}");
+    assert!(c1.message.contains("leva mais velocidade"), "{c1:?}");
 }

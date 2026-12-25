@@ -1,23 +1,27 @@
 import { deltaMs, segundosSemSinal, type Sep } from "@/lib/tempos";
 import { Cartao } from "../../../_painel/blocos";
 
-export type Medida = { curva: number; delta_ms: number | null; travagem_m?: number | null };
+export type Medida = { curva: number; delta_ms: number | null; travagem_m?: number | null; aceleracao_m?: number | null };
 export type VoltaCurvas = { numero: number; valida: boolean; corner_metrics: Medida[] };
 
 type Textos = {
   titulo: string; texto: string; volta: string; curva: string; curvaLonga: string;
-  ganhou: string; perdeu: string; igual: string;
+  ganhou: string; perdeu: string; igual: string; semReferencia: string;
 };
 
 /** Tabela curva a curva: cada volta (linha) e cada curva (coluna), com o tempo ganho ou
- *  perdido face à volta de referência. Só voltas válidas com medidas; nada estimado. */
+ *  perdido face à volta de referência. Só voltas válidas com medidas; nada estimado. Uma
+ *  volta sem referência (a que foi a primeira, ou sem nenhuma nas mesmas condições) di-lo em
+ *  vez de uma linha vazia. */
 export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Textos; sep: Sep }) {
   const comMedidas = voltas.filter((v) => v.valida && v.corner_metrics.length > 0);
-  if (comMedidas.length === 0) return null;
+  const comparada = (v: VoltaCurvas) => v.corner_metrics.some((m) => m.delta_ms !== null);
+  if (!comMedidas.some(comparada)) return null;
   const curvas = [...new Set(comMedidas.flatMap((v) => v.corner_metrics.map((m) => m.curva)))].sort((a, b) => a - b);
   return (
     <Cartao titulo={t.titulo} idTitulo="curvas-titulo">
       <p className="text-texto-2">{t.texto}</p>
+      {/* relative: os textos só para leitores de ecrã (absolutos) não alargam a página. */}
       <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-labelledby="curvas-titulo">
         <table className="text-sm tabular-nums">
           <caption className="sr-only">{t.titulo}</caption>
@@ -37,7 +41,12 @@ export function TabelaCurvas({ voltas, t, sep }: { voltas: VoltaCurvas[]; t: Tex
               return (
                 <tr key={v.numero} className="border-b border-linha">
                   <th scope="row" className="p-2 text-left font-normal">{v.numero}</th>
-                  {curvas.map((c) => {
+                  {!comparada(v) && (
+                    <td colSpan={curvas.length} className="p-2 text-texto-3">
+                      <span className="block max-w-48 sm:max-w-none">{t.semReferencia}</span>
+                    </td>
+                  )}
+                  {comparada(v) && curvas.map((c) => {
                     const d = porCurva.get(c) ?? null;
                     // Menos de 20 ms para um lado ou outro conta como igual (e mostra-se ±).
                     // Cor e texto: quem não vê a cor lê o sinal e o rótulo.

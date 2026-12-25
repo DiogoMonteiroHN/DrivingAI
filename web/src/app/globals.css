@@ -74,6 +74,13 @@ body {
   font-family: var(--font-inter), system-ui, sans-serif;
 }
 
+/* Uma caixa que desliza para o lado prende também o texto só para leitores de ecrã (`sr-only`,
+   posição absoluta). Sem isto, esse texto conta para a largura da página, e no telemóvel a
+   página inteira deslizava para o lado. */
+@layer base {
+  .overflow-x-auto { position: relative; }
+}
+
 /* Foco sempre visível (teclado), na cor do texto: contraste alto nos dois temas. */
 :focus-visible {
   outline: 2px solid var(--texto);

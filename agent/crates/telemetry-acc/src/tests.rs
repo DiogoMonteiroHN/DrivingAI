@@ -295,6 +295,7 @@ fn offsets_follow_the_documented_struct_order() {
         ("flag", G_FLAG),
         ("penalty", G_PENALTY),
         ("isInPitLane", G_IS_IN_PIT_LANE),
+        ("windSpeed", G_WIND_SPEED),
         ("sessionIndex", G_SESSION_INDEX),
         ("isValidLap", G_IS_VALID_LAP),
         ("rainIntensity", G_RAIN_INTENSITY),
@@ -635,6 +636,13 @@ fn an_invalid_lap_does_not_count() {
     let t = drive(&[(110.0, false), (100.0, true), (109.0, false)]);
     let laps = t.laps().laps();
     assert!(laps[0].valid && !laps[1].valid);
+    // Onde o jogo a anulou: a meio da volta, com a folga de uma ou duas amostras.
+    assert_eq!(laps[0].invalidated_m, None);
+    assert!(
+        laps[1]
+            .invalidated_m
+            .is_some_and(|m| (m - LEN / 2.0).abs() < 5.0)
+    );
     assert_eq!(t.laps().best_lap().unwrap().number, 1);
 }
 
@@ -667,6 +675,41 @@ fn crossing_the_line_before_the_lap_counter_is_not_a_flashback() {
     assert!(tracker.take_flashback().is_none());
     assert_eq!(tracker.current_lap(), Some(2));
     assert!(tracker.current_samples().len() >= 9);
+}
+
+#[test]
+fn the_time_shown_before_the_lap_counter_never_goes_to_the_lap_before() {
+    // Em cada meta, a posição, o relógio e o `iLastTime` mudam uma amostra antes do contador (a
+    // confirmar no jogo). As voltas podem ficar estimadas, nunca com o tempo oficial de outra.
+    let secs = [110.0f32, 108.5, 109.25, 107.9, 111.0];
+    let mut pg = Pages::new();
+    let mut src = AccSource::new();
+    let mut tracker = F1SessionTracker::new();
+    for (k, &s) in secs.iter().enumerate() {
+        for i in 0..(s * 60.0) as i32 {
+            let t = i as f32 / 60.0;
+            pg.g_i32(G_COMPLETED_LAPS, k as i32 - i32::from(k > 0 && i == 0));
+            pg.g_f32(G_NORMALIZED_POS, t / s);
+            pg.g_i32(G_I_CURRENT_TIME, (t * 1000.0) as i32 + 5);
+            let last = k.checked_sub(1).map(|k| (secs[k] * 1000.0) as i32);
+            pg.g_i32(G_I_LAST_TIME, last.unwrap_or(i32::MAX));
+            pg.p_f32(P_SPEED_KMH, LEN / s * 3.6);
+            for p in pg.poll(&mut src) {
+                tracker.push(&p);
+            }
+        }
+    }
+    let laps = tracker.laps().laps();
+    assert_eq!(laps.len(), 4);
+    for l in laps {
+        let certo = (secs[usize::from(l.number) - 1] * 1000.0) as u32;
+        assert!(
+            l.time_estimated || l.time_ms == certo,
+            "volta {}: {} em vez de {certo}",
+            l.number,
+            l.time_ms
+        );
+    }
 }
 
 #[test]
@@ -874,4 +917,40 @@ fn an_in_lap_and_an_old_penalty_do_not_count() {
         (r.voltas_apagadas, r.saidas_pista, r.penalizacoes),
         (0, 0, 0)
     );
+}
+
+#[test]
+fn track_conditions_and_wind() {
+    use drivingai_telemetry_f1::{Ambiente, Piso};
+    let ler = |pg: &mut Pages| -> Ambiente {
+        let p = pg.poll(&mut AccSource::new());
+        p.iter()
+            .find_map(|p| match p {
+                Packet::Ambiente(a) => Some(*a),
+                _ => None,
+            })
+            .expect("vai com a sessão")
+    };
+    let mut pg = Pages::new();
+    // Páginas ainda a zeros: temperaturas e vento desconhecidos, não "0".
+    let a = ler(&mut pg);
+    assert_ne!(a.session_uid, 0);
+    assert_eq!((a.pista_c, a.ar_c, a.vento_ms), (None, None, None));
+    assert_eq!((a.chuva, a.piso), (Some(false), Some(Piso::Seco)));
+    pg.p_f32(P_ROAD_TEMP, 34.4);
+    pg.p_f32(P_AIR_TEMP, 25.0);
+    pg.g_f32(G_WIND_SPEED, 3.5);
+    pg.g_i32(G_RAIN_INTENSITY, 1);
+    pg.g_i32(G_TRACK_GRIP_STATUS, 5);
+    let a = ler(&mut pg);
+    assert_eq!(
+        (a.pista_c, a.ar_c, a.vento_ms),
+        (Some(34.4), Some(25.0), Some(3.5))
+    );
+    assert_eq!((a.chuva, a.piso), (Some(true), Some(Piso::Molhado)));
+    // "Greasy" não é seco nem molhado; um vento estragado não passa.
+    pg.g_i32(G_TRACK_GRIP_STATUS, 3);
+    pg.g_f32(G_WIND_SPEED, f32::NAN);
+    let a = ler(&mut pg);
+    assert_eq!((a.piso, a.vento_ms), (None, None));
 }

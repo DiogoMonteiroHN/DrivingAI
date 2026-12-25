@@ -38,9 +38,10 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `pcs` | Os meus PCs e `/ligar` (sem PC ligado) |
 | `exportar` | descarrega a conta em JSON (com o e-mail e o nome público do piloto A, sem o do B) e as voltas em CSV (as 12 do piloto A, nenhuma do B) |
 | `avancado` | modo avançado da sessão com voltas simuladas de Sakhir (`volta-sintetica.mjs`, ficheiros LMLAP no Storage): o ficheiro do modo que não chega (a sessão fica à vista e tenta-se outra vez), a frase da curva 8, ampliar, comparar com a volta aberta do piloto B, pedidos a mais (espera e abre sozinho), a leitura que não faz saltar os gráficos, lembrar ao recarregar, 390 px sem scroll horizontal; outro piloto 404, sem sessão 401, ids errados 400 ou 404 |
+| `avancado-oficiais` | o mesmo com uma sessão como a app 0.2.2 a manda: todas as curvas do circuito com o número oficial e a atribuição do OpenStreetMap, "Anulada na curva 12" igual na tabela das voltas e no modo avançado, comparar só com o mesmo carro (F1 com F1, nunca com F2) |
 | `legais` | início, termos, privacidade e cookies em pt, br, es, en (título, `lang` do HTML, sem texto por preencher) |
 | `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
-| `telemovel` | 5 páginas a 390 px sem scroll horizontal; uma sessão com 24 microssetores: a página não anda para o lado e as tabelas deslizam dentro da sua caixa até à última coluna |
+| `telemovel` | 10 páginas a 390 px sem scroll horizontal; uma sessão com 24 microssetores: a página não anda para o lado e as tabelas deslizam dentro da sua caixa até à última coluna |
 
 ## Limites (o que **não** está coberto, e porquê)
 

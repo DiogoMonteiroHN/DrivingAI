@@ -969,6 +969,7 @@ dependencies = [
  "mp4",
  "windows 0.62.2",
  "windows-capture",
+ "winsafe",
 ]
 
 [[package]]
@@ -2390,7 +2391,7 @@ dependencies = [
 
 [[package]]
 name = "lapsmate"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "drivingai-audio",
  "drivingai-clips",

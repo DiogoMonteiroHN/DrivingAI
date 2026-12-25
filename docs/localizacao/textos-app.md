@@ -45,7 +45,26 @@
 | `voz.volume` | Volume | Volume | Volumen | Volume |
 | `voz.pedir` | Também podes pedir por voz: "fala mais depressa", "mais baixo". | Você também pode pedir por voz: "fala mais rápido", "fala mais baixo". | También puedes pedirlo por voz: «habla más rápido», «habla más bajo». | You can also ask by voice: "talk faster", "volume down". |
 | `botao.titulo` | Botão do volante para falar | Botão do volante para falar | Botón del volante para hablar | Wheel button to talk |
-| `botao.ajuda` | No jogo, em Controlos, associa esta UDP Action a um botão livre do volante. Segurar = falar; toque curto = repete a última mensagem. | No jogo, em Controles, associe esta UDP Action a um botão livre do volante. Segurar = falar; toque rápido = repete a última mensagem. | En el juego, en Controles, asigna esta UDP Action a un botón libre del volante. Mantener = hablar; pulsación corta = repite el último mensaje. | In the game, under Controls, assign this UDP Action to a free wheel button. Hold = talk; short press = repeat the last message. |
+| `volante.comoEscolher` | Carrega em "Escolher botão", aqui em baixo. | Clique em "Escolher botão", aqui embaixo. | Pulsa en «Elegir botón», aquí abajo. | Click "Choose button" below. |
+| `volante.comoCarregar` | No volante (ou comando), carrega e larga o botão que queres usar. Tens 10 segundos. Escolhe um que não uses no jogo. | No volante (ou controle), aperte e solte o botão que você quer usar. Você tem 10 segundos. Escolha um que você não use no jogo. | En el volante (o el mando), pulsa y suelta el botón que quieras usar. Tienes 10 segundos. Elige uno que no uses en el juego. | On your wheel (or controller), press and release the button you want to use. You have 10 seconds. Pick one you don't use in the game. |
+| `volante.comoUsar` | A conduzir, segura esse botão para falar com o engenheiro. Um toque curto repete a última mensagem. | Dirigindo, segure esse botão para falar com o engenheiro. Um toque rápido repete a última mensagem. | Al conducir, mantén pulsado ese botón para hablar con el ingeniero. Una pulsación corta repite el último mensaje. | While driving, hold that button to talk to the engineer. A short press repeats the last message. |
+| `volante.todos` | O mesmo botão serve em todos os jogos, F1 25 incluído, sem mexeres nos controlos do jogo. | O mesmo botão funciona em todos os jogos, incluindo o F1 25, sem você mexer nos controles do jogo. | El mismo botón sirve en todos los juegos, incluido F1 25, sin tocar los controles del juego. | The same button works in every game, F1 25 included, with no changes to the game's controls. |
+| `volante.escolher` | Escolher botão | Escolher botão | Elegir botón | Choose button |
+| `volante.esquecer` | Deixar de usar | Parar de usar | Dejar de usar | Stop using it |
+| `volante.agora` | Carrega e larga agora o botão no volante… | Aperte e solte agora o botão no volante… | Pulsa y suelta ahora el botón en el volante… | Press and release the button on your wheel now… |
+| `volante.aEspera` | À espera… {s} s | Aguardando… {s} s | Esperando… {s} s | Waiting… {s} s |
+| `volante.escolhido` | A usar o botão {botao} de {nome}. | Usando o botão {botao} de {nome}. | En uso: botón {botao} de {nome}. | Using button {botao} on {nome}. |
+| `volante.nenhum` | Ainda não escolheste nenhum botão. | Você ainda não escolheu nenhum botão. | Todavía no has elegido ningún botón. | You haven't chosen a button yet. |
+| `volante.nenhumUdp` | Nenhum botão escolhido. No F1 25 continua a valer a UDP Action {n}. | Nenhum botão escolhido. No F1 25 continua valendo a UDP Action {n}. | Ningún botón elegido. En F1 25 sigue valiendo la UDP Action {n}. | No button chosen. In F1 25, UDP Action {n} still works. |
+| `volante.desligado` | Não encontro este volante: {nome}. Vê se está ligado ao PC ou escolhe outro botão. Até lá, este botão não funciona. | Não encontro este volante: {nome}. Veja se está conectado ao PC ou escolha outro botão. Até lá, este botão não funciona. | No encuentro este volante: {nome}. Comprueba que está conectado al PC o elige otro botón. Hasta entonces, este botón no funciona. | I can't find this wheel: {nome}. Check it's connected to the PC, or choose another button. Until then, this button won't work. |
+| `volante.erro.semVolante` | Não encontrei nenhum volante nem comando. Confirma que está ligado ao PC e tenta outra vez. Alguns comandos podem não dar os botões às outras apps: nesse caso, no F1 25, abre "O LapsMate não encontra o teu volante?" em baixo. | Não encontrei nenhum volante nem controle. Confirme que está conectado ao PC e tente de novo. Alguns controles podem não passar os botões para outros apps: nesse caso, no F1 25, abra "O LapsMate não encontra o seu volante?" abaixo. | No he encontrado ningún volante ni mando. Comprueba que está conectado al PC e inténtalo de nuevo. Puede que algunos mandos no pasen los botones a otras apps: en ese caso, en F1 25, abre «¿LapsMate no encuentra tu volante?» abajo. | I couldn't find a wheel or controller. Check it's connected to the PC and try again. Some controllers may not share their buttons with other apps: if so, in F1 25, open "LapsMate can't find your wheel?" below. |
+| `volante.erro.semBotao` | Encontrei isto: {nomes}. Mas nenhum botão chegou em 10 segundos. Tenta outra vez com outro botão: carrega e larga. As setas (cruz) não contam. Se continuar assim no F1 25, abre "O LapsMate não encontra o teu volante?" em baixo. | Encontrei isto: {nomes}. Mas nenhum botão chegou em 10 segundos. Tente de novo com outro botão: aperte e solte. O direcional não conta. Se continuar assim no F1 25, abra "O LapsMate não encontra o seu volante?" abaixo. | He encontrado esto: {nomes}. Pero no ha llegado ningún botón en 10 segundos. Inténtalo de nuevo con otro botón: pulsa y suelta. La cruceta no cuenta. Si sigue igual en F1 25, abre «¿LapsMate no encuentra tu volante?» abajo. | I found this: {nomes}. But no button came through in 10 seconds. Try again with another button: press and release. The D-pad doesn't count. If it still doesn't work in F1 25, open "LapsMate can't find your wheel?" below. |
+| `volante.erro.parou` | A leitura do volante parou. Fecha e reabre o LapsMate. | A leitura do volante parou. Feche e abra o LapsMate de novo. | La lectura del volante se ha detenido. Cierra y vuelve a abrir LapsMate. | Reading your wheel has stopped. Close and reopen LapsMate. |
+| `udp.titulo` | O LapsMate não encontra o teu volante? | O LapsMate não encontra o seu volante? | ¿LapsMate no encuentra tu volante? | LapsMate can't find your wheel? |
+| `udp.intro` | No F1 25 há outra maneira: é o jogo que avisa o LapsMate quando carregas no botão. O jogo chama-lhe "UDP Action". Nos outros jogos não existe. | No F1 25 há outro jeito: é o jogo que avisa o LapsMate quando você aperta o botão. O jogo chama isso de "UDP Action". Nos outros jogos não existe. | En F1 25 hay otra manera: es el juego el que avisa a LapsMate cuando pulsas el botón. El juego lo llama «UDP Action». En los demás juegos no existe. | In F1 25 there's another way: the game itself tells LapsMate when you press the button. The game calls it "UDP Action". Other games don't have it. |
+| `udp.comoEscolher` | Escolhe aqui uma UDP Action. Se não sabes qual, deixa a 1. | Escolha aqui uma UDP Action. Se não sabe qual, deixe a 1. | Elige aquí una UDP Action. Si no sabes cuál, deja la 1. | Choose a UDP Action here. Not sure which? Leave it on 1. |
+| `udp.comoAssociar` | No jogo, em Controlos, procura essa UDP Action e associa-lhe um botão livre do volante. | No jogo, em Controles, procure essa UDP Action e associe a ela um botão livre do volante. | En el juego, en Controles, busca esa UDP Action y asígnale un botón libre del volante. | In the game, under Controls, find that UDP Action and assign a free wheel button to it. |
+| `udp.nota` | Só conta quando não há um botão escolhido em cima, ou quando esse volante não está ligado. | Só conta quando não há um botão escolhido acima, ou quando esse volante não está conectado. | Solo cuenta cuando no hay un botón elegido arriba, o cuando ese volante no está conectado. | It only counts when no button is chosen above, or when that wheel isn't connected. |
 | `pc.titulo` | Verificação do PC | Verificação do PC | Comprobación del PC | PC check |
 | `pc.verificar` | Verificar agora | Verificar agora | Comprobar ahora | Check now |
 | `pc.aVerificar` | A verificar… | Verificando… | Comprobando… | Checking… |
@@ -88,7 +107,24 @@
 | `clips.soLeve` | Este PC é mais fraco: os clips gravam em modo leve (menos qualidade, só a volta recorde). | Este PC é mais fraco: os clipes gravam em modo leve (menos qualidade, só a volta recorde). | Este PC es menos potente: los clips se graban en modo ligero (menos calidad, solo la vuelta récord). | This PC is less powerful: clips record in light mode (lower quality, personal-best lap only). |
 | `clips.cheia` | A pasta dos clips está cheia (2 GB): apaga clips para guardar novos. Nada é apagado automaticamente. | A pasta dos clipes está cheia (2 GB): apague clipes para salvar novos. Nada é apagado automaticamente. | La carpeta de clips está llena (2 GB): borra clips para guardar otros nuevos. No se borra nada automáticamente. | The clips folder is full (2 GB): delete some clips to save new ones. Nothing is deleted automatically. |
 | `clips.cloudCheia` | O teu espaço de clips na cloud está cheio: os clips novos ficam neste PC. Apaga clips no site para enviar mais. Nada é apagado automaticamente. | Seu espaço de clipes na nuvem está cheio: os clipes novos ficam neste PC. Apague clipes no site para enviar mais. Nada é apagado automaticamente. | Tu espacio de clips en la nube está lleno: los clips nuevos se quedan en este PC. Borra clips en la web para subir más. No se borra nada automáticamente. | Your cloud clip storage is full: new clips stay on this PC. Delete clips on the website to upload more. Nothing is deleted automatically. |
-| `clips.aGravar` | A gravar a janela do jogo. | Gravando a janela do jogo. | Grabando la ventana del juego. | Recording the game window. |
+| `clips.estado.esperaJogo` | À espera do jogo. | Aguardando o jogo. | Esperando al juego. | Waiting for the game. |
+| `clips.estado.semJanela` | O jogo está a enviar dados, mas não encontro a janela dele neste PC. | O jogo está enviando dados, mas não encontro a janela dele neste PC. | El juego está enviando datos, pero no encuentro su ventana en este PC. | The game is sending data, but I can't find its window on this PC. |
+| `clips.estado.aArrancar` | A preparar a gravação. | Preparando a gravação. | Preparando la grabación. | Getting ready to record. |
+| `clips.estado.aGravar` | A gravar a janela do jogo. | Gravando a janela do jogo. | Grabando la ventana del juego. | Recording the game window. |
+| `clips.estado.recusada` | O Windows não está a deixar gravar o jogo. Experimenta o jogo em janela sem bordas. Volto a tentar sozinho. | O Windows não está deixando gravar o jogo. Experimente o jogo em janela sem bordas. Vou tentar de novo sozinho. | Windows no está dejando grabar el juego. Prueba el juego en ventana sin bordes. Lo vuelvo a intentar yo solo. | Windows isn't letting me record the game. Try borderless window mode. I'll keep trying on my own. |
+| `clips.ultimo.guardado` | Último clip: {m}, às {h}. | Último clipe: {m}, às {h}. | Último clip: {m}, a las {h}. | Last clip: {m}, at {h}. |
+| `clips.ultimo.ainda` | Ainda sem volta recorde: a primeira volta válida não conta. | Ainda sem volta recorde: a primeira volta válida não conta. | Todavía sin vuelta récord: la primera vuelta válida no cuenta. | No personal best yet: your first valid lap doesn't count. |
+| `clips.ultimo.primeira` | Primeira volta válida feita. Bate esse tempo para teres um clip. | Primeira volta válida feita. Bata esse tempo para ter um clipe. | Primera vuelta válida hecha. Mejora ese tiempo para tener un clip. | First valid lap done. Beat that time to get a clip. |
+| `clips.ultimo.primeiraCondicao` | Primeira volta válida com a pista assim (seca ou molhada). Bate esse tempo para teres um clip. | Primeira volta válida com a pista assim (seca ou molhada). Bata esse tempo para ter um clipe. | Primera vuelta válida con la pista así (seca o mojada). Mejora ese tiempo para tener un clip. | First valid lap with the track like this (dry or wet). Beat that time to get a clip. |
+| `clips.ultimo.naoMelhorou` | Sem clip da última volta: não bateu a tua melhor da sessão. | Sem clipe da última volta: ela não bateu a sua melhor da sessão. | Sin clip de la última vuelta: no mejoró tu mejor vuelta de la sesión. | No clip of your last lap: it didn't beat your best of the session. |
+| `clips.ultimo.naoConta` | Sem clip da última volta: não conta (anulada, incompleta, boxes ou flashback). | Sem clipe da última volta: ela não conta (anulada, incompleta, boxes ou flashback). | Sin clip de la última vuelta: no cuenta (anulada, incompleta, boxes o flashback). | No clip of your last lap: it doesn't count (invalid, incomplete, pits or flashback). |
+| `clips.ultimo.semVideo` | Bateste a tua melhor volta, mas não havia vídeo dela. | Você bateu a sua melhor volta, mas não havia vídeo dela. | Mejoraste tu mejor vuelta, pero no había vídeo de ella. | You beat your best lap, but there was no video of it. |
+| `clips.ultimo.teto` | Já gravei os 10 clips desta sessão. | Já gravei os 10 clipes desta sessão. | Ya he grabado los 10 clips de esta sesión. | I've already recorded this session's 10 clips. |
+| `clips.ultimo.semImagem` | O último clip ficou quase sem imagem: pode estar preto. Experimenta o jogo em janela sem bordas. | O último clipe ficou quase sem imagem: pode estar preto. Experimente o jogo em janela sem bordas. | El último clip ha quedado casi sin imagen: puede estar en negro. Prueba el juego en ventana sin bordes. | Your last clip has almost no picture: it may be black. Try borderless window mode. |
+| `clips.ultimo.perdido` | Perdeu-se um clip: não o consegui guardar. | Um clipe se perdeu: não consegui salvá-lo. | Se ha perdido un clip: no he podido guardarlo. | A clip was lost: I couldn't save it. |
+| `clips.momento.voltaRecorde` | volta recorde | volta recorde | vuelta récord | personal best |
+| `clips.momento.melhorCurva` | melhor curva | melhor curva | mejor curva | best corner |
+| `clips.momento.desafioSemanal` | desafio semanal | desafio semanal | desafío semanal | weekly challenge |
 | `clips.guardados` | Clips guardados neste PC: {n} | Clipes salvos neste PC: {n} | Clips guardados en este PC: {n} | Clips saved on this PC: {n} |
 | `clips.pasta` | Abrir a pasta dos clips | Abrir a pasta dos clipes | Abrir la carpeta de clips | Open the clips folder |
 | `atualizacao.titulo` | Atualizações | Atualizações | Actualizaciones | Updates |
@@ -183,8 +219,8 @@
 | `agent.rs` (verificação) | Voz gravada | Voz gravada | Voz grabada | Recorded voice |
 | `agent.rs` (verificação) | Reinstala o LapsMate para repor a voz gravada. | Reinstale o LapsMate para restaurar a voz gravada. | Reinstala LapsMate para recuperar la voz grabada. | Reinstall LapsMate to restore the recorded voice. |
 | `agent.rs` (verificação) | Voz gerada na hora | Voz gerada na hora | Voz generada al momento | Voice generated on the fly |
-| `agent.rs` (verificação) | frases sem pedaços gravados ditas pela voz do sistema | frases sem trechos gravados ditas pela voz do sistema | frases sin fragmentos grabados dichas por la voz del sistema | phrases without recorded pieces are spoken by the system voice |
-| `agent.rs` (verificação) | As frases sem pedaços gravados ficam por dizer até haver a voz da cloud. | As frases sem trechos gravados ficam sem ser ditas até existir a voz da nuvem. | Las frases sin fragmentos grabados no se dirán hasta que exista la voz de la nube. | Phrases without recorded pieces won't be spoken until the cloud voice exists. |
+| `agent.rs` (verificação) | diz o resumo, o desafio e o plano de corrida; em pista, só frases gravadas | diz o resumo, o desafio e o plano de corrida; na pista, só frases gravadas | dice el resumen, el desafío y el plan de carrera; en pista, solo frases grabadas | speaks the summary, the challenge and the race plan; on track, recorded phrases only |
+| `agent.rs` (verificação) | O resumo, o desafio e o plano de corrida ficam por dizer até haver a voz da cloud ou uma voz do Windows nesta língua. | O resumo, o desafio e o plano de corrida ficam sem ser ditos até haver a voz da nuvem ou uma voz do Windows neste idioma. | El resumen, el desafío y el plan de carrera no se dirán hasta que haya la voz de la nube o una voz de Windows en este idioma. | The summary, the challenge and the race plan won't be spoken until there is a cloud voice or a Windows voice in this language. |
 | `agent.rs` (voz) | Sem voz gravada instalada | Sem voz gravada instalada | No hay voz grabada instalada | No recorded voice installed |
 | `agent.rs` (voz) | A voz gravada instalada não é {lingua} | A voz gravada instalada não é {lingua} | La voz grabada instalada no es {lingua} | The installed recorded voice isn't {lingua} |
 | `agent.rs` (voz) | Voz gravada {lingua} ({n} pedaços) | Voz gravada {lingua} ({n} trechos) | Voz grabada {lingua} ({n} fragmentos) | Recorded voice: {lingua} ({n} pieces) |
@@ -215,7 +251,7 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `prefs.essential` | Só o essencial a partir de agora. | Só o essencial a partir de agora. | A partir de ahora, solo lo esencial. | Essentials only from now on. |
 | `prefs.more_detail` | Dou-te mais detalhe. | Vou te dar mais detalhe. | Te doy más detalle. | I'll give you more detail. |
 
-## Ecrã ao vivo (`agent/crates/live/assets/index.html`, `app.js`)
+## Ecrã ao vivo (`agent/crates/live/assets/index.html`, `app.js`, `painel.js`)
 
 | Chave sugerida | PT-PT | PT-BR | ES-ES | EN-GB |
 |---|---|---|---|---|
@@ -261,6 +297,76 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 | `aoVivo.equipa.meteorologia` | Meteorologia | Meteorologia | Meteorología | Weather |
 | `aoVivo.equipa.setup` | Setup | Setup | Reglaje | Setup |
 | `aoVivo.equipa.sistemas` | Sistemas | Sistemas | Sistemas | Systems |
+| `aoVivo.painel.titulo` | Pneus e condições | Pneus e condições | Neumáticos y condiciones | Tyres and conditions |
+| `aoVivo.painel.vazio` | Aparece quando o jogo mandar dados. | Aparece quando o jogo enviar dados. | Aparece cuando el juego envíe datos. | Shows up once the game sends data. |
+| `aoVivo.painel.contrarrelogio` | No contrarrelógio o jogo não conta desgaste nem combustível. | No contrarrelógio o jogo não conta desgaste nem combustível. | En contrarreloj el juego no cuenta desgaste ni combustible. | In time trial the game doesn't count wear or fuel. |
+| `aoVivo.painel.semPneus` | Neste jogo ainda não lemos os pneus nem o combustível. | Neste jogo ainda não lemos os pneus nem o combustível. | En este juego todavía no leemos los neumáticos ni el combustible. | We don't read tyres or fuel in this game yet. |
+| `aoVivo.painel.pneus` | Pneus | Pneus | Neumáticos | Tyres |
+| `aoVivo.painel.frenteEsq` | Frente esq. | Diant. esq. | Del. izq. | Front left |
+| `aoVivo.painel.frenteDir` | Frente dir. | Diant. dir. | Del. der. | Front right |
+| `aoVivo.painel.trasEsq` | Trás esq. | Tras. esq. | Tras. izq. | Rear left |
+| `aoVivo.painel.trasDir` | Trás dir. | Tras. dir. | Tras. der. | Rear right |
+| `aoVivo.painel.desgaste` | desgaste | desgaste | desgaste | wear |
+| `aoVivo.painel.interior` | interior | interno | interior | inner |
+| `aoVivo.painel.superficie` | superfície | superfície | superficie | surface |
+| `aoVivo.painel.quente` | quente | quente | caliente | hot |
+| `aoVivo.painel.gasto` | gasto | gasto | gastado | worn |
+| `aoVivo.painel.frios` | frios | frios | fríos | cold |
+| `aoVivo.painel.voltas` | {n} voltas | {n} voltas | {n} vueltas | {n} laps |
+| `aoVivo.painel.volta` | 1 volta | 1 volta | 1 vuelta | 1 lap |
+| `aoVivo.painel.composto.superMacio` | Supermacio | Supermacio | Superblando | Super soft |
+| `aoVivo.painel.composto.macio` | Macio | Macio | Blando | Soft |
+| `aoVivo.painel.composto.medio` | Médio | Médio | Medio | Medium |
+| `aoVivo.painel.composto.duro` | Duro | Duro | Duro | Hard |
+| `aoVivo.painel.composto.seco` | Seco | Seco | Seco | Dry |
+| `aoVivo.painel.composto.intermedio` | Intermédio | Intermediário | Intermedio | Intermediate |
+| `aoVivo.painel.composto.chuva` | Chuva | Chuva | Lluvia | Wet |
+| `aoVivo.painel.meteorologia` | Meteorologia | Meteorologia | Meteorología | Weather |
+| `aoVivo.painel.ceu.limpo` | Céu limpo | Céu limpo | Despejado | Clear |
+| `aoVivo.painel.ceu.poucasNuvens` | Poucas nuvens | Poucas nuvens | Pocas nubes | Light cloud |
+| `aoVivo.painel.ceu.nublado` | Nublado | Nublado | Nublado | Overcast |
+| `aoVivo.painel.ceu.chuvaFraca` | Chuva fraca | Chuva fraca | Lluvia débil | Light rain |
+| `aoVivo.painel.ceu.chuvaForte` | Chuva forte | Chuva forte | Lluvia fuerte | Heavy rain |
+| `aoVivo.painel.ceu.tempestade` | Tempestade | Tempestade | Tormenta | Storm |
+| `aoVivo.painel.chover` | A chover | Chovendo | Lloviendo | Raining |
+| `aoVivo.painel.semChuva` | Sem chuva | Sem chuva | Sin lluvia | No rain |
+| `aoVivo.painel.piso.seca` | pista seca | pista seca | pista seca | dry track |
+| `aoVivo.painel.piso.humida` | pista húmida | pista úmida | pista húmeda | damp track |
+| `aoVivo.painel.piso.molhada` | pista molhada | pista molhada | pista mojada | wet track |
+| `aoVivo.painel.piso.muitoMolhada` | pista muito molhada | pista muito molhada | pista muy mojada | very wet track |
+| `aoVivo.painel.pista` | pista | pista | pista | track |
+| `aoVivo.painel.ar` | ar | ar | aire | air |
+| `aoVivo.painel.vento` | vento | vento | viento | wind |
+| `aoVivo.painel.aSeguir` | A seguir | Em seguida | Después | Up next |
+| `aoVivo.painel.semMudancas` | Sem mudanças nos próximos {n} min | Sem mudanças nos próximos {n} min | Sin cambios en los próximos {n} min | No change in the next {n} min |
+| `aoVivo.painel.probChuva` | {n} % de chuva | {n}% de chuva | {n} % de lluvia | {n}% rain |
+| `aoVivo.painel.ateChuva` | chuva: {n} % no máximo | chuva: {n}% no máximo | lluvia: {n} % como máximo | rain: {n}% at most |
+| `aoVivo.painel.combustivel` | Combustível | Combustível | Combustible | Fuel |
+| `aoVivo.painel.voltasSobra` | voltas de sobra | voltas de sobra | vueltas de sobra | laps to spare |
+| `aoVivo.painel.voltasFalta` | voltas em falta | voltas faltando | vueltas de menos | laps short |
+| `aoVivo.painel.fimCorrida` | no fim da corrida | no fim da corrida | al final de la carrera | at the finish |
+| `aoVivo.painel.voltasDeposito` | voltas no depósito | voltas no tanque | vueltas en el depósito | laps in the tank |
+| `aoVivo.painel.bateria` | Bateria | Bateria | Batería | Battery |
+| `aoVivo.painel.deMj` | {n} de 4 MJ | {n} de 4 MJ | {n} de 4 MJ | {n} of 4 MJ |
+| `aoVivo.painel.ers.nenhum` | modo: nenhum | modo: nenhum | modo: ninguno | mode: none |
+| `aoVivo.painel.ers.medio` | modo: médio | modo: médio | modo: medio | mode: medium |
+| `aoVivo.painel.ers.voltaRapida` | modo: volta rápida | modo: volta rápida | modo: vuelta rápida | mode: hotlap |
+| `aoVivo.painel.ers.boost` | modo: boost | modo: boost | modo: boost | mode: boost |
+| `aoVivo.painel.danos` | Danos | Danos | Daños | Damage |
+| `aoVivo.painel.avaria` | avaria | falha | avería | fault |
+| `aoVivo.painel.dano.asaEsq` | Asa da frente esq. | Asa dianteira esq. | Alerón delantero izq. | Front wing, left |
+| `aoVivo.painel.dano.asaDir` | Asa da frente dir. | Asa dianteira dir. | Alerón delantero der. | Front wing, right |
+| `aoVivo.painel.dano.asaTras` | Asa de trás | Asa traseira | Alerón trasero | Rear wing |
+| `aoVivo.painel.dano.fundo` | Fundo do carro | Assoalho | Fondo plano | Floor |
+| `aoVivo.painel.dano.difusor` | Difusor | Difusor | Difusor | Diffuser |
+| `aoVivo.painel.dano.lateral` | Lateral do carro | Lateral do carro | Pontón lateral | Sidepod |
+| `aoVivo.painel.dano.caixa` | Caixa de velocidades | Câmbio | Caja de cambios | Gearbox |
+| `aoVivo.painel.dano.motor` | Motor | Motor | Motor | Engine |
+| `aoVivo.painel.dano.motorAvaria` | Motor | Motor | Motor | Engine |
+| `aoVivo.painel.dano.travoes` | Travões | Freios | Frenos | Brakes |
+| `aoVivo.painel.dano.bolhas` | Bolhas nos pneus | Bolhas nos pneus | Ampollas en los neumáticos | Tyre blisters |
+| `aoVivo.painel.dano.drs` | DRS | DRS | DRS | DRS |
+| `aoVivo.painel.dano.ers` | ERS | ERS | ERS | ERS |
 
 ## Verificação do PC (`agent/crates/syscheck/src/`)
 
@@ -363,7 +469,7 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 | `devices.rs wheel_check` · título | Volante e pedais | Volante e pedais | Volante y pedales | Wheel and pedals |
 | `devices.rs wheel_check` · detalhe | só se lê no Windows | só dá para ler no Windows | solo se puede leer en Windows | can only be read on Windows |
 | `devices.rs wheel_check` · detalhe | nenhum volante nem comando instalado | nenhum volante nem controle instalado | no hay ningún volante ni mando instalado | no wheel or controller installed |
-| `devices.rs wheel_check` · o que fazer | Liga o volante (ou comando) antes de abrir o jogo. O botão para falar com o engenheiro escolhe-se no jogo. | Conecte o volante (ou controle) antes de abrir o jogo. O botão para falar com o engenheiro é escolhido no jogo. | Conecta el volante (o el mando) antes de abrir el juego. El botón para hablar con el ingeniero se elige en el juego. | Plug in your wheel (or controller) before opening the game. The talk-to-engineer button is set in the game. |
+| `devices.rs wheel_check` · o que fazer | Liga o volante (ou comando) antes de abrir o jogo. O botão para falar com o engenheiro escolhe-se nesta janela, em "Botão do volante para falar". | Conecte o volante (ou controle) antes de abrir o jogo. O botão para falar com o engenheiro é escolhido nesta janela, em "Botão do volante para falar". | Conecta el volante (o el mando) antes de abrir el juego. El botón para hablar con el ingeniero se elige en esta ventana, en «Botón del volante para hablar». | Plug in your wheel (or controller) before opening the game. You choose the talk-to-engineer button in this window, under "Wheel button to talk". |
 | `devices.rs wheel_check` · detalhe | o Windows conhece: {lista}{mais} | registrados no Windows: {lista}{mais} | Windows tiene registrados: {lista}{mais} | known to Windows: {lista}{mais} |
 | `devices.rs wheel_check` · `{mais}` (só com mais de 4; no código começa por um espaço) | e mais {n} | e mais {n} | y {n} más | and {n} more |
 | `devices.rs wheel_check` · o que fazer | Podem não estar ligados agora: confirma que o volante está ligado antes de abrir o jogo. | Podem não estar conectados agora: confirme que o volante está conectado antes de abrir o jogo. | Puede que no estén conectados ahora: comprueba que el volante está conectado antes de abrir el juego. | They may not be connected right now: check your wheel is plugged in before opening the game. |
@@ -408,4 +514,5 @@ Cada verificação tem título, detalhe (o que se encontrou), "o que fazer" e, q
 
 ## Ainda por traduzir
 - Cartão da avaliação após 30 dias na janela (`avaliacao.*`, passo 4.10, Conta A, 21/12/2026): traduzido pela Conta B a partir das sugestões da Conta A (iguais ao site: BR "avaliação", ES "valoración", EN "review").
+- Botão do volante (`volante.*`, `udp.*`, 24/12/2026): escritos já nas 4 línguas pela Conta A; a Conta B pode rever. O código manda só o id do erro (`agent/app/src/volante.rs`, `Falha`).
 - As frases do engenheiro em pista vêm do catálogo de voz (`agent/voice/catalog/`), que já está nas 4 línguas.

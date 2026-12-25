@@ -210,8 +210,16 @@
       "aMelhor": "Best",
       "valida": "Valid",
       "invalida": "Invalid (deleted by the game)",
+      "anulada": {
+        "curva": "Deleted at turn\u00a0{n}",
+        "km": "Deleted at {km}\u00a0km",
+        "inicio": "Deleted from the start",
+        "notaCurva": "The turn is approximate: where the car was, or the one it had just passed, when the game deleted the lap.",
+        "notaInicio": "“Deleted from the start”: the mistake came at the end of the previous lap or just after the start/finish line."
+      },
       "semTempo": "No official time",
       "notaDetalhe": "Only valid laps with the game's official time count. Corners are numbered in lap order.",
+      "notaDetalheOficial": "Only valid laps with the game's official time count. Turn numbers are the circuit's official ones; the table only has the turns that were measured.",
       "curvas": {
         "titulo": "Corner by corner",
         "texto": "Time gained (−) or lost (+) through each corner (from braking to exit), against the same corner on the reference lap the engineer was using at the time (the best valid lap in the same conditions).",
@@ -220,6 +228,7 @@
         "ganhou": "gained time",
         "perdeu": "lost time",
         "igual": "level",
+        "semReferencia": "Nothing to compare: there was no reference lap in these conditions yet.",
         "curvaLonga": "Turn {n}"
       },
       "microsetores": {
@@ -237,9 +246,13 @@
       "mapa": {
         "titulo": "Track map",
         "texto": "Drawn from the car positions the game sends, on lap {volta}. Turns use the same numbering as the corner-by-corner table.",
+        "textoOficial": "Drawn from the car positions the game sends, on lap {volta}. Turns use the circuit's official numbers, the same as in the corner-by-corner table. The ones measured in this session stand out.",
         "partida": "Start/finish line",
         "curvaLonga": "Turn {n}",
         "descricao": "Track map drawn on lap {volta}, with {n} numbered turns.",
+        "descricaoOficial": "Track map drawn on lap {volta}, with the circuit's {n} turns and their official numbers. Measured in this session: {medidas}.",
+        "comMedidas": "Turn measured in this session",
+        "semMedidas": "Other turn of the circuit, not measured",
         "travagem": "Braking (or lifting) into the turn, on lap {volta}",
         "curvaReal": "Turn {n} (real layout: Turn {real})",
         "descricaoReal": "Real track layout from OpenStreetMap, with {n} numbered turns.",
@@ -250,7 +263,8 @@
           "semVoltas": "Real track layout (OpenStreetMap). There's no lap with a map in this session yet: the start/finish line, the game's turns and the braking zones will appear once there is.",
           "numeracaoOsm": "Turn numbers come from OpenStreetMap and may not match the corner-by-corner table.",
           "contribuidores": "OpenStreetMap contributors",
-          "dados": "layout data (ODbL)"
+          "dados": "layout data (ODbL)",
+          "dadosCurvas": "turn positions (ODbL)"
         }
       },
       "todas": "All",
@@ -359,7 +373,7 @@
           "plano": "Setup suggestions from your engineer are still in the works. They will be part of the Pro and Team plans.",
           "limite": "Request limit reached for now. Try again later.",
           "configurar": "Setup suggestions aren't available yet. Try again later.",
-          "semRegras": "There are no rules for this game or season yet, so your engineer can't suggest anything.",
+          "semRegras": "There are no rules for this game, car or season yet, so your engineer can't suggest anything.",
           "demorado": "Your engineer is taking a while. Reload the page in a minute; if the suggestion doesn't show up, ask again.",
           "falhou": "Couldn't reach your engineer. Try again."
         }
@@ -406,13 +420,43 @@
       },
       "equipa": {
         "titulo": "Your team",
-        "texto": "What each specialist saw in this session. While you drive, only the race engineer talks to you: the rest of the team passes what they see to the engineer.",
-        "contagem": "Saw {o} · said {d}",
-        "ultima": "Latest",
-        "importante": "Most important",
-        "semFrase": "No phrase to show.",
-        "semNada": "Nothing to report this session.",
-        "nota": "Saved by the app at the end of the session. Only you can see it.",
+        "texto": "What each specialist measured in this session. In the debrief, your engineer gets this data; while you drive, only the engineer talks to you.",
+        "semNada": "Nothing to report: {lista}.",
+        "semDados": "No data saved for this session: {lista}.",
+        "nota": "Measured and saved by the app during the session. Only you can see it.",
+        "factos": {
+          "medidas": "{n}\u00a0laps measured",
+          "medidas_poucas": "only {n}\u00a0laps measured",
+          "medidas_1": "only 1\u00a0lap measured",
+          "melhor_volta": "Best lap: lap\u00a0{volta}, {tempo} (out of {n}\u00a0valid timed laps).",
+          "melhor_volta_1": "Only one valid timed lap: lap\u00a0{volta}, {tempo}.",
+          "sem_valida": "{n}\u00a0timed laps, none of them valid.",
+          "sem_valida_1": "1\u00a0timed lap, and it was not valid.",
+          "curva_perde": "Turn\u00a0{curva} is where you usually lose the most time: {s}\u00a0s per lap against your reference lap ({medidas}).",
+          "contactos": "{n}\u00a0contacts.",
+          "contactos_1": "1\u00a0contact.",
+          "penalizacoes": "{n}\u00a0penalties; the reason was not recorded.",
+          "penalizacoes_1": "1\u00a0penalty; the reason was not recorded.",
+          "saidas_pista": "Off track {n}\u00a0times.",
+          "saidas_pista_1": "Off track once.",
+          "voltas_anuladas": "{n}\u00a0laps did not count.",
+          "voltas_anuladas_1": "1\u00a0lap did not count.",
+          "desgaste": "{composto}: {pct}% wear per lap on the most worn tyre ({medidas}).",
+          "desgaste_sem_composto": "{pct}% wear per lap on the most worn tyre ({medidas}).",
+          "combustivel": "{kg}\u00a0kg of fuel per lap ({medidas}).",
+          "paragem": "Pit stop between laps {de} and {ate}: from {a} to {b}.",
+          "mudou_pneus": "You switched from {a} to {b} between laps {de} and {ate}.",
+          "temp_pista": "Track at {c}\u00a0°C.",
+          "chuva_prevista": "Rain forecast in {min}\u00a0min; whether it arrived was not recorded.",
+          "chuva_aviso": "Rain forecast in {min}\u00a0min.",
+          "setup_mudou": "{campo}: from {de} to {para} on lap\u00a0{volta}.",
+          "setup_mudou_entre": "{campo}: from {de} to {para}, between laps {antes} and {volta}.",
+          "setup_mais": "And {n}\u00a0more changes.",
+          "setup_mais_1": "And 1\u00a0more change.",
+          "dano_asa_frente": "Front wing damage.",
+          "assinalou": "Flagged: “{frase}”."
+        },
+        "compostos": {"7": "Inters", "8": "Wets", "15": "Wets"},
         "nomes": {
           "performance": "Performance",
           "spotter": "Spotter",
@@ -589,7 +633,7 @@
       "curva": "Where you lose the most",
       "curvaPerda": "Turn {n} ({s})",
       "voltas": "Laps",
-      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering changes from session to session; click to see the session and the map). Only valid laps with the game's official time.",
+      "nota": "Last 90 days. Ideal lap: the sum of your best measured mini-sectors (never above your best lap). The turn where you lose the most comes from your most recent session with at least 3 measured laps there: the median against your best lap in that session up to that point (turn numbering can change from session to session; click to see the session and the map). Only valid laps with the game's official time.",
       "carro": "Car"
     },
     "registo": {
@@ -1171,14 +1215,14 @@
       "semMedida": "not measured",
       "semCurvas": "Couldn't find any corners on this lap.",
       "numeracao": "The corner numbers are your session's (the same as the map). In each cell, your figure on top and your teammate's below.",
-      "numeracaoPropria": "This lap has no corner measurements: the corners were found on the lap itself and the map isn't shown. In each cell, your figure on top and your teammate's below.",
+      "numeracaoPropria": "This lap has no corner measurements: the corners were found on the lap itself and counted in order (they may not have the official number), and the map isn't shown. In each cell, your figure on top and your teammate's below.",
       "nota": "Each corner is measured over the same stretch for both of you: from 50 m before your braking point to 100 m after you're back on full throttle. Braking and throttle in metres from the start/finish line. Only measurements from the game's telemetry: anything not measured shows as —.",
       "escala": "Top of chart: {v} km/h",
       "resumoSemMedidas": "Couldn't measure any corner on the two laps: see the traces below."
     },
     "estilo": {
       "titulo": "My style",
-      "texto": "How you drive, measured on your own laps: the best lap with telemetry from each of your most recent sessions in your latest session's game ({n} of at most {max}). Only corners with braking count. It changes as you drive.",
+      "texto": "How you drive, measured on your own laps: the best lap with telemetry from each of your most recent sessions in your latest session's game and, in F1 25, with the same car ({n} of at most {max}). Only corners with braking count. It changes as you drive.",
       "erro": "Couldn't show your style. Please try again.",
       "perfilTitulo": "Style profile",
       "semVoltas": "No laps with telemetry in the cloud yet: link the app to your account and drive.",
@@ -1217,9 +1261,15 @@
         "17": "Mediums",
         "18": "Hards",
         "7": "Inters",
-        "8": "Wets"
+        "8": "Wets",
+        "15": "Wets",
+        "19": "Super softs",
+        "20": "Softs",
+        "21": "Mediums",
+        "22": "Hards"
       },
       "poucasMedidas": "Not enough measurements yet (at least 5 measured corners with braking are needed).",
+      "poucasVoltas": "Not enough laps yet (at least 3 valid laps in the same session are needed).",
       "notaPerfil": "Game telemetry only. Provisional limits, still being tuned: aggressive braking up to 0.15 s from start to 80% of peak and progressive from 0.4 s; trail braking from 20 m; V-shaped corner up to 40 m near minimum speed (within 5 km/h) and U-shaped from 80 m; quick throttle up to 0.4 s and smooth from 1 s.",
       "alvoTitulo": "Target lap",
       "alvoTexto": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best mini-sectors). How much depends on your level ({nivel}): beginners move up slowly; at the top, the target is the ideal lap itself. When you beat the target, it moves up.",
@@ -1241,7 +1291,7 @@
       "parecidosQuarto3": "You're below the median, but outside the slowest 25%.",
       "parecidosQuarto4": "You're in the slowest 25% of the group.",
       "parecidosPoucos": "Not enough drivers yet (at least 20 are needed).",
-      "notaParecidos": "Only drivers who already show that best lap and their level publicly are included (the same rules as the leaderboards), and only with 20 or more per track, condition and level. Public F1 25 tracks only. Other drivers' times are updated every hour.",
+      "notaParecidos": "Only drivers who already show that best lap and their level publicly are included (the same rules as the leaderboards), and only with 20 or more per track, car, condition and level. Public F1 25 tracks only. Other drivers' times are updated every hour.",
       "falhouLeitura": "Couldn't read your laps' telemetry. Please try again later.",
       "alvoTextoSemNivel": "For each track, car and conditions: your best lap minus part of the gap to your ideal lap (the sum of your best mini-sectors). With no licence yet, we use the first level's share: the target moves up slowly. When you beat the target, it moves up.",
       "alvoMais": "Showing the 30 with the most laps, out of {n}."
@@ -1584,6 +1634,7 @@
         "ninguem": "No comparison",
         "iguais": "Same track, same car and same conditions at the start of the session ({c}).",
         "semCondicao": "The app did not record the conditions of this session, so you can only compare laps from this session.",
+        "semCarro": "The app did not record the car of this session, so you can only compare laps from this session.",
         "semNinguem": "You have no other valid lap with telemetry on this track with this car in these conditions yet. Do more laps and compare them here.",
         "semOutros": "No other drivers have laps on this track with this car in these conditions yet. Share laps with {equipa} or look for {abertas}.",
         "equipa": "your team",
@@ -1593,7 +1644,8 @@
         "semFicheiro": "The telemetry of one of the laps could not be read. Pick another lap or try later.",
         "outraPista": "The two laps are from different versions of this track. They cannot be compared metre by metre.",
         "naoEncontrada": "That lap is no longer available. Pick another one.",
-        "iguaisSemEquipa": "Outside this session: same track and same conditions at the start of the session ({c}). In F1 25 the app does not record the team: the car may be a different one.",
+        "iguaisSemEquipa": "Outside this session: same track, same category ({carro}) and same conditions at the start of the session ({c}). The app does not record the team: the car may be another team's.",
+        "iguaisSemCategoria": "Outside this session: same track and same conditions at the start of the session ({c}). The car may be a different one: the app does not record the team and, in older sessions, not even the category.",
         "falhaMinhas": "Your other sessions could not be loaded. Refresh the page to try again.",
         "semOutrosCortada": "None of the 100 fastest open laps on this track is with this car in these conditions. There may be others: look for {abertas} or share laps with {equipa}.",
         "espera": "Too many requests in a row: this comparison opens by itself in {s} s. Until then you see the previous one."
@@ -1615,7 +1667,8 @@
         "pneus": "Different tyres: {a} on {ca}, {b} on {cb}.",
         "longe": "The two laps are {n} laps apart: fuel and tyres may not have been the same.",
         "semCurvas": "No corners could be found in this lap.",
-        "equipa": "In F1 25 the app does not record the team: the two laps may be from different cars."
+        "equipa": "Both laps are {carro}, but the app does not record the team: the cars may be different.",
+        "categoria": "The two laps may be from different cars: the app does not record the team and, in older sessions, not even the category (F1 2026, F1 2025 or F2)."
       },
       "engenheiro": {
         "titulo": "What the engineer sees",
@@ -1630,7 +1683,7 @@
         "menos": "{a} was {s} s faster than {b}.",
         "igual": "{a} had the same time as {b}.",
         "semPerda": "There is no clear loss in any corner or straight.",
-        "ganho": "Your biggest gain: turn {n}, {s} s.",
+        "ganho": "Your biggest gain: {lugar}, {s} s.",
         "semProva": "Your biggest loss: {lugar}, {s} s. No measurement shows a clear difference there.",
         "semCurvas": "Your biggest loss: {lugar}, {s} s. There are no measured corners there.",
         "semMedida": "Telemetry is missing for part of the lap ({lugares}): there is no way to know what you lose or gain there.",
@@ -1664,6 +1717,14 @@
         "aceleracao": {
           "menos": "reach full throttle {x} m earlier",
           "mais": "reach full throttle {x} m later"
+        },
+        "semFundo": {
+          "menos": "spend {x} m less off full throttle before braking",
+          "mais": "spend {x} m more off full throttle before braking"
+        },
+        "entrada": {
+          "menos": "enter {x} km/h slower",
+          "mais": "enter {x} km/h faster"
         },
         "entradaReta": {
           "menos": "start it {x} km/h slower",
@@ -1726,6 +1787,7 @@
         "pista": "Track order",
         "curva": "Turn",
         "travagem": "Braking",
+        "semFundo": "Off full throttle before",
         "entrada": "Entry",
         "vmin": "Minimum",
         "saida": "Exit",
@@ -1740,8 +1802,10 @@
         "perdes": "you lose time",
         "ganhas": "you gain time",
         "igual": "level",
-        "nota": "Braking and full throttle: metres from the finish line. Lifts: came off the throttle without braking. Entry and exit: km/h at the first and last metre of the section, the same for both laps. Gear: the lowest. A dash means no clear measurement.",
+        "nota": "Braking and full throttle: metres from the finish line. Off full throttle before: how many metres it went like that until braking. Lifts: came off full throttle without braking. Entry and exit: km/h at the first and last metre of the section, the same for both laps. Gear: the lowest. A dash means no clear measurement.",
         "numeracao": "This session has no corner measurements: corners are counted 1, 2, 3… and may not match the map.",
+        "oficiais": "Turn numbers are the circuit's official ones. For a turn taken flat out, the section is what is left between the others: at most from 50 m before to 100 m after its middle.",
+        "juntas": "Turns with a + (such as 1+2) are measured together: the second comes before the throttle is back to full, or right after.",
         "nenhuma": "No corners to show in this lap.",
         "levanta": "lifts {m}",
         "sempre": "always"
@@ -2009,7 +2073,7 @@
       "semMinha": "You don't have a valid lap on this track and car yet, with telemetry sent by the app, to compare with.",
       "tuMelhor": "Your best lap",
       "numeracao": "Corner numbers are from your session (the same as the map). In each cell, your measurement on top and the open lap's below.",
-      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
+      "numeracaoPropria": "Your lap has no per-corner measurements: the corners were found in the lap itself and counted in order (they may not have the official number), and the map isn't shown. In each cell, your measurement on top and the open lap's below.",
       "jogo": "Game",
       "carro": "Car"
     },
@@ -2095,7 +2159,7 @@
     },
     "classificacoes": {
       "titulo": "Leaderboards",
-      "intro": "The best lap of each driver who chose to show it, by game, track and conditions.",
+      "intro": "The best lap of each driver who chose to show it, by game, car, track and conditions.",
       "jogo": "Game",
       "pista": "Track",
       "condicao": "Conditions",
@@ -2103,7 +2167,7 @@
       "escolher": "Choose a track",
       "ver": "Show",
       "escolhaPista": "Choose a track to see the leaderboard.",
-      "semPistas": "No driver shows their laps in this game yet.",
+      "semPistas": "No driver shows their laps in this game with this car yet.",
       "vazio": "No driver shows laps at this track in these conditions.",
       "posicao": "Pos.",
       "piloto": "Driver",

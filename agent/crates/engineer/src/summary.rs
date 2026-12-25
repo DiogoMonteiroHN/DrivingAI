@@ -9,16 +9,18 @@ use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 use crate::corners::{Corner, CornerAdvice, compare, detect_corners, renumber_like};
 use crate::lingua::Lingua;
 use crate::live::{Condition, MIN_LOSS_MS};
+use crate::para_voz::decimas;
 
 /// Máximo de coisas a melhorar no resumo.
 pub const MAX_TIPS: usize = 3;
 
-/// Tempo dito pelo engenheiro: "1 minuto e 23,456 segundos", "58,031 segundos".
+/// Tempo como se escreve nas frases da voz da conversa: "1 minuto e 23,456 segundos",
+/// "58,031 segundos". O ecrã mostra-o assim; a voz di-lo às décimas ([`crate::para_voz`]).
 pub fn spoken_time(ms: u32) -> String {
     spoken_time_in(ms, Lingua::PtPt)
 }
 
-/// Tempo dito na língua da voz ("1 minute 23.456" em EN, como na rádio britânica).
+/// [`spoken_time`] na língua da voz ("1 minute 23.456" em EN, como na rádio britânica).
 pub fn spoken_time_in(ms: u32, l: Lingua) -> String {
     let min = ms / 60_000;
     let s = format!("{}{}{:03}", (ms % 60_000) / 1000, l.decimal(), ms % 1000);
@@ -36,7 +38,7 @@ pub fn spoken_time_in(ms: u32, l: Lingua) -> String {
 
 /// Segundos com décimas: "0,4" ("0.4" em EN).
 fn tenths(ms: u32, l: Lingua) -> String {
-    let d = (ms + 50) / 100;
+    let d = decimas(ms);
     format!("{}{}{}", d / 10, l.decimal(), d % 10)
 }
 
@@ -107,11 +109,16 @@ pub fn session_summary(
     if let Some(ideal) = ideal
         && ideal + 50 <= best.time_ms
     {
-        out.push(t::ideal(
-            l,
-            &spoken_time_in(ideal, l),
-            &tenths(best.time_ms - ideal, l),
-        ));
+        // O que falta é a diferença entre os dois tempos como a voz os diz (às décimas):
+        // "35,3 … 34,9 … quatro décimas". Iguais às décimas: não se diz.
+        let ganho = decimas(best.time_ms) - decimas(ideal);
+        if ganho > 0 {
+            out.push(t::ideal(
+                l,
+                &spoken_time_in(ideal, l),
+                &tenths(ganho * 100, l),
+            ));
+        }
     }
     let mudou = oficiais.len() < contam_todas.len();
     if let Some(bem) = went_well(&oficiais, best, race, mudou, l) {
@@ -393,6 +400,35 @@ mod tests {
         assert!(r.iter().any(|l| l.contains("a ganhar")), "{r:?}");
     }
 
+    /// O que falta para a volta ideal bate certo com os dois tempos como a voz os diz (às
+    /// décimas): nunca "35,3 … 34,9 … cinco décimas".
+    #[test]
+    fn the_ideal_gain_matches_the_two_times_as_said() {
+        // "…: 58,031 segundos" → 580 décimas (as voltas de teste têm menos de um minuto).
+        let tempo = |l: &str| {
+            let (antes, _) = l.split_once(" segundos").unwrap();
+            let s = antes.rsplit(' ').next().unwrap();
+            decimas(s.replace(',', "").parse().unwrap())
+        };
+        let mut vistos = 0;
+        for k in 0u8..30 {
+            let mut a = track();
+            a[2] = spec(3000.0, 100.0, 3);
+            let mut b = track();
+            b[0] = spec(700.0, 75.0 + f32::from(k) * 0.7, 2);
+            let laps = [make_lap(1, &a), make_lap(2, &b)];
+            let r = session_summary(&laps, &[], &[], true, false, PT, &igual);
+            let Some(ideal) = r.iter().find(|l| l.starts_with("A volta ideal seria ")) else {
+                continue;
+            };
+            let ganho = tempo(&r[1]) - tempo(ideal);
+            let dito = format!("ainda há {},{} segundos", ganho / 10, ganho % 10);
+            assert!(ideal.contains(&dito), "{:?} {ideal}", r[1]);
+            vistos += 1;
+        }
+        assert!(vistos >= 10, "{vistos}");
+    }
+
     #[test]
     fn spoken_times_in_each_language() {
         assert_eq!(spoken_time_in(83_456, Lingua::EnGb), "1 minute 23.456");
@@ -609,6 +645,8 @@ pub struct RaceInfo {
     pub start_tyre: Option<StartTyre>,
     /// Desgaste medido nos treinos nesta pista com o composto da partida.
     pub practice_wear: Option<crate::wear::WearRate>,
+    /// O carro não tem pneus intermédios (F2, F1 clássico): com chuva só há os de chuva.
+    pub no_inters: bool,
 }
 
 /// Os pneus na grelha (pacotes de estado do carro e de danos).
@@ -670,9 +708,16 @@ pub fn race_plan(info: &RaceInfo, l: Lingua) -> Option<String> {
     let max_pct = previsao.iter().map(|&(_, _, p)| p).max().unwrap_or(0);
     match primeira_chuva {
         Some(_) if chuva_agora => out.push(t::comeca_chuva(l).into()),
-        // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios.
-        Some((m, tempo, p)) => out.push(t::chuva_prevista(l, m, p, tempo >= 4)),
-        None if max_pct >= 30 => out.push(t::probabilidade(l, max_pct)),
+        // Chuva forte ou tempestade (4, 5): pneus de chuva; chuva fraca: intermédios (se os há).
+        Some((m, tempo, p)) => {
+            out.push(t::chuva_prevista(l, m, p, tempo >= 4 || info.no_inters));
+        }
+        // Esta frase manda pôr intermédios: sem eles, não se diz nada sobre a chuva.
+        None if max_pct >= 30 => {
+            if !info.no_inters {
+                out.push(t::probabilidade(l, max_pct));
+            }
+        }
         None if !previsao.is_empty() => out.push(t::sem_chuva(l).into()),
         None => {}
     }
@@ -934,6 +979,19 @@ mod race_plan_tests {
     }
 
     #[test]
+    fn a_car_without_intermediates_never_hears_about_them() {
+        let mut i = info();
+        i.no_inters = true;
+        i.forecast = vec![(15, 3, 70)];
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
+        assert!(t.contains("paramos para pneus de chuva."), "{t}");
+        // Só a probabilidade: nem intermédios, nem "sem chuva prevista".
+        i.forecast = vec![(0, 2, 10), (10, 2, 40)];
+        let t = race_plan(&i, Lingua::PtPt).unwrap();
+        assert!(!t.contains("intermédios") && !t.contains("chuva"), "{t}");
+    }
+
+    #[test]
     fn race_plan_in_each_language() {
         let mut i = info();
         assert_eq!(
@@ -1048,7 +1106,7 @@ mod t {
         match l {
             PtPt => format!("A volta ideal seria {tempo}: ainda há {d} segundos a ganhar."),
             PtBr => format!("A volta ideal seria {tempo}: ainda dá para ganhar {d} segundos."),
-            EsEs => format!("La vuelta ideal sería {tempo}: aún quedan {d} segundos por ganar."),
+            EsEs => format!("La vuelta ideal sería {tempo}: aún hay {d} segundos por ganar."),
             EnGb => format!("Your ideal lap would be {tempo}: there's still {d} seconds to find."),
         }
     }

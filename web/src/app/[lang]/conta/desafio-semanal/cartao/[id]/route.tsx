@@ -3,6 +3,7 @@ import { HTML_LANG, hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { linkConviteCurto } from "@/lib/convites";
 import { type DesafioSemanal, janela, type LinhaClassificacao } from "@/lib/desafio-semanal";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
@@ -41,7 +42,7 @@ export async function GET(_pedido: Request, ctx: RouteContext<"/[lang]/conta/des
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ display: "flex", fontSize: 56 }}>{rotuloPista(desafio.pista, d.conta.sessoes.pistaId, lang)}</div>
           <div style={{ display: "flex", fontSize: 40, color: "#d9d1c4" }}>
-            {`${condicoes[desafio.condicao] ?? desafio.condicao} · ${new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(janela(desafio.semana).inicio)}`}
+            {`${rotuloCarro(desafio.carro, lang, desafio.jogo)} · ${condicoes[desafio.condicao] ?? desafio.condicao} · ${new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone: "UTC" }).format(janela(desafio.semana).inicio)}`}
           </div>
           <div style={{ display: "flex", fontSize: 120, fontWeight: 700, color: "#b77cf2" }}>
             {t.cartaoLugar.replace("{pos}", String(eu.posicao)).replace("{total}", String(eu.total))}

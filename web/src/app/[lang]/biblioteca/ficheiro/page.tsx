@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { lerIdSetup } from "@/lib/biblioteca";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { Importar, type Base } from "./importar";
@@ -40,7 +41,7 @@ export default async function FicheiroSetup({ params, searchParams }: PageProps<
       base = {
         id: s.id,
         nome: t.daBiblioteca.replace("{autor}", s.autor ?? "—"),
-        descricao: [s.carro, rotuloPista(s.pista, d.conta.sessoes.pistaId, lang, s.jogo), condicoes[s.condicao] ?? s.condicao].join(" · "),
+        descricao: [rotuloCarro(s.carro, lang, s.jogo), rotuloPista(s.pista, d.conta.sessoes.pistaId, lang, s.jogo), condicoes[s.condicao] ?? s.condicao].join(" · "),
         valores: s.valores,
       };
     }

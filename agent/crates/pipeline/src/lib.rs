@@ -13,6 +13,7 @@ use drivingai_core::{Lap, Sample};
 use drivingai_engineer::car_health::{CarHealth, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
+use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
@@ -22,9 +23,10 @@ use drivingai_engineer::{
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Packet, SessionKind, buttons, parse};
+use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
 
 pub mod licenca;
+mod painel;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
@@ -93,6 +95,8 @@ pub struct Pipeline {
     ptt: PushToTalk,
     /// UDP Action (1 a 12) associada a esse botão no jogo.
     talk_action: u8,
+    /// De onde vem o botão: da UDP Action ou lido diretamente do volante.
+    talk_source: TalkSource,
     /// O modo de condução segue o tipo de sessão do jogo até o piloto escolher um.
     mode_auto: bool,
     session_kind: SessionKind,
@@ -108,8 +112,21 @@ pub struct Pipeline {
     /// Voltas fechadas por ler (para guardar e enviar para a cloud).
     closed_laps: std::collections::VecDeque<ClosedLap>,
     /// Última volta fechada, ainda à espera: um flashback para trás da meta apaga-a. Sai
-    /// quando a volta seguinte passa de [`EMIT_AFTER_M`] ou a sessão muda.
+    /// quando a volta seguinte passa de [`EMIT_AFTER_M`], ao fim de [`EMIT_AFTER_MS`] com o
+    /// jogo a enviar, ou quando a sessão muda.
     held_lap: Option<ClosedLap>,
+    /// Quando (ms) essa volta fechou.
+    held_since_ms: u64,
+    /// F1 25: a última volta que já saiu (número, tempo em ms). Se um flashback voltar para
+    /// dentro dela, a app tem de a desfazer.
+    emitida: Option<(u8, u32)>,
+    /// A última volta que saiu, se foi sem o tempo oficial. Se ele chegar, sai outra vez, completa.
+    sem_tempo: Option<ClosedLap>,
+    /// Voltas que já tinham saído e que um flashback apagou, ou cujo tempo oficial só chegou
+    /// depois, por ler: (geração, número).
+    desfeitas: Vec<(u32, u8)>,
+    /// O jogo disse que esta sessão acabou.
+    acabou: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -118,6 +135,8 @@ pub struct Pipeline {
     lingua: drivingai_engineer::Lingua,
     /// Conselho de curva (escrito em PT-PT) na língua da voz; `None`: não se diz.
     traduzir: Traduzir,
+    /// As frases que a voz tem gravadas (ver [`Self::set_recorded`]).
+    gravadas: Recorded,
     /// Voltas que contavam quando se sugeriu a última pausa (para não insistir).
     fatigue_at: Option<usize>,
     /// Saídas de pista por volta (3.11): (volta, teve saída), só voltas sem boxes nem
@@ -141,8 +160,20 @@ pub struct Pipeline {
     /// sai para a pista).
     estava_nas_boxes: bool,
     /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
-    /// seguintes numeram-se por elas, pelo ápice mais próximo).
+    /// seguintes numeram-se por elas, pelo ápice mais próximo). Com numeração oficial, todas
+    /// as zonas já vistas na sessão.
     session_corners: Vec<drivingai_engineer::Corner>,
+    /// Já fechou uma volta nesta sessão: a numeração das curvas (oficial ou da app) está
+    /// decidida e guardada com a sessão, já não muda.
+    curvas_decididas: bool,
+    /// Voltas fechadas sem referência com que as medir (número, condição): medem-se quando
+    /// houver uma, ou no fim da sessão. As voltas em si estão no tracker.
+    sem_medidas: Vec<(u8, Condition)>,
+    /// Medidas tardias feitas contra a última volta que saiu: até fechar a seguinte, um
+    /// flashback ainda a pode apagar e ficam aqui (volta, condição, curvas). A cloud não deixa mudar medidas já enviadas.
+    por_confirmar: Vec<(u8, Condition, Vec<drivingai_engineer::CornerMetric>)>,
+    /// Medidas por curva de voltas que já saíram, por ler: (geração, medidas de cada volta).
+    curvas_tarde: Vec<(u32, MedidasTardias)>,
     /// Contagens para a licença do piloto nesta sessão.
     licenca: ContagemLicenca,
     /// Resumos finais da licença por ler: (geração, contagens). Saem no fim da sessão, na
@@ -174,8 +205,19 @@ pub struct Pipeline {
     /// medidos nos treinos e na qualificação (3.13): fica
     /// enquanto a app está aberta (um fim de semana inteiro), não muda com a sessão.
     desgaste: drivingai_engineer::WearLearner,
+    /// Sessão e categoria já entregues por [`Self::take_category`].
+    categoria_lida: Option<(u32, Formula)>,
     /// O estado do carro no início da volta atual (para o consumo da volta, 3.4).
     inicio_volta: Option<InicioVolta>,
+    /// O carro na última passagem pela meta: volta que acabou, estado e danos. O tempo oficial
+    /// pode demorar, e o consumo da volta mede-se aqui, não quando ela fecha.
+    na_meta: Option<(
+        u8,
+        drivingai_telemetry_f1::CarStatus,
+        Option<drivingai_telemetry_f1::CarDamage>,
+    )>,
+    /// Setores 1 e 2 (ms) da volta em curso, lidos no terceiro setor: (volta, s1, s2).
+    setores: Option<(u8, u32, u32)>,
     /// Estado e danos do carro do piloto (pacotes 7 e 10 do F1 25), os mais recentes, com o
     /// id da sessão do jogo de onde vieram.
     car_status: Option<(u64, drivingai_telemetry_f1::CarStatus)>,
@@ -193,6 +235,8 @@ pub struct Pipeline {
     /// Seguir o plano de corrida em pista (passo 3.13): o que o jogo diz agora da corrida.
     corrida: drivingai_engineer::RaceNow,
     seguir_plano: drivingai_engineer::RaceFollow,
+    /// Pneus, tempo, combustível, bateria e danos para o ecrã ao vivo.
+    painel: painel::Recolha,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -206,6 +250,22 @@ const CAR_STATE_WAIT_MS: u64 = 1_000;
 /// Distância (m) na volta seguinte a partir da qual a volta fechada já não volta atrás
 /// (os flashbacks do jogo só recuam alguns segundos).
 const EMIT_AFTER_M: f32 = 800.0;
+
+/// O mesmo em tempo, com o jogo a enviar: quem pára logo a seguir à meta, ou vai para a
+/// garagem, nunca chega aos [`EMIT_AFTER_M`] e a volta ficava à espera sem fim. Um pouco mais
+/// do que os 800 m demoram em andamento.
+const EMIT_AFTER_MS: u64 = 20_000;
+
+/// Em que ponto está a sessão, para a app saber quanto esperar com o jogo parado antes de a
+/// dar por acabada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionPhase {
+    /// O jogo disse que acabou, ou o piloto terminou a corrida.
+    Over,
+    /// Corrida por terminar (pausa ou abandono: o jogo não distingue).
+    RaceUnfinished,
+    Open,
+}
 
 /// O jogo de onde vêm os pacotes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -257,8 +317,11 @@ pub struct ClosedLap {
     pub game: Game,
     /// Pista para a cloud (`pista:<id do jogo>`), se se sabe.
     pub track_key: Option<String>,
-    /// Carro para a cloud (`f1` no F1 25; `carro:<id do jogo>` nos outros), se se sabe.
+    /// Carro para a cloud, se se sabe: no F1 25 a categoria (`f1`, `f2`…, ver
+    /// [`drivingai_telemetry_f1::Formula::car_key`]); `carro:<id do jogo>` nos outros.
     pub car_key: Option<String>,
+    /// Categoria do carro no F1 25, se o jogo já a disse.
+    pub formula: Option<Formula>,
     /// Muda a cada sessão nova: as voltas com a mesma geração são da mesma sessão.
     pub generation: u32,
     pub lap: drivingai_core::Lap,
@@ -268,8 +331,12 @@ pub struct ClosedLap {
     pub track_temp_c: Option<i8>,
     pub session_kind: SessionKind,
     pub condition: Condition,
-    /// Cada curva da referência medida nesta volta (vazio sem referência).
+    /// Cada curva da referência medida nesta volta. A primeira referência da sessão mede-se a
+    /// ela própria (sem diferença); vazio antes dela (ver [`Pipeline::take_late_corners`]).
     pub corners: Vec<drivingai_engineer::CornerMetric>,
+    /// As curvas desta sessão têm os números oficiais da pista (nas medidas e no mapa). Igual
+    /// em todas as voltas da sessão. `false`: numeração da app, pela ordem das travagens.
+    pub official_corners: bool,
     /// O mapa da pista, se esta volta o desenhou (passou a ser a referência e as posições
     /// do jogo cobrem a volta toda). Curvas com a mesma numeração das medidas.
     pub map: Option<TrackMap>,
@@ -282,7 +349,13 @@ pub struct ClosedLap {
     /// subida do desgaste do pneu mais gasto (pontos %), medidos com os pacotes 7 e 10 entre
     /// o fim da volta anterior e o fim desta. Só em voltas sem boxes nem flashbacks.
     pub consumo: Consumo,
+    /// Tempos dos setores 1, 2 e 3 (ms), se o jogo deu os dois primeiros e o tempo oficial da
+    /// volta; o terceiro é o que falta para o tempo da volta.
+    pub setores_ms: Option<[u32; 3]>,
 }
+
+/// Medidas por curva de voltas que saíram antes de haver com que as medir: (volta, curvas).
+pub type MedidasTardias = Vec<(u8, Vec<drivingai_engineer::CornerMetric>)>;
 
 /// Consumo de uma volta; `None` = não medido.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -292,6 +365,46 @@ pub struct Consumo {
     /// Composto visual dos pneus no fim da volta (só com combustível ou desgaste medidos),
     /// para o site só comparar voltas com os mesmos pneus.
     pub composto: Option<u8>,
+}
+
+/// As curvas de uma referência com a numeração da sessão (`sessao`, que se preenche aqui): as
+/// medidas de todas as voltas, o mapa guardado e o resumo falam das mesmas curvas. Com números
+/// oficiais (`oficiais`) o treinador já os mantém: só se juntam as zonas novas.
+fn numeradas(
+    oficiais: bool,
+    sessao: &mut Vec<drivingai_engineer::Corner>,
+    curvas: &[drivingai_engineer::Corner],
+) -> Vec<drivingai_engineer::Corner> {
+    if !oficiais {
+        if sessao.is_empty() {
+            *sessao = curvas.to_vec();
+        }
+        return drivingai_engineer::renumber_like(sessao, curvas);
+    }
+    for c in curvas {
+        if !sessao.iter().any(|s| s.number == c.number) {
+            sessao.push(*c);
+        }
+    }
+    curvas.to_vec()
+}
+
+/// As curvas da referência em vigor, com a numeração da sessão.
+fn curvas_da_sessao(
+    coach: &LiveCoach,
+    sessao: &mut Vec<drivingai_engineer::Corner>,
+) -> Vec<drivingai_engineer::Corner> {
+    numeradas(!coach.official().is_empty(), sessao, coach.corners())
+}
+
+/// Os três setores de uma volta fechada: só com o tempo oficial e os setores dessa volta.
+fn setores_da_volta(lap: &drivingai_core::Lap, lidos: Option<(u8, u32, u32)>) -> Option<[u32; 3]> {
+    let (n, s1, s2) = lidos?;
+    if n != lap.number || lap.time_estimated {
+        return None;
+    }
+    let s3 = lap.time_ms.checked_sub(s1.checked_add(s2)?)?;
+    (s3 > 0).then_some([s1, s2, s3])
 }
 
 /// Limites plausíveis do consumo de uma volta (os mesmos da tabela `lap_consumo`).
@@ -313,6 +426,20 @@ const MAX_CLOSED_LAPS: usize = 64;
 
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
+
+/// De onde vem o botão para falar. Uma só fonte de cada vez: no F1 25 o mesmo botão pode
+/// chegar pelas duas (lido do volante e como UDP Action) e contava duas vezes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TalkSource {
+    /// A UDP Action do F1 25 (evento `BUTN`): sem botão do volante escolhido, ou com esse
+    /// volante desligado.
+    #[default]
+    UdpAction,
+    /// O botão escolhido na app, lido diretamente do volante (todos os jogos).
+    Wheel,
+    /// Nenhuma: o piloto está agora a escolher o botão (carregar nele não é falar).
+    Choosing,
+}
 
 /// UDP Action usada por defeito para falar.
 pub const DEFAULT_TALK_ACTION: u8 = 1;
@@ -362,9 +489,12 @@ const PATH_STEP_M: f32 = 5.0;
 
 impl Pipeline {
     pub fn new(hub: Arc<LiveHub>, prefs: DriverPrefs, hz: u32) -> Self {
+        let source = Source::default();
+        let mut tracker = F1SessionTracker::new();
+        tracker.set_prompt_lap_times(source.game == Game::F1_25);
         Self {
-            source: Source::default(),
-            tracker: F1SessionTracker::new(),
+            source,
+            tracker,
             coach: LiveCoach::new(),
             conditions: Condicoes::new(),
             spotter: Spotter::new(),
@@ -392,6 +522,7 @@ impl Pipeline {
             end_summary: Vec::new(),
             lingua: drivingai_engineer::Lingua::PtPt,
             traduzir: Arc::new(|m: &str| Some(m.to_string())),
+            gravadas: Recorded::default(),
             fatigue_at: None,
             saidas: Vec::new(),
             avisos_limites: None,
@@ -408,6 +539,7 @@ impl Pipeline {
             map_version: 0,
             ptt: PushToTalk::new(),
             talk_action: DEFAULT_TALK_ACTION,
+            talk_source: TalkSource::default(),
             mode_auto: true,
             session_kind: SessionKind::Unknown,
             track_id: None,
@@ -415,7 +547,16 @@ impl Pipeline {
             garagem: (None, 0, 0),
             closed_laps: std::collections::VecDeque::new(),
             held_lap: None,
+            held_since_ms: 0,
+            emitida: None,
+            sem_tempo: None,
+            desfeitas: Vec::new(),
+            acabou: false,
             session_corners: Vec::new(),
+            curvas_decididas: false,
+            sem_medidas: Vec::new(),
+            por_confirmar: Vec::new(),
+            curvas_tarde: Vec::new(),
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             equipa_fim: Vec::new(),
@@ -429,7 +570,10 @@ impl Pipeline {
             cortar_conversa: false,
             setup: None,
             desgaste: drivingai_engineer::WearLearner::new(),
+            categoria_lida: None,
             inicio_volta: None,
+            na_meta: None,
+            setores: None,
             car_status: None,
             car_damage: None,
             uid_voltas: None,
@@ -438,6 +582,7 @@ impl Pipeline {
             repetir_conversa: None,
             corrida: drivingai_engineer::RaceNow::default(),
             seguir_plano: drivingai_engineer::RaceFollow::new(),
+            painel: painel::Recolha::default(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -452,11 +597,19 @@ impl Pipeline {
         true
     }
 
-    /// Botão do volante lido diretamente (crate `drivingai-wheel`), para os jogos sem UDP
-    /// Action (iRacing, ACC): o mesmo "segurar = falar, toque = repete" do F1. No F1 25 não
-    /// se usa (o botão chega pelo evento `BUTN`; duas fontes no mesmo botão baralhavam-se).
+    /// Muda a fonte do botão para falar. O que estava carregado na fonte antiga esquece-se
+    /// (o "largar" dela já não conta e o piloto ficava "a falar").
+    pub fn set_talk_source(&mut self, source: TalkSource) {
+        if source != self.talk_source {
+            self.talk_source = source;
+            self.ptt.reset();
+        }
+    }
+
+    /// Botão do volante lido diretamente (crate `drivingai-wheel`): segurar = falar, toque =
+    /// repete, em qualquer jogo. Só conta com [`TalkSource::Wheel`].
     pub fn on_wheel_button(&mut self, down: bool, now_ms: u64) {
-        if self.source.game == Game::F1_25 {
+        if self.talk_source != TalkSource::Wheel {
             return;
         }
         if let Some(ev) = self.ptt.on_button(down, now_ms) {
@@ -467,7 +620,7 @@ impl Pipeline {
     /// Passagem do tempo para o botão do volante sem pacotes do jogo (menu, pausa): o
     /// "segurar = falar" não pode esperar pelo próximo pacote. Chamar umas vezes por segundo.
     pub fn tick_wheel_button(&mut self, now_ms: u64) {
-        if self.source.game == Game::F1_25 {
+        if self.talk_source != TalkSource::Wheel {
             return;
         }
         if let Some(ev) = self.ptt.tick(now_ms) {
@@ -592,11 +745,39 @@ impl Pipeline {
         }
     }
 
-    fn car_key(&self) -> Option<String> {
+    /// Carro para a cloud: no F1 25, a categoria do pacote de sessão (`None` enquanto o jogo
+    /// não a disser: nunca "f1" à sorte); nos outros jogos, o da fonte.
+    pub fn car_key(&self) -> Option<String> {
         match self.source.game {
-            Game::F1_25 => Some("f1".to_string()),
+            Game::F1_25 => self.formula().map(Formula::car_key),
             _ => self.source.car.clone(),
         }
+    }
+
+    /// Categoria do carro nesta sessão do F1 25 (`m_formula`), se o jogo já a disse.
+    fn formula(&self) -> Option<Formula> {
+        (self.source.game == Game::F1_25)
+            .then(|| self.tracker.formula().map(Formula))
+            .flatten()
+    }
+
+    /// O carro tem os pneus do F1 atual: os limites de temperatura e os intermédios só servem
+    /// para esses (no F1 25, só depois de se saber a categoria).
+    fn f1_tyres(&self) -> bool {
+        self.source.game != Game::F1_25 || self.formula().is_some_and(Formula::f1_tyres)
+    }
+
+    /// A categoria e a pista de cada sessão do F1 25, uma vez, para o registo da app.
+    pub fn take_category(&mut self) -> Option<(Formula, i8)> {
+        let agora = (self.generation, self.formula()?);
+        let pista = self.track_id?;
+        (self.categoria_lida.replace(agora) != Some(agora)).then_some((agora.1, pista))
+    }
+
+    /// A próxima nota sobre os tempos das voltas para os registos da app (F1 25): o que faltou
+    /// para fechar uma volta com o tempo oficial. Só números da telemetria.
+    pub fn take_lap_note(&mut self) -> Option<String> {
+        self.tracker.take_note()
     }
 
     /// A sessão em curso (muda a cada sessão nova do jogo) e a pista dela, se já se sabe
@@ -618,10 +799,21 @@ impl Pipeline {
     /// Diz de que jogo vêm os pacotes e os ids da pista e do carro (para a cloud). Um jogo
     /// diferente do anterior começa uma sessão nova.
     pub fn set_source(&mut self, source: Source) {
+        if source != self.source {
+            // Outro jogo, pista ou carro: nada do anterior fica no ecrã.
+            self.painel.limpar();
+        }
         if source.game != self.source.game {
             self.track_id = None;
             self.track_temp_c = None;
+            // O "largar" da UDP Action vinha do jogo que ficou para trás; o do volante chega
+            // na mesma.
+            if self.talk_source == TalkSource::UdpAction {
+                self.ptt.reset();
+            }
         }
+        self.tracker
+            .set_prompt_lap_times(source.game == Game::F1_25);
         self.source = source;
     }
 
@@ -671,6 +863,21 @@ impl Pipeline {
                         .collect();
                     let me = &l.cars[i];
                     self.avisos_limites = Some(me.corner_cutting_warnings);
+                    // Setor 2 = o terceiro: os dois primeiros já são definitivos.
+                    if me.sector == 2 && me.sector1_time_ms > 0 && me.sector2_time_ms > 0 {
+                        self.setores =
+                            Some((me.current_lap_num, me.sector1_time_ms, me.sector2_time_ms));
+                    } else if self.setores.is_some_and(|(n, ..)| n == me.current_lap_num)
+                        && self
+                            .tracker
+                            .current_samples()
+                            .last()
+                            .is_some_and(|s| me.current_lap_time_ms < s.time_ms)
+                    {
+                        // Voltou atrás na mesma volta (flashback, com o relógio): mede-se de
+                        // novo. Com o relógio a andar é só a meta, antes do número da volta.
+                        self.setores = None;
+                    }
                     for call in self.steward.on_lap_data(Counters {
                         track_limits: me.corner_cutting_warnings,
                         penalties_s: me.penalties_s,
@@ -720,7 +927,15 @@ impl Pipeline {
                         self.say_target(now_ms);
                     }
                     self.estava_nas_boxes = nas_boxes;
-                    self.volta_jogo = Some(l.cars[i].current_lap_num);
+                    let volta = l.cars[i].current_lap_num;
+                    if let Some(n) = self.volta_jogo
+                        && volta == n.wrapping_add(1)
+                    {
+                        self.na_meta = self
+                            .car_status()
+                            .map(|st| (n, *st, self.car_damage().copied()));
+                    }
+                    self.volta_jogo = Some(volta);
                     self.corrida.lap = l.cars[i].current_lap_num;
                     self.corrida.pit_stops = l.cars[i].num_pit_stops;
                     self.corrida.in_pits = l.cars[i].pit_status != 0;
@@ -780,10 +995,13 @@ impl Pipeline {
                     ) || self
                         .car_status()
                         .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8));
+                    // Os limites são os dos pneus do F1: com outro carro (F2, clássicos) não
+                    // se sabe quais são, e não se diz nada, como com chuva.
+                    let sem_limites = chuva || !self.f1_tyres();
                     if let Some(text) = self.tyres.on_telemetry(
                         t.cars[i].tyres_inner_temperature,
                         nas_boxes,
-                        chuva,
+                        sem_limites,
                         now_ms,
                     ) {
                         let msg = Message::new(
@@ -815,6 +1033,14 @@ impl Pipeline {
             if self.source.game == Game::F1_25 {
                 self.track_id = Some(s.track_id);
                 self.track_temp_c = Some(s.track_temperature);
+                // As curvas levam o número oficial da pista, se houver tabela confirmada.
+                if !self.curvas_decididas {
+                    self.coach
+                        .set_official(drivingai_engineer::official_corners(
+                            s.track_id,
+                            f32::from(s.track_length_m),
+                        ));
+                }
             }
             let previsao: Vec<Previsao> = s
                 .weather_forecast
@@ -918,9 +1144,11 @@ impl Pipeline {
             };
             self.push_spot(call.into_iter().collect(), now_ms);
         }
-        // Botão do volante (evento BUTN). Os botões antes da corrida podem vir com o ano e
-        // os números de imagem a 0 (bug do F1 25): não se usam esses campos aqui.
-        if let Packet::Event(e) = packet
+        // UDP Action (evento BUTN), se for ela a fonte do botão. Os botões antes da corrida
+        // podem vir com o ano e os números de imagem a 0 (bug do F1 25): não se usam esses
+        // campos aqui.
+        if self.talk_source == TalkSource::UdpAction
+            && let Packet::Event(e) = packet
             && let Event::Buttons { status } = e.event
         {
             let down = buttons::is_udp_action_pressed(status, self.talk_action);
@@ -935,8 +1163,13 @@ impl Pipeline {
         if let Packet::Event(e) = packet
             && matches!(e.event, Event::SessionEnded)
         {
+            // F1 25: a última volta pode ainda estar à espera do tempo oficial, e entra no resumo.
+            self.close_waiting_lap();
             self.flush_closed_laps();
             self.end_summary = self.session_summary(true);
+            self.acabou = true;
+            // Depois do resumo: a voz não muda com as medidas que só se fazem agora.
+            self.finish_corner_metrics();
         }
         let closed = self.tracker.push(packet).cloned();
         if self.tracker.session_generation() != self.generation {
@@ -944,79 +1177,25 @@ impl Pipeline {
         }
         self.licenca.on_packet(packet);
         if let Some(fb) = self.tracker.take_flashback() {
+            self.undo_emitted(&fb);
             self.undo_until(fb.lap, fb.distance_m);
         }
         if let Some(lap) = closed {
-            self.note_off_track(&lap);
-            self.learn_wear(&lap);
-            let consumo = self.lap_consumption(&lap);
-            // A anterior à espera (se for outra volta) já é definitiva.
-            if let Some(h) = self.held_lap.take()
-                && h.lap.number != lap.number
-            {
-                self.emit_closed(h);
-            }
-            // Medidas por curva face à referência em vigor (antes de a volta poder passar a
-            // ser a referência nova).
-            let corners = match self.coach.reference() {
-                Some(r) => {
-                    if self.session_corners.is_empty() {
-                        self.session_corners = self.coach.corners().to_vec();
-                    }
-                    let fixas = drivingai_engineer::renumber_like(
-                        &self.session_corners,
-                        self.coach.corners(),
-                    );
-                    drivingai_engineer::lap_metrics(&lap, r, &fixas)
-                }
-                None => Vec::new(),
-            };
-            self.held_lap = Some(ClosedLap {
-                game: self.source.game,
-                track_key: self.track_key(),
-                car_key: self.car_key(),
-                generation: self.generation,
-                corners,
-                lap: lap.clone(),
-                track_id: self.track_id,
-                track_temp_c: self.track_temp_c,
-                session_kind: self.session_kind,
-                condition: self.coach.condition(),
-                map: None,
-                licenca: ResumoLicenca::default(),
-                setup: self.setup,
-                consumo,
-            });
-            self.lap_condition.retain(|&(n, _)| n != lap.number);
-            self.lap_condition
-                .push((lap.number, self.coach.condition()));
-            // O ritmo já com esta volta: a volta que tira (ou põe) o piloto em ritmo é julgada
-            // com o estado novo.
-            self.update_rhythm();
-            for call in self.coach.on_lap_closed(&lap, &self.prefs) {
-                if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
-                    continue;
-                }
-                // Não repete no resumo uma curva já comentada durante a volta.
-                let already = self
-                    .said
-                    .iter()
-                    .any(|s| s.lap == lap.number && s.corner == Some(call.corner));
-                if !already {
-                    self.arbiter
-                        .push(Message::from_call(call, now_ms), &self.prefs);
-                }
-            }
-            self.maybe_update_map(&lap);
-            self.check_fatigue(now_ms);
-            self.check_duel(&lap, now_ms);
-            self.check_target_beaten(&lap, now_ms);
+            self.lap_closed(lap, now_ms);
         }
+        if let Some(n) = self.tracker.take_completed() {
+            self.lap_completed(n, now_ms);
+        }
+        // Só com o pacote das voltas: é ele que diz se houve um flashback (já tratado acima).
         if matches!(packet, Packet::LapData(_))
             && let Some(h) = &self.held_lap
-            && let Some(last) = self.tracker.current_samples().last()
-            && last.distance_m > EMIT_AFTER_M
-            && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))
+            && (now_ms.saturating_sub(self.held_since_ms) >= EMIT_AFTER_MS
+                || (self
+                    .tracker
+                    .current_samples()
+                    .last()
+                    .is_some_and(|s| s.distance_m > EMIT_AFTER_M)
+                    && self.tracker.current_lap() == Some(h.lap.number.wrapping_add(1))))
         {
             let h = self.held_lap.take().expect("existe");
             self.emit_closed(h);
@@ -1057,7 +1236,7 @@ impl Pipeline {
         if let Some(dec) = self.arbiter.poll(
             DrivingState {
                 now_ms,
-                in_corner: in_corner(self.coach.corners(), d),
+                in_corner: in_corner(self.coach.braking_zones(), d),
                 speaking,
                 // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
                 driver_talking: self.ptt.blocks_engineer(),
@@ -1102,6 +1281,8 @@ impl Pipeline {
             self.last_publish_ms = Some(now_ms);
             self.hub.publish(&self.snapshot());
         }
+        self.painel.ler(self.source.game, packet, now_ms);
+        self.painel.publicar(&self.hub, now_ms);
         if out.is_empty() {
             self.maybe_race_plan(now_ms);
         } else {
@@ -1214,6 +1395,7 @@ impl Pipeline {
         };
         self.plano_feito = true;
         self.plano_espera_desde = None;
+        info.no_inters = !self.f1_tyres();
         self.fill_tyres_and_fuel(&mut info);
         if let Some(t) = drivingai_engineer::race_plan(&info, self.lingua) {
             self.briefing.push(t);
@@ -1243,7 +1425,7 @@ impl Pipeline {
 
     /// Fim de uma volta do F1 25 em treinos ou qualificação: o desgaste dos pneus e o
     /// combustível gasto nessa volta ensinam o ritmo de desgaste do composto e o consumo
-    /// nesta pista (para o plano de corrida, que diz "nos treinos"). Só voltas sem boxes e
+    /// nesta pista com este carro (para o plano de corrida, que diz "nos treinos"). Só voltas sem boxes e
     /// sem flashbacks; sem estado ou danos do carro desta sessão, nada.
     fn learn_wear(&mut self, lap: &drivingai_core::Lap) {
         if self.source.game != Game::F1_25
@@ -1254,12 +1436,15 @@ impl Pipeline {
         {
             return;
         }
-        let (Some(track), Some(st), Some(dmg)) =
-            (self.track_id, self.car_status(), self.car_damage())
-        else {
+        let (Some(track), Some(Formula(formula)), Some((st, Some(dmg)))) = (
+            self.track_id,
+            self.formula(),
+            self.car_at_the_line(lap.number),
+        ) else {
             return;
         };
         let sample = drivingai_engineer::TyreSample {
+            formula,
             track,
             compound: st.visual_tyre_compound,
             age_laps: st.tyres_age_laps,
@@ -1270,18 +1455,32 @@ impl Pipeline {
         self.desgaste.on_lap(sample);
     }
 
-    /// Consumo da volta que fechou (combustível e desgaste desde o fim da anterior) e guarda o
-    /// estado atual como início da seguinte. Só com o estado do carro desta sessão, uma volta
-    /// sem boxes nem flashbacks, o início medido para esta mesma volta e valores plausíveis;
-    /// o desgaste só se for o mesmo jogo de pneus (composto igual, idade +1).
+    /// O estado e os danos do carro quando a volta `n` passou a meta.
+    fn car_at_the_line(
+        &self,
+        n: u8,
+    ) -> Option<(
+        drivingai_telemetry_f1::CarStatus,
+        Option<drivingai_telemetry_f1::CarDamage>,
+    )> {
+        self.na_meta
+            .filter(|(v, ..)| *v == n)
+            .map(|(_, st, d)| (st, d))
+    }
+
+    /// Consumo da volta que fechou (combustível e desgaste entre as duas passagens pela meta) e
+    /// guarda o fim dela como início da seguinte. Só com o estado do carro desta sessão, uma
+    /// volta sem boxes nem flashbacks, o início medido para esta mesma volta e valores
+    /// plausíveis; o desgaste só se for o mesmo jogo de pneus (composto igual e idade +1; o jogo
+    /// pode mudar a idade um pacote antes ou depois do número da volta, e aí é +0 ou +2).
     fn lap_consumption(&mut self, lap: &drivingai_core::Lap) -> Consumo {
         let agora = if self.source.game == Game::F1_25 {
-            self.car_status().map(|st| InicioVolta {
+            self.car_at_the_line(lap.number).map(|(st, d)| InicioVolta {
                 volta: lap.number.wrapping_add(1),
                 combustivel_kg: st.fuel_in_tank,
                 composto: st.visual_tyre_compound,
                 idade: st.tyres_age_laps,
-                desgaste: self.car_damage().and_then(|d| {
+                desgaste: d.and_then(|d| {
                     d.tyres_wear
                         .iter()
                         .all(|x| x.is_finite() && (0.0..=100.0).contains(x))
@@ -1299,7 +1498,8 @@ impl Pipeline {
             return Consumo::default();
         }
         let kg = i.combustivel_kg - a.combustivel_kg;
-        let mesmo_jogo = a.composto == i.composto && a.idade == i.idade.saturating_add(1);
+        let mesmo_jogo =
+            a.composto == i.composto && (i.idade..=i.idade.saturating_add(2)).contains(&a.idade);
         let pct = match (i.desgaste, a.desgaste) {
             (Some(w0), Some(w1)) if mesmo_jogo => Some(w1 - w0),
             _ => None,
@@ -1322,7 +1522,9 @@ impl Pipeline {
         let Some(st) = self.car_status() else {
             return;
         };
-        if let Some(kg) = self.track_id.and_then(|t| self.desgaste.fuel_rate(t))
+        // Só o que se mediu com este carro (a F2 e o F1 gastam de maneira diferente).
+        let medida = self.formula().zip(self.track_id);
+        if let Some(kg) = medida.and_then(|(f, t)| self.desgaste.fuel_rate(f.0, t))
             && st.fuel_in_tank.is_finite()
             && st.fuel_in_tank > 0.0
         {
@@ -1340,9 +1542,8 @@ impl Pipeline {
             age_laps: st.tyres_age_laps,
             wear_pct,
         });
-        info.practice_wear = self
-            .track_id
-            .and_then(|t| self.desgaste.rate(t, st.visual_tyre_compound));
+        info.practice_wear =
+            medida.and_then(|(f, t)| self.desgaste.rate(f.0, t, st.visual_tyre_compound));
     }
 
     /// A partida começou (semáforos, ou o carro a andar) com o plano ainda a falar: corta-o.
@@ -1492,14 +1693,270 @@ impl Pipeline {
         self.talk_events.push_back(ev);
     }
 
-    /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
-    /// referência, curvas, mapa, rádio e transcrição.
+    /// O tracker fechou uma volta: fica à espera (ver `held_lap`) e o engenheiro comenta-a.
+    fn lap_closed(&mut self, lap: Lap, now_ms: u64) {
+        self.note_off_track(&lap);
+        self.learn_wear(&lap);
+        let consumo = self.lap_consumption(&lap);
+        let setores_ms = setores_da_volta(&lap, self.setores);
+        // A anterior à espera (se for outra volta) já é definitiva.
+        if let Some(h) = self.held_lap.take()
+            && h.lap.number != lap.number
+        {
+            self.emit_closed(h);
+        }
+        // Com mais uma volta inteira feita, um flashback já não chega à anterior.
+        self.confirm_waiting();
+        // Medidas por curva face à referência em vigor (antes de a volta poder passar a
+        // ser a referência nova).
+        let sem_referencia = self.coach.reference().is_none();
+        let corners = match self.coach.reference() {
+            Some(r) => {
+                let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
+                drivingai_engineer::lap_metrics(&lap, r, &fixas)
+            }
+            None => Vec::new(),
+        };
+        self.curvas_decididas = true;
+        self.held_since_ms = now_ms;
+        self.held_lap = Some(ClosedLap {
+            game: self.source.game,
+            track_key: self.track_key(),
+            car_key: self.car_key(),
+            formula: self.formula(),
+            generation: self.generation,
+            corners,
+            official_corners: !self.coach.official().is_empty(),
+            lap: lap.clone(),
+            track_id: self.track_id,
+            track_temp_c: self.track_temp_c,
+            session_kind: self.session_kind,
+            condition: self.coach.condition(),
+            map: None,
+            licenca: ResumoLicenca::default(),
+            setup: self.setup,
+            consumo,
+            setores_ms,
+        });
+        self.lap_condition.retain(|&(n, _)| n != lap.number);
+        self.lap_condition
+            .push((lap.number, self.coach.condition()));
+        // O ritmo já com esta volta: a volta que tira (ou põe) o piloto em ritmo é julgada
+        // com o estado novo.
+        self.update_rhythm();
+        for call in self.coach.on_lap_closed(&lap, &self.prefs) {
+            if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
+                continue;
+            }
+            // Não repete no resumo uma curva já comentada durante a volta.
+            let already = self
+                .said
+                .iter()
+                .any(|s| s.lap == lap.number && s.corner == Some(call.corner));
+            if !already {
+                self.arbiter
+                    .push(Message::from_call(call, now_ms), &self.prefs);
+            }
+        }
+        if sem_referencia {
+            self.measure_first_reference(&lap);
+        }
+        self.maybe_update_map(&lap);
+        self.check_fatigue(now_ms);
+        self.check_duel(&lap, now_ms);
+        self.check_target_beaten(&lap, now_ms);
+    }
+
+    /// Fecha já a volta que ainda esperava pelo tempo oficial (ver
+    /// [`F1SessionTracker::close_pending`]).
+    fn close_waiting_lap(&mut self) {
+        if let Some(lap) = self.tracker.close_pending().cloned() {
+            self.lap_closed(lap, self.clock_ms);
+        }
+    }
+
+    /// O tempo oficial da última volta chegou já depois de ela fechar com uma estimativa. Se
+    /// ainda está à espera, completa-se; se já saiu, sai outra vez, completa, e a de antes
+    /// desfaz-se (nunca fica a dobrar).
+    fn lap_completed(&mut self, n: u8, now_ms: u64) {
+        let Some(lap) = self
+            .tracker
+            .laps()
+            .laps()
+            .last()
+            .filter(|l| l.number == n)
+            .cloned()
+        else {
+            return;
+        };
+        let setores_ms = setores_da_volta(&lap, self.setores);
+        let g = self.generation;
+        let desta = |c: &ClosedLap| c.generation == g && c.lap.number == n;
+        if let Some(h) = self.held_lap.as_mut().filter(|h| desta(h)) {
+            h.lap = lap.clone();
+            h.setores_ms = setores_ms;
+        } else if let Some(mut c) = self.sem_tempo.take().filter(desta) {
+            c.lap = lap.clone();
+            c.setores_ms = setores_ms;
+            self.take_back(n);
+            self.emit_closed(c);
+        }
+        // O resumo já dito continua a ser o destas voltas: não se repete.
+        if let Some((_, Some((v, ms)))) = &mut self.summary_key
+            && *v == n
+        {
+            *ms = lap.time_ms;
+        }
+        self.update_rhythm();
+        let mesma_condicao = self
+            .lap_condition
+            .iter()
+            .any(|&(v, c)| v == n && c == self.coach.condition());
+        if mesma_condicao && self.coach.on_lap_completed(&lap) {
+            // A referência mudou a meio da volta: nada sobre curvas já passadas.
+            let agora = self.tracker.current_lap();
+            let calls = self
+                .said
+                .iter()
+                .filter(|s| Some(s.lap) == agora && s.corner.is_some())
+                .count();
+            let d = self.tracker.current_samples().last();
+            self.coach.resume_at(d.map_or(0.0, |s| s.distance_m), calls);
+        }
+        self.check_duel(&lap, now_ms);
+        self.check_target_beaten(&lap, now_ms);
+    }
+
+    /// Tira das voltas entregues a volta `n` desta sessão: das que estão por ler ou, se já
+    /// foram lidas, pedindo à app que a desfaça (fila e cloud). As medidas tardias dela não são
+    /// da volta que a substitui.
+    fn take_back(&mut self, n: u8) {
+        let (g, antes) = (self.generation, self.closed_laps.len());
+        self.closed_laps
+            .retain(|c| c.generation != g || c.lap.number != n);
+        // Ainda por ler: chega tirá-la daqui.
+        if self.closed_laps.len() == antes {
+            self.desfeitas.push((g, n));
+        }
+        for (geracao, voltas) in &mut self.curvas_tarde {
+            if *geracao == g {
+                voltas.retain(|(v, _)| *v != n);
+            }
+        }
+        self.curvas_tarde.retain(|(_, voltas)| !voltas.is_empty());
+    }
+
+    /// Uma volta fechada, já definitiva: segue para quem a guarda (ver
+    /// [`Self::take_closed_laps`]).
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
+        self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
+        self.sem_tempo = c.lap.time_estimated.then(|| c.clone());
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
         self.closed_laps.push_back(c);
+        self.measure_waiting(None, false);
+    }
+
+    /// Fechou uma volta sem haver referência. Se passou a sê-lo, mede-se a ela própria (sem
+    /// diferença: não há com que comparar); senão fica à espera de uma referência.
+    fn measure_first_reference(&mut self, lap: &Lap) {
+        if self.coach.reference().is_some() {
+            let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
+            if let Some(h) = self.held_lap.as_mut() {
+                h.corners = drivingai_engineer::lap_measures(lap, &fixas);
+            }
+        } else {
+            self.sem_medidas.push((lap.number, self.coach.condition()));
+        }
+    }
+
+    /// Mede as voltas que saíram sem medidas: contra a referência da condição delas, se já
+    /// existe. Se essa é a última volta que saiu, só seguem quando um flashback já não a puder
+    /// apagar (ver [`Self::confirm_waiting`]). No fim da sessão (`fim`), as que sobram medem-se
+    /// sem diferença, com as curvas da sessão; sem nenhuma volta que conte, a mais rápida
+    /// completa (mesmo anulada) serve só para saber onde são as curvas: nunca passa a melhor
+    /// volta nem a referência do treinador.
+    /// `anteriores`: as voltas da sessão que acabou, se o tracker já as esqueceu.
+    fn measure_waiting(&mut self, anteriores: Option<&drivingai_core::SessionLaps>, fim: bool) {
+        if fim {
+            self.confirm_waiting();
+        }
+        if self.sem_medidas.is_empty() {
+            return;
+        }
+        let laps = anteriores.unwrap_or(self.tracker.laps()).laps();
+        if fim && self.session_corners.is_empty() {
+            self.session_corners = laps
+                .iter()
+                .filter(|l| l.is_complete() && !l.pit)
+                .min_by_key(|l| l.time_ms)
+                .map(drivingai_engineer::detect_corners)
+                // Com números oficiais, também aqui: a sessão foi guardada como "oficiais".
+                .map(|c| drivingai_engineer::number_corners(self.coach.official(), &[], &c))
+                .unwrap_or_default();
+        }
+        let mut medidas = MedidasTardias::new();
+        // A última volta que saiu ainda pode desaparecer com um flashback (só no F1 25).
+        let incerta = self.emitida.map(|(n, _)| n).filter(|_| !fim);
+        let por_confirmar = &mut self.por_confirmar;
+        let (coach, fixas) = (&self.coach, &mut self.session_corners);
+        let oficiais = !coach.official().is_empty();
+        self.sem_medidas.retain(|&(n, condition)| {
+            let Some(lap) = laps.iter().rev().find(|l| l.number == n) else {
+                return !fim;
+            };
+            let curvas = match coach.reference_for(condition) {
+                Some((r, k)) => {
+                    let curvas =
+                        drivingai_engineer::lap_metrics(lap, r, &numeradas(oficiais, fixas, k));
+                    if incerta == Some(r.number) {
+                        por_confirmar.push((n, condition, curvas));
+                        return false;
+                    }
+                    curvas
+                }
+                None if fim => drivingai_engineer::lap_measures(lap, fixas),
+                None => return true,
+            };
+            medidas.push((n, curvas));
+            false
+        });
+        self.push_late(medidas);
+    }
+
+    /// Medidas tardias feitas contra uma referência que já não pode desaparecer: seguem.
+    fn confirm_waiting(&mut self) {
+        let medidas = std::mem::take(&mut self.por_confirmar)
+            .into_iter()
+            .map(|(n, _, curvas)| (n, curvas))
+            .collect();
+        self.push_late(medidas);
+    }
+
+    fn push_late(&mut self, mut medidas: MedidasTardias) {
+        medidas.retain(|(_, curvas)| !curvas.is_empty());
+        if medidas.is_empty() {
+            return;
+        }
+        // Se a volta sair outra vez com o tempo oficial, leva já estas medidas.
+        if let Some(c) = &mut self.sem_tempo
+            && let Some((_, curvas)) = medidas.iter().find(|(n, _)| *n == c.lap.number)
+        {
+            c.corners.clone_from(curvas);
+        }
+        if self.curvas_tarde.len() >= 16 {
+            self.curvas_tarde.remove(0);
+        }
+        self.curvas_tarde.push((self.generation, medidas));
+    }
+
+    /// A sessão acabou (ou o jogo está parado há tanto tempo que conta como acabada), ou a app
+    /// vai fechar: mede as voltas que ficaram sem medidas. Não se usa numa pausa (ainda pode vir
+    /// uma volta que conte). Se a sessão continuar, a numeração das curvas não muda.
+    pub fn finish_corner_metrics(&mut self) {
+        self.measure_waiting(None, true);
     }
 
     /// A língua da voz do resumo e do plano de corrida, e como dizer nela os conselhos de
@@ -1507,6 +1964,14 @@ impl Pipeline {
     pub fn set_language(&mut self, lingua: drivingai_engineer::Lingua, traduzir: Traduzir) {
         self.lingua = lingua;
         self.traduzir = traduzir;
+    }
+
+    /// As frases que a voz tem gravadas. Em pista só se dizem essas: as outras não gastam a vez
+    /// nem contam como ditas. Por defeito (sem voz ligada), todas servem.
+    pub fn set_recorded(&mut self, gravadas: Recorded) {
+        self.coach.set_recorded(gravadas.clone());
+        self.arbiter.set_recorded(gravadas.clone());
+        self.gravadas = gravadas;
     }
 
     /// Uma frase do motor (escrita em PT-PT) na língua da voz, para mostrar: o texto dos
@@ -1525,6 +1990,10 @@ impl Pipeline {
             return Vec::new();
         }
         self.summary_key = Some(key);
+        if !self.coach.official().is_empty() {
+            // Números oficiais também nas zonas que só a referência mais recente tem.
+            curvas_da_sessao(&self.coach, &mut self.session_corners);
+        }
         let r = drivingai_engineer::session_summary(
             laps,
             &self.lap_condition,
@@ -1783,14 +2252,11 @@ impl Pipeline {
         }
         // A numeração das curvas da sessão (a mesma dos conselhos); sem referência ainda,
         // as curvas desta volta.
-        let corners = if self.session_corners.is_empty() {
-            drivingai_engineer::detect_corners(lap)
-        } else {
-            drivingai_engineer::renumber_like(
-                &self.session_corners,
-                &drivingai_engineer::detect_corners(lap),
-            )
-        };
+        let corners = drivingai_engineer::number_corners(
+            self.coach.official(),
+            &self.session_corners,
+            &drivingai_engineer::detect_corners(lap),
+        );
         if let Some(text) = drivingai_engineer::duel_call(lap, mate, &corners) {
             self.duel_said_at = Some(lap.number);
             self.arbiter.push(
@@ -1826,6 +2292,10 @@ impl Pipeline {
         for text in self.seguir_plano.update(&self.corrida) {
             // Uma chave por frase (o árbitro troca mensagens com a mesma chave).
             use drivingai_engineer::race_follow as rf;
+            // A F2 e os clássicos não têm intermédios.
+            if text == rf::RAIN_INTERS && !self.f1_tyres() {
+                continue;
+            }
             let (id, priority) = match text {
                 rf::WINDOW_LAST => ("plano-ultima-volta", Priority::High),
                 rf::SC_PIT => ("plano-safety-car", Priority::High),
@@ -1845,9 +2315,10 @@ impl Pipeline {
         std::mem::take(&mut self.end_summary)
     }
 
-    /// A volta à espera sai já (fim da sessão ou da app).
-    /// Também deixa pronto o resumo da licença da sessão até agora.
+    /// A volta à espera sai já (fim da sessão ou da app); no F1 25, mesmo que ainda esperasse
+    /// pelo tempo oficial. Também deixa pronto o resumo da licença da sessão até agora.
     pub fn flush_closed_laps(&mut self) {
+        self.close_waiting_lap();
         if let Some(h) = self.held_lap.take() {
             self.emit_closed(h);
         }
@@ -1890,12 +2361,54 @@ impl Pipeline {
         std::mem::take(&mut self.equipa_fim)
     }
 
+    /// Medidas por curva, por ler, de voltas que já saíram (geração, voltas). Ler depois de
+    /// [`Self::take_closed_laps`]: as voltas vão primeiro.
+    pub fn take_late_corners(&mut self) -> Vec<(u32, MedidasTardias)> {
+        std::mem::take(&mut self.curvas_tarde)
+    }
+
+    /// Voltas que já tinham saído em [`Self::take_closed_laps`] e que um flashback apagou
+    /// (geração, número): a app tira-as da fila e da cloud. Ler antes das voltas fechadas (a
+    /// mesma volta pode fechar outra vez).
+    pub fn take_undone_laps(&mut self) -> Vec<(u32, u8)> {
+        std::mem::take(&mut self.desfeitas)
+    }
+
+    /// A sessão em curso (a mesma de [`ClosedLap::generation`]).
+    pub fn generation(&self) -> u32 {
+        self.generation
+    }
+
+    /// Em que ponto está a sessão em curso.
+    pub fn session_phase(&self) -> SessionPhase {
+        if self.acabou || (self.is_race() && self.licenca.resumo().terminou) {
+            SessionPhase::Over
+        } else if self.is_race() {
+            SessionPhase::RaceUnfinished
+        } else {
+            SessionPhase::Open
+        }
+    }
+
+    /// Sessão nova (outra pista, reinício): esquece tudo o que era da anterior —
+    /// referência, curvas, mapa, rádio e transcrição.
     fn new_session(&mut self) {
         // A última volta da sessão anterior já não volta atrás.
         self.flush_closed_laps();
+        // As voltas dela já saíram do tracker: as que ficaram sem medidas medem-se agora.
+        if let Some(anteriores) = self.tracker.take_previous_laps() {
+            self.measure_waiting(Some(&anteriores), true);
+        }
+        self.sem_medidas.clear();
+        self.por_confirmar.clear();
+        self.emitida = None;
+        self.sem_tempo = None;
+        self.acabou = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
+        self.na_meta = None;
+        self.setores = None;
         self.licenca = ContagemLicenca::new();
         self.plano_feito = false;
         self.plano_espera_desde = None;
@@ -1907,6 +2420,7 @@ impl Pipeline {
         self.briefing.clear();
         self.repetir_conversa = None;
         self.session_corners.clear();
+        self.curvas_decididas = false;
         self.summary_key = None;
         self.fatigue_at = None;
         self.saidas.clear();
@@ -1928,6 +2442,7 @@ impl Pipeline {
         self.spot_laps.clear();
         self.corrida_formacao = false;
         self.coach = LiveCoach::new();
+        self.coach.set_recorded(self.gravadas.clone());
         self.coach.set_condition(condition);
         self.arbiter.clear();
         self.arbiter.clear_team();
@@ -1941,6 +2456,7 @@ impl Pipeline {
         self.setup = None;
         self.car_status = None;
         self.car_damage = None;
+        self.painel.limpar();
         self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
@@ -1955,6 +2471,27 @@ impl Pipeline {
         self.talk_events.clear();
         self.hub.publish_map(&TrackMap::default());
         self.map_version = self.map_version.wrapping_add(1);
+    }
+
+    /// Flashback para dentro da última volta que já tinha saído (o jogo esteve parado no
+    /// ecrã do flashback mais do que a app espera, ou o carro já ia longe): fica por desfazer.
+    /// Só com um recuo a sério (segunda metade da volta, com o relógio a condizer): recomeçar
+    /// uma volta ou a sessão nunca apaga nada do que já foi guardado.
+    fn undo_emitted(&mut self, fb: &drivingai_session::Flashback) {
+        let Some((n, time_ms)) = self.emitida else {
+            return;
+        };
+        let meia = self.tracker.track_length_m().unwrap_or(f32::INFINITY) / 2.0;
+        if fb.lap != n || fb.distance_m < meia || fb.lap_time_ms < time_ms / 2 {
+            return;
+        }
+        self.emitida = None;
+        self.sem_tempo = None;
+        self.take_back(n);
+        // As medidas tardias de outras voltas feitas contra ela fazem-se outra vez, quando houver
+        // outra referência.
+        self.sem_medidas
+            .extend(self.por_confirmar.drain(..).map(|(v, c, _)| (v, c)));
     }
 
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
@@ -1999,11 +2536,11 @@ impl Pipeline {
         self.car_health.on_flashback();
         self.speaking_until_ms = 0;
         self.speaking_topic = None;
-        // Se a referência era uma volta apagada, passa para a melhor que sobra (na mesma
-        // condição); sem nenhuma, fica sem referência até haver outra.
+        // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a
+        // melhor que sobra nessa condição; sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
-        if self.coach.forget_laps_from(lap) {
-            let condition = self.coach.condition();
+        self.sem_medidas.retain(|&(n, _)| lap_before(n, lap));
+        for condition in self.coach.forget_laps_from(lap) {
             let best = self
                 .tracker
                 .laps()
@@ -2016,10 +2553,10 @@ impl Pipeline {
                             .iter()
                             .any(|&(n, c)| n == l.number && c == condition)
                 })
-                .min_by_key(|l| l.time_ms)
+                .min_by_key(|l| (l.time_estimated, l.time_ms))
                 .cloned();
             if let Some(best) = best {
-                self.coach.set_reference(best);
+                self.coach.set_reference_for(condition, best);
             }
         }
         // Retoma o treinador no ponto do flashback: nada sobre curvas já passadas.
@@ -2053,6 +2590,15 @@ impl Pipeline {
         let (Some((x, z)), true) = (self.pos, d.is_finite() && d >= 0.0) else {
             return;
         };
+        // O primeiro ponto ainda era o do fim da volta anterior (o tracker também o deita fora).
+        if let [only] = self.path[..]
+            && self
+                .tracker
+                .track_length_m()
+                .is_some_and(|len| only.0 - d > len / 2.0)
+        {
+            self.path.clear();
+        }
         if self.path.len() < MAX_PATH && self.path.last().is_none_or(|p| d >= p.0 + PATH_STEP_M) {
             self.path.push((d, x, z));
         }
@@ -2085,12 +2631,21 @@ impl Pipeline {
                 next = d + 10.0;
             }
         }
+        // Com numeração oficial vão todas as curvas da pista (também as quase a fundo, sem
+        // travagem): as medidas no ponto mais lento, as outras no sítio da tabela.
         let place = |cs: &[drivingai_engineer::Corner]| -> Vec<(u8, f32, f32)> {
-            cs.iter()
-                .filter_map(|c| {
+            let mut onde: Vec<(u8, f32)> = cs.iter().map(|c| (c.number, c.apex_m)).collect();
+            for o in self.coach.official() {
+                if !onde.iter().any(|(n, _)| *n == o.number) {
+                    onde.push((o.number, o.at_m));
+                }
+            }
+            onde.sort_by_key(|(n, _)| *n);
+            onde.iter()
+                .filter_map(|&(n, m)| {
                     path.iter()
-                        .min_by(|a, b| (a.0 - c.apex_m).abs().total_cmp(&(b.0 - c.apex_m).abs()))
-                        .map(|p| (c.number, p.1, p.2))
+                        .min_by(|a, b| (a.0 - m).abs().total_cmp(&(b.0 - m).abs()))
+                        .map(|p| (n, p.1, p.2))
                 })
                 .collect()
         };
@@ -2110,10 +2665,7 @@ impl Pipeline {
             real,
         });
         // Guardado com a volta: a numeração fixa da sessão (a das medidas por curva).
-        if self.session_corners.is_empty() {
-            self.session_corners = self.coach.corners().to_vec();
-        }
-        let fixas = drivingai_engineer::renumber_like(&self.session_corners, self.coach.corners());
+        let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
         let saved = TrackMap {
             points,
             corners: place(&fixas),
@@ -2166,8 +2718,8 @@ impl Pipeline {
             lap_time_ms: last.time_ms,
             delta_ms,
             // A volta de referência (o delta mede-se contra ela); a volta-alvo adaptável só se
-            // diz, não substitui este "Alvo".
-            target_ms: reference.map(|r| r.time_ms),
+            // diz, não substitui este "Alvo". Um tempo estimado não se mostra como alvo.
+            target_ms: reference.filter(|r| !r.time_estimated).map(|r| r.time_ms),
             ideal_ms: laps.ideal_lap_ms().map(|t| t.round() as u32),
             distance_m: last.distance_m,
             track_length_m: self.tracker.track_length_m().unwrap_or(0.0),

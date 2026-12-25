@@ -27,6 +27,8 @@ export type LadoCurva = {
   pedal: Pedal | null;
   /** Onde começa a travar ou, com `pedal` "levanta", onde larga o acelerador. */
   travagemM: number | null;
+  /** Metros que andou sem ir a fundo antes de travar (0: travou logo ao largar o acelerador). */
+  semFundoM: number | null;
   /** Velocidade no início e no fim do troço: o mesmo metro de pista para as duas voltas. */
   entradaKmh: number | null;
   vminKmh: number | null;
@@ -35,10 +37,17 @@ export type LadoCurva = {
   /** Mudança mais baixa (sem ponto morto nem marcha-atrás). */
   mudanca: number | null;
   ms: number | null;
+  /** Numa curva que só o mapa tem: não foi a fundo, mas o `pedal` fica por saber. No fim ainda não
+   *  tinha voltado a fundo (pode ser já para a curva seguinte), ou não se viu se só levantou o pé. */
+  continua?: true;
 };
 
 export type CurvaAvancada = {
   curva: number;
+  /** Só o mapa a tem: nenhuma volta da sessão a mediu (faz-se quase sempre a fundo). */
+  soNoMapa: boolean;
+  /** As outras curvas do circuito que se fazem dentro desta, e onde estão (m). */
+  com: { curva: number; em: number }[];
   /** O troço (m desde a meta) e o ponto mais lento (para o número e para o cursor). */
   w0: number;
   w1: number;
@@ -104,7 +113,23 @@ export type MapaAvancado = {
 /** Uma volta desta sessão, para escolher. `tele`: tem a telemetria guardada. */
 export type VoltaOpcao = { id: string; n: number; ms: number | null; valida: boolean; tele: boolean };
 /** Uma volta de fora desta sessão: a data (minha) ou o nome público (de outro piloto). */
-export type OpcaoFora = { id: string; nome: string; ms: number };
+export type OpcaoFora = {
+  id: string; nome: string; ms: number;
+  /** Sabe-se que é da mesma categoria de carro que esta sessão (`categoriaConfirmada`). */
+  mesmaCategoria: boolean;
+};
+/** Das minhas outras sessões (por tempo), a que abre sozinha: a mais rápida das que são de certeza da
+ *  mesma categoria ou, sem nenhuma, a mais rápida. */
+export const aQueAbre = (minhas: OpcaoFora[]): OpcaoFora | undefined => minhas.find((x) => x.mesmaCategoria) ?? minhas[0];
+
+/** As `max` mais rápidas, por tempo: a primeira é mesmo a melhor. A que abre sozinha entra sempre,
+ *  mesmo com `max` mais rápidas do que ela. */
+export function maisRapidas(minhas: OpcaoFora[], max: number): OpcaoFora[] {
+  const porTempo = [...minhas].sort((a, b) => a.ms - b.ms);
+  const [lista, abre] = [porTempo.slice(0, max), aQueAbre(porTempo)];
+  return !abre || lista.includes(abre) ? lista : [...lista.slice(0, max - 1), abre];
+}
+
 export type LinhaConsumo = { n: number; composto: number | null; kg: number | null; pct: number | null };
 
 /** O que falhou ao comparar (a chave do texto em `comparar`). */
@@ -124,6 +149,9 @@ export type Arranque = {
   falhaOutros: boolean;
   /** Só se viram as voltas abertas mais rápidas da pista: pode haver outras que sirvam. */
   abertasCortadas: boolean;
+  /** Os números das curvas são os oficiais do circuito: a atribuição das posições delas (ODbL),
+   *  que tem de se ver. `null`: sessão com a numeração da app. */
+  osm: { contribuidores: string; dados: string; dadosCurvas: string } | null;
   /** `null`: não foi possível ler (não quer dizer que não haja). */
   consumo: { linhas: LinhaConsumo[]; medias: { composto: number | null; voltas: number; kg: number | null; pct: number | null }[] } | null;
 } & RespostaPar;
@@ -308,6 +336,16 @@ export function trocoNoMapa(m: MapaAvancado, j: Janela, comprimentoM: number): [
   const meio = m.pts.filter((_, i) => m.d[i] > j.de && m.d[i] < j.ate);
   return [noMapa(m, j.de, comprimentoM), ...meio, noMapa(m, j.ate, comprimentoM)];
 }
+
+/** "1" ou, com outras curvas dentro dela, "1+2". */
+export const nomeDaCurva = (c: Pick<CurvaAvancada, "curva" | "com">): string =>
+  [c.curva, ...c.com.map((x) => x.curva)].sort((a, b) => a - b).join("+");
+
+/** O número de cada curva e o metro dela, para o mapa e para cima dos gráficos. As que a sessão
+ *  mediu primeiro: se não couberem todas, ficam essas. */
+export const numerosNaPista = (curvas: CurvaAvancada[]): { n: number; em: number; forte: boolean }[] =>
+  curvas.flatMap((c) => [{ n: c.curva, em: c.apice, forte: !c.soNoMapa }, ...c.com.map((x) => ({ n: x.curva, em: x.em, forte: false }))])
+    .sort((a, b) => Number(b.forte) - Number(a.forte));
 
 /** A curva onde está este metro, ou null (reta). */
 export const curvaEm = (curvas: CurvaAvancada[], d: number): CurvaAvancada | null =>

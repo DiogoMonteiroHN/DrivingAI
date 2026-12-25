@@ -6,6 +6,7 @@ import {
   type DesafioSemanal, janela, type LinhaClassificacao, lerNivel, lerPais, maiorMelhoria, segundaDe,
 } from "@/lib/desafio-semanal";
 import { NIVEIS } from "@/lib/licenca";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { lerRegras, textoRegra } from "@/lib/recompensas";
 import { segundosSemSinal, tempoVolta } from "@/lib/tempos";
@@ -106,7 +107,7 @@ export default async function DesafioSemanalPagina({ params, searchParams }: Pag
   const ficha = (x: DesafioSemanal) => (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
       <dt className="text-texto-3">{t.pista}</dt><dd>{pista(x.pista)}</dd>
-      <dt className="text-texto-3">{t.carro}</dt><dd>{x.carro}</dd>
+      <dt className="text-texto-3">{t.carro}</dt><dd>{rotuloCarro(x.carro, lang, x.jogo)}</dd>
       <dt className="text-texto-3">{t.condicao}</dt><dd>{condicoes[x.condicao] ?? x.condicao}</dd>
     </dl>
   );

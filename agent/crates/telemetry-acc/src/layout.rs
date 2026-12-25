@@ -54,6 +54,7 @@ mod off {
     pub const G_FLAG: usize = 1224;
     pub const G_PENALTY: usize = 1228;
     pub const G_IS_IN_PIT_LANE: usize = 1236;
+    pub const G_WIND_SPEED: usize = 1248;
     pub const G_SESSION_INDEX: usize = 1320;
     pub const G_IS_VALID_LAP: usize = 1408;
     pub const G_TRACK_GRIP_STATUS: usize = 1556;
@@ -199,6 +200,8 @@ pub struct Graphics {
     /// `ACC_TRACK_GRIP_STATUS`: 0 verde, 1 rápida, 2 ótima, 3 gordurosa, 4 húmida, 5 molhada,
     /// 6 inundada.
     pub track_grip: i32,
+    /// `windSpeed`: velocidade do vento (m/s).
+    pub wind_speed: f32,
 }
 
 impl Graphics {
@@ -248,6 +251,7 @@ impl Graphics {
             valid_lap: i32_at(b, off::G_IS_VALID_LAP)? != 0,
             rain_intensity: i32_at(b, off::G_RAIN_INTENSITY)?,
             track_grip: i32_at(b, off::G_TRACK_GRIP_STATUS)?,
+            wind_speed: f32_at(b, off::G_WIND_SPEED).unwrap_or(0.0),
         })
     }
 }

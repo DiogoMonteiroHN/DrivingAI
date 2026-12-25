@@ -5,7 +5,34 @@
 //! biblioteca (`agent/voice/<língua>/`), cada um com um id que é o mesmo em todas as
 //! línguas (`corner.1`, `brake.current.100`, `brake.target.50`). Este módulo converte a
 //! frase nesses ids. Se alguma parte não tiver pedaço conhecido, devolve `None` e a voz
-//! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada).
+//! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada). Em
+//! pista só se diz o que está todo gravado ([`Recorded`]).
+
+use std::sync::Arc;
+
+type HasPieces = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// Diz se uma frase tem todos os pedaços gravados na língua da voz. O treinador e o árbitro
+/// perguntam antes de escolher: em pista, uma frase por gravar não se diz, não gasta a vez de
+/// outra e não conta como dita. Por defeito (sem voz ligada), todas servem.
+#[derive(Clone, Default)]
+pub struct Recorded(Option<HasPieces>);
+
+impl Recorded {
+    pub fn new(has: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        Self(Some(Arc::new(has)))
+    }
+
+    pub fn has(&self, text: &str) -> bool {
+        self.0.as_ref().is_none_or(|f| f(text))
+    }
+}
+
+impl std::fmt::Debug for Recorded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Recorded({})", self.0.is_some())
+    }
+}
 
 /// O texto de uma frase noutra língua, a partir dos seus pedaços gravados: os textos de cada
 /// pedaço nessa língua (`texto` de cada id, ex.: `Library::get(id).text`), juntos e com a 1.ª
@@ -24,7 +51,8 @@ pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Opti
 /// Um conselho (escrito em PT-PT) na língua da voz: em PT-PT tal como está; nas outras, os
 /// textos dos pedaços gravados nessa língua ([`translated`]). Sem pedaços (ou sem o texto de
 /// algum): uma voz que lê português (`voz_le_pt`, PT-BR) diz o texto original; ES e EN não
-/// dizem nada (nunca uma voz estrangeira a ler português).
+/// dizem nada (nunca uma voz estrangeira a ler português). Um tempo de volta fica com as
+/// milésimas, como em PT-PT ("Target lap for today: 1:23.456."): os pedaços só dizem a décima.
 pub fn advice_in(
     text: &str,
     lingua: crate::Lingua,
@@ -34,7 +62,23 @@ pub fn advice_in(
     if lingua == crate::Lingua::PtPt {
         return Some(text.to_string());
     }
-    translated(text, texto_de).or_else(|| voz_le_pt.then(|| text.to_string()))
+    com_tempo(text, lingua, texto_de)
+        .or_else(|| translated(text, texto_de))
+        .or_else(|| voz_le_pt.then(|| text.to_string()))
+}
+
+/// Uma frase que acaba num tempo de volta (volta-alvo, melhor volta): o texto gravado do início
+/// e o tempo tal como foi escrito, com o separador decimal da língua.
+fn com_tempo(
+    text: &str,
+    lingua: crate::Lingua,
+    texto_de: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let ids = pieces(text)?;
+    ids.last().filter(|id| id.starts_with("time."))?;
+    let (_, tempo) = text.trim().rsplit_once(' ')?;
+    let tempo = tempo.replace(',', &lingua.decimal().to_string());
+    Some(format!("{} {tempo}", texto_de(&ids[0])?.trim()))
 }
 
 /// Ids dos pedaços de voz que dizem esta frase, ou `None` se não for uma frase conhecida
@@ -693,6 +737,30 @@ mod tests {
                     m.contains(&format!("\"{id}\": {{")),
                     "{id} falta em {lingua}"
                 );
+            }
+        }
+    }
+
+    /// Os metros que um conselho pode dizer (5 a 100, ver `corners::MAX_GAP_ADVICE_M`) estão
+    /// gravados em todas as línguas: o pedaço no manifesto e o `.ogg` no disco.
+    #[test]
+    fn metres_up_to_a_hundred_are_recorded_in_every_language() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json")).unwrap();
+            for frase in [
+                "trava N metros mais tarde.",
+                "trava N metros mais cedo.",
+                "acelera a fundo N metros mais cedo.",
+            ] {
+                for n in (5..=100).step_by(5) {
+                    let texto = format!("Curva 1: {}", frase.replace('N', &n.to_string()));
+                    for id in pieces(&texto).unwrap_or_else(|| panic!("{texto}")) {
+                        assert!(m.contains(&format!("\"{id}\": {{")), "{id} em {lingua}");
+                        let som = voz.join(lingua).join(format!("{id}.ogg"));
+                        assert!(som.is_file(), "{}", som.display());
+                    }
+                }
             }
         }
     }

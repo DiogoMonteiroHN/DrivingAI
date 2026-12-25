@@ -12,6 +12,7 @@
 //! `cfg(windows)`); o formato, o YAML e a tradução correm em qualquer sistema e testam-se com
 //! bytes de exemplo construídos a partir da documentação do SDK.
 
+pub mod ambiente;
 pub mod irsdk;
 pub mod session_info;
 mod source;

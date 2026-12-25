@@ -80,7 +80,7 @@ pub const MAX_RADIO_CHARS: usize = 240;
 /// Máximo de microsetores enviados.
 pub const MAX_MICROSECTORS: usize = 100;
 
-fn num(out: &mut String, v: f32) {
+pub(crate) fn num(out: &mut String, v: f32) {
     // Arredonda primeiro: com valores enormes (pacote estragado) `v * 10` dá infinito,
     // e `inf` não é JSON.
     let r = (v * 10.0).round() / 10.0;
@@ -101,7 +101,7 @@ fn opt(out: &mut String, v: Option<u32>) {
 }
 
 /// Texto em JSON, com escape de tudo o que é perigoso (aspas, barras, controlo, `<`).
-fn text(out: &mut String, s: &str) {
+pub(crate) fn text(out: &mut String, s: &str) {
     out.push('"');
     for c in s.chars().take(MAX_RADIO_CHARS) {
         match c {

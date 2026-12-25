@@ -6,6 +6,7 @@ import { condicaoDaSessao } from "@/lib/biblioteca";
 import { exigirConta } from "@/lib/conta";
 import { ondeMaisPerco } from "@/lib/duelo";
 import { tracadoDaPista } from "@/lib/pista-real";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { idPista, tempoVolta } from "@/lib/tempos";
 import { carregarComparacao, type VoltaAberta } from "@/lib/voltas-abertas-dados";
@@ -43,7 +44,7 @@ export default async function VoltaAbertaPage({ params }: PageProps<"/[lang]/bib
   const r = await carregarComparacao(conta.supabase, conta.user.id, aberta);
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const c = condicaoDaSessao({ inicio: aberta.condicao });
-  const titulo = [rotuloPista(aberta.pista, d.conta.sessoes.pistaId, lang, aberta.jogo), aberta.carro, c ? condicoes[c] ?? c : null]
+  const titulo = [rotuloPista(aberta.pista, d.conta.sessoes.pistaId, lang, aberta.jogo), rotuloCarro(aberta.carro, lang, aberta.jogo), c ? condicoes[c] ?? c : null]
     .filter(Boolean).join(" · ");
   const curvaLonga = d.conta.sessoes.curvas.curvaLonga;
   const autor = aberta.autor;
@@ -74,7 +75,7 @@ export default async function VoltaAbertaPage({ params }: PageProps<"/[lang]/bib
             </Cartao>
             {r.mapa && (
               <Cartao titulo={td.mapaTitulo} idTitulo="aberta-mapa">
-                <MapaDuelo mapa={r.mapa.mapa} curvas={r.curvas} colega={autor} sep={sep} t={td} curvaLonga={curvaLonga}
+                <MapaDuelo mapa={r.mapa.mapa} curvas={r.curvas} colega={autor} sep={sep} t={td} curvaLonga={curvaLonga} oficiais={r.oficiais}
                   real={tracadoDaPista(pistasOsm, aberta.jogo, idPista(aberta.pista))} osm={d.conta.sessoes.mapa.real} />
               </Cartao>
             )}

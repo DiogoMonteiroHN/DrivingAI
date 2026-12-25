@@ -5,13 +5,15 @@ import { hasLocale, HTML_LANG, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { NIVEIS, nivelValido } from "@/lib/licenca";
 import { CONDICOES_PUBLICAS, JOGOS, lerClassificacao, NOME_JOGO } from "@/lib/pagina-publica";
+import { rotuloCarro } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { supabaseServidor } from "@/lib/supabase";
 import { tempoVolta } from "@/lib/tempos";
 
 // Classificações (passo 4.5, PLANO §4.12): a melhor volta de cada piloto que escolheu
-// mostrá-la, por jogo, pista e condição. Os tempos vêm da app do piloto; o servidor só tira as
-// voltas que falham a verificação de plausibilidade (4.5, migração 20261220040000).
+// mostrá-la, por jogo, carro, pista e condição (F1 e F2 nunca na mesma tabela). Os tempos vêm
+// da app do piloto; o servidor só tira as voltas que falham a verificação de plausibilidade
+// (4.5, migração 20261220040000).
 type Linha = { posicao: number; nome_publico: string; condicao: string | null;
   tempo_ms: number; nivel: string | null; em: string | null };
 
@@ -29,16 +31,22 @@ export default async function Classificacoes({ params, searchParams }: PageProps
   const t = d.publico.classificacoes;
   const f = lerClassificacao(await searchParams);
   const supabase = await supabaseServidor();
-  const pistas = supabase ? await supabase.rpc("pistas_classificacao", { p_jogo: f.jogo }) : null;
+  // Os carros com classificação. Sem a migração 20261220056000 a função não existe (PGRST202): as
+  // chamadas ficam como antes (sem `p_carro`) e a página não diz de que carro é a tabela.
+  const carros = supabase ? await supabase.rpc("carros_classificacao", { p_jogo: f.jogo }) : null;
+  const comCarros = carros?.error?.code !== "PGRST202";
+  const doCarro = comCarros ? { p_carro: f.carro } : {};
+  const listaCarros = [...new Set(["f1", f.carro, ...((carros?.data ?? []) as { carro: string }[]).map((c) => c.carro)])];
+  const pistas = supabase ? await supabase.rpc("pistas_classificacao", { p_jogo: f.jogo, ...doCarro }) : null;
   const listaPistas = ((pistas?.data ?? []) as { pista: string; pilotos: number }[]);
   const pista = f.pista && listaPistas.some((p) => p.pista === f.pista) ? f.pista : null;
   const tabela = supabase && pista
-    ? await supabase.rpc("classificacao", { p_jogo: f.jogo, p_pista: pista, p_condicao: f.condicao, p_limite: 100,
+    ? await supabase.rpc("classificacao", { p_jogo: f.jogo, p_pista: pista, p_condicao: f.condicao, p_limite: 100, ...doCarro,
       // Só com nível escolhido: sem ele, a chamada funciona também com a função antiga.
       ...(f.nivel ? { p_nivel: f.nivel } : {}) })
     : null;
   const linhas = (tabela?.data ?? []) as Linha[];
-  const falhou = !supabase || !!pistas?.error || !!tabela?.error;
+  const falhou = !supabase || (comCarros && !!carros?.error) || !!pistas?.error || !!tabela?.error;
   const condicoes = d.conta.progresso.condicoes as Record<string, string>;
   const niveis = d.conta.licenca.niveis as Record<string, string>;
   const sep = SEP_DECIMAL[lang];
@@ -57,6 +65,14 @@ export default async function Classificacoes({ params, searchParams }: PageProps
             {JOGOS.map((j) => <option key={j} value={j}>{NOME_JOGO[j]}</option>)}
           </select>
         </label>
+        {comCarros && (
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-texto-3">{t.carro}</span>
+            <select name="carro" defaultValue={f.carro} className={campo}>
+              {listaCarros.map((c) => <option key={c} value={c}>{rotuloCarro(c, lang, f.jogo)}</option>)}
+            </select>
+          </label>
+        )}
         <label className="flex flex-col gap-1">
           <span className="text-sm text-texto-3">{t.pista}</span>
           <select name="pista" defaultValue={pista ?? ""} className={campo}>
@@ -95,7 +111,7 @@ export default async function Classificacoes({ params, searchParams }: PageProps
       ) : (
         <div className="overflow-x-auto rounded-cartao border border-linha bg-superficie p-4 shadow-cartao" tabIndex={0} role="region" aria-labelledby="titulo">
           <table className="w-full text-left text-sm">
-            <caption className="p-2 text-left font-titulo text-xl font-bold">{nomePista(pista)} · {NOME_JOGO[f.jogo]}</caption>
+            <caption className="p-2 text-left font-titulo text-xl font-bold">{nomePista(pista)} · {NOME_JOGO[f.jogo]}{comCarros && ` · ${rotuloCarro(f.carro, lang, f.jogo)}`}</caption>
             <thead>
               <tr className="border-b border-linha-forte">
                 <th scope="col" className="p-2 text-right">{t.posicao}</th>

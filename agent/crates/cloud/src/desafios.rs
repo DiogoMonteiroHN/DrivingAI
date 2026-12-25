@@ -74,11 +74,17 @@ pub fn buscar(cfg: &Config, t: &dyn Transport, token: &str) -> Result<Vec<Desafi
         .collect())
 }
 
-/// O desafio desta pista na condição de agora (as margens do seco não valem para a chuva).
-pub fn desta_pista<'a>(lista: &'a [Desafio], pista: &str, condicao: &str) -> Option<&'a Desafio> {
+/// O desafio desta pista com este carro na condição de agora (as margens do seco não valem
+/// para a chuva, nem as da F2 para o F1).
+pub fn desta_pista<'a>(
+    lista: &'a [Desafio],
+    pista: &str,
+    carro: &str,
+    condicao: &str,
+) -> Option<&'a Desafio> {
     lista
         .iter()
-        .filter(|d| d.pista == pista && d.condicao == condicao)
+        .filter(|d| d.pista == pista && d.carro == carro && d.condicao == condicao)
         .max_by_key(|d| d.voltas)
 }
 
@@ -112,6 +118,7 @@ mod tests {
         let corpo = r#"[
           {"pista":"pista:5","carro":"f1","condicao":"seco","voltas":40,"melhor_ms":90000,"ideal_ms":89300,"margem_ms":700,"curva":5,"curva_perda_ms":180,"curva_sessao":"x"},
           {"pista":"pista:5","carro":"f1","condicao":"chuva-fraca","voltas":8,"margem_ms":null,"curva":null,"curva_perda_ms":null},
+          {"pista":"pista:5","carro":"f2","condicao":"seco","voltas":90,"margem_ms":300},
           {"pista":"","carro":"f1","condicao":"seco","voltas":1},
           {"pista":"pista:9","carro":"f1","condicao":"seco","voltas":-3},
           "lixo"
@@ -119,16 +126,22 @@ mod tests {
         let t = falso(Ok((200, corpo.into())));
         let l = buscar(&cfg(), &t, "tok").unwrap();
         assert!(t.url.borrow().ends_with("/rest/v1/rpc/meus_desafios"));
-        assert_eq!(l.len(), 2);
+        assert_eq!(l.len(), 3);
         assert_eq!(l[0].margem_ms, Some(700));
         assert_eq!(l[0].curva, Some(5));
         assert_eq!(l[1].margem_ms, None);
-        assert_eq!(desta_pista(&l, "pista:5", "seco").unwrap().voltas, 40);
+        assert_eq!(desta_pista(&l, "pista:5", "f1", "seco").unwrap().voltas, 40);
+        assert_eq!(
+            desta_pista(&l, "pista:5", "f2", "seco").unwrap().voltas,
+            90,
+            "cada carro com o seu"
+        );
+        assert!(desta_pista(&l, "pista:5", "f1-2025", "seco").is_none());
         assert!(
-            desta_pista(&l, "pista:5", "chuva-forte").is_none(),
+            desta_pista(&l, "pista:5", "f1", "chuva-forte").is_none(),
             "outra condição: nada (as margens do seco não valem para a chuva)"
         );
-        assert!(desta_pista(&l, "pista:1", "seco").is_none());
+        assert!(desta_pista(&l, "pista:1", "f1", "seco").is_none());
     }
 
     #[test]

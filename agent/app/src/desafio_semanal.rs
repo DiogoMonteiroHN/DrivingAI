@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use drivingai_cloud::desafio_semanal::{self, Semanal};
 use drivingai_cloud::preferencias::Falha;
 use drivingai_cloud::{Config, Https};
+use drivingai_engineer::Condition;
 
 use crate::agent::Agent;
 use crate::conta::Conta;
@@ -25,6 +26,15 @@ pub struct Estado {
     lido: Option<(String, Instant, Option<Semanal>)>,
 }
 
+/// A sessão conta para o desafio: só no F1 25 (o único jogo de que a app sabe a pista aqui),
+/// com o carro (a categoria: F1, F2…) e a condição do desafio. Noutras, as voltas não contam.
+fn e_o_desafio(d: &Semanal, pista: i8, carro: &str, condicao: Condition) -> bool {
+    d.jogo == "f1-25"
+        && d.carro == carro
+        && d.pista == format!("pista:{pista}")
+        && d.condicao == crate::voltas::condicao(condicao)
+}
+
 /// Faz o briefing desta sessão, se for o caso. `true` quando já está tratado (dito ou não se
 /// aplica); `false` enquanto ainda pode vir a dizer-se (voz ocupada, rede, piloto em pista).
 pub fn semanal(
@@ -33,7 +43,7 @@ pub fn semanal(
     agent: &Agent,
     log: &drivingai_diag::Log,
     estado: &mut Estado,
-    (sessao, pista, condicao): (u32, i8, drivingai_engineer::Condition),
+    (sessao, pista, carro, condicao): (u32, i8, &str, Condition),
 ) -> bool {
     if estado.feita == Some(sessao) {
         return true;
@@ -79,13 +89,7 @@ pub fn semanal(
         estado.feita = Some(sessao);
         return true;
     };
-    // Só no F1 25 (o único jogo de que a app sabe a pista aqui), com o carro e a condição
-    // do desafio: noutras condições as voltas não contam.
-    if d.jogo != "f1-25"
-        || d.carro != "f1"
-        || d.pista != format!("pista:{pista}")
-        || d.condicao != crate::voltas::condicao(condicao)
-    {
+    if !e_o_desafio(d, pista, carro, condicao) {
         estado.feita = Some(sessao);
         return true;
     }
@@ -106,4 +110,30 @@ pub fn semanal(
         return true;
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn so_o_carro_do_desafio_conta() {
+        let mut d = Semanal {
+            jogo: "f1-25".into(),
+            pista: "pista:3".into(),
+            carro: "f1".into(),
+            condicao: "seco".into(),
+            entrou: true,
+            meu: None,
+            primeiro_ms: None,
+        };
+        assert!(e_o_desafio(&d, 3, "f1", Condition::Dry));
+        assert!(!e_o_desafio(&d, 3, "f2", Condition::Dry), "F2 no de F1");
+        assert!(!e_o_desafio(&d, 3, "f1-2025", Condition::Dry));
+        assert!(!e_o_desafio(&d, 4, "f1", Condition::Dry));
+        assert!(!e_o_desafio(&d, 3, "f1", Condition::HeavyRain));
+        // Um desafio de F2 vale para quem anda de F2.
+        d.carro = "f2".into();
+        assert!(e_o_desafio(&d, 3, "f2", Condition::Dry));
+    }
 }

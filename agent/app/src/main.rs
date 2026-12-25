@@ -15,6 +15,7 @@ mod conta;
 mod desafio_semanal;
 mod desafios;
 mod duelo;
+mod paragem;
 mod preferencias;
 mod sobre;
 mod volante;
@@ -186,12 +187,12 @@ fn definir_botao(agent: State<'_, Arc<Agent>>, acao: u8) -> Result<(), String> {
     }
 }
 
-/// Botão do volante para o iRacing e o ACC (`None`: nenhum).
+/// Botão do volante para falar, em todos os jogos (`None`: nenhum).
 #[tauri::command]
 fn definir_botao_volante(
     agent: State<'_, Arc<Agent>>,
     botao: Option<volante::BotaoVolante>,
-) -> Result<(), String> {
+) -> Result<(), volante::Falha> {
     agent.set_wheel_button(botao.as_ref())
 }
 
@@ -200,11 +201,11 @@ fn definir_botao_volante(
 #[tauri::command]
 async fn escolher_botao_volante(
     agent: State<'_, Arc<Agent>>,
-) -> Result<volante::BotaoVolante, String> {
+) -> Result<volante::BotaoVolante, volante::Falha> {
     let a = agent.inner().clone();
     tauri::async_runtime::spawn_blocking(move || a.choose_wheel_button())
         .await
-        .map_err(|_| "A escolha do botão parou.".to_string())?
+        .map_err(|_| volante::Falha::parou())?
 }
 
 #[derive(serde::Serialize)]
@@ -446,6 +447,9 @@ fn abrir_pasta_clips(
 }
 
 fn main() {
+    // Antes de tudo: os relatórios e os pedidos à cloud dizem a versão da app.
+    drivingai_diag::set_app_version(env!("CARGO_PKG_VERSION"));
+    drivingai_cloud::definir_versao(env!("CARGO_PKG_VERSION"));
     let dir = data_dir();
     let log = Arc::new(drivingai_diag::Log::new());
     let pc = drivingai_diag::pc_id(&dir).unwrap_or_else(|_| drivingai_diag::random_id());
@@ -540,7 +544,13 @@ fn main() {
                         let agent = app.state::<Arc<Agent>>();
                         let _ = open_live(app, &agent);
                     }
-                    "sair" => app.exit(0),
+                    "sair" => {
+                        // Ao sair há um último envio (até 2,5 s): a janela fecha já.
+                        if let Some(w) = app.get_webview_window("principal") {
+                            let _ = w.hide();
+                        }
+                        app.exit(0);
+                    }
                     _ => {}
                 });
             if let Some(icon) = app.default_window_icon() {
@@ -566,15 +576,16 @@ fn main() {
         Ok(app) => {
             let log_exit = log.clone();
             let agent_exit = app.state::<Arc<Agent>>().inner().clone();
-            app.run(move |_, event| {
+            app.run(move |app, event| {
                 // Ao sair, guardar os registos desta sessão.
                 if let RunEvent::Exit = event {
-                    // A última volta fechada segue para a fila (sem esperar).
-                    agent_exit.flush_laps();
-                    agent_exit.save_prefs_now();
-                    voltas::esperar_fila(Duration::from_millis(800));
+                    voltas::ao_sair(&agent_exit);
                     log_exit.info("app", "saída");
                     let _ = log_exit.flush_to_disk(&data_dir());
+                    // Sai já: o que o Windows ainda mandasse à janela depois deste evento
+                    // fazia o `tao` encravar ("cannot move state from Destroyed").
+                    app.cleanup_before_exit();
+                    std::process::exit(0);
                 }
             });
         }

@@ -1,10 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { compararCurvas, tracos, trocosDasMedidas, trocosDetetados, type CurvaDuelo } from "./duelo";
-import { lerFicheiro } from "./duelo-dados";
+import { compararCurvas, tracos, trocosDaSessao, trocosDetetados, type CurvaDuelo } from "./duelo";
+import { lerFicheiro, medidasDaSessao, oficiaisDaSessao } from "./duelo-dados";
 import { escolherMapa, type Mapa } from "./mapa";
 import { supabaseConfigurado } from "./supabase";
-import { lerVoltaDescomprimida } from "./volta-ficheiro";
+import { lerVoltaDescomprimida, MAX_DESCOMPRIMIDO } from "./volta-ficheiro";
 
 /** Uma volta aberta para estudar, como a dão `voltas_abertas` / `volta_aberta` (sem ids de
  *  conta nem de sessão: só o nome público do autor). */
@@ -21,13 +21,12 @@ export type Comparacao = {
   pontos: { d: number; eu: number; colega: number }[];
   comprimentoM: number;
   numeracaoDaSessao: boolean;
+  /** Essa numeração é a oficial da pista (o mapa traz todas as curvas, mesmo sem medidas). */
+  oficiais: boolean;
   mapa: { mapa: Mapa; volta: number } | null;
 };
 
 const PRAZO_MS = 10_000;
-
-/** O maior ficheiro descomprimido válido (o mesmo da função `volta-aberta`). */
-const MAX_DESCOMPRIMIDO = 22 + 100_000 * 14;
 
 /** A telemetria de uma volta aberta, pela função `volta-aberta` do Supabase (o caminho do
  *  ficheiro nunca sai do servidor; vem descomprimida e sem o número de flashbacks). null se
@@ -81,12 +80,12 @@ export async function carregarComparacao(
   const [eu, dela, medidas, sessao] = await Promise.all([
     lerFicheiro(supabase, minha.ficheiro_storage),
     ficheiroDaVoltaAberta(supabase, aberta.id),
-    supabase.from("corner_metrics").select("curva, travagem_m, aceleracao_m").eq("lap_id", minha.id),
-    supabase.from("laps").select("numero, valida, tempo_ms, mapa").eq("session_id", minha.session_id).not("mapa", "is", null),
+    medidasDaSessao(supabase, minha),
+    supabase.from("laps").select("numero, valida, tempo_ms, mapa, sessions!inner(jogo, condicoes)").eq("session_id", minha.session_id).not("mapa", "is", null),
   ]);
   if (!eu || !dela || eu.amostras.length < 2 || dela.amostras.length < 2) return "indisponivel";
   const comprimentoM = Math.min(eu.comprimentoM, dela.comprimentoM);
-  const doMapa = medidas.error ? [] : trocosDasMedidas((medidas.data ?? []) as never[], comprimentoM);
+  const doMapa = trocosDaSessao(medidas.proprias, medidas.outras, comprimentoM);
   const numeracaoDaSessao = doMapa.length > 0;
   const trocos = numeracaoDaSessao ? doMapa : trocosDetetados(eu.amostras, comprimentoM);
   return {
@@ -96,6 +95,7 @@ export async function carregarComparacao(
     pontos: tracos(eu.amostras, dela.amostras, comprimentoM),
     comprimentoM,
     numeracaoDaSessao,
+    oficiais: numeracaoDaSessao && oficiaisDaSessao(sessao.data),
     mapa: numeracaoDaSessao && !sessao.error ? escolherMapa(sessao.data ?? []) : null,
   };
 }

@@ -59,6 +59,24 @@ pub fn sintetizador(conta: Arc<Conta>, lingua: &str) -> Result<Box<dyn Synth>, S
     }))
 }
 
+/// O texto em partes de até `max` caracteres, sem partir frases (uma frase maior do que isso
+/// fica inteira). Os tempos por extenso (`para_voz`) alongam o resumo da sessão, que com três
+/// conselhos já andava perto do limite do servidor.
+fn partes(texto: &str, max: usize) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut inicio, mut fim) = (0, 0);
+    for frase in texto.split_inclusive(". ") {
+        let ate = fim + frase.len();
+        if fim > inicio && texto[inicio..ate].trim_end().encode_utf16().count() > max {
+            out.push(texto[inicio..fim].trim_end());
+            inicio = fim;
+        }
+        fim = ate;
+    }
+    out.push(texto[inicio..].trim_end());
+    out
+}
+
 impl VozCloud {
     fn cloud(&mut self, text: &str, speed: f32, volume: f32) -> Option<Pcm> {
         let cfg = self.cfg.as_ref()?;
@@ -66,8 +84,13 @@ impl VozCloud {
             return None;
         }
         let token = self.conta.access_token()?;
-        match voz::pedir(cfg, &self.https, &token, text, &self.lingua) {
-            Ok(s) => drivingai_tts::finish(&s, voz::TAXA, speed, volume).ok(),
+        // Um resumo comprido vai em mais do que um pedido (limite do servidor).
+        let som: Result<Vec<Vec<f32>>, Falha> = partes(text, voz::MAX_CHARS)
+            .into_iter()
+            .map(|p| voz::pedir(cfg, &self.https, &token, p, &self.lingua))
+            .collect();
+        match som {
+            Ok(s) => drivingai_tts::finish(&s.concat(), voz::TAXA, speed, volume).ok(),
             Err(Falha::Expirada) => {
                 // Renovar a sessão demora (rede, várias tentativas): noutra thread. Até lá,
                 // a voz do Windows.
@@ -100,7 +123,14 @@ impl VozCloud {
 impl VozCloud {
     fn local(&mut self, text: &str, speed: f32, volume: f32) -> Result<Pcm, String> {
         match self.reserva.as_mut() {
-            Some(r) => r.synth(text, speed, volume),
+            // A voz do Windows corta o que passa do limite dela: vai às partes.
+            Some(r) => {
+                let mut som = Pcm { samples: vec![] };
+                for p in partes(text, drivingai_tts::MAX_TEXT_CHARS) {
+                    som.samples.extend(r.synth(p, speed, volume)?.samples);
+                }
+                Ok(som)
+            }
             None => Err(self
                 .erro_reserva
                 .clone()
@@ -121,5 +151,32 @@ impl Synth for VozCloud {
             Some(p) => Ok(p),
             None => self.local(text, speed, volume),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::partes;
+
+    #[test]
+    fn um_resumo_comprido_vai_as_partes_sem_partir_frases() {
+        assert_eq!(partes("Boa sessão.", 600), ["Boa sessão."]);
+        assert_eq!(partes("Uma. Duas. Três.", 10), ["Uma. Duas.", "Três."]);
+        assert_eq!(
+            partes("Curta. Uma frase maior do que o limite. Fim.", 12),
+            ["Curta.", "Uma frase maior do que o limite.", "Fim."]
+        );
+        assert_eq!(partes("", 10), [""]);
+        // O resumo mais comprido, já com os tempos por extenso.
+        let melhor =
+            "A tua melhor volta foi a volta 24: um minuto e quarenta e quatro vírgula quatro. ";
+        let resumo = melhor.repeat(9);
+        let p = partes(&resumo, drivingai_cloud::voz::MAX_CHARS);
+        assert_eq!(p.len(), 2);
+        assert!(
+            p.iter()
+                .all(|x| x.chars().count() <= 600 && x.ends_with("quatro."))
+        );
+        assert_eq!(p.join(" "), resumo.trim_end());
     }
 }

@@ -39,8 +39,10 @@
   // Contextos 2D criados uma vez; `willReadFrequently` obriga o Chrome/Edge a desenhar no CPU.
   var ctxs = {};
   function fit(c) {
-    var w = c.clientWidth;
+    var w = c.clientWidth, h = c.clientHeight;
     if (w > 0 && c.width !== w) c.width = w;
+    // A altura é a da página (o mapa encolhe numa janela baixa): sem isto ficava esticado.
+    if (h > 0 && c.height !== h) c.height = h;
     if (!ctxs[c.id]) ctxs[c.id] = c.getContext("2d", { willReadFrequently: true });
     return ctxs[c.id];
   }
@@ -62,6 +64,23 @@
         retryMs = Math.min(retryMs * 2, 30000);
       })
       .then(function () { loading = false; });
+  }
+
+  // Onde pôr o número de uma curva: em cima dela ou, se já lá estiver outro (a 1 e a 2 podem
+  // estar a 30 m), no sítio livre mais perto à volta, sem sair do quadro.
+  function lugar(x, y, postas, w, h) {
+    var livre = function (a, b) {
+      return a >= 12 && b >= 12 && a <= w - 12 && b <= h - 12 &&
+        postas.every(function (p) { return Math.abs(p[0] - a) >= 24 || Math.abs(p[1] - b) >= 24; });
+    };
+    if (livre(x, y)) return [x, y];
+    for (var r = 26; r <= 78; r += 13) {
+      for (var i = 0; i < 16; i++) {
+        var a = x + r * Math.cos(i * Math.PI / 8), b = y + r * Math.sin(i * Math.PI / 8);
+        if (livre(a, b)) return [a, b];
+      }
+    }
+    return [x, y];
   }
 
   function buildTrack(w, h) {
@@ -91,11 +110,15 @@
     if (real) path(map.pts);
     g.strokeStyle = C["--t3"]; g.lineWidth = 2; g.stroke();
     g.font = "600 13px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    var postas = [];
     (map.corners || []).forEach(function (k) {
+      var x = X(k[1]), y = Z(k[2]), q = lugar(x, y, postas, w, h);
+      postas.push(q);
       g.fillStyle = C["--sf"]; g.strokeStyle = C["--t3"]; g.lineWidth = 1;
-      g.fillRect(X(k[1]) - 11, Z(k[2]) - 11, 22, 22); g.strokeRect(X(k[1]) - 11, Z(k[2]) - 11, 22, 22);
+      if (q[0] !== x || q[1] !== y) { g.beginPath(); g.moveTo(x, y); g.lineTo(q[0], q[1]); g.stroke(); }
+      g.fillRect(q[0] - 11, q[1] - 11, 22, 22); g.strokeRect(q[0] - 11, q[1] - 11, 22, 22);
       g.fillStyle = C["--tx"];
-      g.fillText(String(k[0]), X(k[1]), Z(k[2]));
+      g.fillText(String(k[0]), q[0], q[1]);
     });
     return { canvas: off, w: w, h: h, X: X, Z: Z };
   }
@@ -240,7 +263,11 @@
   function connect() {
     es = new EventSource("events" + location.search);
     es.onopen = function () { waitMs = 2000; text("state", T("ligado", "ligado ao agente")); };
+    // Pneus e condições (painel.js): vêm à parte, só quando mudam.
+    var painel = window.LM_PAINEL || function () {};
+    es.addEventListener("painel", function (e) { painel(e.data); });
     es.onerror = function () {
+      painel("{}"); // sem agente, nada de valores velhos
       if (es.readyState === EventSource.CLOSED) {
         // O browser desiste sozinho quando o agente recusa (ecrãs a mais, código, agente
         // fechado): tenta de novo, cada vez mais devagar.

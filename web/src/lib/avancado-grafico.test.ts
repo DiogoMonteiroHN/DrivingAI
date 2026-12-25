@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  area, centesimas, comprimir, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, expandir, fimDoTroco, indiceEm, janela, janelaDoTroco, linha, marcas, noMapa, trocoNoMapa, valorEm,
+  aQueAbre, area, centesimas, comprimir, curvaEm, curvaVizinha, difCurta, difDesde, escalaDif, expandir, fimDoTroco, indiceEm, janela, janelaDoTroco, linha, maisRapidas, marcas, noMapa, nomeDaCurva, numerosNaPista, trocoNoMapa, valorEm,
   type CurvaAvancada, type MapaAvancado,
 } from "./avancado-grafico.ts";
 
@@ -9,6 +9,33 @@ test("comprimir e expandir: ida e volta, com os buracos no sítio", () => {
   const s = [100, 104, null, null, 98, 98, 0];
   assert.deepEqual(comprimir(s), [100, 4, null, null, -6, 0, -98]);
   assert.deepEqual(expandir(comprimir(s)), s);
+});
+
+test("as minhas outras sessões: por tempo, e a da mesma categoria de certeza nunca fica de fora", () => {
+  const v = (ms: number, mesmaCategoria: boolean) => ({ id: String(ms), nome: "", ms, mesmaCategoria });
+  const ids = (l: { id: string }[]) => l.map((x) => x.id);
+  // Uma sessão antiga (categoria por confirmar) mais rápida: é a primeira, que leva "a tua melhor".
+  const duas = maisRapidas([v(92_376, true), v(93_942, true), v(91_788, false), v(92_524, false)], 8);
+  assert.deepEqual(ids(duas), ["91788", "92376", "92524", "93942"]);
+  assert.equal(aQueAbre(duas)?.id, "92376");
+  // Com o máximo cheio de confirmadas, a antiga mais rápida continua lá.
+  const novas = Array.from({ length: 8 }, (_, i) => v(92_757 + i * 80, true));
+  const cheia = maisRapidas([...novas, v(91_800, false)], 8);
+  assert.deepEqual([cheia.length, cheia[0].id, aQueAbre(cheia)?.id], [8, "91800", "92757"]);
+  // E ao contrário: oito antigas mais rápidas não tiram a única confirmada.
+  const antigas = Array.from({ length: 8 }, (_, i) => v(91_000 + i * 80, false));
+  const so = maisRapidas([v(95_000, true), ...antigas], 8);
+  assert.deepEqual([so.length, so[0].id, so[7].id, aQueAbre(so)?.id], [8, "91000", "95000", "95000"]);
+  // Sem nenhuma confirmada abre a mais rápida; sem voltas, nenhuma.
+  assert.equal(aQueAbre(maisRapidas(antigas, 8))?.id, "91000");
+  assert.deepEqual([maisRapidas([], 8), aQueAbre([])], [[], undefined]);
+});
+
+test("números das curvas: o nome diz as que se fazem juntas; as medidas vêm primeiro", () => {
+  const c = (curva: number, apice: number, soNoMapa: boolean, com: CurvaAvancada["com"] = []) => ({ curva, apice, soNoMapa, com }) as CurvaAvancada;
+  const curvas = [c(1, 736, false, [{ curva: 2, em: 829 }]), c(3, 940, true), c(10, 2747, false, [{ curva: 9, em: 2634 }])];
+  assert.deepEqual(curvas.map(nomeDaCurva), ["1+2", "3", "9+10"]);
+  assert.deepEqual(numerosNaPista(curvas).map((x) => [x.n, x.em, x.forte]), [[1, 736, true], [10, 2747, true], [2, 829, false], [3, 940, false], [9, 2634, false]]);
 });
 
 test("linha: metros no eixo, corta onde não há dados, degraus na mudança", () => {
