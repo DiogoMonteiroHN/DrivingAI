@@ -93,7 +93,7 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
   const poucas = (n: number) => (n >= POUCAS_VOLTAS ? "" : (n === 1 ? t.valores.poucas_1 : t.valores.poucas).replace("{n}", String(n)));
   const composto = (c: number) => (t.compostos[String(c)] ?? String(c)).toLowerCase();
 
-  const voltas = [...lidas].sort((a, b) => a.numero - b.numero).slice(0, 200);
+  const voltas = [...lidas].sort((a, b) => a.numero - b.numero);
   const validas = voltas.filter((v) => v.valida);
   const contam = validas.filter(comTempo);
   // Empate: a primeira a fazer o tempo, como na página.

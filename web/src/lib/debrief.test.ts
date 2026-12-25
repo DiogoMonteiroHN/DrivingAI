@@ -43,6 +43,17 @@ test("contexto: só o medido, melhor volta, ideal e curvas", () => {
   assert.match(c, /2026-12-19 \[setup\] Menos asa/);
 });
 
+test("contexto com mais de 200 voltas: as contas são de todas, só a lista é que não", () => {
+  const laps = Array.from({ length: 240 }, (_, i) => volta(i + 1, i === 9 ? 100_000 : 105_000));
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], null);
+  assert.match(c, /Laps: 240 in total, 240 valid/);
+  assert.match(c, /Best valid lap: lap 10, 1:40\.000/);
+  assert.match(c, /\(only the last 200 of the 240 laps are listed;/);
+  assert.equal(c.match(/^\d+ \| 1:4/gm)?.length, 200);
+  assert.match(c, /^240 \| /m);
+  assert.doesNotMatch(contextoSessao(sessao, "Spa", [], null), /are listed/);
+});
+
 test("números das curvas: oficiais só nas sessões que o dizem", () => {
   const g = grelhaMicrosetores(sessao.laps);
   const daApp = contextoSessao(sessao, "Spa", [], g);

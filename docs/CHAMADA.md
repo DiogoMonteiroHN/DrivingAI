@@ -622,7 +622,9 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 
 - Erros `{ ok: false, erro, chamada? }` com os códigos de `STATUS_ERRO`, mais 409 `aviso` (o piloto leu um aviso antigo: `AVISO_CONVERSA`) e 422 `sem_dados`. `microfone` e `rede` só existem no browser.
 - `GET ?chamada=` e `religar` só respondem na página da **sessão dessa conversa**: noutra sessão, ou com o id de outro piloto, 400 `pedido`. `fechar` aceita qualquer conversa do próprio piloto (é assim que se termina a que ficou aberta noutra sessão).
-- Limite por minuto e por piloto: 120 leituras e 10 aberturas (429 `tentativas`).
+- Limite por minuto e por piloto: 120 leituras, 10 aberturas e, à parte, 60 fechos (429 `tentativas`). É por processo do site: trava um programa a repetir, não um ataque a sério.
+- `ligar` e `religar` pedem a versão atual dos Termos (`VERSAO_LEGAL`), como as páginas da conta; sem ela, 401 `sessao`. `fechar` e as leituras passam sempre.
+- O segundo passo (2FA) vê-se pelos fatores que o servidor de Auth devolve (`getUser`), nunca pelos do cookie, que quem pede pode mudar.
 - Precisa de `SITE_SERVIDOR_TOKEN` (32 caracteres ou mais, o mesmo do Supabase).
 
 ### 6.2 O que o engenheiro sabe (`web/src/lib/chamada-valores.ts`)
@@ -630,6 +632,7 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - Os valores são os da mesma leitura do debrief escrito, só com o que está medido: voltas, setores, ritmo, desgaste, combustível, penalizações, setup, e as diferenças e somas já feitas. O texto traz sempre o assunto; nenhum se repete.
 - **Os pontos de travagem ficam de fora** (são metros desde a meta e há leituras más).
 - Vão no máximo 3 especialistas, um por voz, e só quem tem alguma coisa importante a dizer. Um que não vai pode ser citado, mas fala o engenheiro.
+- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. "Onde perdeste mais tempo" numa volta diz face a quê: à referência do piloto.
 - A abertura diz um ou dois factos e faz uma pergunta. Se já há mensagens no debrief, só cumprimenta e segue.
 - Os textos em es, en-GB e pt-BR não foram revistos por um falante.
 
@@ -639,7 +642,11 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - O aviso lê-se antes de se pedir o microfone. Recusar o microfone não gasta uma tentativa.
 - `web/src/lib/conversa-ligacao.ts` é a máquina de estados, sem browser: larga sempre o microfone e fecha sempre a conversa que abriu, também a que abre depois de se desistir.
 - As falas aparecem logo com o texto do SDK (números por extenso) e trocam-se pelas do servidor (com algarismos e o nome de quem falou). Se o servidor chegar primeiro, a fala não aparece duas vezes.
-- Ao acabar, o debrief lê-se outra vez da base de dados e continua por escrito; a IA do debrief escrito recebe o que se disse por voz.
+- O botão só aparece se a sessão tiver alguma volta com tempo. Quem carrega nele e já não pode falar vê o porquê no lugar da conversa.
+- **Sem rede a meio:** o adaptador avisa (`rede`) assim que o browser deixa de ter resposta do outro lado (6 s, medidos com um LiveKit local). O ecrã diz que o engenheiro não ouve; se voltar em 15 s segue, senão larga o microfone e pergunta se continua.
+- **Ao acabar,** o debrief lê-se outra vez da base de dados e continua por escrito, sem a página saltar; a IA do debrief escrito recebe o que se disse por voz. Isso só acontece depois de o servidor confirmar o fim. Sem rede, as falas ficam no ecrã, diz-se que ainda não estão guardadas e tenta-se de 10 em 10 segundos; até lá não se envia nem se abre outra.
+- O servidor só guarda uma fala do piloto quando o engenheiro lhe responde. Se a conversa acabar antes, o ecrã diz qual foi a frase que se perdeu.
+- O que estava por enviar passa da caixa do debrief para depois da conversa (`web/src/lib/debrief-rascunho.ts`, no `sessionStorage`, lido uma vez) e da caixa da conversa para a do debrief.
 - `web/src/lib/conversa-elevenlabs.ts` é o único que toca no SDK (`@elevenlabs/client`, versão exata, porque usa o interior do pacote). O worklet de som é servido por nós (`web/public/vendor/elevenlabs/`).
 
 ### 6.4 Super Admin → Conversa por voz
@@ -654,6 +661,8 @@ pela função `chamada`; nenhum segredo volta ao browser. Depois de "Aplicar o a
 (`web/e2e/nuvem.mjs`, em cima da do ensaio do servidor). O passo `conversa-verdadeira` faz o caminho completo: configurar, ensaiar por texto,
 ligar só para o Super Admin, falar, um especialista com um número medido, um número inventado que cai, interromper, uma decisão, cair e voltar,
 terminar, acertar os minutos, continuar por escrito, despedir-se, e um piloto normal que não vê nada. O passo `conversa` prova o resto do ecrã com a rota a fingir.
+
+Os passos `conversa-fim`, `conversa-sem-rede` e `conversa-rascunho` provam o fim da conversa, a falta de rede e o texto por enviar.
 
 **Por provar:** o som a sério. O adaptador do SDK nunca falou com a ElevenLabs: nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`,
 que o `next.config.ts` recusa na Vercel). Ficam por ver o `[?7]` com o arranque "…", o Safari, o iPhone e o Android, e os endereços da CSP

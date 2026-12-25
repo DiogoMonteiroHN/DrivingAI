@@ -144,6 +144,9 @@ export const carroDaSessao = (s: SessaoDebrief): string =>
   carroConhecido(s.carro) && !categoriaConfirmada(s.jogo, s.carro, s.condicoes)
     ? "F1 25 car, category not recorded (F1 2026, F1 2025 or F2)" : rotuloCarro(s.carro, "en", s.jogo);
 
+/** Numa corrida de resistência a lista volta a volta não vai inteira (as contas, sim). */
+const MAX_LISTA = 200;
+
 /** Os dados da sessão em texto compacto, só com o que está medido. É a única fonte de
  *  números do engenheiro (as instruções proíbem-lhe inventar outros). */
 export function contextoSessao(
@@ -153,7 +156,7 @@ export function contextoSessao(
   /** A grelha de microssetores da página (grelhaMicrosetores): a mesma volta ideal do ecrã. */
   g: Grelha | null,
 ): string {
-  const voltas = [...s.laps].sort((a, b) => a.numero - b.numero).slice(0, 200);
+  const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   const validas = voltas.filter((v) => v.valida && typeof v.tempo_ms === "number");
   const melhor = validas.reduce<VoltaDebrief | null>((m, v) => (m === null || v.tempo_ms! < m.tempo_ms! ? v : m), null);
   const linhas: string[] = [];
@@ -175,7 +178,9 @@ export function contextoSessao(
     "Reference lap: for each lap, the best valid complete lap driven before it in this session in similar track conditions, so it can change during the session; laps driven before there was one are compared with a later one, and the first reference lap has no deltas. Turn deltas are against it: + = time lost, - = time gained.",
     "Lap list (number | time | valid | S1 s | S2 s | S3 s | turns measured vs the reference lap, 0 = none, or this lap was the first reference):",
   );
-  for (const v of voltas) {
+  const listadas = voltas.slice(-MAX_LISTA);
+  if (listadas.length < voltas.length) linhas.push(`(only the last ${MAX_LISTA} of the ${voltas.length} laps are listed; everything else here counts all of them)`);
+  for (const v of listadas) {
     linhas.push(`${v.numero} | ${volta(v.tempo_ms)} | ${v.valida ? "yes" : "no"} | ${seg(v.s1_ms)} | ${seg(v.s2_ms)} | ${seg(v.s3_ms)} | ${comparadas(v).length}`);
   }
 

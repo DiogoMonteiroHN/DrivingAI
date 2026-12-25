@@ -144,7 +144,9 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
           t={t.equipa} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
+            {/* Sem nenhuma volta com tempo não há de que falar: nem se mostra o botão da conversa por voz. */}
             <Debrief lang={lang} sessao={id} inicial={debrief} semPlano={comPlano === false} t={t.debrief} nomes={t.equipa.nomes}
+              comDados={voltas.some((v) => v.tempo_ms)}
               conversa={{ falar: t.conversa.falar, motivos: { idade, tentativas, limite_piloto, teto }, aberta: q[PARAMETRO_FALAR] === "1" ? t.conversa : null }} />
           </Cartao>
         )}

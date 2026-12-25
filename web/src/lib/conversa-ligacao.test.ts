@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  type AdaptadorVoz, criarConversa, type EventoVoz, type Imediata, type LigacaoVoz, type Meios, pedacos, porConfirmar, TEMPOS,
+  type AdaptadorVoz, criarConversa, type EventoVoz, type Imediata, type LigacaoVoz, type Meios, pedacos, porConfirmar, porResponder, TEMPOS,
 } from "./conversa-ligacao.ts";
 import { AVISO_CONVERSA, type EstadoConversa, type FalaConversa, type PedidoConversa } from "./conversa-tipos.ts";
 
@@ -361,15 +361,115 @@ test("Terminar conversa: larga tudo já, fecha no servidor e fica com o texto ce
   assert.equal(feitos("fechar").length, 1, "já estava fechada");
 });
 
-test("terminar sem rede: tenta outra vez e as falas ficam à vista", async () => {
-  const { c, x, sdk, feitos, passar } = await aberta();
+test("terminar sem rede: acaba já com as falas à vista, diz que falta guardar e tenta até conseguir", async () => {
+  const { c, x, sdk, feitos, passar, relogios } = await aberta();
   sdk.emitir({ tipo: "fala", papel: "engenheiro", texto: "Trava mais tarde." });
+  const antes = x.servidor!;
   x.servidor = null;
   x.resposta = () => ({ ok: false, erro: "rede" });
   c.terminar();
+  await passar(0);
+  const semGuardar = () => [c.estado().fase, c.estado().porGuardar, c.estado().falas];
+  assert.deepEqual(semGuardar(), ["acabada", true, [eng("Trava mais tarde.")]]);
+  assert.equal(sdk.fechos, 1);
   await passar(10_000);
   assert.equal(feitos("fechar").length, 3);
-  assert.deepEqual([c.estado().fase, c.estado().falas], ["acabada", [eng("Trava mais tarde.")]]);
+  // O pedido passou, mas a base de dados ainda a dá por aberta: ainda não está guardada.
+  x.servidor = antes;
+  x.resposta = () => ({ ok: true });
+  await passar(TEMPOS.fechar);
+  assert.equal(c.estado().porGuardar, true);
+  // Voltou a rede: fica o texto do servidor, e não se pede mais nada.
+  x.servidor = { estado: "terminada", resta_s: 0, falas: [eng("Trava mais tarde na 8.")], decisoes: [] };
+  await passar(TEMPOS.fechar);
+  assert.deepEqual(semGuardar(), ["acabada", false, [eng("Trava mais tarde na 8.")]]);
+  assert.equal(relogios.size, 0);
+});
+
+test("por guardar: sair da página manda fechar, outro separador fica com ela, e sem sessão não se insiste", async () => {
+  const sem = async (erro: "rede" | "sessao") => {
+    const m = await aberta();
+    m.x.servidor = null;
+    m.x.resposta = () => ({ ok: false, erro });
+    m.c.terminar();
+    await m.passar(500);
+    return m;
+  };
+  const a = await sem("rede");
+  a.c.largar();
+  assert.equal(a.feitos("fechar").length, 2);
+  await a.passar(60_000);
+  assert.deepEqual([a.feitos("fechar").length, a.c.estado().porGuardar], [2, false], "depois de sair não se tenta mais");
+  const b = await sem("rede");
+  b.c.tomada(ID);
+  await b.passar(60_000);
+  assert.deepEqual([b.feitos("fechar").length, b.c.estado().porGuardar, b.c.estado().erro], [1, false, "noutro_separador"]);
+  const s = await sem("sessao");
+  await s.passar(60_000);
+  assert.deepEqual([s.feitos("fechar").length, s.c.estado().fase, s.c.estado().porGuardar], [1, "acabada", false]);
+});
+
+test("a última fala do piloto que ninguém chegou a guardar: diz-se qual foi", async () => {
+  const falas = [eng("Boas."), pil("E os pneus?"), eng("Aguentaram.")];
+  // Uma ainda só do SDK; outra que o servidor já tinha, mas cuja resposta não acabou de sair.
+  for (const noServidor of [falas, [...falas, pil("Pronto, vou jantar.")]]) {
+    const { c, x, sdk, passar } = await aberta();
+    x.servidor!.falas = falas;
+    await passar(TEMPOS.confirmar);
+    sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Pronto, vou jantar." });
+    x.servidor!.falas = noServidor;
+    await passar(500);
+    assert.deepEqual(c.estado().falas.at(-1), pil("Pronto, vou jantar."));
+    x.servidor = { estado: "terminada", resta_s: 0, falas, decisoes: [] };
+    c.terminar();
+    await passar(100);
+    assert.deepEqual([c.estado().fase, c.estado().falas, c.estado().perdida], ["acabada", falas, "Pronto, vou jantar."]);
+  }
+  // Ficou guardada: não há nada a dizer.
+  const { c, x, sdk, passar } = await aberta();
+  sdk.emitir({ tipo: "fala", papel: "piloto", texto: "Obrigado, até amanhã." });
+  x.servidor = { estado: "terminada", resta_s: 0, falas: [...falas, pil("Obrigado, até amanhã."), eng("Até amanhã.")], decisoes: [] };
+  sdk.emitir({ tipo: "fim", motivo: "saiu" });
+  await passar(100);
+  assert.deepEqual([c.estado().fase, c.estado().perdida], ["acabada", null]);
+});
+
+test("porResponder: só as do fim, com outra pontuação, juntas ou cortadas pelo servidor", () => {
+  const antes = [eng("Boas."), pil("E os pneus?"), eng("Bem.")];
+  assert.equal(porResponder([...antes, pil("Vou jantar.")], antes), "Vou jantar.");
+  assert.equal(porResponder([...antes, pil("Pronto."), pil("Vou jantar.")], antes), "Pronto. Vou jantar.");
+  assert.equal(porResponder([...antes, pil("Pronto."), pil("Vou jantar.")], [...antes, pil("pronto, vou jantar"), eng("Bom proveito.")]), null);
+  assert.equal(porResponder([pil("Olá")], []), "Olá");
+  assert.equal(porResponder(antes, antes), null);
+  assert.equal(porResponder([], antes), null);
+  const comprida = `${"muita conversa ".repeat(80)}e foi assim`;
+  assert.equal(porResponder([pil(comprida)], [pil(comprida.slice(-1000))]), null);
+});
+
+test("a rede falha a meio: diz-se logo, não se escreve para ninguém, e se voltar continua", async () => {
+  const { c, sdk, passar } = await aberta();
+  sdk.emitir({ tipo: "rede", ha: false });
+  assert.deepEqual([c.estado().fase, c.estado().semRede], ["aberta", true]);
+  assert.equal(c.escrever("Estás aí?"), false, "o texto fica na caixa");
+  assert.deepEqual([sdk.escritas, c.estado().falas], [[], []]);
+  await passar(TEMPOS.semRede - 100);
+  sdk.emitir({ tipo: "rede", ha: false });
+  sdk.emitir({ tipo: "rede", ha: true });
+  await passar(60_000);
+  assert.deepEqual([c.estado().fase, c.estado().semRede, sdk.fechos], ["aberta", false, 0]);
+  assert.equal(c.escrever("Estás aí?"), true);
+});
+
+test("a rede não volta: ao fim de 15 s larga o microfone e pergunta, e a seguinte começa sem esse aviso", async () => {
+  const { c, x, sdk, passar, feitos } = await aberta();
+  sdk.emitir({ tipo: "rede", ha: false });
+  await passar(TEMPOS.semRede + 100);
+  assert.deepEqual([c.estado().fase, sdk.fechos, feitos("fechar").length], ["caiu", 1, 0]);
+  c.religar();
+  await folga();
+  assert.deepEqual([c.estado().fase, c.estado().semRede, x.ligacoes.length], ["aberta", false, 2]);
+  await passar(60_000);
+  assert.equal(c.estado().fase, "aberta");
 });
 
 test("o engenheiro despede-se: acaba sem perguntar nada", async () => {

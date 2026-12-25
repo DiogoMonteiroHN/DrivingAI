@@ -24,6 +24,8 @@ type Leitura = { data: unknown; codigo: string | null };
 export type Deps = {
   /** null: o site está sem Supabase configurado. */
   piloto(): Promise<Piloto | "sessao" | null>;
+  /** Aceitou a versão atual dos Termos? As páginas da conta já o exigem; a rota pede-se sem passar por elas. */
+  termos(piloto: Piloto): Promise<boolean>;
   /** `estado_chamada` com a sessão do piloto; em erro, o código do PostgREST. */
   estado(chamada: string | null, lingua: LinguaConversa): Promise<Leitura>;
   /** O id da sessão desta conversa, lido com a sessão do piloto (RLS); null se não a há ou não é dele. */
@@ -31,11 +33,16 @@ export type Deps = {
   /** O que se manda da sessão. "falhou": não se conseguiu ler (ou não é deste piloto). */
   preparar(piloto: Piloto, sessao: string, lingua: LinguaConversa): Promise<ReturnType<typeof montarConversa> | "falhou">;
   /** Quanto falta (ms) para este piloto poder pedir outra vez; 0 = pode já. */
-  espera(piloto: string, que: "ler" | "abrir"): number;
+  espera(piloto: string, que: "ler" | "abrir" | "fechar"): number;
   env: Ambiente;
   pedir: typeof fetch;
 };
 export type Resposta = { status: number; corpo: unknown };
+
+/** Quem tem o segundo passo ligado e não o passou nesta sessão não abre nada. `fatores` são os que o
+ *  servidor de Auth devolve (getUser), nunca os do cookie, que quem pede pode mudar. */
+export const faltaSegundoPasso = (fatores: readonly { status: string }[] | undefined, nivel: string | null | undefined): boolean =>
+  (fatores ?? []).some((f) => f.status === "verified") && nivel !== "aal2";
 
 const recusa = (erro: ErroConversa, chamada?: string): Resposta =>
   ({ status: STATUS_CONVERSA[erro], corpo: { ok: false, erro, ...(chamada ? { chamada } : {}) } satisfies ConversaRecusada });
@@ -226,13 +233,16 @@ export async function responderPost(req: Request, sessao: string, d: Deps): Prom
   if (piloto === null) return recusa("desligada");
   if (piloto === "sessao") return recusa("sessao");
 
-  // Fechar não espera por nada nem conta para o limite: pode vir do browser a sair da página. Serve
-  // também para uma conversa de outra sessão ("Terminar essa e começar outra"); a função confirma o dono.
+  // Fechar passa sempre, também sem os Termos novos: pode vir do browser a sair da página. Só trava
+  // um programa a repetir (o limite dele é à parte, muito acima do uso). Serve também para uma conversa
+  // de outra sessão ("Terminar essa e começar outra"); a função confirma o dono.
   if (pedido.acao === "fechar") {
+    if (d.espera(piloto.id, "fechar") > 0) return recusa("tentativas");
     const r = await chamar(d, piloto, { acao: "fechar", chamada: pedido.chamada }, 15_000);
     return r.ok ? { status: 200, corpo: { ok: true } } : r.r;
   }
   if (d.espera(piloto.id, "abrir") > 0) return recusa("tentativas");
+  if (!(await d.termos(piloto))) return recusa("sessao");
   let corpo: Record<string, unknown>;
   if (pedido.acao === "religar") {
     const fora = await foraDaSessao(pedido.chamada, sessao, d);

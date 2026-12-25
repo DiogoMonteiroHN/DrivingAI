@@ -6,7 +6,7 @@ import { handle } from "../../../supabase/functions/chamada/handler.ts";
 import { ESPECIALISTAS as DO_SERVIDOR, LINGUAS, STATUS_ERRO } from "../../../supabase/functions/_shared/chamada-tipos.ts";
 import { montarConversa } from "./chamada-valores.ts";
 import {
-  type Deps, doProprioSite, lerAberta, lerDisponibilidade, lerEstado, lerPedido, MAX_PEDIDO, responderGet, responderPost,
+  type Deps, doProprioSite, faltaSegundoPasso, lerAberta, lerDisponibilidade, lerEstado, lerPedido, MAX_PEDIDO, responderGet, responderPost,
 } from "./conversa-servidor.ts";
 import { AVISO_CONVERSA, LINGUAS_CONVERSA, STATUS_CONVERSA } from "./conversa-tipos.ts";
 import { dicionario, frases, leiturasMonza, monza } from "./equipa-exemplo.ts";
@@ -36,6 +36,7 @@ function falsas(mudar: Partial<Deps> = {}, funcao: { status?: number; corpo?: un
   const preparadas: unknown[][] = [];
   const deps: Deps = {
     piloto: async () => ({ id: PILOTO, jwt: JWT_PILOTO }),
+    termos: async () => true,
     estado: async () => ({ data: DISPONIVEL, codigo: null }),
     sessaoDe: async () => ({ data: SESSAO, codigo: null }),
     preparar: async (...a) => (preparadas.push(a), conversa),
@@ -179,10 +180,34 @@ test("as recusas da função passam com o código delas; o que é problema nosso
   assert.doesNotMatch(escrito.join("\n"), new RegExp([TOKEN_SITE, JWT_PILOTO, BILHETE, PILOTO, SESSAO, CHAMADA, "interno", "volta"].join("|")));
 });
 
-test("fechar é leve: não prepara nada, não conta para o limite e uma conversa já fechada também dá ok", async () => {
-  const x = falsas({ espera: () => 99, preparar: () => assert.fail("não devia ler a sessão") }, { corpo: { ok: true, outra: "coisa" } });
-  assert.deepEqual(await responderPost(post({ acao: "fechar", chamada: CHAMADA }), SESSAO, x.deps), { status: 200, corpo: { ok: true } });
+test("fechar é leve: não prepara nada, passa com os outros limites gastos e uma conversa já fechada também dá ok", async () => {
+  const nada = () => assert.fail("não devia ler nada");
+  const x = falsas({ espera: (_, que) => (que === "fechar" ? 0 : 99), preparar: nada, termos: nada }, { corpo: { ok: true, outra: "coisa" } });
+  const fechar = () => post({ acao: "fechar", chamada: CHAMADA });
+  assert.deepEqual(await responderPost(fechar(), SESSAO, x.deps), { status: 200, corpo: { ok: true } });
   assert.deepEqual(x.pedidos[0].corpo, { acao: "fechar", chamada: CHAMADA });
+  // Um programa a repetir trava-se antes de chegar à função e à base de dados.
+  const y = falsas({ espera: (_, que) => (que === "fechar" ? 1 : 0) });
+  assert.deepEqual(await responderPost(fechar(), SESSAO, y.deps), { status: 429, corpo: { ok: false, erro: "tentativas" } });
+  assert.equal(y.pedidos.length, 0);
+});
+
+test("sem a versão atual dos Termos não se abre nem se continua; ler e fechar sim", async () => {
+  const x = falsas({ termos: async () => false, estado: async (c) => ({ data: c ? { estado: "aberta", resta_s: 9, falas: [], decisoes: [] } : DISPONIVEL, codigo: null }) }, { corpo: { ok: true } });
+  for (const p of [LIGAR, { acao: "religar", chamada: CHAMADA }]) {
+    assert.deepEqual(await responderPost(post(p), SESSAO, x.deps), { status: 401, corpo: { ok: false, erro: "sessao" } });
+  }
+  assert.equal(x.pedidos.length + x.preparadas.length, 0);
+  assert.equal((await responderPost(post({ acao: "fechar", chamada: CHAMADA }), SESSAO, x.deps)).status, 200);
+  assert.equal((await responderGet(CHAMADA, SESSAO, "pt-PT", x.deps)).status, 200);
+});
+
+test("segundo passo: com um fator confirmado só passa quem o fez nesta sessão", () => {
+  const totp = [{ status: "verified" }];
+  assert.equal(faltaSegundoPasso(totp, "aal1"), true);
+  assert.equal(faltaSegundoPasso(totp, null), true, "sem se saber o nível, não passa");
+  assert.equal(faltaSegundoPasso(totp, "aal2"), false);
+  for (const sem of [undefined, [], [{ status: "unverified" }]]) assert.equal(faltaSegundoPasso(sem, "aal1"), false);
 });
 
 test("GET: se pode falar, e porque não", async (t) => {

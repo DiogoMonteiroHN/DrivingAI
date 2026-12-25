@@ -72,6 +72,10 @@ Contrato completo, com o lado do site na secção 6, em [`CHAMADA.md`](CHAMADA.m
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`).
   **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato.
 - **A esclarecer:** numa prova local do ecrã, o browser tentou ligar-se 4 vezes ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
+  Voltou a acontecer a 25/12, numa só corrida de outra prova local (bilhete inventado, recusado): desviar o nome no Chromium (`--host-resolver-rules`) não chega. Numa prova destas, trocar primeiro o endereço no código servido à página e travar tudo o que não seja 127.0.0.1.
+- **Corrigido na revisão do ecrã:** o fim da conversa já não salta para o topo nem perde nada sem rede; diz-se quando a rede falha, o que ficou por guardar e porque não se pode falar;
+  o texto por enviar passa entre a escrita e a voz; com mais de 200 voltas as contas são de todas; a rota pede os Termos atuais e vê o 2FA pelo servidor. Pormenores na secção 6 do contrato.
+- **Fica para um passo próprio:** `exigirConta` (todas as páginas da conta) ainda vê o 2FA pelos fatores do cookie, e a rota `debrief/voz` não pede os Termos atuais.
 
 **Que ordem é segura:** as duas, corridas de ponta a ponta. O site novo funciona sem as migrações 058000 e 059000 (o debrief escrito continua, a conversa não aparece e a página
 do Super Admin diz que falta a base de dados), e o site de hoje no `main` (#461) funciona com as duas já aplicadas. **Recomendada: primeiro a base de dados, depois as funções, e o site no fim**,

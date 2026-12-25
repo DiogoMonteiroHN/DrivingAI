@@ -21,6 +21,8 @@ export type EventoVoz =
   | { tipo: "interrompida" }
   /** O microfone deixou de funcionar (desligado, permissão retirada). */
   | { tipo: "microfone" }
+  /** A rede falhou e a ligação está a tentar voltar (`ha: false`), ou voltou. */
+  | { tipo: "rede"; ha: boolean }
   /** A ligação acabou: o outro lado saiu, ou caiu a rede. */
   | { tipo: "fim"; motivo: "saiu" | "caiu" };
 
@@ -62,6 +64,12 @@ export type EstadoLigacao = {
   quem: IdEspecialista | null;
   participantes: IdEspecialista[];
   silenciado: boolean;
+  /** A meio da conversa, sem rede: ninguém ouve o piloto enquanto não voltar. */
+  semRede: boolean;
+  /** Acabou aqui, mas o servidor ainda não o confirmou: as falas só estão neste ecrã. */
+  porGuardar: boolean;
+  /** O que o piloto disse no fim e que o servidor não guardou (ninguém chegou a responder). */
+  perdida: string | null;
   falas: FalaConversa[];
   decisoes: Decisao[];
   /** Segundos que faltam, só no último minuto. */
@@ -71,8 +79,8 @@ export type EstadoLigacao = {
   outra: string | null;
 };
 export const PARADA: EstadoLigacao = {
-  fase: "parada", demora: false, vez: "ouvir", quem: null, participantes: [], silenciado: false, falas: [], decisoes: [],
-  resta_s: null, erro: null, outra: null,
+  fase: "parada", demora: false, vez: "ouvir", quem: null, participantes: [], silenciado: false, semRede: false, porGuardar: false,
+  perdida: null, falas: [], decisoes: [], resta_s: null, erro: null, outra: null,
 };
 
 export type Conversa = {
@@ -84,7 +92,7 @@ export type Conversa = {
   religar(chamada?: string): void;
   terminar(): void;
   silenciar(mudo: boolean): void;
-  /** false: não há conversa aberta ou não há nada para dizer. */
+  /** false: não há conversa aberta, não há rede ou não há nada para dizer. */
   escrever(texto: string): boolean;
   aEscrever(): void;
   /** Saída da página: fecha tudo já, sem esperar por nada. */
@@ -95,7 +103,7 @@ export type Conversa = {
 
 export const TEMPOS = {
   demora: 15_000, desiste: 32_000, ultimoMinuto: 60, leitura: 10_000, confirmar: 1_500, velha: 3_000,
-  calou: 600, pensar: 15_000, despedida: 12_000, minimoReligar: 15,
+  calou: 600, pensar: 15_000, despedida: 12_000, minimoReligar: 15, semRede: 15_000, fechar: 10_000,
 } as const;
 const COM_LETRAS = /[\p{L}\p{N}]/u;
 const MAX_FALA = 1000;
@@ -146,6 +154,18 @@ export function porConfirmar(antes: FalaConversa[], agora: FalaConversa[], imedi
   const pilotos = imediatas.flatMap((f, i) => (f.papel === "piloto" ? [i] : []));
   const confirmadas = respondeu ? pilotos[doPiloto] ?? imediatas.length : (pilotos[Math.min(doPiloto, pilotos.length) - 1] ?? -1) + 1;
   return imediatas.filter((f, i) => i >= confirmadas && pedidoEm - f.em <= TEMPOS.velha);
+}
+
+/** O que o piloto disse no fim e que não ficou no servidor: das últimas para trás, até à primeira que
+ *  lá está. Uma fala guardada pode ter outra pontuação ou vir junta com a seguinte, e de uma muito
+ *  comprida o servidor só guarda o fim. */
+export function porResponder(noEcra: FalaConversa[], guardadas: FalaConversa[]): string | null {
+  const limpa = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const doPiloto = (fs: FalaConversa[]) => fs.filter((f) => f.papel === "piloto").map((f) => f.texto);
+  const ultima = limpa(doPiloto(guardadas).at(-1) ?? "");
+  const ditas = doPiloto(noEcra);
+  const i = ditas.findLastIndex((t) => ultima.includes(limpa(t).slice(-200)));
+  return ditas.slice(i + 1).join(" ") || null;
 }
 
 // ---- A máquina ----------------------------------------------------------------------------
@@ -215,7 +235,7 @@ export function criarConversa(m: Meios): Conversa {
     const l: Ligacao = { ctrl: new AbortController(), relogios: new Map(), largarMic: nada, voz: null, fimEm: 0, deFora: volta === "parada" ? id : null, aDespedir: false };
     atual = l;
     if (id) chamada = id;
-    mudar({ fase: "a_abrir", demora: false, erro: null, silenciado: false, quem: null, resta_s: null, outra: null });
+    mudar({ fase: "a_abrir", demora: false, erro: null, silenciado: false, semRede: false, quem: null, resta_s: null, outra: null });
     /** Não abriu: volta ao que estava, com a frase do erro. */
     const falhou = (erro: ErroEcra, porTerminar: string | null = null) => {
       if (l !== atual) return;
@@ -320,12 +340,13 @@ export function criarConversa(m: Meios): Conversa {
     if (!l.aDespedir) marcar(l, "leitura", imediatas.length ? TEMPOS.confirmar : TEMPOS.leitura, () => void ler(l));
   }
   function guardar(s: EstadoConversa, pedidoEm: number) {
+    const perdida = viva(s) ? null : porResponder(falas(), s.falas) ?? e.perdida;
     if (novidades(servidor, s.falas).respondeu) aFrente = !imediatas.some((f) => f.papel === "engenheiro");
     imediatas = porConfirmar(servidor, s.falas, imediatas, pedidoEm);
     servidor = s.falas;
     lidoEm = pedidoEm;
     // Depois de acabar, as decisões já estão no debrief e não vêm aqui: ficam as que se viram.
-    mudar({ falas: falas(), decisoes: s.decisoes.length ? s.decisoes : e.decisoes });
+    mudar({ falas: falas(), perdida, decisoes: s.decisoes.length ? s.decisoes : e.decisoes });
   }
 
   function juntar(l: Ligacao, papel: FalaConversa["papel"], partes: { especialista: IdEspecialista | null; texto: string }[]) {
@@ -371,6 +392,12 @@ export function criarConversa(m: Meios): Conversa {
         return mudar({ vez: "ouvir" });
       case "microfone":
         return terminar("microfone");
+      case "rede":
+        if (ev.ha !== e.semRede) return;
+        // Voltou, ou então desiste-se: o piloto não fica a falar sozinho com o microfone aberto.
+        if (ev.ha) desmarcar(l, "rede");
+        else marcar(l, "rede", TEMPOS.semRede, () => void perdeu(l, "caiu"));
+        return mudar({ semRede: !ev.ha });
       case "fim":
         return void perdeu(l, ev.motivo);
     }
@@ -406,24 +433,25 @@ export function criarConversa(m: Meios): Conversa {
     void acabar(erro);
   }
 
-  /** Fecha no servidor e fica com o texto certo. Sem rede tenta outra vez; as falas não se perdem. */
+  /** Fecha no servidor e fica com o texto certo. Se ele não o confirmar (sem rede), a conversa acaba
+   *  na mesma aqui, com as falas no ecrã, e continua a tentar-se. */
   async function acabar(erro: ErroEcra | null) {
     const id = chamada;
     mudar({ fase: "a_acabar", erro, resta_s: null, quem: null, vez: "ouvir", demora: false });
-    for (const espera of [0, 1000, 3000]) {
-      if (espera) await new Promise<void>((r) => m.daqui(espera, r));
-      if (!id || chamada !== id) break;
-      const [f, s] = [await fechar(id), await m.ler(id)];
-      if (chamada !== id) break;
+    for (let i = 0; id; i++) {
+      if (i) await new Promise<void>((r) => m.daqui([1000, 3000][i - 1] ?? TEMPOS.fechar, r));
+      if (chamada !== id) return;
+      const f = await fechar(id);
+      const s = f.ok || f.erro !== "rede" ? await m.ler(id) : null;
+      if (chamada !== id) return;
       if (s) guardar(s, m.agora());
-      if (f.ok && s && !viva(s)) {
-        imediatas = [];
-        break;
-      }
+      // Já sem a sessão iniciada não vale a pena insistir: o servidor fecha-a sozinho.
+      if ((s && !viva(s)) || (!f.ok && f.erro === "sessao")) break;
+      mudar({ fase: "acabada", porGuardar: true });
     }
-    if (e.fase !== "a_acabar") return;
+    imediatas = [];
     chamada = null;
-    mudar({ fase: "acabada", falas: falas() });
+    mudar({ fase: "acabada", porGuardar: false, falas: falas() });
   }
 
   return {
@@ -446,7 +474,7 @@ export function criarConversa(m: Meios): Conversa {
     escrever(texto) {
       const t = texto.trim().slice(0, MAX_FALA);
       const l = atual;
-      if (e.fase !== "aberta" || !l?.voz || !COM_LETRAS.test(t)) return false;
+      if (e.fase !== "aberta" || e.semRede || !l?.voz || !COM_LETRAS.test(t)) return false;
       l.voz.escrever(t);
       juntar(l, "piloto", [{ especialista: null, texto: t }]);
       pensar(l);
@@ -458,13 +486,13 @@ export function criarConversa(m: Meios): Conversa {
       soltar();
       chamada = null;
       if (id) void fechar(id);
-      if (e.fase !== "parada" && e.fase !== "acabada") mudar({ fase: "acabada", resta_s: null, demora: false });
+      if (e.fase !== "parada" && (e.fase !== "acabada" || e.porGuardar)) mudar({ fase: "acabada", porGuardar: false, resta_s: null, demora: false });
     },
     tomada(id) {
       if (id !== chamada || e.fase === "a_acabar") return;
       soltar();
       chamada = null;
-      mudar({ fase: "acabada", erro: "noutro_separador", resta_s: null, quem: null });
+      mudar({ fase: "acabada", porGuardar: false, erro: "noutro_separador", resta_s: null, quem: null });
     },
   };
 }

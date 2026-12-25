@@ -194,9 +194,19 @@ test("volta anulada: onde, e o ganho de uma volta que não contou não se dá", 
   assert.equal(v.volta_3_anulada, "volta 3: anulada aos 3,1 km");
   assert.equal(v.volta_4_anulada, "volta 4: já começou anulada");
   assert.equal(v.volta_4, undefined, "sem tempo não há valor");
-  assert.equal(v.volta_2_perdeu, "volta 2, onde perdeste mais tempo: curva 2, 0,200 s");
+  assert.equal(v.volta_2_perdeu, "volta 2, onde perdeste mais tempo face à tua referência: curva 2, 0,200 s");
   assert.equal(v.volta_2_ganhou, undefined);
-  assert.equal(v.volta_1_ganhou, "volta 1, onde ganhaste mais tempo: curva 1, 0,300 s");
+  assert.equal(v.volta_1_ganhou, "volta 1, onde ganhaste mais tempo face à tua referência: curva 1, 0,300 s");
+});
+
+test("mais de 200 voltas: o total, a melhor e a típica contam com todas, como na página", () => {
+  const laps = Array.from({ length: 240 }, (_, i) => volta(i + 1, i === 229 ? 100_000 : i < 100 ? 105_000 : 103_000));
+  const d = dados(com(laps, { jogo: "iracing" }));
+  const v = de(valoresChamada(d, PT));
+  assert.equal(v.voltas, "240 voltas gravadas nesta sessão");
+  assert.equal(v.melhor_volta, "melhor volta: 1:40,000, na volta 230");
+  assert.equal(v.volta_tipica, "volta típica: 1:43,000");
+  assert.match(montarConversa(d, PT)!.abertura, /\[\[volta_230\]\]/);
 });
 
 test("uma corrida longa: até 250 valores e 64 KB, e o mais importante nunca fica de fora", () => {

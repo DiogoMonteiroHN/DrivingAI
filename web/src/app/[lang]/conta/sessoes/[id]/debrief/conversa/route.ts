@@ -3,12 +3,13 @@ import { hasLocale, HTML_LANG, LOCALES, SEP_DECIMAL } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { criarLimite } from "@/lib/avancado";
 import { montarConversa } from "@/lib/chamada-valores";
-import { type Deps, doProprioSite, type Resposta, responderGet, responderPost } from "@/lib/conversa-servidor";
+import { type Deps, doProprioSite, faltaSegundoPasso, type Resposta, responderGet, responderPost } from "@/lib/conversa-servidor";
 import { lerSessaoDebrief, montarContexto } from "@/lib/debrief-contexto";
 import { lerDebrief } from "@/lib/debrief-dados";
 import { dependenciasContexto } from "@/lib/debrief-dependencias";
 import { origemDoSite } from "@/lib/exportar";
 import { supabaseServidor } from "@/lib/supabase";
+import { VERSAO_LEGAL } from "@/legal/tipos";
 
 // Falar com o engenheiro, no debrief. GET: se pode falar agora ou, com `?chamada=`, a conversa
 // desta sessão até aqui. POST: ligar, religar e fechar. O browser só escolhe a ação e a língua; o
@@ -18,7 +19,7 @@ import { supabaseServidor } from "@/lib/supabase";
 export const maxDuration = 60;
 
 /** Quem olha para o ecrã não chega aqui; um programa a repetir pedidos sim. */
-const LIMITE = { ler: criarLimite(120, 60_000), abrir: criarLimite(10, 60_000) };
+const LIMITE = { ler: criarLimite(120, 60_000), abrir: criarLimite(10, 60_000), fechar: criarLimite(60, 60_000) };
 
 const responder = ({ status, corpo }: Resposta) => NextResponse.json(corpo, { status, headers: { "Cache-Control": "private, no-store" } });
 const recusar = (status: number, erro: string) => responder({ status, corpo: { ok: false, erro } });
@@ -32,10 +33,14 @@ async function dependencias(): Promise<Deps> {
       if (!supabase) return null;
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return "sessao";
-      // Quem tem 2FA tem de o ter passado, como nas páginas da conta (exigirConta).
       const [{ data: nivel }, { data: s }] = await Promise.all([supabase.auth.mfa.getAuthenticatorAssuranceLevel(), supabase.auth.getSession()]);
-      if (nivel?.currentLevel === "aal1" && nivel.nextLevel === "aal2") return "sessao";
+      if (faltaSegundoPasso(u.user.factors, nivel?.currentLevel)) return "sessao";
       return s.session?.access_token ? { id: u.user.id, jwt: s.session.access_token } : "sessao";
+    },
+    async termos(piloto) {
+      const { data, error } = await supabase!.from("profiles").select("termos_versao").eq("id", piloto.id).maybeSingle();
+      if (error) throw new Error("perfil");
+      return data?.termos_versao === VERSAO_LEGAL;
     },
     async estado(chamada, lingua) {
       const { data, error } = await supabase!.rpc("estado_chamada", { p_chamada: chamada, p_lingua: lingua });

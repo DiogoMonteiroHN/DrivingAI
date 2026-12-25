@@ -53,7 +53,7 @@ test("ligar: sem bilhete, sem id ou sem tempo não é uma conversa aberta", asyn
   const r = rota(() => json(boa));
   assert.deepEqual(await r.p.pedir({ acao: "ligar", lingua: "pt-PT", aviso: "v" }), boa);
   assert.deepEqual(JSON.parse(String(r.feitos[0].init?.body)), { acao: "ligar", lingua: "pt-PT", aviso: "v" });
-  assert.equal(r.feitos[0].init?.keepalive, false);
+  assert.equal(r.feitos[0].init?.keepalive, undefined);
   assert.deepEqual(await rota(() => json({ ok: true })).p.pedir({ acao: "religar", chamada: ID }), { ok: false, erro: "falhou" });
 });
 
@@ -66,4 +66,5 @@ test("recusas e falhas: o código certo, e fechar com keepalive", async () => {
   const f = rota(() => json({ ok: true }));
   assert.deepEqual(await f.p.pedir({ acao: "fechar", chamada: ID }), { ok: true });
   assert.equal(f.feitos[0].init?.keepalive, true);
+  assert.ok(f.feitos[0].init?.signal, "sem resposta não fica à espera para sempre");
 });

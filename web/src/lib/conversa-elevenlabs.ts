@@ -2,10 +2,11 @@
 // WebRTC e um bilhete de uso único. Só se carrega ao carregar em "Começar a falar". Nada do que
 // se diz vai para a consola nem para registos.
 //
-// Duas coisas que o SDK 1.45.0 não faz sozinho, e que aqui se fazem:
+// Três coisas que o SDK 1.45.0 não faz sozinho, e que aqui se fazem:
 // - desistir a meio da abertura (ficaria com o microfone aberto até 30 s à espera do outro lado);
-// - avisar que o microfone deixou de funcionar.
-// Ambas usam o interior do pacote: por isso a versão é exata e há um teste que confirma a forma.
+// - avisar que o microfone deixou de funcionar;
+// - avisar que a rede falhou (ele cala-se enquanto tenta voltar, e pode tentar mais de 3 minutos).
+// Usam o interior do pacote: por isso a versão é exata e há um teste que confirma a forma.
 import { Conversation, WebRTCConnection } from "@elevenlabs/client";
 import type { AdaptadorVoz, EventoVoz } from "./conversa-ligacao.ts";
 
@@ -13,7 +14,7 @@ import type { AdaptadorVoz, EventoVoz } from "./conversa-ligacao.ts";
 const WORKLET = "/vendor/elevenlabs/rawAudioProcessor.js";
 /** Mensagem que faz o engenheiro falar primeiro. Só pontuação: o servidor não a conta como fala. */
 const ARRANQUE = "…";
-const VER_MIC_MS = 1000;
+const VER_MS = 1000;
 
 /** O SDK só entrega a ligação depois de aberta. Aqui apanha-se ao nascer, pelo objeto dos worklets
  *  (um por tentativa), para se poder fechar antes disso. */
@@ -27,6 +28,14 @@ WebRTCConnection.prototype["setupRoomEventListeners"] = function (this: WebRTCCo
 
 function largarMicrofone(l: WebRTCConnection) {
   l.getRoom().localParticipant.audioTrackPublications.forEach((p) => p.track?.stop());
+}
+
+type Canal = { getConnectionState(): string };
+/** Ainda vai e vem som? O livekit só o dá por perdido uns 16 s depois; o browser vê antes, aos 6 ou
+ *  7 s, que ninguém responde do outro lado. */
+export function haRede(sala: { state: string; engine: { pcManager?: { publisher: Canal; subscriber?: Canal } } }): boolean {
+  const { publisher, subscriber } = sala.engine.pcManager ?? {};
+  return sala.state === "connected" && ![publisher, subscriber].some((c) => ["disconnected", "failed"].includes(c?.getConnectionState() ?? ""));
 }
 
 export const ligarElevenLabs: AdaptadorVoz = async ({ token, sinal, aoEvento }) => {
@@ -89,16 +98,21 @@ export const ligarElevenLabs: AdaptadorVoz = async ({ token, sinal, aoEvento }) 
 
   let mudo = false;
   let semMic = 0;
-  // O livekit volta a pedir o microfone quando ele cai: só à segunda vez sem som é que se perdeu.
+  let comRede = true;
   if (!acabou) vigia = setInterval(() => {
-    if (mudo || !ligacao) return void (semMic = 0);
+    if (!ligacao) return;
+    const ha = haRede(ligacao.getRoom());
+    if (ha !== comRede) emitir({ tipo: "rede", ha });
+    comRede = ha;
+    // O livekit volta a pedir o microfone quando ele cai: só à segunda vez sem som é que se perdeu.
+    if (mudo || !ha) return void (semMic = 0);
     let vivo = false;
     ligacao.getRoom().localParticipant.audioTrackPublications.forEach((p) => {
       if (p.track?.mediaStreamTrack.readyState === "live") vivo = true;
     });
     semMic = vivo ? 0 : semMic + 1;
     if (semMic === 2) emitir({ tipo: "microfone" });
-  }, VER_MIC_MS);
+  }, VER_MS);
   conversa.sendUserMessage(ARRANQUE);
   return {
     silenciar(m) {

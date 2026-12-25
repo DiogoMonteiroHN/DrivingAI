@@ -85,8 +85,9 @@ export function pedidos(rota: string, buscar: typeof fetch = (...a) => fetch(...
           headers: { "content-type": "application/json" },
           body: JSON.stringify(p),
           cache: "no-store",
-          // Fechar tem de chegar ao servidor mesmo que o piloto esteja a sair da página.
-          keepalive: p.acao === "fechar",
+          // Fechar tem de chegar ao servidor mesmo que o piloto esteja a sair da página. E sem
+          // resposta não se espera para sempre: diz-se ao piloto e tenta-se outra vez.
+          ...(p.acao === "fechar" ? { keepalive: true, signal: AbortSignal.timeout(8000) } : {}),
         });
         const o = objeto(await json(r));
         if (r.ok && o?.ok === true) return p.acao === "fechar" ? { ok: true } : lerAberta(o) ?? { ok: false, erro: "falhou" };

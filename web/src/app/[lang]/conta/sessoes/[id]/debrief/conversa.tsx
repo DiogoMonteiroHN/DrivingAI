@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Ellipsis, Headset, type LucideIcon, Mic, MicOff } from "lucide-react";
+import { AudioLines, Ellipsis, Headset, type LucideIcon, Mic, MicOff, WifiOff } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { HTML_LANG, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -115,9 +115,11 @@ function useAcompanhar(painel: React.RefObject<HTMLElement | null>, quantas: num
 }
 
 /** A conversa por voz dentro do debrief: o aviso, a conversa e o fim. O fio das falas é o do debrief. */
-export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nomes, engenheiro, preferirEscrever }: {
+export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nomes, engenheiro, preferirEscrever, aoEscrever }: {
   conversa: Conversa; estado: EstadoLigacao; disponivel: DisponibilidadeConversa; estaSessao: NesteSeparador["estaSessao"];
   t: TextosConversa; nomes: Record<string, string>; engenheiro: string; preferirEscrever: () => void;
+  /** O que está escrito aqui e por enviar: se a conversa acabar, segue para a caixa do debrief. */
+  aoEscrever: (texto: string) => void;
 }) {
   const caixa = useRef<HTMLElement>(null);
   const [texto, setTexto] = useState("");
@@ -143,13 +145,17 @@ export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nome
     setResolvida(true);
     f();
   };
+  const escrever = (x: string) => {
+    setTexto(x);
+    aoEscrever(x);
+  };
   const enviar = (ev: FormEvent) => {
     ev.preventDefault();
-    if (c.escrever(texto)) setTexto("");
+    if (c.escrever(texto)) escrever("");
   };
   const erro = e.erro && !(e.erro === "em_curso" && outra) ? t.erros[e.erro] : null;
   const anuncio = e.fase === "a_abrir" ? (e.demora ? t.demora : t.aAbrir)
-    : aberta ? (e.resta_s !== null ? t.falta : t.comecou)
+    : aberta ? (e.semRede ? t.semRede : e.resta_s !== null ? t.falta : t.comecou)
     : e.fase === "a_acabar" ? t.aGuardar
     : "";
 
@@ -167,7 +173,7 @@ export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nome
         </ul>
         {disponivel.disponivel && (
           <p className="tabular-nums">
-            {t.minutos.replace("{m}", String(Math.ceil(disponivel.max_s / 60))).replace("{n}", String(disponivel.minutos_restantes))}
+            {t.minutos.replace("{m}", String(Math.floor(disponivel.max_s / 60))).replace("{n}", String(disponivel.minutos_restantes))}
           </p>
         )}
         {erro && <Alerta>{erro}</Alerta>}
@@ -197,7 +203,8 @@ export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nome
       </>
     );
   } else if (aberta) {
-    const [Icone, estado, dica]: [LucideIcon, string, string] = e.vez === "falar"
+    const [Icone, estado, dica]: [LucideIcon, string, string] = e.semRede ? [WifiOff, t.semRede, t.semRedeDica]
+      : e.vez === "falar"
       ? [AudioLines, t.aFalar.replace("{nome}", e.quem ? nomes[e.quem] ?? e.quem : engenheiro), t.falarDica]
       : e.vez === "pensar" ? [Ellipsis, t.pensar, t.pensarDica]
       : e.silenciado ? [MicOff, t.mudo, t.mudoDica]
@@ -209,7 +216,7 @@ export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nome
       <>
         <div className="flex items-start gap-3">
           <Icone aria-hidden size={24} strokeWidth={TRACO}
-            className={`mt-0.5 shrink-0 ${e.vez === "ouvir" && !e.silenciado ? "animate-pulse text-verde" : "text-texto-2"}`} />
+            className={`mt-0.5 shrink-0 ${e.vez === "ouvir" && !e.silenciado && !e.semRede ? "animate-pulse text-verde" : "text-texto-2"}`} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{estado}</p>
             <p className="text-sm text-texto-3">{dica}</p>
@@ -220,11 +227,11 @@ export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nome
         <form onSubmit={enviar} className="flex gap-3">
           <input type="text" value={texto} maxLength={1000} autoComplete="off" aria-label={t.mensagem} placeholder={t.mensagem}
             onChange={(ev) => {
-              setTexto(ev.target.value);
+              escrever(ev.target.value);
               c.aEscrever();
             }}
             className="min-h-11 w-full min-w-0 rounded-lg border border-linha-forte bg-fundo px-3" />
-          <button type="submit" className={secundario}>{t.enviar}</button>
+          <button type="submit" disabled={e.semRede} className={`${secundario} disabled:cursor-wait disabled:opacity-60`}>{t.enviar}</button>
         </form>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => c.terminar()} className={principal}>{t.terminar}</button>
@@ -248,7 +255,16 @@ export function Painel({ conversa: c, estado: e, disponivel, estaSessao, t, nome
   } else if (e.fase === "a_acabar") {
     corpo = <p className="text-texto-2">{t.aGuardar}</p>;
   } else {
-    corpo = e.erro === "microfone" ? <Alerta>{t.acabouMicrofone}</Alerta> : <p role="status" className="border-l-4 border-verde p-3">{erro ?? t.acabou}</p>;
+    // Só se diz que ficou escrita se ficou mesmo alguma coisa, e guardada.
+    const vazia = e.falas.length === 0;
+    corpo = (
+      <>
+        {e.erro === "microfone" ? <Alerta>{vazia || e.porGuardar ? `${t.acabouVazia} ${t.erros.microfone}` : t.acabouMicrofone}</Alerta>
+          : !e.porGuardar && <p role="status" className="border-l-4 border-verde p-3">{erro ?? (vazia ? t.acabouVazia : t.acabou)}</p>}
+        {e.porGuardar && <p role="alert" className="border-l-4 border-cobre p-3">{t.porGuardar}</p>}
+        {e.perdida && <p role="status" className="px-3 text-texto-2">{t.perdida.replace("{texto}", () => e.perdida!)}</p>}
+      </>
+    );
   }
 
   return (

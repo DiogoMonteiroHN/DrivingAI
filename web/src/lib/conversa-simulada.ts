@@ -4,7 +4,7 @@
 import type { AdaptadorVoz, EventoVoz } from "./conversa-ligacao.ts";
 
 export type Simulada = {
-  /** O teste diz o que acontece ("som", "voz", "fala", "interrompida", "microfone", "fim"). */
+  /** O teste diz o que acontece ("som", "voz", "fala", "interrompida", "microfone", "rede", "fim"). */
   emitir(e: EventoVoz): void;
   escritas: string[];
   mudo: boolean;

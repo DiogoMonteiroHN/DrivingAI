@@ -6,6 +6,7 @@ import { HTML_LANG, type Locale } from "@/i18n/config";
 import { juntarFio, ultimoId } from "@/lib/conversa-fio";
 import { PARAMETRO_FALAR } from "@/lib/conversa-pagina";
 import type { MotivoIndisponivel } from "@/lib/conversa-tipos";
+import { guardarRascunho, juntarRascunhos, tirarRascunho } from "@/lib/debrief-rascunho";
 import { TRACO } from "../../../_painel/icones";
 import type { TextosConversa } from "./debrief/conversa";
 import { useConversa } from "./debrief/usar-conversa";
@@ -128,22 +129,32 @@ function useVoz(lang: string, sessao: string) {
   return { aTocar, aCarregar, erro, ouvir, parar };
 }
 
+/** Carregou em falar e afinal não pode: o porquê fica no lugar da conversa, à vista e lido logo. */
+function Recusada({ motivo }: { motivo: string }) {
+  const caixa = useRef<HTMLParagraphElement>(null);
+  useEffect(() => caixa.current?.focus(), []);
+  return <p ref={caixa} id="debrief-conversa" role="alert" tabIndex={-1} className="scroll-mt-8 border-l-4 border-cobre p-3 outline-none!">{motivo}</p>;
+}
+
 const botao = "min-h-11 w-fit cursor-pointer rounded-lg bg-botao px-4 text-white disabled:cursor-wait disabled:opacity-60";
 
 /** A conversa do debrief: o engenheiro começa, o piloto responde, as decisões ficam. */
-export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }: {
-  lang: string; sessao: string; inicial: EstadoDebrief; semPlano: boolean; t: Textos;
+export function Debrief({ lang, sessao, inicial, semPlano, comDados, t, conversa, nomes }: {
+  lang: string; sessao: string; inicial: EstadoDebrief; semPlano: boolean; comDados: boolean; t: Textos;
   conversa: TextosBotao; nomes: Record<string, string>;
 }) {
   const [estado, acao, aEnviar] = useActionState<EstadoDebrief, FormData>(falarComEngenheiro, inicial);
   const caixa = useRef<HTMLTextAreaElement>(null);
   // Conversa por voz: os textos ficam os da abertura (no fim, o endereço já não os pede).
   const [tv] = useState(conversa.aberta);
-  const porVoz = useConversa({ lang, sessao, falar: tv !== null, ativa: !semPlano });
+  const porVoz = useConversa({ lang, sessao, falar: tv !== null, ativa: !semPlano && comDados });
   const { Painel } = porVoz.aberta ?? {};
   const { disponivel } = porVoz;
   const podeFalar = disponivel?.disponivel || disponivel?.motivo === "em_curso";
   const emVoz = porVoz.estado !== null && porVoz.estado.fase !== "acabada";
+  const ocupado = emVoz || porVoz.aPreparar;
+  // Acabou sem rede: enquanto não se conseguir guardar, escrever sim, mas nem enviar nem abrir outra.
+  const porGuardar = porVoz.estado?.porGuardar ?? false;
   // Depois de uma conversa por voz a página volta a ler o debrief: vale a leitura mais recente.
   const daPagina = ultimoId(inicial.mensagens) > ultimoId(estado.mensagens);
   const { mensagens, decisoes } = daPagina ? inicial : estado;
@@ -160,6 +171,20 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
     focar.current = false;
     (caixa.current ?? comecar.current)?.focus();
   }, [porVoz.aberta]);
+  // Da escrita para a voz e de volta, o que ficou por enviar (aqui ou na caixa da conversa) não se perde.
+  const porEnviar = useRef("");
+  const temCaixa = fio.length > 0 && !ocupado;
+  useEffect(() => {
+    const c = caixa.current;
+    if (!temCaixa || !c) return;
+    c.value = juntarRascunhos(c.value, tirarRascunho(sessao), porEnviar.current);
+    porEnviar.current = "";
+  }, [temCaixa, sessao]);
+  // O fio cresce ao voltar do servidor (os botões de ouvir), e nem todos os browsers seguram o que se
+  // está a ver: o fim da conversa continua à vista.
+  useEffect(() => {
+    if (guardadas) document.getElementById("debrief-conversa")?.scrollIntoView({ block: "nearest" });
+  }, [guardadas]);
   const voz = useVoz(lang, sessao);
   // Só no browser (no servidor: desligado e sem microfone; sem diferenças ao montar).
   const lerAlto = useSyncExternalStore(subscreverLerAlto, lerLerAlto, () => false);
@@ -177,6 +202,7 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
     const cresceu = n > nAntes.current;
     nAntes.current = n;
     if (!cresceu || estado.erro) return;
+    guardarRascunho(sessao, "");
     if (caixa.current) {
       caixa.current.value = "";
       caixa.current.focus();
@@ -244,23 +270,23 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
   const estadoVivo = <p role="status" className="text-texto-2">{aEnviar ? t.aPensar : ""}</p>;
 
   // Um endereço normal, com carregamento completo: só assim a página vem com a CSP da conversa.
-  const botaoFalar = !emVoz && podeFalar ? (
-    <a href={`?${PARAMETRO_FALAR}=1#debrief-conversa`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-linha-forte px-4">
+  const botaoFalar = !emVoz && !porGuardar && podeFalar ? (
+    <a href={`?${PARAMETRO_FALAR}=1#debrief-conversa`} onClick={() => guardarRascunho(sessao, caixa.current?.value ?? "")} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-linha-forte px-4">
       <Mic aria-hidden size={20} strokeWidth={TRACO} />
       {conversa.falar}
     </a>
   ) : null;
   const motivo = disponivel?.motivo && conversa.motivos[disponivel.motivo];
-  const semVoz = motivo ? <p className="text-sm text-texto-3">{motivo}</p> : null;
+  const semVoz = motivo && !porVoz.recusada ? <p className="text-sm text-texto-3">{motivo}</p> : null;
   const painel = Painel && tv && porVoz.aberta && porVoz.estado && disponivel ? (
     <Painel conversa={porVoz.aberta.conversa} estado={porVoz.estado} estaSessao={porVoz.aberta.estaSessao} disponivel={disponivel}
-      t={tv} nomes={nomes} engenheiro={t.engenheiro}
+      t={tv} nomes={nomes} engenheiro={t.engenheiro} aoEscrever={(x) => void (porEnviar.current = x)}
       preferirEscrever={() => {
         focar.current = true;
         porVoz.preferirEscrever();
       }} />
-  ) : porVoz.aPreparar && tv ? <p role="status" className="text-texto-2">{tv.aPreparar}</p> : null;
-  const ocupado = emVoz || porVoz.aPreparar;
+  ) : porVoz.aPreparar && tv ? <p role="status" className="text-texto-2">{tv.aPreparar}</p>
+    : porVoz.recusada && motivo ? <Recusada motivo={motivo} /> : null;
 
   if (fio.length === 0 && semPlano) {
     return (
@@ -279,7 +305,7 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
         {painel}
         {erro}
         <div className="flex flex-wrap gap-3">
-          <button ref={comecar} type="submit" disabled={aEnviar} className={botao}>{t.comecar}</button>
+          <button ref={comecar} type="submit" disabled={aEnviar || porGuardar} className={botao}>{t.comecar}</button>
           {botaoFalar}
         </div>
         {estadoVivo}
@@ -356,7 +382,7 @@ export function Debrief({ lang, sessao, inicial, semPlano, t, conversa, nomes }:
           {erro}
           {erroMic && <p role="alert" className="border-l-4 border-vermelho-dado p-3">{t.voz.erros[erroMic]}</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="submit" disabled={aEnviar} className={botao}>{t.enviar}</button>
+            <button type="submit" disabled={aEnviar || porGuardar} className={botao}>{t.enviar}</button>
             {botaoFalar}
             {temMic && (
               <button
