@@ -23,7 +23,7 @@ const textos = ([caminho, lingua, sep]: (typeof LINGUAS)[number]): TextosConvers
   };
 };
 const PT = textos(LINGUAS[0]);
-const VAZIAS: LeiturasEquipa = { equipa: null, resumo: null, consumo: [], setups: [] };
+const VAZIAS: LeiturasEquipa = { equipa: null, resumo: null, consumo: [], setups: [], extras: false };
 function dados(sessao: SessaoDebrief, leituras: LeiturasEquipa = VAZIAS, mais: Partial<DadosConversa> = {}, lingua: string = "pt-PT"): DadosConversa {
   const equipa = factosEquipa({ jogo: sessao.jogo, tipo_sessao: sessao.tipo_sessao, condicoes: sessao.condicoes, voltas: sessao.laps, frases: frases(lingua), ...leituras });
   return {
@@ -288,6 +288,14 @@ test("notas: o que não ficou medido e a conversa até aqui, com quem falou", ()
   assert.match(n, /\nYou: Resumo\.\nDriver: o carro foge de frente\ntyres specialist: Vi desgaste\.$/);
   const sem = dados(com([volta(1, 80_000)], { jogo: "acc" }));
   assert.match(notasChamada(sem, []), /No data recorded in this session: spotter, sporting director, tyres/);
+  assert.match(notasChamada(sem, []), /tyre temperatures[^\n]* Say it was not measured/);
+  // Com os extras da volta os pneus e os travões estão no separador Carro: não se diz que não foram medidos.
+  for (const extras of [true, undefined]) {
+    const x = notasChamada(dados(com([volta(1, 80_000)], { jogo: "acc" }), { ...VAZIAS, extras }), []);
+    assert.match(x, /tyre temperatures[^\n]* never that it was not measured/);
+    assert.doesNotMatch(x, /No data recorded in this session: [^\n]*tyres/);
+    assert.equal(/on the Car tab/.test(x), extras === true);
+  }
   assert.match(notasChamada(sem, []), /count the corners the app found/);
   assert.doesNotMatch(notasChamada(sem, []), /debrief so far/);
   // Um "f1" de antes de a app guardar a categoria pode ter sido de F2: não se dá um carro como certo.

@@ -544,7 +544,7 @@ test("armadilhas sem número (porque foi a penalização, se choveu): a ficha n�
   const { m } = await responder(eventos("Não sei porquê. O que aconteceu?"), "Porque é que levei a penalização? E choveu?");
   const s = JSON.stringify(m.pedidos[0].system);
   assert.match(s, /nor the cause of a penalty, a contact or damage: ask the driver/);
-  assert.match(s, /If something is not there, say it was not measured/);
+  assert.match(s, /If something is not there, say it was not measured, unless the notes say/);
   assert.doesNotMatch(s, /chuva|choveu/i);
 });
 

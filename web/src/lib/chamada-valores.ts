@@ -324,6 +324,14 @@ export function aberturaChamada(
 /** Texto numa só linha e sem os sinais das referências e das vozes. */
 const plano = (x: string) => x.replace(/[[\]<>]/g, " ").replace(/[\p{Cc}\s]+/gu, " ").trim();
 
+/** Com os extras da volta (`lap_extras`, app 0.2.3) há dados do carro que a folha não traz e o piloto vê
+ *  no separador Carro: dizer que não foram medidos era mentira. Sem os conseguir ler, não se afirma. */
+const FORA_DA_FOLHA: Record<string, string> = {
+  false: "Say it was not measured or that you do not have it.",
+  true: "Say you do not have it here, never that it was not measured: what the game gave about the car (tyres, brakes, engine, battery, damage) the driver can see on the session page, in Advanced, on the Car tab.",
+  undefined: "Say you do not have it here, never that it was not measured.",
+};
+
 /** O que a IA precisa de saber e não é para dizer como número: as condições, o que quer dizer cada
  *  valor, o que não ficou medido, o que já se combinou e a conversa até aqui (escrita ou por voz). */
 export function notasChamada(d: DadosConversa, valores: ValorConversa[]): string {
@@ -345,7 +353,7 @@ export function notasChamada(d: DadosConversa, valores: ValorConversa[]): string
       ...(deFora ? ["- Not every lap fits in the sheet: for one that is missing, the driver can see it on the session page."] : []),
     ].join("\n"),
     [
-      "Not in the sheet, so say it was not measured or that you do not have it: braking points, tyre temperatures, brakes, other drivers' data.",
+      `Not in the sheet: braking points, tyre temperatures, brakes, other drivers' data. ${FORA_DA_FOLHA[String(c.leituras.extras)]}`,
       ...(c.equipa.semDados.length ? [`No data recorded in this session: ${nomes(c.equipa.semDados)}.`] : []),
       ...(c.equipa.semNada.length ? [`Looked and has nothing to report: ${nomes(c.equipa.semNada)}.`] : []),
     ].join("\n"),
