@@ -226,8 +226,12 @@ export async function handle(user: Utilizador | null, body: unknown, deps: Deps)
     await deps.preparar(user.id);
     // 4. Ficheiros.
     if (!(await apagarFicheiros(user.id, deps))) return r(502, { ok: false, erro: "ficheiros" });
-    // 5. Auth (e tudo o que está ligado em cascata).
-    await deps.apagarUtilizador(user.id);
+    // 5. Auth (e tudo o que está ligado em cascata). Se falhar, mais uma vez, daí a meio segundo: uma
+    // conversa por voz a acabar no mesmo instante cruza-se com isto na base de dados, que desfaz uma das duas.
+    await deps.apagarUtilizador(user.id).catch(async () => {
+      await new Promise((r) => setTimeout(r, 500));
+      await deps.apagarUtilizador(user.id);
+    });
   } catch (e) {
     if (e instanceof Error && e.message === "ficheiro fora da pasta") throw e;
     return r(500, { ok: false, erro: "ficheiros" });

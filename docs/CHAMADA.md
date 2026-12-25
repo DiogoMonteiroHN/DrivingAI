@@ -139,6 +139,8 @@ Internas (revogadas de todos, também da service_role): `chamada_disponivel(p_us
 **Trincos.** Quem mexe em `uso_chamada*` (`pedir`, `terminar`, `liquidar`, `por_acertar`) começa por
 `pg_advisory_xact_lock(hashtextextended('chamada', 0))` e só depois bloqueia a linha da chamada
 (`for update`). `turno_chamada`, `guardar_turno`, `ligar_conversa` e `retomar_chamada` só bloqueiam a linha.
+`guardar_turno`, quando a resposta que traz era o que faltava para o acerto, tenta esse trinco **sem esperar** (já tem a linha: esperar
+podia prendê-lo a quem o tem). Se outro o tiver nesse instante, acerta o aviso do fim (também repetido) ou a ronda.
 
 **`chamada_disponivel`** (usada por `pedir_chamada` e `estado_chamada`), por esta ordem:
 1. `desligada`: `ligada` falso, `treino_excluido_em` nulo, `so_admin` e não está em `super_admins`, língua fora de `linguas`, ou falta o agente ou as vozes da língua.
@@ -177,14 +179,14 @@ também aqui, com a linha bloqueada: dois `religar` ao mesmo tempo passam os doi
 piloto falou depois; `p_piloto` = tudo o que ele disse depois dela, junto e já limpo, ou null se calado; `p_chave` = SHA-256 (hex)
 dessa fala (`''` se calado); `p_ouvido` = última mensagem `assistant` do pedido (`''` se vier vazia: não ouviu nada), ou null se não há nenhuma. Por esta ordem:
 1. Conversa desconhecida → `fim/desconhecida`.
-2. Turno igual (mesma conversa, posição e chave, não substituído): `feito` → `repetir`, mesmo com a chamada já terminada; `em_curso` → `esperar`. Se o repetido é o último turno da conversa e ela está viva, agora o piloto ouve-o todo (`ouvidas` = null), e um `fim` que estava por ouvir fecha a chamada. Um `em_curso` há mais de 20 s caducou. Sem fala do piloto, passa logo a `substituido`: se a conversa caiu antes de se dizer alguma coisa, a nova ainda recebe a abertura. Com fala dele, fica: já não conta como igual, e se o pedido dela voltar faz-se outra vez (6); se a conversa entretanto avançou, o turno continua lá e a fala vai para o debrief.
+2. Turno igual (mesma conversa, posição e chave, não substituído): `feito` → `repetir`, mesmo com a chamada já terminada; `em_curso` → `esperar`. Se o repetido é o último turno da conversa e ela está viva, agora o piloto ouve-o todo (`ouvidas` = null), e um `fim` que estava por ouvir fecha a chamada. Um `em_curso` há mais de 20 s caducou: já não conta como igual, e se o pedido dele voltar faz-se outra vez (6). O turno continua lá, com o que o piloto disse nele ou depois dele, e isso vai para o debrief. Sem fala dele e sem se saber que ouviu alguma coisa, não conta para escolher a `acao` (8): se a conversa caiu antes de ele ouvir a abertura, a nova ainda a recebe.
 3. Conversa `substituida` → `fim/substituida`; conversa `liquidada` ou chamada fora de `a_tocar`/`aberta` → `fim/terminada`.
 4. Posição **menor** do que a do último turno desta conversa: se a fala é a desse turno, ou já cá esteve nessa posição (pedido atrasado) → `repetir` esse último turno (`esperar`, se ainda está `em_curso`). Outra fala é **nova**, mesmo assim: a ElevenLabs encurtou o histórico `[?18]`; fica na posição a seguir ao último. E se o turno antes desta posição foi de silêncio (ou a abertura) e a fala vem logo na posição a seguir, o pedido não traz a resposta dele: o piloto não a ouviu (`p_ouvido` = `''`).
 5. 1.º pedido da conversa: conversa → `ativa`. 1.º da chamada: `aberta`, `aberta_em = now()`, `prazo = now() + segundos_reservados`.
 6. Mesma posição com outra chave (o piloto continuou a falar): o turno anterior → `substituido`.
 7. `p_ouvido` é do último turno desta conversa antes desta posição: guarda-se nele e corrige `ouvidas` (`frases_ouvidas`; sem se saber, fica como estava). Se esse ainda está `em_curso`, conta-se quando a resposta chegar (`guardar_turno`). Nunca se mexe no que veio antes dele.
 8. Escolhe a `acao`: `despedir` (motivo `prazo` se já passou; `interruptor` se `ligada` é falso; `respostas` se esta seria a n.º `max_respostas`, só quando o piloto falou) → 1.º da chamada: `abertura` → 1.º de uma conversa nova: `retomar` → sem fala: `silencio` (3.ª vez seguida: `despedir/silencio`) → `responder` (soma 1 a `respostas`).
-9. Cria o turno `em_curso` e devolve `TurnoNovo`. `avisar_fim`: em `responder` ou `silencio`, com 60 s ou menos, se nenhum turno feito desde então o levou (se o que o levava foi substituído, vai no seguinte). `historico`: os turnos anteriores (até 30), só com as frases ouvidas; um que ainda esteja `em_curso` vai só com a fala do piloto, e o que ele disse sem resposta (`depois`) vai a seguir ao turno. `falhas`: as que o piloto ouviu.
+9. Cria o turno `em_curso` e devolve `TurnoNovo`. `avisar_fim`: em `responder` ou `silencio`, com 60 s ou menos, se nenhum turno feito desde então o levou (se o que o levava foi substituído, vai no seguinte). `historico`: os turnos anteriores (até 30), só com as frases ouvidas; um que ainda esteja `em_curso` vai só com a fala do piloto (sem ela, não vai), e o que ele disse sem resposta (`depois`) vai a seguir ao turno. `falhas`: as que o piloto ouviu.
 
 **`frases_ouvidas`** — tira etiquetas, põe em minúsculas e fica só com letras e algarismos, dos dois lados;
 conta quantas frases (`falado`) cabem inteiras no que se ouviu. Se o que se ouviu não for o início do que se
@@ -198,7 +200,7 @@ para o debrief contam só essas, até o mesmo pedido vir outra vez (`repetir`). 
 resposta (`ouvido`), vale isso. Quando não a ouviu toda, `p_fim` **não** fecha a chamada: ninguém ouviu a despedida, e o piloto pode ter continuado a falar.
 Se a chamada já está `terminada` e o turno era o que estava `em_curso` (o piloto terminou com a resposta a meio), responde `terminada`, mas guarda-a uma vez:
 as decisões vão já para o debrief, e das frases só entra o que se souber que ele ouviu, agora ou com a transcrição (`fim_da_conversa`), nos `lugares` guardados.
-`p_fim` já não conta. Se o piloto apagou o debrief ou a sessão, não entra nada.
+`p_fim` já não conta. Se o piloto apagou o debrief ou a sessão, não entra nada. Em todos os casos, se só faltava esta resposta, acerta-se logo (`acertar_chamada`).
 
 **`fechar_chamada`** (o "primeiro que chegar"):
 - → `terminada`, `fim = now()`, `motivo_fim`; se a sessão ainda existe, copia por ordem para `debrief_mensagens` (`origem 'voz'`, `chamada_id`) os turnos `feito` **e** `em_curso` (o piloto terminou antes de lhe responderem): a fala do piloto, e as frases ouvidas do engenheiro juntas por especialista seguido (uma mensagem cada, até 2000 caracteres). Guarda em cada frase, e no turno, o `mensagem` (id) onde ficou. Copia as decisões até haver 10 na sessão. No fim, turnos `em_curso` → `substituido`, com 10 `lugares` (ids por usar) para a resposta que ainda se está a escrever.
@@ -208,8 +210,9 @@ as decisões vão já para o debrief, e das frases só entra o que se souber que
 **`liquidar_conversa`** — segundos 0–3600; custo null ou 0–50 USD.
 - Conversa → `liquidada`, com segundos e custo. Custo null: calcula-se com `eur_por_minuto_chamada` e marca-se `estimado`.
 - `p_ouvido` (a última resposta, se foi interrompida: só o que se ouviu), `p_antes` (a última resposta que está na transcrição, como se ouviu: `''` se não há lá nenhuma, null se não há transcrição) e `p_fala` (o que o piloto disse depois dela): `fim_da_conversa`. Uma fala sem letras nem algarismos não conta; com mais de 1000 caracteres → `22023`. Se a sessão foi apagada, nada se escreve no debrief.
+- Repetido: não muda nada; se só faltava o acerto, faz-se.
 - Chamada ainda aberta: só a fecha (`caiu`) se o último pedido foi há mais de 2 min; senão deixa-a aberta, para o piloto poder retomar.
-- `acertar_chamada`, se a chamada está `terminada`, não falta nenhuma conversa e nenhuma resposta se está ainda a escrever (espera por ela até 1 min depois do pedido; se não vier, acerta a ronda): segundos = soma; `custo_eur` = (custos das conversas + tokens × `precos_modelo`) ÷ `usd_por_eur`; troca a reserva pelo valor real em `uso_chamada` e `uso_chamada_total` (no `mes` da chamada); apaga os turnos, `valores`, `notas` e `abertura`; → `liquidada`. Se nunca abriu e são 0 s → `sem_efeito`, com a reserva toda de volta.
+- `acertar_chamada`, se a chamada está `terminada`, não falta nenhuma conversa e nenhuma resposta se está ainda a escrever (espera por ela até 1 min depois do pedido, ou 20 s se for uma frase fixa, com o piloto calado; quando chega, acerta `guardar_turno`; se não vier, a ronda): segundos = soma; `custo_eur` = (custos das conversas + tokens × `precos_modelo`) ÷ `usd_por_eur`; troca a reserva pelo valor real em `uso_chamada` e `uso_chamada_total` (no `mes` da chamada); apaga os turnos, `valores`, `notas` e `abertura`; → `liquidada`. Se nunca abriu e são 0 s → `sem_efeito`, com a reserva toda de volta.
 - Ao passar 70% de `teto_minutos_mes` ou `teto_eur_mes`: `criar_aviso(<cada Super Admin>, 'chamada_teto', 'admin', {"pct": 70})`, uma vez por mês.
 
 **`fim_da_conversa`** — acerta o último turno da conversa pelo fim da transcrição: o que o piloto ouviu, e a última fala dele, uma só vez e no seu lugar. Dá o mesmo se a chamada já fechou ou ainda não. As falas comparam-se só pelas palavras (sem maiúsculas nem pontuação).
@@ -230,8 +233,11 @@ O que não dá para distinguir, e fica assim:
 - duas falas seguidas em que a segunda repete a primeira, ou começa por ela ("Sim", "Sim, na curva 4"), quando não se sabe se ele ouviu a resposta do meio, porque vem vazia ou é igual ao princípio de outra: conta como uma só, e fica a mais comprida;
 - com menos de uma frase inteira, uma resposta conta como não ouvida;
 - duas respostas que começam igual, quando a do fim da transcrição serve às duas: conta a que as falas indicam, ou a última;
-- uma resposta que se acabou de escrever depois de ele terminar, com um texto na transcrição que não se reconhece: não entra (a decisão entra). Se só chegar depois do acerto, que espera por ela até 1 min, perde-se com a decisão; a IA pára aos 15 s;
-- a abertura que ficou a meio porque a função morreu, sem nunca se guardar: a resposta seguinte fica no debrief, mesmo que ele não a tenha ouvido.
+- uma resposta que se acabou de escrever depois de ele terminar, com um texto na transcrição que não se reconhece: não entra (a decisão entra). Se só chegar depois do acerto, que espera por ela até 1 min, perde-se com a decisão; a IA pára aos 15 s.
+
+**A resposta que nunca chega** (a função morreu ou a base de dados falhou) prende a reserva inteira até à ronda: no pior caso, 1 min mais os 5 da ronda. Até lá,
+uma conversa nova pode sair mais curta, ou ser recusada com `limite_piloto` ou `teto`, sem o limite estar gasto. Não se cobra nada a mais: a ronda acerta pelo tempo falado.
+Fica assim de propósito: acertar antes dela apagava os turnos, e uma resposta só atrasada perdia-se com a decisão que trazia.
 
 **`chamadas_por_acertar`** (chamada pela ronda, que é pública: repetir o pedido não faz nada)
 1. Fecha: `a_tocar` com o prazo passado (`sem_resposta`); `aberta` com o prazo passado há 60 s (`prazo`); `aberta` sem conversa viva e sem pedidos há 2 min (`caiu`).
@@ -294,7 +300,7 @@ Testes que têm de acompanhar: `190_custos`, `420_apagar_conta` (lista das colun
 | `ligar_conversa` | junta a conversa; a anterior → `substituida`; a 6.ª: `tentativas` | igual | `terminada` | `terminada` |
 | … o mesmo id outra vez | `ok`, sem efeito | `ok`, sem efeito | `ok`, sem efeito | `ok`, sem efeito |
 | `turno_chamada` | abre e devolve `abertura` | ver 1.2 | `repetir` se for igual a um já feito; senão `fim` | `fim` |
-| `guardar_turno` | não acontece | guarda; 2.ª vez: `repetido` | `terminada`: conta os tokens e guarda a que estava a meio | `desconhecido` |
+| `guardar_turno` | não acontece | guarda; 2.ª vez: `repetido` | `terminada`: conta os tokens e guarda a que estava a meio; se só faltava ela, acerta | `desconhecido` |
 | `terminar_chamada` | com conversa: `terminada`; sem: `sem_efeito` | `terminada` | sem efeito, devolve o estado | sem efeito, devolve o estado |
 | `liquidar_conversa` | acerta a conversa; fecha se parada há 2 min | igual | acerta; a última acerta a chamada, se não falta uma resposta | `ok`, `repetida: true` |
 | `conversa_apagada` | — | — | marca | marca |
@@ -310,6 +316,12 @@ transcrição: 30 min depois de a conversa ser criada (até aí podia estar a de
 ElevenLabs não responder, pediu-se-lhe na mesma que a apague ao fim de 1 dia (`retention_days`, por confirmar). Já não há conta onde acertar: em
 `uso_chamada_total` fica a reserva inteira até ao fim do mês, por cima do que se gastou. **Os textos legais têm de o dizer:** apagada a
 conta, pedimos à ElevenLabs que apague a transcrição de uma conversa por voz recente em até 1 dia.
+
+**Apagar no mesmo instante em que a conversa acaba.** As funções da conversa bloqueiam a linha da chamada e depois precisam das do piloto e da
+sessão; apagar a conta faz a ordem contrária. Se calharem ao mesmo tempo, a base de dados desfaz uma das duas (`40P01`). Se for a de apagar, a função
+`apagar-conta` tenta outra vez meio segundo depois; se for a da conversa, já não há conta, ou acerta a ronda. Apagar só a sessão tem o mesmo choque e não tem
+essa segunda tentativa: hoje o site não tem botão para isso. Não se trocou a ordem dos trincos nas funções da conversa: eram seis funções a bloquear mais duas tabelas
+em cada resposta, para um caso que a repetição já resolve.
 
 ---
 

@@ -12,7 +12,8 @@
 --     não devolve minutos.
 --
 -- Trincos: quem mexe no uso (pedir, terminar, liquidar, por_acertar) começa pelo trinco 'chamada'
--- e só depois bloqueia a linha da chamada; os outros bloqueiam só a linha. Nunca ao contrário.
+-- e só depois bloqueia a linha da chamada; os outros bloqueiam só a linha. Nunca ao contrário:
+-- guardar_turno, que já tem a linha quando dá por que só falta o acerto, tenta o trinco sem esperar.
 --
 -- Todos os update e delete têm where: nos pedidos pela API o Supabase recusa os que não têm.
 --
@@ -419,8 +420,9 @@ begin
 end $$;
 
 -- Troca a reserva pelo que se gastou, quando a chamada já acabou e não falta saber de nenhuma
--- conversa. Por uma resposta que ainda se está a escrever espera-se até 1 minuto (se não vier, acerta
--- a ronda). Devolve o estado em que ficou. Quem chama tem o trinco 'chamada'.
+-- conversa. Por uma resposta que ainda se está a escrever espera-se até 1 minuto, ou 20 s se for uma
+-- frase fixa, sem IA (se não vier, acerta a ronda). Devolve o estado em que ficou. Quem chama tem o
+-- trinco 'chamada'.
 create function public.acertar_chamada(p_chamada uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -437,7 +439,7 @@ begin
   if c.estado is distinct from 'terminada'
      or exists (select 1 from public.chamada_conversas v where v.chamada_id = c.id and v.estado <> 'liquidada')
      or exists (select 1 from public.chamada_turnos t where t.chamada_id = c.id and t.lugares is not null and t.feito_em is null
-                  and t.pedido_em > now() - interval '1 minute') then
+                  and t.pedido_em > now() - case when t.piloto is null then interval '20 seconds' else interval '1 minute' end) then
     return c.estado;
   end if;
   select * into cfg from public.chamada_config;
@@ -701,9 +703,7 @@ begin
   select * into v from public.chamada_conversas x where x.conversa_id = p_conversa;
 
   -- Uma resposta que ninguém acabou caduca em 20 s: se a voltarem a pedir, faz-se outra (mais abaixo, na mesma
-  -- posição). Até lá, e se a conversa já for mais à frente, um turno com uma fala do piloto fica, para ela não se perder.
-  update public.chamada_turnos x set estado = 'substituido'
-   where x.chamada_id = c.id and x.estado = 'em_curso' and x.pedido_em <= now() - interval '20 seconds' and x.piloto is null;
+  -- posição). O turno fica, para não se perder o que o piloto disse nele ou depois dele.
   select * into t from public.chamada_turnos x
    where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave
      and (x.estado = 'feito' or x.estado = 'em_curso' and x.pedido_em > now() - interval '20 seconds');
@@ -720,7 +720,8 @@ begin
     -- Posição menor do que a do último turno: uma fala que já cá esteve é um pedido atrasado e
     -- repete esse último; outra é nova (a ElevenLabs encurtou o histórico) e fica a seguir a ele.
     select * into t from public.chamada_turnos x
-     where x.conversa_id = p_conversa and x.estado <> 'substituido' order by x.ordem desc limit 1;
+     where x.conversa_id = p_conversa and x.estado <> 'substituido'
+       and (x.estado = 'feito' or x.piloto is not null or x.pedido_em > now() - interval '20 seconds') order by x.ordem desc limit 1;
     if p_posicao < t.posicao then
       v_repetir := t.chave = p_chave or exists (
         select 1 from public.chamada_turnos x where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave);
@@ -769,7 +770,9 @@ begin
 
   select count(*), count(*) filter (where x.conversa_id = p_conversa), count(*) filter (where x.tipo = 'falha' and x.ouvidas is distinct from 0)
     into v_na_chamada, v_na_conversa, v_falhas
-    from public.chamada_turnos x where x.chamada_id = c.id and x.estado <> 'substituido';
+    from public.chamada_turnos x where x.chamada_id = c.id and x.estado <> 'substituido'
+     -- Se a conversa caiu antes de se ouvir alguma coisa, a nova ainda recebe a abertura.
+     and (x.estado = 'feito' or x.piloto is not null or x.ouvido ~ '[[:alnum:]]' or x.pedido_em > now() - interval '20 seconds');
   if p_piloto is null then
     select 1 + count(*) into v_silencios from public.chamada_turnos x
      where x.chamada_id = c.id and x.estado = 'feito' and x.tipo = 'silencio'
@@ -809,7 +812,7 @@ begin
     from (select x.ordem, y.* from public.chamada_turnos x
           cross join lateral (values (0, x.tipo, x.piloto, x.frases, x.ouvidas, x.decisoes),
                                      (1, null, x.depois, '[]', null, '[]')) y (i, tipo, piloto, frases, ouvidas, decisoes)
-          where x.chamada_id = c.id and x.estado <> 'substituido' and (y.i = 0 or y.piloto is not null)
+          where x.chamada_id = c.id and x.estado <> 'substituido' and (y.piloto is not null or y.frases <> '[]')
           order by x.ordem desc, y.i desc limit 30) h;
   insert into public.chamada_turnos (chamada_id, conversa_id, ordem, posicao, chave, piloto)
   values (c.id, p_conversa, (select coalesce(max(x.ordem), 0) + 1 from public.chamada_turnos x where x.chamada_id = c.id),
@@ -877,14 +880,21 @@ begin
      set tokens = (select jsonb_object_agg(u.key, u.value::bigint + (p_uso ->> u.key)::bigint) from jsonb_each_text(x.tokens) u)
    where x.id = c.id;
   if c.estado not in ('a_tocar', 'aberta') then
-    if t.lugares is not null and t.feito_em is null and c.session_id is not null and not public.chamada_apagada(c.id) then
-      t.frases := v_frases;
-      t.ouvidas := coalesce(public.frases_ouvidas(v_frases, t.ouvido), 0);
-      -- O trinco do debrief escrito, por causa do limite das decisões.
-      perform pg_advisory_xact_lock(hashtextextended('debrief:' || c.user_id::text, 0));
-      t.frases := public.chamada_resposta_no_debrief(c, t);
+    if t.lugares is not null and t.feito_em is null then
+      if c.session_id is not null and not public.chamada_apagada(c.id) then
+        t.frases := v_frases;
+        t.ouvidas := coalesce(public.frases_ouvidas(v_frases, t.ouvido), 0);
+        -- O trinco do debrief escrito, por causa do limite das decisões.
+        perform pg_advisory_xact_lock(hashtextextended('debrief:' || c.user_id::text, 0));
+        t.frases := public.chamada_resposta_no_debrief(c, t);
+        perform public.chamada_decisoes_no_debrief(c, v_decisoes);
+      end if;
       update public.chamada_turnos x set feito_em = now(), tipo = p_tipo, frases = t.frases, ouvidas = t.ouvidas where x.id = t.id;
-      perform public.chamada_decisoes_no_debrief(c, v_decisoes);
+      -- Se já só se esperava por ela, acerta-se agora, para a reserva não ficar presa até à ronda. Sem esperar pelo
+      -- trinco: quem o tem pode estar à espera desta linha (e então, se for o aviso do fim, acerta ele).
+      if pg_try_advisory_xact_lock(hashtextextended('chamada', 0)) then
+        perform public.acertar_chamada(c.id);
+      end if;
     end if;
     return jsonb_build_object('guardado', false, 'motivo', 'terminada');
   elsif t.estado <> 'em_curso' then
@@ -1051,7 +1061,7 @@ begin
   end if;
   select * into v from public.chamada_conversas x where x.conversa_id = p_conversa;
   if v.estado = 'liquidada' then
-    return jsonb_build_object('ok', true, 'repetida', true, 'estado', c.estado);
+    return jsonb_build_object('ok', true, 'repetida', true, 'estado', public.acertar_chamada(c.id));
   end if;
   update public.chamada_conversas x
      set estado = 'liquidada', segundos = p_segundos,

@@ -319,6 +319,8 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
   o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala;
   no debrief não fica uma resposta que o piloto não chegou a ouvir, venha ela vazia, cortada ou nem venha no que a ElevenLabs conta, também se ele ficou calado (só fica se o texto que ela conta não se reconhecer);
   se terminar com a resposta a meio, fica o que ouviu dela e a decisão; o que ele apagou do debrief não volta com a transcrição; uma fala a que ninguém respondeu a tempo não desaparece se a conversa seguir em frente; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
+  A última resposta a chegar acerta logo o tempo gasto, em vez de o deixar reservado até à ronda dos 5 minutos (só fica assim se a resposta nunca chegar); se a abertura se ouviu mas não se guardou, o que o piloto disse a seguir não se perde nem se repete, e a abertura não se diz duas vezes;
+  e apagar a conta no mesmo instante em que uma conversa acaba já não falha (a função `apagar-conta` tenta uma segunda vez).
   Com a #467: também sabe a curva onde o piloto mais variou e o ritmo que perdeu no mesmo jogo de pneus.
 - **O que diz dos dados do carro (0.2.3).** Só chegam ao servidor depois de o piloto aceitar o texto novo, por isso há três casos, na conversa e no debrief escrito:
   - já chegaram: diz que não os tem ali e que estão no modo Avançado, no separador Carro;
@@ -379,7 +381,7 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
          bool_or(anon) as anon, string_agg(nome, ', ' order by nome collate "C") filter (where piloto) as piloto from f;
   ```
 
-  Tem de dar **30** funções, md5 **d8f9b924**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
+  Tem de dar **30** funções, md5 **ceca1aac**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
 - `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
 - As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
 - **Se a `060000` já lá estava:** repeti-la agora, também com `apply_migration`. A pergunta de «Aplicar e conferir» do [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md) dá uma linha antes (`debrief_chamadas`, por causa desta migração; mais, se faltava alguma da 0.2.3) e **zero** depois.
@@ -387,7 +389,8 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
 - O debrief **escrito** de uma sessão responde como antes (as suas duas funções mudaram: contam só as mensagens escritas).
 - **Voltar atrás:** não é preciso. Desligada, esta parte não faz nada, e o site de hoje funciona com ela. Se for o debrief escrito a falhar, repor `pedir_debrief` e `guardar_debrief` com o corpo da `20261220005000_debrief.sql`.
 
-**2. Funções** — as três com o `verify_jwt` **desligado** (cada uma confirma quem chama), por esta ordem: `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy <nome> --no-verify-jwt --project-ref <projeto>`.
+**2. Funções** — primeiro a **`apagar-conta`, outra vez** (muda neste ramo, já depois da 0.2.3), com o `verify_jwt` **ligado** e os três ficheiros (`index.ts`, `handler.ts`, `_shared/stripe.ts`), como no passo 1 da 0.2.3: `supabase functions deploy apagar-conta --project-ref <projeto>`, sem `--no-verify-jwt`.
+Depois as três da conversa, com o `verify_jwt` **desligado** (cada uma confirma quem chama), por esta ordem: `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy <nome> --no-verify-jwt --project-ref <projeto>`.
 
 | Função | `verify_jwt` | Quem a chama | Como se confirma | Ficheiros (em `supabase/functions/`) |
 |---|---|---|---|---|
@@ -398,17 +401,18 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
 - **Segredos:** nenhum novo para pôr à mão nas funções.
   - `SITE_SERVIDOR_TOKEN`: já está no Supabase e na Vercel (Production). Tem de ser o mesmo nos dois e ter 32 caracteres ou mais.
   - Os outros põem-se no Super Admin e ficam cifrados no Vault: a chave da ElevenLabs escreve-a o Diogo; o segredo do modelo e o do aviso cria-os sozinhos o "Aplicar o agente". A chave da IA é a que já está em Super Admin → IA do debrief.
-- **Conferir:** `list_edge_functions` mostra as três com `verify_jwt` desligado; `get_edge_function` dá os ficheiros da tabela com o md5 do ramo; e, com `B=https://<projeto>.supabase.co/functions/v1`:
+- **Conferir:** `list_edge_functions` mostra as três com `verify_jwt` desligado e a `apagar-conta` com ele **ligado**; `get_edge_function` dá os ficheiros de cada uma com o md5 do ramo; e, com `B=https://<projeto>.supabase.co/functions/v1`:
 
   | Pedido | Resposta |
   |---|---|
   | `curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/chamada-modelo` | 401 |
+  | o mesmo a `$B/apagar-conta` | 401 |
   | o mesmo a `$B/chamada-fim` | 401 |
   | o mesmo a `$B/chamada/ronda` | 204 |
   | o mesmo a `$B/chamada` | 403 |
   | `curl -s -X POST -H 'X-Piloto: x' -H 'Authorization: Bearer x' $B/chamada` | `sem_permissao`. Se der `falhou`, falta o `SITE_SERVIDOR_TOKEN` ou é curto |
 
-- **Voltar atrás:** publicar a versão anterior ou apagar a função. Desligada, ninguém as usa.
+- **Voltar atrás:** nas da conversa, publicar a versão anterior ou apagar a função (desligada, ninguém as usa). Na `apagar-conta`, publicar a da 0.2.3 e nunca a apagar: o site precisa dela.
 
 **3. Site** — juntar o PR ao `main`; a Vercel publica. **Nunca pôr `CONVERSA_SIMULADA` na Vercel** (a compilação recusa-a).
 - **Conferir:** com uma conta de piloto, uma sessão e o debrief escrito estão como antes, sem botão novo; Super Admin → Conversa por voz abre e diz "Desligada", com a lista do que falta, e "Aplicar o agente" ainda não se pode carregar; Custos e Métricas abrem.
