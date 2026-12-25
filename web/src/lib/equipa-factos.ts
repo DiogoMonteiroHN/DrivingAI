@@ -5,7 +5,9 @@
 import { mediana } from "./debrief.ts";
 import { temperaturaDaSessao } from "./biblioteca.ts";
 import { ESPECIALISTAS, frase, type IdEspecialista, type LinhaEquipa } from "./equipa-sessao.ts";
+import { numerosOficiais } from "./mapa.ts";
 import { segundosSemSinal, type Sep, tempoVolta } from "./tempos.ts";
+import { SALTO_M, semSaltos } from "./travagens.ts";
 
 export type Facto = {
   especialista: IdEspecialista;
@@ -18,14 +20,15 @@ export type Facto = {
   importancia: 1 | 2 | 3;
 };
 export type ChaveFacto =
-  | "melhor_volta" | "sem_valida" | "curva_perde" | "contactos" | "penalizacoes" | "saidas_pista" | "voltas_anuladas"
+  | "melhor_volta" | "sem_valida" | "curva_perde" | "curva_varia_travagem" | "curva_varia_vmin" | "ritmo_stint"
+  | "contactos" | "penalizacoes" | "saidas_pista" | "voltas_anuladas"
   | "desgaste" | "desgaste_sem_composto" | "combustivel" | "paragem" | "mudou_pneus" | "temp_pista"
   | "chuva_prevista" | "chuva_aviso" | "setup_mudou" | "setup_mudou_entre" | "setup_mais" | "dano_asa_frente" | "assinalou";
 export type FactosEquipa = { factos: Facto[]; semNada: IdEspecialista[]; semDados: IdEspecialista[] };
 
 export type VoltaFactos = {
   numero: number; tempo_ms: number | null; valida: boolean; s1_ms?: number | null; s3_ms?: number | null;
-  corner_metrics?: { curva: number; delta_ms: number | null }[] | null;
+  corner_metrics?: { curva: number; delta_ms: number | null; travagem_m?: number | null; vmin_kmh?: number | null }[] | null;
 };
 export type ResumoSessao = { contactos: number; penalizacoes: number; saidas_pista: number; voltas_apagadas: number };
 export type ConsumoFactos = { numero: number; combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
@@ -53,6 +56,32 @@ const PERDA_PARAGEM_MS = 12_000;
 /** E o que uma paragem perde de cada lado da meta (entrada e saída das boxes): um despiste perde-o
  *  só de um. */
 const PERDA_DE_CADA_LADO_MS = 3_000;
+/** Mais lenta do que isto face à melhor (107 %, como na consistência do estilo), uma volta tem
+ *  trânsito, boxes ou um Safety Car: não mostra como o piloto conduz. */
+const RITMO_LIMPO = 1.07;
+/** O que tem de mudar de uma volta para a outra para se dizer que o piloto varia (`minimo`). A 20
+ *  leituras por segundo, uma travagem a 300 km/h já se lê com uns 4 m de erro. `salto` (m): a partir
+ *  daqui a travagem dessa volta não conta. Para a própria travagem é curto: a app só junta dois
+ *  toques no travão até 60 m um do outro (`SAME_BRAKING_GAP_M` em `corners.rs`) e, numa chicane, mede
+ *  ora um ora outro sem o piloto ter mudado nada. Por afinar com voltas reais. */
+const VARIA = [
+  { chave: "curva_varia_travagem", campo: "travagem_m", valor: "m", minimo: 10, salto: 40 },
+  { chave: "curva_varia_vmin", campo: "vmin_kmh", valor: "kmh", minimo: 5, salto: SALTO_M },
+] as const;
+/** Pares de voltas seguidas medidas na mesma curva, e curvas assim medidas, para falar da variação. */
+const MIN_PARES = 6;
+const MIN_CURVAS = 4;
+/** Quantas vezes mais do que a curva do meio tem de mudar a que se aponta. Quem varia o mesmo em
+ *  todas não tem uma: há sempre uma à frente, por acaso, e mais ainda com poucas voltas. Simulado
+ *  (3000 sessões por caso, 7 a 40 voltas limpas, 4 a 20 curvas, todas a variar o mesmo: desvio de 3 a
+ *  20 m na travagem e de 2 a 8 km/h na mínima), aponta-se uma curva por acaso, contando as duas
+ *  medidas, em 3 % das sessões ou menos; com voltas estranhas pelo meio (t de Student com 3 graus de
+ *  liberdade) cerca de 7 %. O preço é calar mais: em 10 curvas, a que varia o quádruplo só se
+ *  aponta em cerca de metade das sessões de 7 ou 8 voltas e em mais de 80 % das de 14. */
+const destaca = (pares: number) => 1 + 8 / Math.sqrt(pares);
+/** Voltas limpas no mesmo jogo de pneus para falar do ritmo, e quanto se tem de perder por volta. */
+const MIN_STINT = 6;
+const MIN_RITMO_MS = 20;
 /** Os limites da tabela e do perfil de estilo (lib/estilo): fora deles não é uma medida. */
 const MAX_KG = 10;
 const MAX_PCT = 25;
@@ -95,6 +124,12 @@ export function factosEquipa(d: DadosEquipa): FactosEquipa {
   if (anuladas > 0) junta("diretor", "voltas_anuladas", { n: anuladas }, null, 2);
   pneusEEnergia(d, junta);
   if (eCorrida(d)) paragens(d, voltas, junta);
+  // Com chuva a pista muda de volta para volta: nem a variação nem o ritmo são só do piloto.
+  if (!podeTerChovido(d)) {
+    const limpas = voltasLimpas(d, voltas, factos);
+    variacao(d, limpas, junta);
+    ritmoStint(d, limpas, junta);
+  }
 
   const temp = temperaturaDaSessao(d.condicoes);
   if (temp !== null) junta("meteorologia", "temp_pista", { c: temp }, null, 1);
@@ -188,6 +223,84 @@ function performance(voltas: VoltaFactos[], junta: Junta) {
   if (pior && pior.ms >= MIN_PERDA_MS) junta("performance", "curva_perde", { curva: pior.curva, ms: pior.ms }, pior.n, 3);
 }
 
+/** As voltas que mostram como o piloto conduz: válidas, a ritmo normal, sem a primeira da sessão
+ *  (arranque ou saída das boxes) nem as da paragem. Sem tempo oficial, só conta a que tem consumo
+ *  medido: a app só o guarda nas voltas sem boxes nem flashbacks. */
+function voltasLimpas(d: DadosEquipa, voltas: VoltaFactos[], factos: Facto[]): VoltaFactos[] {
+  const comTempo = (v: VoltaFactos) => numero(v.tempo_ms) && v.tempo_ms > 0;
+  const limite = Math.min(...voltas.filter((v) => v.valida && comTempo(v)).map((v) => v.tempo_ms!)) * RITMO_LIMPO;
+  const comConsumo = new Set((d.consumo ?? []).filter((c) => c.combustivel_kg !== null || c.desgaste_pct !== null).map((c) => c.numero));
+  const naParagem = (n: number) => factos.some(({ chave, valores: { de, ate } }) =>
+    chave === "paragem" ? n === de || n === ate : chave === "mudou_pneus" && n > Number(de) && n < Number(ate));
+  return voltas.slice(1).filter((v) => v.valida && !naParagem(v.numero) && (comTempo(v) ? v.tempo_ms! <= limite : comConsumo.has(v.numero)));
+}
+
+/** A curva onde o piloto mais variou: quanto mudou o ponto de travagem, ou a velocidade mínima, de uma
+ *  volta para a seguinte (a mediana, para que uma volta estranha não mande). Só voltas seguidas:
+ *  assim o combustível a descer e os pneus novos não passam por variação. A travagem só conta nas
+ *  sessões com os números oficiais das curvas, que são da app 0.2.2 para cá: até à 0.2.1 bastava
+ *  largar o travão um instante para ficar medida metros à frente. A versão não vem com a sessão, por
+ *  isso nas outras (jogos sem esses números) não se sabe e só se fala da velocidade mínima. */
+function variacao(d: DadosEquipa, limpas: VoltaFactos[], junta: Junta) {
+  const porCurva = new Map<number, { volta: number; travagem_m?: number | null; vmin_kmh?: number | null }[]>();
+  for (const v of limpas) {
+    for (const m of v.corner_metrics ?? []) porCurva.set(m.curva, [...(porCurva.get(m.curva) ?? []), { ...m, volta: v.numero }]);
+  }
+  let mais: { curva: number; quanto: number; voltas: number; razao: number; o: (typeof VARIA)[number] } | null = null;
+  for (const o of VARIA) {
+    if (o.campo === "travagem_m" && !numerosOficiais(d.jogo, d.condicoes)) continue;
+    const curvas = [...porCurva].flatMap(([curva, todas]) => {
+      const boas = semSaltos(todas, o.salto);
+      // Mais de um quarto das voltas com a travagem noutro sítio: esta curva não se mede bem aqui.
+      if (boas.length < todas.length * 0.75) return [];
+      const contam = new Set<number>();
+      const difs = boas.slice(1).flatMap((b, i) => {
+        const a = boas[i];
+        const [x, y] = [a[o.campo], b[o.campo]];
+        if (b.volta !== a.volta + 1 || !numero(x) || !numero(y)) return [];
+        contam.add(a.volta).add(b.volta);
+        return [Math.abs(y - x)];
+      });
+      return difs.length < MIN_PARES ? [] : [{ curva, quanto: Math.round(mediana(difs)!), pares: difs.length, voltas: contam.size }];
+    }).sort((a, b) => b.quanto - a.quanto || a.curva - b.curva);
+    if (curvas.length < MIN_CURVAS) continue;
+    const [c, ...outras] = curvas;
+    const razao = c.quanto / o.minimo;
+    if (razao < 1 || c.quanto < destaca(c.pares) * mediana(outras.map((x) => x.quanto))!) continue;
+    if (!mais || razao > mais.razao) mais = { ...c, razao, o };
+  }
+  if (mais) junta("performance", mais.o.chave, { curva: mais.curva, [mais.o.valor]: mais.quanto }, mais.voltas, 2);
+}
+
+/** Quanto se perde por volta ao longo de um jogo de pneus. É o ritmo que se viu, não a parte do
+ *  pneu: com o combustível a descer o carro fica mais rápido (o pneu pode ter perdido mais do que se
+ *  vê) e o trânsito não se conhece, por isso a frase di-lo.
+ *  O mesmo jogo de pneus são voltas seguidas do mesmo composto, todas com consumo: a app não o mede
+ *  nas voltas de boxes. O declive é o de Theil-Sen (uma volta com trânsito não manda) e só se diz
+ *  quando o limite de baixo da margem dele (95 %) ainda é metade do número: senão era do acaso. */
+function ritmoStint(d: DadosEquipa, limpas: VoltaFactos[], junta: Junta) {
+  const tempos = new Map(limpas.filter((v) => numero(v.tempo_ms) && v.tempo_ms > 0).map((v) => [v.numero, v.tempo_ms!]));
+  const stints: { composto: number; ultima: number; voltas: { n: number; ms: number }[] }[] = [];
+  for (const l of consumoMedido(d)) {
+    if (!compostoConhecido(d.jogo, l.composto) || !medida(l.desgaste_pct, MAX_PCT) || !medida(l.combustivel_kg, MAX_KG)) continue;
+    let s = stints[stints.length - 1];
+    if (!s || s.composto !== l.composto || s.ultima !== l.numero - 1) stints.push((s = { composto: l.composto, ultima: l.numero, voltas: [] }));
+    s.ultima = l.numero;
+    const ms = tempos.get(l.numero);
+    if (ms !== undefined) s.voltas.push({ n: l.numero, ms });
+  }
+  // O jogo de pneus com mais voltas limpas (empate: o primeiro).
+  const s = stints.reduce<(typeof stints)[number] | null>((a, b) => (a && a.voltas.length >= b.voltas.length ? a : b), null);
+  const n = s?.voltas.length ?? 0;
+  if (!s || n < MIN_STINT) return;
+  const porVolta = s.voltas.flatMap((b, i) => s.voltas.slice(0, i).map((a) => (b.ms - a.ms) / (b.n - a.n))).sort((a, b) => a - b);
+  const ms = Math.round(mediana(porVolta)!);
+  const margem = 1.96 * Math.sqrt((n * (n - 1) * (2 * n + 5)) / 18);
+  const pelosMenos = porVolta[Math.floor((porVolta.length - margem) / 2) - 1] ?? 0;
+  if (ms < MIN_RITMO_MS || pelosMenos < ms / 2) return;
+  junta("pneus", "ritmo_stint", { composto: s.composto, de: s.voltas[0].n, ate: s.voltas[n - 1].n, ms }, n, 2);
+}
+
 const compostoConhecido = (jogo: string, c: number | null): c is number => jogo === "f1-25" && c !== null && COMPOSTOS.has(c);
 
 /** O consumo que diz alguma coisa da condução: no contrarrelógio o jogo não gasta nada. */
@@ -254,11 +367,16 @@ const minutosDeChuva = (l: LinhaEquipa): number | null => {
   return null;
 };
 /** Há sinal de que choveu: pneus de chuva, a condição da sessão ou uma frase da própria app. */
-const choveu = (d: DadosEquipa, l: LinhaEquipa) =>
+const choveu = (d: DadosEquipa, l: LinhaEquipa | undefined) =>
   d.consumo === undefined
   || (d.jogo === "f1-25" && d.consumo.some((c) => c.composto !== null && DE_CHUVA.has(c.composto)))
   || /chuva/.test(JSON.stringify(d.condicoes ?? null))
-  || [...l.ultima, ...l.importante].some((p) => p.startsWith("rain.") && !p.startsWith("rain.in."));
+  || [...(l?.ultima ?? []), ...(l?.importante ?? [])].some((p) => p.startsWith("rain.") && !p.startsWith("rain.in."));
+
+/** Pode ter chovido: houve sinal disso ou não se sabe. A meteorologia da app só fala de chuva e grava
+ *  uma frase ou duas: com qualquer uma, mesmo só uma previsão (que pode ter tapado um "Começa a
+ *  chover."), já não se dá a pista por seca. Sem a equipa gravada também não. */
+const podeTerChovido = (d: DadosEquipa) => !d.equipa || d.equipa.some((l) => l.id === "meteorologia") || choveu(d, undefined);
 
 /** Os setups com valores que se leem, por volta. */
 const setupsLidos = (setups: SetupFactos[]) =>
@@ -306,9 +424,10 @@ export function fraseFacto(f: Facto, t: TextosFactos, sep: Sep): string {
   const pecas: Record<string, string> = {
     n: String(n ?? ""), medidas,
     volta: String(v.volta ?? ""), antes: String(v.antes ?? ""), curva: String(v.curva ?? ""), c: String(v.c ?? ""), min: String(v.min ?? ""), frase: String(v.frase ?? ""),
+    m: String(v.m ?? ""), kmh: String(v.kmh ?? ""),
     tempo: numero(v.ms) ? tempoVolta(v.ms, sep) : "", s: numero(v.ms) ? segundosSemSinal(v.ms, sep) : "",
     pct: numero(v.pct) ? v.pct.toFixed(2).replace(".", sep) : "", kg: numero(v.kg) ? v.kg.toFixed(3).replace(".", sep) : "",
-    composto: composto(v.composto), a: composto(v.a).toLowerCase(), b: composto(v.b).toLowerCase(),
+    composto: composto(v.composto), pneu: composto(v.composto).toLowerCase(), a: composto(v.a).toLowerCase(), b: composto(v.b).toLowerCase(),
     de: numero(v.de) ? curto(v.de, sep) : "", ate: String(v.ate ?? ""), para: numero(v.para) ? curto(v.para, sep) : "",
     campo: typeof v.campo === "string" ? nomeCampo(v.campo, t.campos) : "",
   };
@@ -336,12 +455,15 @@ export function factosParaModelo(e: FactosEquipa, campos: Record<string, string>
       case "melhor_volta": return `best valid lap ${v.volta}, ${tempoVolta(Number(v.ms))}`;
       case "sem_valida": return `${vezes(v.n, "timed lap", "timed laps")}, none valid`;
       case "curva_perde": return `most time usually lost at T${v.curva}, median +${v.ms} ms vs the reference lap${laps}`;
+      case "curva_varia_travagem": return `braking (or lift) point changed most from one lap to the next at T${v.curva}, by about ${v.m} m${laps}`;
+      case "curva_varia_vmin": return `minimum speed changed most from one lap to the next at T${v.curva}, by about ${v.kmh} km/h${laps}`;
       case "contactos": return `${vezes(v.n, "contact", "contacts")}`;
       case "penalizacoes": return `${vezes(v.n, "penalty", "penalties")}, reason not recorded`;
       case "saidas_pista": return `${vezes(v.n, "off-track", "off-tracks")}`;
       case "voltas_anuladas": return `${vezes(v.n, "lap", "laps")} did not count (can include out laps and flashbacks, so not always a mistake)`;
       case "desgaste": return `${COMPOSTO_EN[String(v.composto)] ?? "tyres"} wear ${Number(v.pct).toFixed(2)}% per lap on the most worn tyre${laps}`;
       case "desgaste_sem_composto": return `wear ${Number(v.pct).toFixed(2)}% per lap on the most worn tyre${laps}`;
+      case "ritmo_stint": return `on one set of ${COMPOSTO_EN[String(v.composto)]}, laps ${v.de} to ${v.ate}, pace dropped about ${v.ms} ms per lap${laps}; burning fuel makes the car faster, so the tyres may have lost more than this (traffic unknown)`;
       case "combustivel": return `fuel ${Number(v.kg).toFixed(3)} kg per lap${laps}`;
       case "paragem": return `pit stop between laps ${v.de} and ${v.ate}, ${COMPOSTO_EN[String(v.a)]} to ${COMPOSTO_EN[String(v.b)]}`;
       case "mudou_pneus": return `changed from ${COMPOSTO_EN[String(v.a)]} to ${COMPOSTO_EN[String(v.b)]} somewhere between laps ${v.de} and ${v.ate}`;

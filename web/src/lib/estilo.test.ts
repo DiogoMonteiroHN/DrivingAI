@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Amostra } from "./volta-ficheiro.ts";
-import { alvos, consistencia, idealDeVoltas, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, quarto, sessoesDoPerfil, temposConsistencia, voltaAlvo } from "./estilo.ts";
+import { alvos, consistencia, idealDeVoltas, lerParecidos, medidasEstilo, medirEstilo, perfilEstilo, pneusEstilo, quarto, sessoesDoPerfil, temposConsistencia, voltaAlvo } from "./estilo.ts";
 
 /** 1000 m, uma curva com ápice em 450 m. `meio` = metros à velocidade mínima; `ataque` =
  *  metros até ao travão a fundo; `virar` = metros a travar com o volante virado. */
@@ -45,6 +45,33 @@ test("mede ataque ao travão, travar a virar, meio da curva e acelerador", () =>
   assert.ok(r.meioM <= 25, `meio ${r.meioM}`);
   // Fora da volta: não se mede.
   assert.equal(medirEstilo(volta().filter((a) => a.d < 500), troco), null);
+});
+
+/** Uma chicane sintética com duas travagens a virar: aos 500 m (30 m com o volante virado) e aos
+ *  650 m (48 m). O ponto mais lento é aos 700 m e o acelerador vai a fundo aos 722. */
+function chicane(): Amostra[] {
+  let t = 0;
+  return Array.from({ length: 1000 }, (_, d) => {
+    const [a, b] = [d >= 500 && d < 540, d >= 650 && d < 700];
+    const kmh = d < 500 ? 250 : d < 540 ? 250 - (d - 500) * 2 : d < 650 ? 170 + (d - 540) / 5 : d < 700 ? 192 - (d - 650) * 2 : d < 722 ? 92 : Math.min(250, 92 + (d - 722));
+    if (d > 0) t += (1 / (kmh / 3.6)) * 1000;
+    const trav = a || b ? 0.8 : 0;
+    return { d, t: Math.round(t), kmh, acel: trav || (d >= 700 && d < 722) ? 0 : 1, trav, vol: (d >= 510 && d < 540) || (d >= 652 && d < 722) ? 0.3 : 0, mudanca: 4 };
+  });
+}
+
+test("a melhor volta com a travagem mal medida mede-se na curva toda (dados sintéticos)", () => {
+  const medida = (travagem_m: number) => [{ curva: 1, travagem_m, vmin_kmh: 92, aceleracao_m: 722 }];
+  const virar = (proprias: ReturnType<typeof medida>, outras: ReturnType<typeof medida>[]) =>
+    medidasEstilo(chicane(), 1000, { proprias, outras }).map((m) => m.travarAVirarM);
+  const outras = [medida(498), medida(500), medida(502)];
+  assert.deepEqual(virar(medida(500), []), [78], "bem medida");
+  assert.deepEqual(virar(medida(650), []), [48], "sem outras voltas, não há como saber");
+  assert.deepEqual(virar(medida(650), outras), [78]);
+  // A volta de referência não tem medidas: servem as das outras da sessão.
+  assert.deepEqual(virar([], outras), [78]);
+  // Sem medidas nenhumas, as curvas procuram-se na própria volta (aqui, as duas da chicane).
+  assert.equal(virar([], []).length, 2);
 });
 
 test("perfil: precisa de 5 medidas por traço", () => {
