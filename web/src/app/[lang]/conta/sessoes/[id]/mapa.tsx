@@ -7,18 +7,20 @@ import { NumerosMapa } from "../../../_painel/numeros-mapa";
 type Textos = {
   titulo: string; texto: string; partida: string; curvaLonga: string; descricao: string;
   textoOficial: string; descricaoOficial: string; comMedidas: string; semMedidas: string;
-  travagem: string; curvaReal: string; descricaoReal: string;
+  travagem: string; travagemDuvidosa: string; curvaReal: string; descricaoReal: string;
   real: { sobreposto: string; naoAlinha: string; emPreparacao: string; semVoltas: string; numeracaoOsm: string; contribuidores: string; dados: string; dadosCurvas: string };
 };
 
 /** Mapa da pista com as curvas numeradas (a mesma numeração da tabela curva a curva), as
  *  zonas de travagem da volta e, quando há, o traçado real do OpenStreetMap por baixo. */
-export function MapaPista({ escolhido, real, preparar, travagens, oficiais, t }: {
+export function MapaPista({ escolhido, real, preparar, travagens, duvidosas, oficiais, t }: {
   escolhido: { mapa: Mapa; volta: number } | null;
   real: TracadoReal | null;
   /** A pista está na lista do script (só então se diz "em preparação"). */
   preparar: boolean;
   travagens: { curva: number; travagem_m?: number | null }[];
+  /** Curvas onde a travagem desta volta não bate certo com as outras (`separarTravagens`). */
+  duvidosas: number[];
   /** Sessão com os números oficiais (`numerosOficiais`): o mapa traz todas as curvas da pista e
    *  aqui vêm as que têm medidas. `null`: a numeração da app, só com as curvas que ela mediu. */
   oficiais: ReadonlySet<number> | null;
@@ -35,6 +37,7 @@ export function MapaPista({ escolhido, real, preparar, travagens, oficiais, t }:
   const volta = String(escolhido.volta);
   const destaque = (n: number) => oficiais === null || oficiais.has(n);
   const medidas = d.curvas.filter((c) => destaque(c.n)).map((c) => c.n);
+  const semZona = duvidosas.filter((n) => d.curvas.some((c) => c.n === n)).map((n) => t.curvaLonga.replace("{n}", String(n)));
   const descricao = (oficiais ? t.descricaoOficial : t.descricao).replace("{volta}", volta).replace("{n}", String(d.curvas.length))
       .replace("{medidas}", medidas.length ? medidas.join(", ") : "—")
     + (zonas.length ? ` ${t.travagem.replace("{volta}", volta)}: ${zonas.map((z) => z.n).join(", ")}.` : "");
@@ -91,6 +94,7 @@ export function MapaPista({ escolhido, real, preparar, travagens, oficiais, t }:
           </li>
         )}
       </ul>
+      {semZona.length > 0 && <p className="text-sm text-texto-3">{t.travagemDuvidosa.replace("{curvas}", semZona.join(", "))}</p>}
       {(ptsReal || oficiais) && <AtribuicaoOsm t={t.real} curvas={!!oficiais} />}
     </Cartao>
   );

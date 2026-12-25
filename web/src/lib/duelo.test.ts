@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { zstdCompressSync } from "node:zlib";
 import { lerVolta, lerVoltaDescomprimida, tempoEm, type Amostra } from "./volta-ficheiro.ts";
 import {
-  caminho, compararCurvas, maisVelocidade, medirNoTroco, ondeMaisPerco, tracos, travaMaisTarde,
+  caminho, compararCurvas, maisVelocidade, medir, medirNoTroco, ondeMaisPerco, tracos, travaMaisTarde,
   trocosDaSessao, trocosDasMedidas, trocosDetetados,
 } from "./duelo.ts";
 
@@ -140,6 +140,43 @@ test("a melhor volta sem medidas usa os números das curvas da sessão, nunca 1,
   // Empate: a primeira da lista (a de preferência).
   assert.equal(trocosDaSessao([], [[m(1, 588, 874)], [m(1, 700, 900)]], 5412)[0].w0, 538);
   assert.deepEqual(trocosDaSessao([], [[], []], 5412), []);
+});
+
+test("uma travagem mal medida não encolhe o troço da curva (dados sintéticos)", () => {
+  // Numa chicane, a volta 640 mediu a segunda travagem; as outras travam por volta dos 500 m.
+  const medida = (travagem_m: number, vmin_kmh = 90) => ({ curva: 1, travagem_m, vmin_kmh, aceleracao_m: 720 });
+  const outras = [498, 500, 502].map((x) => [medida(x)]);
+  assert.deepEqual(trocosDaSessao([medida(640)], outras, 5000), [{ curva: 1, w0: 450, w1: 820 }]);
+  // O mesmo quando a volta não tem medidas e servem as de outra, que pode ser a mal medida.
+  assert.equal(trocosDaSessao([], [[medida(640)], ...outras], 5000)[0].w0, 450);
+  // Se o resto da curva também mudou, ou sem voltas que cheguem, ficam as medidas da volta.
+  assert.equal(trocosDaSessao([medida(640, 130)], outras, 5000)[0].w0, 590);
+  assert.equal(trocosDaSessao([medida(640)], outras.slice(1), 5000)[0].w0, 590);
+});
+
+test("largar o travão um instante não muda o ponto de travagem (como na app 0.2.2)", () => {
+  const onde = (s: Amostra[]) => medir(s, 450).travagemM;
+  /** A volta com o travão largado de `de` a `ate`; `ganha`: quanto o carro acelera aí (km/h por metro). */
+  const larga = (de: number, ate: number, ganha = 0) => volta(300).map((x) => (x.d < de ? x
+    : { ...x, trav: x.d < ate ? 0 : x.trav, kmh: x.kmh + (Math.min(x.d, ate) - de) * ganha }));
+  assert.equal(onde(volta(300)), 300);
+  assert.equal(onde(larga(345, 350)), 300, "um instante");
+  assert.equal(onde(larga(320, 379)), 300, "60 m do fim do primeiro toque ao segundo");
+  assert.equal(onde(larga(320, 380)), 380, "mais do que isso já são duas travagens");
+  assert.equal(onde(larga(345, 375, 2)), 375, "o carro ganhou velocidade: são duas travagens");
+  // O mesmo com mais do que um toque pelo meio.
+  assert.equal(onde(larga(345, 350).map((x) => (x.d >= 400 && x.d < 405 ? { ...x, trav: 0 } : x))), 300);
+  // E no Duelo já não aparece como travar mais tarde do que o colega.
+  const [c] = compararCurvas(volta(300), larga(345, 350), [{ curva: 1, w0: 250, w1: 600 }]);
+  assert.equal(travaMaisTarde(c), 0);
+});
+
+test("duelo: com 100 m ou mais entre as travagens não se diz quem trava mais tarde", () => {
+  const lado = (travagemM: number) => ({ travagemM, vminKmh: 90, aceleracaoM: 720, trocoMs: 9000 });
+  const c = (eu: number, colega: number) => ({ curva: 1, eu: lado(eu), colega: lado(colega), perdaMs: 0 });
+  assert.equal(travaMaisTarde(c(500, 599)), 99);
+  assert.equal(travaMaisTarde(c(500, 600)), null);
+  assert.equal(travaMaisTarde(c(600, 500)), null);
 });
 
 test("encontra a curva na volta como a app", () => {

@@ -563,6 +563,57 @@ await passo("especialistas", "A tua equipa: uma frase medida por especialista, j
   await rest((await tokenDaSessao(ctxA)).token, "DELETE", `sessions?id=in.(${id},${vazia.id})`);
 }, { depende: ["sessao"] });
 
+await passo("factos-dos-dados", "O que as voltas dizem: a curva onde mais variou, o ritmo no jogo de pneus e uma travagem mal medida", async () => {
+  // Corrida SINTÉTICA de 14 voltas com os mesmos pneus: cada volta 60 ms mais lenta do que a
+  // anterior, a travagem da curva 8 a mudar 18 m e, na melhor volta (a 2), a da curva 1 medida
+  // 105 m mais à frente, ainda antes da curva e com o resto dela igual. É da app 0.2.2 (números
+  // oficiais) e a equipa ficou gravada sem nada da meteorologia: sabe-se que não choveu.
+  const { token } = await tokenDaSessao(ctxA);
+  const [s] = await rest(token, "POST", "sessions", {
+    jogo: "f1-25", ano_regras: 2025, pista: "pista:3", carro: "E2E sintético", tipo_sessao: "corrida", condicoes: { inicio: "seco", curvas: "oficiais", sintetico: true },
+  });
+  const voltas = await rest(token, "POST", "laps", Array.from({ length: 14 }, (_, i) => ({
+    session_id: s.id, numero: i + 1, tempo_ms: i === 0 ? 96_000 : 92_000 + i * 60, valida: true, mapa: i === 1 ? mapa() : null,
+    combustivel_kg: 1.4, desgaste_pct: 3.1, composto: 17,
+  })));
+  const medidas = simular().medidas.filter((m) => TRAVAGENS.includes(m.curva));
+  await rest(token, "POST", "corner_metrics", voltas.flatMap((v) => medidas.map((m) => ({
+    lap_id: v.id, ...m, delta_ms: 0,
+    travagem_m: m.travagem_m + (m.curva === 1 ? (v.numero === 2 ? 45 : -60) : (v.numero % 2) * (m.curva === 8 ? 18 : 2)),
+  }))), { Prefer: "return=minimal" });
+  await rest(token, "POST", "sessao_equipa", {
+    session_id: s.id, resumo: { especialistas: [{ id: "spotter", observacoes: 2, ditas: 2, ultima: ["spot.clear"], importante: [] }] },
+  }, { Prefer: "return=minimal" });
+  const cartao = pa.locator("section[aria-labelledby=equipa-titulo]");
+  const noMapa = pa.locator("section[aria-labelledby=mapa-titulo]");
+  await abrir(pa, `/pt/conta/sessoes/${s.id}`);
+  const texto = (await cartao.innerText()).replace(/\s+/g, " ");
+  for (const f of [
+    "A curva 8 foi onde mais variaste: o ponto onde travaste ou levantaste o pé mudou uns 18 m de uma volta para a outra (13 voltas medidas).",
+    "Com os médios, da volta 2 à 14, cada volta foi em geral 0,060 s mais lenta do que a anterior (13 voltas medidas). Com menos combustível o carro fica mais rápido, por isso os pneus podem ter perdido mais do que isto. O trânsito não se vê aqui.",
+  ]) verifica(texto.includes(f), `falta no cartão da equipa: ${f} — ${texto}`);
+  const zonas = (await noMapa.locator("svg[role=img]").getAttribute("aria-label")).match(/na volta 2: ([\d, ]+)\./)?.[1];
+  verifica(zonas === "4, 8, 10, 11, 13, 14", `travagens desenhadas no mapa: ${zonas} (a da curva 1 não se desenha)`);
+  verifica((await noMapa.innerText()).includes("Sem travagem desenhada: Curva 1."), "o mapa não diz que a travagem da curva 1 ficou de fora");
+  for (const [largura, altura] of [[390, 844], [1280, 900]]) {
+    await pa.setViewportSize({ width: largura, height: altura });
+    verifica(await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `a página alarga a ${largura} px`);
+    await cartao.screenshot({ path: path.join(RES, `factos-cartao-${largura}.png`) });
+    await noMapa.screenshot({ path: path.join(RES, `factos-mapa-${largura}.png`) });
+  }
+  for (const [l, fs] of [
+    ["br", ["foi onde você mais variou", "mais lenta que a anterior", "os pneus podem ter perdido mais do que isso", "Sem frenagem desenhada: Curva 1."]],
+    ["es", ["fue donde más variaste", "más lenta que la anterior", "los neumáticos pueden haber perdido más que esto", "Sin frenada dibujada: Curva 1."]],
+    ["en", ["is where you varied the most", "slower than the one before", "the tyres may have lost more than this", "No braking drawn: Turn 1."]],
+  ]) {
+    await abrir(pa, `/${l}/conta/sessoes/${s.id}`);
+    const tudo = `${await cartao.innerText()} ${await noMapa.innerText()}`.replace(/\s+/g, " ");
+    for (const f of fs) verifica(tudo.includes(f), `falta em ${l}: ${f}`);
+    await cartao.screenshot({ path: path.join(RES, `factos-cartao-${l}.png`) });
+  }
+  await rest(token, "DELETE", `sessions?id=eq.${s.id}`);
+}, { depende: ["registo"] });
+
 await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, comparar com uma volta aberta", async () => {
   // Volta 1: a melhor. Volta 2: trava 14 m mais cedo na curva 8 e sai mais devagar.
   const minha = await sessaoComTelemetria(ctxA, [{}, { mexer: { 8: { antes: 14, kmh: -4, tarde: 16 } } }]);

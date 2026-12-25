@@ -107,6 +107,197 @@ test("performance: a curva só se diz com 3 voltas comparadas e perda que se vej
   assert.deepEqual(chaves([-100, -200, -300]), ["melhor_volta"]);
 });
 
+/** Voltas sintéticas a partir da 1, todas válidas e com o mesmo tempo: a travagem (e a velocidade
+ *  mínima) da curva 3 em cada uma (`null` = por medir nessa volta) e as curvas 1, 2 e 4, em que a
+ *  travagem muda `m` metros e a velocidade mínima 1 km/h. */
+const naCurva3 = (travagens: (number | null)[], { vmins = [], m = 2, outras = [1, 2, 4] }: { vmins?: number[]; m?: number; outras?: number[] } = {}) =>
+  travagens.map((travagem_m, i) => ({
+    ...volta(i + 1, 90_000),
+    corner_metrics: [
+      ...outras.map((curva) => ({ curva, delta_ms: null, travagem_m: curva * 1000 + (i % 2) * m, vmin_kmh: 100 + (i % 2) })),
+      ...(travagem_m === null ? [] : [{ curva: 3, delta_ms: null, travagem_m, vmin_kmh: vmins[i] ?? 120 }]),
+    ],
+  }));
+/** Uma sessão da app 0.2.2 em que se sabe que não choveu: a equipa ficou gravada e a meteorologia não
+ *  disse nada. */
+const seca: DadosEquipa = { ...vazia, condicoes: { inicio: "seco", curvas: "oficiais" }, equipa: [linha("performance")] };
+const variou = (d: Partial<DadosEquipa>) => factosEquipa({ ...seca, ...d }).factos.find((f) => f.chave.startsWith("curva_varia"));
+/** A primeira volta (540 m) não conta; as outras mudam 20, 16, 24, 20, 22 e 20 m. */
+const VARIA = [540, 500, 520, 504, 528, 508, 530, 510];
+
+test("a curva onde mais variou: metros de uma volta para a outra, sem a primeira volta", () => {
+  const f = variou({ voltas: naCurva3(VARIA) });
+  assert.deepEqual([f?.especialista, f?.chave, f?.valores, f?.medidas], ["performance", "curva_varia_travagem", { curva: 3, m: 20 }, 7]);
+  assert.match(de({ ...seca, voltas: naCurva3(VARIA) }, "performance"),
+    / A curva 3 foi onde mais variaste: o ponto onde travaste ou levantaste o pé mudou uns 20 m de uma volta para a outra \(7 voltas medidas\)\.$/);
+  assert.match(factosParaModelo(factosEquipa({ ...seca, voltas: naCurva3(VARIA) })),
+    /braking \(or lift\) point changed most from one lap to the next at T3, by about 20 m \(7 laps measured\)/);
+  // Menos do que o erro da leitura, ou poucas voltas seguidas: não se diz nada.
+  assert.equal(variou({ voltas: naCurva3([500, 500, 509, 500, 509, 500, 509, 500]) }), undefined);
+  assert.equal(variou({ voltas: naCurva3(VARIA.slice(0, 7)) }), undefined, "cinco pares");
+  assert.equal(variou({ voltas: naCurva3([540, 500, 520, 504, null, 528, 508, 530, 510]) }), undefined, "os pares são de voltas seguidas");
+  // Travar cada vez mais tarde aos poucos (combustível a descer) não é variar.
+  assert.equal(variou({ voltas: naCurva3([500, 505, 510, 515, 520, 525, 530, 535]) }), undefined);
+});
+
+test("a curva onde mais variou: só se destacar das outras", () => {
+  // Quem muda quase o mesmo em todas não tem uma curva a apontar.
+  assert.equal(variou({ voltas: naCurva3(VARIA, { m: 10 }) }), undefined);
+  assert.equal(variou({ voltas: naCurva3(VARIA, { m: 20 }) }), undefined);
+  assert.equal(variou({ voltas: naCurva3(VARIA, { outras: [1, 2] }) }), undefined, "com três curvas não há com que comparar");
+  // Com mais voltas basta destacar-se menos (6 pares: 4,3 vezes; 18 pares: 2,9 vezes).
+  const muitas = [700, ...Array.from({ length: 19 }, (_, i) => 500 + (i % 2) * 20)];
+  assert.deepEqual(variou({ voltas: naCurva3(muitas, { m: 6 }) })?.valores, { curva: 3, m: 20 });
+  assert.equal(variou({ voltas: naCurva3(muitas.slice(0, 8), { m: 6 }) }), undefined);
+});
+
+/** Números ao acaso sempre iguais (mulberry32) e, com eles, uma distribuição normal de desvio 1. */
+const acaso = (semente: number) => {
+  const um = () => {
+    semente = (semente + 0x6d2b79f5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(1 - um())) * Math.cos(2 * Math.PI * um());
+};
+
+test("a curva onde mais variou: quem varia o mesmo em todas quase nunca ouve o nome de uma, por acaso", () => {
+  // Pior caso das contas de `destaca`: 4 curvas e 8 voltas limpas. Desvio de 12 m na travagem e de
+  // 6 km/h na mínima, igual em todas; na segunda conta, a curva 1 varia o quádruplo.
+  const n = acaso(1);
+  const quantas = (vezes: number, m: number, kmh: number) => Array.from({ length: 1000 }, () => variou({
+    voltas: Array.from({ length: 9 }, (_, i) => ({
+      ...volta(i + 1, 90_000),
+      corner_metrics: [1, 2, 3, 4].map((curva) => {
+        const x = curva === 1 ? vezes : 1;
+        return { curva, delta_ms: null, travagem_m: Math.round(curva * 1000 + n() * m * x), vmin_kmh: Math.round(120 + n() * kmh * x) };
+      }),
+    })),
+  })).filter((f) => f && (vezes === 1 || f.valores.curva === 1)).length;
+  const porAcaso = quantas(1, 12, 6);
+  assert.ok(porAcaso <= 40, `${porAcaso} em 1000 sessões sem nenhuma curva diferente`);
+  const certas = quantas(4, 5, 2.5);
+  assert.ok(certas >= 400, `${certas} em 1000 com uma curva quatro vezes pior`);
+});
+
+test("a curva onde mais variou: um salto de 100 m é má medida, não é o piloto", () => {
+  // Pares que contam: 12, 14, 12, 14, 12, 14 e 14 m; os dois com a volta dos 640 m não.
+  const f = variou({ voltas: naCurva3([500, 500, 512, 498, 640, 510, 498, 512, 500, 514, 500]) });
+  assert.deepEqual([f?.valores, f?.medidas], [{ curva: 3, m: 14 }, 9]);
+  assert.equal(variou({ voltas: naCurva3([500, 500, 502, 498, 640, 501, 499, 502, 500, 501, 500]) }), undefined);
+  // Muitas voltas com a travagem noutro sítio: essa curva não se mede bem e fica de fora.
+  const chicane = [500, 500, 520, 500, 640, 520, 500, 640, 520, 500, 640, 500, 520, 640, 500, 520, 640, 520, 500, 520];
+  assert.equal(variou({ voltas: naCurva3(chicane) }), undefined);
+});
+
+test("a curva onde mais variou: duas travagens a menos de 100 m uma da outra também não são o piloto", () => {
+  // Uma chicane com as travagens a 60, 80 e 99 m: a app mede ora a primeira, ora a segunda.
+  for (const salto of [60, 80, 99]) {
+    const metade = Array.from({ length: 10 }, (_, i) => 3000 + (i % 2) * salto);
+    assert.equal(variou({ voltas: naCurva3(metade) }), undefined, `metade das voltas a ${salto} m`);
+    const algumas = Array.from({ length: 10 }, (_, i) => 3000 + (i % 3 === 0 ? salto : i % 2));
+    assert.equal(variou({ voltas: naCurva3(algumas) }), undefined, `uma em cada três a ${salto} m`);
+    // Uma só volta assim sai e as outras contam: 12, 14, 12, 14, 12, 14 e 14 m.
+    const f = variou({ voltas: naCurva3([500, 500, 512, 498, 500 + salto, 510, 498, 512, 500, 514, 500]) });
+    assert.deepEqual([f?.valores, f?.medidas], [{ curva: 3, m: 14 }, 9], `uma volta a ${salto} m`);
+  }
+  // A velocidade mínima não depende de onde se travou: continua a contar.
+  const vmins = Array.from({ length: 10 }, (_, i) => 120 + (i % 2) * 10);
+  assert.deepEqual(variou({ voltas: naCurva3(vmins.map((_, i) => 3000 + (i % 2) * 80), { vmins }) })?.valores, { curva: 3, kmh: 10 });
+});
+
+test("a curva onde mais variou: antes da 0.2.2 a travagem não serve, a velocidade mínima sim", () => {
+  // Até à 0.2.1 bastava largar o travão um instante para a travagem ficar medida metros à frente.
+  const vmins = [120, 120, 130, 121, 131, 120, 130, 120];
+  for (const d of [{ condicoes: { inicio: "seco" } }, { condicoes: null }, { jogo: "acc" }]) {
+    assert.equal(variou({ ...d, voltas: naCurva3(VARIA) }), undefined, JSON.stringify(d));
+    assert.deepEqual(variou({ ...d, voltas: naCurva3(VARIA, { vmins }) })?.valores, { curva: 3, kmh: 10 }, JSON.stringify(d));
+  }
+});
+
+test("a curva onde mais variou: só voltas a ritmo normal, sem boxes nem anuladas", () => {
+  const com = (n: number, o: object) => naCurva3(VARIA).map((v) => (v.numero === n ? { ...v, ...o } : v));
+  assert.equal(variou({ voltas: com(4, { valida: false }) }), undefined);
+  assert.equal(variou({ voltas: com(4, { tempo_ms: 97_000 }) }), undefined, "7 % mais lenta: trânsito, boxes ou Safety Car");
+  assert.ok(variou({ voltas: com(4, { tempo_ms: 96_000 }) }));
+  // Sem tempo oficial só conta a volta com consumo medido (sem boxes nem flashbacks).
+  assert.equal(variou({ voltas: com(4, { tempo_ms: null }) }), undefined);
+  const consumo = [{ numero: 4, combustivel_kg: 1.5, desgaste_pct: null, composto: null }];
+  assert.ok(variou({ voltas: com(4, { tempo_ms: null }), consumo }));
+  assert.equal(variou({ voltas: com(4, { tempo_ms: null }), consumo: [{ ...consumo[0], combustivel_kg: null }] }), undefined);
+  // As voltas de uma troca de pneus que não se sabe bem onde foi também não.
+  const c = (numero: number, composto: number) => ({ numero, combustivel_kg: 1.5, desgaste_pct: 2, composto });
+  assert.equal(variou({ voltas: naCurva3(VARIA), tipo_sessao: "corrida", consumo: [c(3, 17), c(5, 18)] }), undefined);
+  assert.ok(variou({ voltas: naCurva3(VARIA), tipo_sessao: "corrida", consumo: [c(3, 17), c(5, 17)] }));
+});
+
+test("a curva onde mais variou: a velocidade mínima também conta; com chuva não se diz", () => {
+  const d = { voltas: naCurva3([500, 500, 502, 500, 502, 500, 502, 500], { vmins: [120, 120, 130, 121, 131, 120, 130, 120] }) };
+  assert.deepEqual([variou(d)?.chave, variou(d)?.valores], ["curva_varia_vmin", { curva: 3, kmh: 10 }]);
+  assert.match(de({ ...seca, ...d }, "performance"), /a velocidade mínima mudou uns 10 km\/h de uma volta para a outra/);
+  assert.equal(variou({ ...d, condicoes: { inicio: "chuva-fraca" } }), undefined);
+  assert.equal(variou({ ...d, consumo: [{ numero: 9, combustivel_kg: 1, desgaste_pct: 2, composto: 7 }] }), undefined);
+});
+
+test("sem se saber se choveu, não se fala da variação nem do ritmo", () => {
+  const d = { ...stint([95_000, 90_000, 90_070, 90_090, 90_180, 90_230, 90_300, 90_350]) };
+  const v = naCurva3(VARIA);
+  const casos: [string, Partial<DadosEquipa>][] = [
+    ["a leitura da equipa falhou", { equipa: undefined }],
+    ["a app não gravou a equipa", { equipa: null }],
+    ["a do consumo falhou", { consumo: undefined }],
+    ["começou a chover", { equipa: [linha("meteorologia", { ultima: ["rain.starting"], importante: ["rain.starting"] })] }],
+    // Com a mesma prioridade a app fica com a frase mais recente: o sinal de chuva perdeu-se.
+    ["depois de chover, nova previsão", { equipa: [linha("meteorologia", { ultima: ["rain.in.10"], importante: ["rain.in.10"] })] }],
+    ["uma frase da meteorologia que o site não conhece", { equipa: [linha("meteorologia")] }],
+  ];
+  for (const [porque, o] of casos) {
+    assert.equal(ritmo({ ...d, ...o }), undefined, porque);
+    assert.equal(variou({ voltas: v, ...o }), undefined, porque);
+  }
+  assert.ok(ritmo(d) && variou({ voltas: v }), "com a equipa gravada e sem nada da meteorologia, não choveu");
+});
+
+/** Um stint sintético a partir da volta 1 (que não conta), com o mesmo composto e o consumo medido. */
+const stint = (tempos: (number | null)[], composto = 17): Partial<DadosEquipa> => ({
+  voltas: tempos.map((t, i) => volta(i + 1, t)),
+  consumo: tempos.map((_, i) => ({ numero: i + 1, combustivel_kg: 1.5, desgaste_pct: 3, composto })),
+});
+const ritmo = (d: Partial<DadosEquipa>) => factosEquipa({ ...seca, ...d }).factos.find((f) => f.chave === "ritmo_stint");
+
+test("ritmo no jogo de pneus: quanto se perde por volta, sem o dar todo ao pneu", () => {
+  const cai = [95_000, 90_000, 90_070, 90_090, 90_180, 90_230, 90_300, 90_350];
+  const f = ritmo(stint(cai));
+  assert.deepEqual([f?.especialista, f?.valores, f?.medidas], ["pneus", { composto: 17, de: 2, ate: 8, ms: 58 }, 7]);
+  assert.match(de({ ...seca, ...stint(cai) }, "pneus"),
+    /Com os médios, da volta 2 à 8, cada volta foi em geral 0,058 s mais lenta do que a anterior \(7 voltas medidas\)\. Com menos combustível o carro fica mais rápido, por isso os pneus podem ter perdido mais do que isto\. O trânsito não se vê aqui\.$/);
+  assert.match(factosParaModelo(factosEquipa({ ...seca, ...stint(cai) })),
+    /on one set of mediums, laps 2 to 8, pace dropped about 58 ms per lap \(7 laps measured\); burning fuel makes the car faster, so the tyres may have lost more than this \(traffic unknown\)/);
+  // Num stint maior, uma volta com trânsito quase não muda a conta; uma muito lenta nem entra.
+  const maior = [95_000, 90_000, 90_070, 90_110, 90_190, 90_230, 90_310, 90_350, 90_430, 90_470, 90_550, 90_590];
+  assert.deepEqual([ritmo(stint(maior))?.valores.ms, ritmo(stint(maior.with(5, 91_700)))?.valores.ms], [60, 60]);
+  assert.equal(ritmo(stint(maior.with(5, 99_000)))?.medidas, 10);
+});
+
+test("ritmo no jogo de pneus: sem voltas que cheguem, ou sem se ver mais do que o acaso, não se diz", () => {
+  const cai = [95_000, 90_000, 90_070, 90_090, 90_180, 90_230, 90_300, 90_350];
+  assert.equal(ritmo(stint(cai.slice(0, 6))), undefined, "5 voltas limpas");
+  assert.equal(ritmo(stint(cai.with(4, 91_500))), undefined, "com poucas voltas, uma com trânsito já não deixa saber");
+  assert.equal(ritmo(stint([95_000, 90_300, 90_000, 90_400, 90_100, 90_350, 90_050, 90_420])), undefined, "sobe e desce");
+  assert.equal(ritmo(stint([...cai].reverse())), undefined, "cada vez mais rápido");
+  assert.equal(ritmo(stint([95_000, 90_000, 90_010, 90_020, 90_030, 90_040, 90_050, 90_060])), undefined, "menos de 20 ms por volta");
+  // Sem consumo numa volta a meio pode ter havido uma paragem para o mesmo composto: são dois jogos.
+  const d = stint(cai);
+  assert.equal(ritmo({ ...d, consumo: d.consumo!.filter((c) => c.numero !== 5) }), undefined);
+  assert.equal(ritmo({ ...d, consumo: d.consumo!.map((c) => ({ ...c, composto: c.numero < 5 ? 17 : 18 })) }), undefined);
+  // Combustível desligado no jogo (a frase falava dele), pneus sem nome e chuva.
+  assert.equal(ritmo({ ...d, consumo: d.consumo!.map((c) => ({ ...c, combustivel_kg: 0 })) }), undefined);
+  assert.equal(ritmo({ ...d, jogo: "acc" }), undefined);
+  assert.equal(ritmo({ ...d, condicoes: { inicio: "chuva-fraca" } }), undefined);
+  assert.equal(ritmo({ ...d, tipo_sessao: "contra-relogio" }), undefined);
+});
+
 test("spotter: contactos; sem contactos nada a assinalar; o ruído da pista não se mostra", () => {
   const limpo = { contactos: 0, penalizacoes: 0, saidas_pista: 0, voltas_apagadas: 0 };
   assert.equal(de({ ...vazia, resumo: { ...limpo, contactos: 1 } }, "spotter"), "1 contacto.");
@@ -251,6 +442,8 @@ test("as frases existem nas 4 línguas, sem chavetas por preencher e com singula
     f("performance", "melhor_volta", { volta: 1, ms: 80_000 }, 1), f("spotter", "contactos", { n: 1 }), f("diretor", "penalizacoes", { n: 1 }),
     f("diretor", "saidas_pista", { n: 2 }), f("diretor", "voltas_anuladas", { n: 1 }), f("diretor", "voltas_anuladas", { n: 2 }),
     f("pneus", "desgaste_sem_composto", { pct: 1 }, 1), f("estratega", "mudou_pneus", { de: 1, ate: 4, a: 16, b: 18 }),
+    f("performance", "curva_varia_vmin", { curva: 3, kmh: 12 }, 1), f("performance", "curva_varia_travagem", { curva: 3, m: 12 }, 2),
+    f("pneus", "ritmo_stint", { composto: 18, de: 2, ate: 9, ms: 60 }, 7),
     f("performance", "sem_valida", { n: 1 }), f("performance", "sem_valida", { n: 2 }),
     f("setup", "setup_mudou_entre", { campo: "asa_frente", de: 3, para: 5, antes: 3, volta: 9 }),
     f("meteorologia", "chuva_aviso", { min: 5 }), f("setup", "setup_mais", { n: 1 }), f("setup", "setup_mais", { n: 4 }),
@@ -264,7 +457,7 @@ test("as frases existem nas 4 línguas, sem chavetas por preencher e com singula
       assert.doesNotMatch(s, /[{}]|undefined|NaN/, `${l} ${x.chave}: ${s}`);
       if (l !== "en") assert.doesNotMatch(s, /\d\.\d/, `${l}: ${s}`);
       // O número não se separa da unidade no fim da linha.
-      assert.doesNotMatch(s, /\d (s|min|kg|°C|%|voltas?|vueltas?|laps?|contac?tos?|contacts?)(?![\p{L}])/u, `${l}: ${s}`);
+      assert.doesNotMatch(s, /\d (s|m|km\/h|min|kg|°C|%|voltas?|vueltas?|laps?|contac?tos?|contacts?)(?![\p{L}])/u, `${l}: ${s}`);
     }
     assert.ok(dicionario(l).conta.sessoes.equipa.semDados.includes("{lista}") && dicionario(l).conta.sessoes.equipa.semNada.includes("{lista}"));
   }

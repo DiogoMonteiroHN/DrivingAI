@@ -49,7 +49,7 @@ export async function medidasDaSessao(
 ): Promise<{ proprias: MedidaTroco[]; outras: MedidaTroco[][] }> {
   const { data, error } = await supabase
     .from("laps")
-    .select("id, corner_metrics!inner(curva, travagem_m, aceleracao_m)")
+    .select("id, corner_metrics!inner(curva, travagem_m, vmin_kmh, aceleracao_m)")
     .eq("session_id", minha.session_id)
     .order("valida", { ascending: false })
     .order("tempo_ms", { ascending: true, nullsFirst: false })

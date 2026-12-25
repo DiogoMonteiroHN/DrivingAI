@@ -6,6 +6,7 @@
  *  para quando houver pilotos suficientes (mínimo 20 por grupo): não está aqui.
  *
  *  ⚠️ Limites provisórios (escolhidos pelo Claude, 20/12), a afinar com voltas reais. */
+import { trocosDaSessao, trocosDetetados, type MedidaTroco } from "./duelo.ts";
 import { primeiroIndice, type Amostra } from "./volta-ficheiro.ts";
 
 const TRAVAO = 0.1;
@@ -76,6 +77,14 @@ export function medirEstilo(s: Amostra[], t: Troco): MedidaEstilo | null {
     for (let i = p; i < hi; i++) if (s[i].acel >= ACEL_FUNDO) { aceleracaoMs = s[i].t - s[p].t; break; }
   }
   return { ataqueMs, travarAVirarM, meioM, aceleracaoMs };
+}
+
+/** O estilo em todas as curvas de uma volta. As curvas são as da sessão dela, como no Duelo: a melhor
+ *  volta pode ter uma travagem mal medida (o troço começava já depois de travar) ou não ter medidas,
+ *  e isso só se vê com as das outras voltas (`outras`). Sem nenhumas, procuram-se na própria volta. */
+export function medidasEstilo(s: Amostra[], comprimentoM: number, { proprias, outras }: { proprias: MedidaTroco[]; outras: MedidaTroco[][] }): MedidaEstilo[] {
+  const daSessao = trocosDaSessao(proprias, outras, comprimentoM);
+  return (daSessao.length > 0 ? daSessao : trocosDetetados(s, comprimentoM)).flatMap((t) => medirEstilo(s, t) ?? []);
 }
 
 const mediana = (v: number[]): number | null => {

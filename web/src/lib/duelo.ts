@@ -4,11 +4,16 @@
  *
  *  As medidas seguem as regras do engenheiro da app (`agent/crates/engineer/src/corners.rs`):
  *  travão a partir de 10 %, acelerador a fundo a partir de 90 %, curva = queda de 20 km/h. */
+import { comTravagemHabitual, SALTO_M } from "./travagens.ts";
 import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-ficheiro.ts";
 
 /** Conta como travar e como acelerador a fundo (também no modo avançado da sessão). */
 export const TRAVAO = 0.1;
 export const ACEL_FUNDO = 0.9;
+/** Dois toques no travão até esta distância (m) um do outro, sem o carro ganhar mais do que esta
+ *  velocidade (km/h) entre eles, são a mesma travagem (`SAME_BRAKING_*` na app). */
+const MESMA_TRAVAGEM_M = 60;
+const MESMA_TRAVAGEM_KMH = 1;
 /** Uma curva é uma queda de velocidade destas. */
 export const QUEDA_KMH = 20;
 const MAX_CURVAS = 40;
@@ -20,8 +25,9 @@ export const IGUAL_MS = 20;
 /** Uma curva a comparar: o número e o troço onde se mede o tempo (m desde a meta). */
 export type Troco = { curva: number; w0: number; w1: number };
 
-/** As medidas de uma curva numa volta (`corner_metrics`) de que se tira o troço. */
-export type MedidaTroco = { curva: number; travagem_m?: number | null; aceleracao_m?: number | null };
+/** As medidas de uma curva numa volta (`corner_metrics`) de que se tira o troço. A velocidade mínima
+ *  só serve para saber se a travagem está bem medida (`travagemDuvidosa`). */
+export type MedidaTroco = { curva: number; travagem_m?: number | null; vmin_kmh?: number | null; aceleracao_m?: number | null };
 
 /** O que se mede de um piloto numa curva. */
 export type MedidaCurva = { travagemM: number; vminKmh: number; aceleracaoM: number; trocoMs: number };
@@ -63,11 +69,13 @@ export function trocosDasMedidas(medidas: MedidaTroco[], comprimentoM: number): 
 /** Troços de uma volta com a numeração da sessão dela. A volta que foi a referência do engenheiro
  *  (muitas vezes a melhor: a primeira boa da sessão) não tem medidas, porque não havia com que a
  *  comparar. A numeração é fixa na sessão: servem as da volta da mesma sessão com mais curvas
- *  medidas (`outras`, por ordem de preferência). Vazio: nenhuma volta da sessão tem medidas. */
+ *  medidas (`outras`, por ordem de preferência). Vazio: nenhuma volta da sessão tem medidas.
+ *  Uma travagem duvidosa face às outras voltas dá lugar à habitual: com ela, o troço da curva
+ *  começava já depois da travagem. */
 export function trocosDaSessao(proprias: MedidaTroco[], outras: MedidaTroco[][], comprimentoM: number): Troco[] {
-  const meus = trocosDasMedidas(proprias, comprimentoM);
+  const meus = trocosDasMedidas(comTravagemHabitual(proprias, outras), comprimentoM);
   if (meus.length > 0) return meus;
-  return outras.map((m) => trocosDasMedidas(m, comprimentoM)).reduce<Troco[]>((a, b) => (b.length > a.length ? b : a), []);
+  return outras.map((m) => trocosDasMedidas(comTravagemHabitual(m, outras.filter((o) => o !== m)), comprimentoM)).reduce<Troco[]>((a, b) => (b.length > a.length ? b : a), []);
 }
 
 /** Troços encontrados na própria volta (quando não há medidas por curva): o mesmo método da
@@ -104,18 +112,34 @@ export function trocosDetetados(s: Amostra[], comprimentoM: number): Troco[] {
   return out.filter((t) => t.w1 > t.w0);
 }
 
-/** Mede uma curva a partir do índice do ponto mais lento (como `measure` na app). */
+/** Mede uma curva a partir do índice do ponto mais lento (como `measure` na app 0.2.2: quem larga o
+ *  travão um instante e volta a travar começou no primeiro toque). */
 export function medir(seg: Amostra[], apice: number): { travagemM: number; vminKmh: number; aceleracaoM: number } {
   let trav = apice;
   const travou = seg.slice(0, apice + 1).some((x) => x.trav >= TRAVAO);
-  while (trav > 0) {
-    const p = seg[trav - 1];
-    const ainda = travou ? p.trav >= TRAVAO || seg[trav].trav < TRAVAO : p.acel < ACEL_FUNDO;
-    if (!ainda) break;
-    trav--;
+  for (;;) {
+    while (trav > 0) {
+      const p = seg[trav - 1];
+      const ainda = travou ? p.trav >= TRAVAO || seg[trav].trav < TRAVAO : p.acel < ACEL_FUNDO;
+      if (!ainda) break;
+      trav--;
+    }
+    const antes = travou ? toqueAntes(seg, trav) : null;
+    if (antes === null) break;
+    trav = antes;
   }
   const acel = seg.slice(apice).find((x) => x.acel >= ACEL_FUNDO) ?? seg[seg.length - 1];
   return { travagemM: seg[trav].d, vminKmh: seg[apice].kmh, aceleracaoM: acel.d };
+}
+
+/** O fim do toque no travão antes do que começa em `i`, se for a mesma travagem (como `earlier_tap`
+ *  na app); senão `null`. */
+function toqueAntes(seg: Amostra[], i: number): number | null {
+  for (let k = i - 1; k >= 0; k--) {
+    if (!(seg[i].d - seg[k].d <= MESMA_TRAVAGEM_M && seg[k].kmh >= seg[i].kmh - MESMA_TRAVAGEM_KMH)) return null;
+    if (seg[k].trav >= TRAVAO) return k;
+  }
+  return null;
 }
 
 /** Mede um piloto num troço (como `lap_metrics` na app): só se a volta cobrir o troço inteiro
@@ -194,9 +218,11 @@ export function caminho(
   return s;
 }
 
-/** Diferença no ponto de travagem: positivo = o colega trava mais tarde (m). */
+/** Diferença no ponto de travagem: positivo = o colega trava mais tarde (m). `null` também com
+ *  100 m ou mais: aí não travaram para o mesmo sítio (numa chicane, um pode travar duas vezes). */
 export function travaMaisTarde(c: CurvaDuelo): number | null {
-  return c.eu && c.colega ? Math.round(c.colega.travagemM - c.eu.travagemM) : null;
+  const m = c.eu && c.colega ? Math.round(c.colega.travagemM - c.eu.travagemM) : null;
+  return m !== null && Math.abs(m) < SALTO_M ? m : null;
 }
 
 /** Diferença na velocidade mínima: positivo = o colega leva mais velocidade (km/h). */
