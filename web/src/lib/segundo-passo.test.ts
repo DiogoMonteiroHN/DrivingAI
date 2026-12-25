@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServerClient } from "@supabase/ssr";
-import { faltaSegundoPasso, ondeEntrar, sessaoVerificada } from "./segundo-passo.ts";
+import { faltaSegundoPasso, ondeEntrar, semPerfilPorRegistar, sessaoVerificada } from "./segundo-passo.ts";
 
 process.env.SUPABASE_URL = "https://exemplo.supabase.co";
 process.env.SUPABASE_ANON_KEY = "anon";
@@ -124,4 +124,26 @@ test("depois de confirmada, só se fala em nome do token confirmado", async () =
   assert.equal(s.supabase.tokenConfirmado, token);
   // Este cliente nem sabe de sessões: quem lhe pedir uma (ou a quiser renovar) dá por isso logo.
   assert.throws(() => s.supabase.auth.getSession());
+});
+
+test("desafio por registar: só segue quem ainda não tem perfil, numa base sem a migração 060000", async () => {
+  const semFuncao = () => Response.json({ code: "PGRST202", message: "Could not find the function" }, { status: 404 });
+  /** O que respondem a função falta_segundo_passo e a leitura do perfil. */
+  const ver = async (funcao: () => Response, perfil: () => Response, fator = "f1") => {
+    const token = jwt({ sub: "p1", aal: "aal1" });
+    const s = await sessaoVerificada(cliente({ token, user: PILOTO }, { ...PILOTO, factors: [TOTP] }).supabase);
+    assert.ok(s?.falta);
+    globalThis.fetch = async (url) => (String(url).includes("/rpc/falta_segundo_passo") ? funcao() : perfil());
+    return semPerfilPorRegistar(s, fator);
+  };
+  const [nenhum, um] = [() => Response.json([]), () => Response.json([{ id: "p1" }])];
+  assert.equal(await ver(semFuncao, nenhum), true);
+  assert.equal(await ver(semFuncao, um), false);
+  // Com a migração, o perfil não se lê só com o primeiro passo: "nenhum" não quer dizer que não haja.
+  assert.equal(await ver(() => Response.json(true), nenhum), false);
+  // Na dúvida, não: a base de dados que não responde, ou um fator que não é desta conta.
+  const falha = () => Response.json({ code: "XX000", message: "falhou" }, { status: 500 });
+  assert.equal(await ver(falha, nenhum), false);
+  assert.equal(await ver(semFuncao, falha), false);
+  assert.equal(await ver(semFuncao, nenhum, "f2"), false);
 });

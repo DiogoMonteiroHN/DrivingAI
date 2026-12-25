@@ -52,6 +52,19 @@ export async function sessaoVerificada(supabase: { auth: Pick<SupabaseClient["au
   return { user: u.user, supabase: confirmado, token, nivel, falta: faltaSegundoPasso(u.user.factors, nivel) };
 }
 
+/** O desafio deste fator não ficou registado: é só porque a conta ainda não acabou o registo? Antes da
+ *  migração 20261220060000 a base de dados só registava os de quem já tem perfil, e exigi-lo aos outros
+ *  era recusar-lhes sempre o código certo. Sem ela, `falta_segundo_passo` não existe e o perfil lê-se
+ *  com o primeiro passo; com ela, um desafio por registar é mesmo um erro. O fator tem de ser desta
+ *  conta: as tentativas contam-se nela. Tirar quando a migração estiver em produção. */
+export async function semPerfilPorRegistar({ user, supabase }: Pick<Sessao, "user" | "supabase">, fator: string): Promise<boolean> {
+  if (!user.factors?.some((f) => f.id === fator)) return false;
+  const { error } = await supabase.rpc("falta_segundo_passo");
+  if (error?.code !== "PGRST202") return false;
+  const { data, error: porLer } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
+  return !porLer && !data;
+}
+
 /** Para onde vai quem não pode seguir: só o código, se já entrou; senão, entrar. */
 export const ondeEntrar = (lang: string, sessao: Sessao | null, seguinte: string): string =>
   `/${lang}/entrar${sessao ? "/2fa" : ""}?seguinte=${encodeURIComponent(seguinte)}`;

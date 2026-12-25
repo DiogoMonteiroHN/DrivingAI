@@ -1,5 +1,5 @@
 import "server-only";
-import type { Sessao } from "./segundo-passo";
+import { type Sessao, semPerfilPorRegistar } from "./segundo-passo";
 import type { supabaseServidor } from "./supabase";
 import { marcar2faServidor, registar2faServidor, sessaoDoToken } from "./site-servidor";
 
@@ -22,9 +22,13 @@ export async function verificarCodigo2fa(
   if (e1) return "erro";
   if (pode !== true) return "limite";
   const { data: desafio, error: e2 } = await cookies.auth.mfa.challenge({ factorId: fator });
+  let semPerfil = false;
   if (desafio) {
     const d = { user: sessao.user.id, desafio: desafio.id };
-    if (!(await registar2faServidor(d)) && !(await registar2faServidor(d))) return "erro";
+    if (!(await registar2faServidor(d)) && !(await registar2faServidor(d))) {
+      semPerfil = await semPerfilPorRegistar(sessao, fator);
+      if (!semPerfil) return "erro";
+    }
   }
   const { data: feito, error: e3 } = desafio
     ? await cookies.auth.mfa.verify({ factorId: fator, challengeId: desafio.id, code: codigo })
@@ -36,6 +40,8 @@ export async function verificarCodigo2fa(
     if (c === "session_not_found" || c === "bad_jwt" || e3?.status === 401 || e3?.status === 403) return "sessao";
     return e3?.status === 422 || e3?.status === 400 ? "codigo" : "erro";
   }
+  // Sem desafio registado não há marca. Só faz falta ao Super Admin, que tem sempre perfil.
+  if (semPerfil) return "ok";
   const nova = sessaoDoToken(feito.access_token);
   if (nova && await marcar2faServidor({ user: sessao.user.id, session: nova, desafio: desafio.id })) return "ok";
   // Sem a marca, a sessão ficava a meio (segundo passo feito, mas sem servir): sai, para o piloto
