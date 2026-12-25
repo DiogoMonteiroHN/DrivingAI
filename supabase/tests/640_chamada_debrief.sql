@@ -1344,6 +1344,24 @@ do $$ begin
   assert public.estado_chamada(current_setting('teste.chamada')::uuid) is null, 'outro piloto lê a conversa';
 end $$;
 reset role;
+-- O próprio, com 2FA e só com o primeiro passo: nem a conversa nem se pode falar. Com os dois, tudo.
+savepoint dois_passos;
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-4000-8000-0000006400b0', 'verified');
+insert into auth.sessions (id, user_id) values ('00000000-0000-4000-8000-0000006400b0', '00000000-0000-4000-8000-0000006400b0');
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0');
+do $$ begin
+  assert pg_temp.codigo($q$select public.estado_chamada(current_setting('teste.chamada')::uuid)$q$) = '42501'
+     and pg_temp.codigo('select public.estado_chamada()') = '42501', 'só com o primeiro passo';
+  assert (select count(*) from public.debrief_chamadas) = 0 and (select count(*) from public.debrief_mensagens) = 0, 'as tabelas também o pedem';
+end $$;
+reset role;
+select pg_temp.como('00000000-0000-4000-8000-0000006400b0', 'aal2');
+do $$ begin
+  assert public.estado_chamada(current_setting('teste.chamada')::uuid) ->> 'estado' = 'terminada'
+     and (select count(*) from public.debrief_chamadas) = 1, 'com os dois passos';
+end $$;
+reset role;
+rollback to savepoint dois_passos;
 select pg_temp.como('00000000-0000-4000-8000-0000006400a0', 'aal2');
 do $$ begin
   assert (select count(*) from public.debrief_chamadas) = 0 and public.estado_chamada(current_setting('teste.chamada')::uuid) is null, 'nem o Super Admin';

@@ -2125,11 +2125,17 @@ await passo("dois-passos-paginas", "Dois passos: sem os fatores no cookie, nenhu
   c.igual("modo avançado", await rota(`/pt/conta/sessoes/${sessaoA}/avancado`), [403, "2fa"]);
   c.igual("extras da volta", await rota(`/pt/conta/sessoes/${sessaoA}/avancado/extras`), [403, "2fa"]);
   c.igual("voz do debrief", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/voz?m=${mensagemVoz}`), [403, "2fa"]);
+  c.igual("conversa por voz: pode falar?", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/conversa`), [401, "sessao"]);
+  c.igual("conversa por voz: até onde ia", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/conversa?chamada=${CHAMADA}`), [401, "sessao"]);
+  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }, { acao: "religar", chamada: CHAMADA }, { acao: "fechar", chamada: CHAMADA }]) {
+    const r = await falso.request.post(`${SITE}/pt/conta/sessoes/${sessaoA}/debrief/conversa`, { data: corpo, headers: { Origin: SITE, "sec-fetch-site": "same-origin" } });
+    c.igual(`conversa por voz: ${corpo.acao}`, [r.status(), (await r.json()).erro], [401, "sessao"]);
+  }
   c.igual("amostra da voz (Super Admin)", await rota("/pt/admin/voz/amostra?lingua=pt-PT&voz=AAAAAAAAAAAA"), [404, null]);
   const exportar = await falso.request.post(`${SITE}/pt/conta/exportar/ficheiro`, { form: { formato: "json", parte: "conta", pagina: "0" }, headers: { Origin: SITE }, maxRedirects: 0 });
   c.igual("exportar os dados", [exportar.status(), (exportar.headers().location ?? "").split("?")[0]], [303, "/pt/entrar/2fa"]);
   // Nenhuma destas passa por a rota estar partida: com os dois passos, abrem.
-  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}/avancado/extras`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
+  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}/avancado/extras`, 200], [`/pt/conta/sessoes/${sessaoA}/debrief/conversa`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
     c.igual(`${caminho} com os dois passos`, (await ctxA.request.get(SITE + caminho, { maxRedirects: 0 })).status(), certo);
   }
   c.fim("o segundo passo não foi pedido");
@@ -2341,7 +2347,13 @@ await passo("dois-passos-sem-perfil", "Dois passos: com 2FA e o registo por acab
   await ctx.close();
 }, { depende: ["admin"] });
 
-await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage também os pedem; a app do PC não", async () => {
+// Com E2E_MIGRACOES_ATE, o site publicado antes da migração dos dois passos: a base de dados ainda não os pede.
+// (A chave de serviço não a pode chamar: 403. Se não existir, 404.)
+const TEM_DOIS_PASSOS_NA_BASE = (await fetch(`${SB}/rest/v1/rpc/falta_segundo_passo`, {
+  method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: "{}",
+})).status !== 404;
+if (!TEM_DOIS_PASSOS_NA_BASE) console.log("- dois-passos-base: não corre (sem a migração dos dois passos na base de dados)");
+if (TEM_DOIS_PASSOS_NA_BASE) await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage também os pedem; a app do PC não", async () => {
   const { token: completo, user } = await tokenDaSessao(ctxA);
   const primeiro = await soPrimeiroPasso(PILOTO_A.email);
   const { token: meio } = await tokenDaSessao(primeiro);
@@ -2362,6 +2374,10 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   }
   c.igual("licenses: com os dois passos", await quantas(completo, "licenses", "nivel"), true);
   c.igual("licenses: só com o primeiro", await quantas(meio, "licenses", "nivel"), false);
+  // A conversa por voz: a que o Super Admin teve com o engenheiro (conversa-verdadeira).
+  c.igual("debrief_chamadas: com os dois passos", await quantas(completo, "debrief_chamadas", "id"), true);
+  c.igual("debrief_chamadas: só com o primeiro", await quantas(meio, "debrief_chamadas", "id"), false);
+  c.igual("estado_chamada", [(await api(completo, "POST", "rest/v1/rpc/estado_chamada", {})).status, (await api(meio, "POST", "rest/v1/rpc/estado_chamada", {})).status], [200, 403]);
   c.igual("public_setups: é de todos", await quantas(meio, "public_setups", "id"), true);
   c.igual("criar uma sessão", (await api(meio, "POST", "rest/v1/sessions", novaSessao)).status, 403);
   c.igual("mudar o perfil", (await api(meio, "PATCH", `rest/v1/profiles?id=eq.${user.id}`, { nome: "Outro" })).status, 204);
@@ -2433,7 +2449,7 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   nota(`depois de outra entrada com o código, o PC: ler ${depois}, renovar ${renova}, PCs na lista ${await p.locator("main form:has(input[name=id])").count()}`);
   await nova.close();
   c.fim("a base de dados não respondeu como devia");
-}, { depende: ["admin", "equipa", "sessao", "especialistas", "dois-passos-preparar"] });
+}, { depende: ["admin", "equipa", "sessao", "especialistas", "conversa-verdadeira", "dois-passos-preparar"] });
 
 // No fim: fecha o segundo passo do piloto A.
 await passo("admin-2fa-por-fora", "Super Admin: o 2FA feito fora do site não dá acesso", async () => {
@@ -2451,16 +2467,6 @@ await passo("admin-2fa-por-fora", "Super Admin: o 2FA feito fora do site não d�
     return { status: r.status, corpo: await r.json().catch(() => null) };
   };
   const fator = sessao.user.factors.find((f) => f.status === "verified").id;
-  // O 2.º passo por fazer vê-se pelo servidor de Auth: apagar os fatores do cookie não abre a conversa por voz.
-  const partes = (await ctxA.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name));
-  const mexido = `base64-${Buffer.from(JSON.stringify({ ...sessao, user: { ...sessao.user, factors: [] } })).toString("base64url")}`;
-  const tamanho = Math.ceil(mexido.length / partes.length);
-  const outro = await novoContexto();
-  await outro.addCookies(partes.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map((c, i) => ({ ...c, value: mexido.slice(i * tamanho, (i + 1) * tamanho) })));
-  igual((await sessaoDosCookies(outro)).user.factors, [], "o cookie mexido");
-  const semPasso = await outro.request.get(`${SITE}/pt/conta/sessoes/${sessaoA}/debrief/conversa`, { headers: { "sec-fetch-site": "same-origin" } });
-  igual({ status: semPasso.status(), corpo: await semPasso.json() }, { status: 401, corpo: { ok: false, erro: "sessao" } }, "a conversa por voz sem o segundo passo");
-  await outro.close();
   const desafio = await auth(`auth/v1/factors/${fator}/challenge`, {});
   verifica(desafio.status === 200, `desafio direto: ${desafio.status}`);
   const feito = await auth(`auth/v1/factors/${fator}/verify`, { challenge_id: desafio.corpo.id, code: totp(segredo) });

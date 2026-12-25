@@ -139,7 +139,10 @@ export function deps(base: ReturnType<typeof baseFalsa>, el: ReturnType<typeof e
     segredoSite: TOKEN_SITE,
     base: BASE,
     rpc: base.rpc("servico"),
-    rpcDe: (jwt) => jwt === JWT_ADMIN ? base.rpc("admin") : () => Promise.reject(new Error("PGRST301")),
+    rpcDe: (jwt) => jwt === JWT_ADMIN ? base.rpc("admin") : async (nome) => {
+      if (jwt === JWT_PILOTO && nome === "falta_2fa") return false;
+      throw new Error("PGRST301");
+    },
     piloto: async (jwt) => jwt === JWT_PILOTO ? PILOTO : null,
     pedir: el.pedir,
     ...mudar,

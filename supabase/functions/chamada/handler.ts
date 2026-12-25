@@ -26,7 +26,7 @@ export interface Deps {
   base: string;
   /** Com a service role. */
   rpc: Rpc;
-  /** Com o JWT de quem pede: só um Super Admin com 2FA passa, e a mudança fica em nome dele. */
+  /** Com o JWT de quem pede: a base de dados decide por ele (Super Admin com 2FA; `falta_2fa` do piloto). */
   rpcDe(jwt: string): Rpc;
   /** O piloto deste JWT (null = inválido ou anónimo). Lança se o Auth estiver em baixo. */
   piloto(jwt: string): Promise<string | null>;
@@ -98,6 +98,9 @@ async function doSite(req: Request, jwt: string, d: Deps): Promise<unknown> {
   if (!(await iguais(bearer(req), d.segredoSite))) throw new Recusado("sem_permissao");
   const user = await d.piloto(jwt);
   if (!user) throw new Recusado("sessao");
+  // O site já o confirma (sessaoCompleta); aqui outra vez, porque daqui em diante fala-se com a service
+  // role, que não passa pelas regras dos dois passos. A pergunta é a mesma da base de dados.
+  if (await d.rpcDe(jwt)("falta_2fa") !== false) throw new Recusado("sessao");
   const c = await lerCorpo(req);
   if (c.acao === "ligar") {
     return await abrir(d, user, await d.rpc("pedir_chamada", { p_user: user, ...lerLigar(c) }) as ResultadoPedido, true);

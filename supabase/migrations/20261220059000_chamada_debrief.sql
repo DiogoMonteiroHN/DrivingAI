@@ -1111,7 +1111,9 @@ exception when others then
 end $$;
 
 -- ---------------------------------------------------------------------------------------
--- 6. O piloto: pode falar agora? E, com o id de uma chamada dele, a conversa até ao momento.
+-- 6. O piloto: pode falar agora? E, com o id de uma chamada dele, a conversa até ao momento. É a única
+--    função da conversa que se chama com o token do piloto; quem tem 2FA tem de o ter passado. A app do
+--    PC não a usa, por isso a sessão de um PC ligado também não serve.
 create function public.estado_chamada(p_chamada uuid default null, p_lingua text default 'pt-PT') returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -1122,6 +1124,9 @@ declare
 begin
   if eu is null then
     raise exception 'sem sessão' using errcode = '42501';
+  end if;
+  if public.falta_2fa() then
+    raise exception 'precisa_2fa' using errcode = '42501';
   end if;
   if p_chamada is null then
     if p_lingua is null or p_lingua not in ('pt-PT', 'pt-BR', 'es-ES', 'en-GB') then

@@ -218,6 +218,26 @@ test("sessão inválida: 401; o Auth em baixo não é sessão inválida", async 
   assert.deepEqual(x.corpo, { ok: false, erro: "falhou" });
 });
 
+test("quem tem 2FA e só fez o primeiro passo não liga, não religa nem fecha; sem resposta também não", async (t) => {
+  registos(t);
+  const comResposta = (falta: () => Promise<unknown>) => ({
+    rpcDe: (jwt: string) => async (nome: string) => {
+      assert.deepEqual([jwt, nome], [JWT_PILOTO, "falta_2fa"]);
+      return await falta();
+    },
+  });
+  for (const corpo of [LIGAR, { acao: "religar", chamada: CHAMADA }, { acao: "fechar", chamada: CHAMADA }]) {
+    for (const [falta, status, erro] of [
+      [async () => true, 401, "sessao"], [async () => null, 401, "sessao"], [() => Promise.reject(new Error("bd")), 502, "falhou"],
+    ] as const) {
+      const x = await pedir(corpo, { deps: comResposta(falta) });
+      assert.equal(x.r.status, status);
+      assert.deepEqual(x.corpo, { ok: false, erro });
+      assert.equal(x.b.chamou.length, 0);
+    }
+  }
+});
+
 test("o pedido é validado antes de tocar na base de dados", async () => {
   const valor = LIGAR.valores[0];
   const maus: unknown[] = [
