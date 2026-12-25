@@ -4,6 +4,7 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod especialistas;
 mod meta;
 
 const LEN: f32 = 4000.0;

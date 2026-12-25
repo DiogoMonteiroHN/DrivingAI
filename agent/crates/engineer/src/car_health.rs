@@ -14,6 +14,8 @@
 //!   ecrã ao vivo mostra-o conforme a sessão, ver `painel.rs` no `pipeline`).
 //!   Se o que está no depósito não chega às voltas que faltam (com [`FUEL_MARGIN_LAPS`] de
 //!   folga), diz para poupar; no máximo de [`FUEL_REPEAT_LAPS`] em [`FUEL_REPEAT_LAPS`] voltas.
+//!   As voltas que restam ([`CarHealth::fuel_laps`]) diz-as o [`crate::stint`], que também
+//!   adianta "Pneus gastos" quando mede o ritmo de desgaste ([`CarHealth::claim_worn`]).
 //!
 //! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: os limites [`WORN_PCT`] e [`WING_PCT`] são
 //! uma primeira estimativa. A bateria (`m_ersStoreEnergy`) não se usa: a especificação não
@@ -73,6 +75,8 @@ pub struct CarHealth {
     /// (volta, combustível no início dessa volta).
     fuel_at_lap: Vec<(u8, f32)>,
     fuel_said_lap: Option<u8>,
+    /// (volta, voltas que o depósito dá ao começá-la).
+    fuel_laps: Option<(u8, f32)>,
 }
 
 impl CarHealth {
@@ -88,6 +92,17 @@ impl CarHealth {
     /// continuam ditos (o desgaste e o dano voltam a valer pelo pacote seguinte).
     pub fn on_flashback(&mut self) {
         self.fuel_at_lap.clear();
+        self.fuel_laps = None;
+    }
+
+    /// Voltas que o combustível dava ao começar a volta `lap`, ao consumo medido na corrida.
+    pub fn fuel_laps(&self, lap: u8) -> Option<f32> {
+        self.fuel_laps.filter(|f| f.0 == lap).map(|f| f.1)
+    }
+
+    /// "Pneus gastos" vai ser dito já, antes do limite. `false` se já se disse para este jogo.
+    pub fn claim_worn(&mut self) -> bool {
+        !std::mem::replace(&mut self.worn_said, true)
     }
 
     /// Pacote de danos do carro do piloto.
@@ -180,6 +195,7 @@ impl CarHealth {
         // Voltas que faltam, contando com a que começa agora.
         let faltam = f32::from(total_laps.saturating_sub(lap).saturating_add(1));
         let chega_para = fuel_in_tank / por_volta;
+        self.fuel_laps = Some((lap, chega_para));
         if chega_para + FUEL_MARGIN_LAPS < faltam
             && self
                 .fuel_said_lap

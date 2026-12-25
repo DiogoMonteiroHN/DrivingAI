@@ -1,0 +1,349 @@
+//! Corridas inventadas (nenhum número é de um piloto): volta a volta, o que se diz e quando.
+
+use super::*;
+
+/// Uma corrida simples: cada volta gasta o mesmo.
+#[derive(Clone, Copy)]
+struct Corrida {
+    voltas: u8,
+    janela: (u8, u8),
+    /// Desgaste por volta: traseiros e dianteiros (%).
+    tras: f32,
+    frente: f32,
+}
+
+const CORRIDA: Corrida = Corrida {
+    voltas: 20,
+    janela: (0, 0),
+    tras: 2.0,
+    frente: 2.0,
+};
+
+impl Corrida {
+    /// O início da volta `n` com pneus montados na volta `desde`.
+    fn volta(&self, n: u8, desde: u8) -> LapStart {
+        let v = f32::from(n - desde);
+        let (t, f) = (v * self.tras, v * self.frente);
+        LapStart {
+            lap: n,
+            total_laps: self.voltas,
+            pit_window: self.janela,
+            wear: Some([t, t, f, f]),
+            ..LapStart::default()
+        }
+    }
+
+    /// O que se diz em cada volta, sem paragens. `muda` altera o que o jogo diz.
+    fn ditas(&self, muda: impl Fn(&mut LapStart)) -> Vec<(u8, StintCall)> {
+        let mut s = Stint::new();
+        (1..=self.voltas)
+            .filter_map(|n| {
+                let mut v = self.volta(n, 1);
+                muda(&mut v);
+                s.on_lap(&v).map(|c| (n, c))
+            })
+            .collect()
+    }
+}
+
+fn gap(car: usize, ms: u32) -> Option<Gap> {
+    Some(Gap { car, ms })
+}
+
+#[test]
+fn worn_tyres_are_said_two_laps_before_the_limit() {
+    // 5 % por volta, 11 voltas até à paragem: 60 % no início da volta 13.
+    let c = Corrida {
+        janela: (14, 18),
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let d = c.ditas(|_| {});
+    // Com três voltas medidas já se sabe que não aguentam até à 14.
+    assert_eq!(
+        d,
+        [(4, StintCall::SaveTyres), (11, StintCall::TyresWorn)],
+        "a 11 começa com 50 %, a duas voltas dos 60 %; e só uma vez"
+    );
+    // Sem o ritmo medido (o jogo não diz o desgaste) não se diz nada.
+    assert_eq!(c.ditas(|v| v.wear = None), []);
+}
+
+#[test]
+fn the_reading_at_half_stint_depends_on_the_tyres() {
+    // Bem até ao fim (38 %): nada a dizer.
+    assert_eq!(CORRIDA.ditas(|_| {}), []);
+    // Os de trás gastam-se bem mais: a meio do stint, uma vez.
+    let c = Corrida {
+        frente: 1.2,
+        ..CORRIDA
+    };
+    assert_eq!(c.ditas(|_| {}), [(11, StintCall::RearTyres)]);
+    // Diferença pequena: nada.
+    let c = Corrida {
+        frente: 1.8,
+        ..CORRIDA
+    };
+    assert_eq!(c.ditas(|_| {}), []);
+    // Vão acabar com 50 %, sem chegar ao limite: poupar, a meio.
+    let c = Corrida {
+        tras: 2.6,
+        frente: 2.6,
+        ..CORRIDA
+    };
+    assert_eq!(c.ditas(|_| {}), [(11, StintCall::SaveTyres)]);
+}
+
+#[test]
+fn the_stint_ends_at_the_planned_stop() {
+    // Com paragem na volta 10, a meio do stint é na volta 6, e 10 voltas a 4 % chegam.
+    let c = Corrida {
+        janela: (10, 12),
+        tras: 4.0,
+        frente: 2.0,
+        ..CORRIDA
+    };
+    let d = c.ditas(|_| {});
+    assert_eq!(d[0], (6, StintCall::RearTyres));
+    // Já parou: contam as voltas até ao fim (não há outra paragem prevista).
+    let d = c.ditas(|v| v.pit_stops = 1);
+    assert_eq!(
+        d[0],
+        (4, StintCall::SaveTyres),
+        "20 voltas a 4 % não chegam"
+    );
+}
+
+#[test]
+fn a_new_set_starts_over() {
+    let c = Corrida {
+        voltas: 40,
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let mut s = Stint::new();
+    let mut d = Vec::new();
+    for n in 1..=30u8 {
+        // Pára no fim da volta 12: pneus novos na 13.
+        let mut v = c.volta(n, if n < 13 { 1 } else { 13 });
+        v.pit_stops = u8::from(n >= 13);
+        d.extend(s.on_lap(&v).map(|c| (n, c)));
+    }
+    assert_eq!(
+        d,
+        [
+            (4, StintCall::SaveTyres),
+            (11, StintCall::TyresWorn),
+            (16, StintCall::SaveTyres),
+            (23, StintCall::TyresWorn),
+        ]
+    );
+}
+
+#[test]
+fn laps_behind_the_safety_car_do_not_count_for_the_wear() {
+    // Safety Car nas voltas 3 a 5: o desgaste dessas não é o normal, e não se diz nada nelas.
+    let c = Corrida {
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let d = c.ditas(|v| v.neutral = (3..=5).contains(&v.lap));
+    // As limpas: 1→2, 6→7 e 7→8.
+    assert_eq!(d[0], (8, StintCall::SaveTyres));
+    // Nas boxes também não.
+    assert_eq!(c.ditas(|v| v.in_pits = true), []);
+}
+
+#[test]
+fn fuel_laps_once_past_half_and_when_it_is_tight() {
+    // Folga grande: só a meio da corrida.
+    let folga = |v: &mut LapStart| {
+        v.wear = None;
+        v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) + 3.4);
+    };
+    assert_eq!(CORRIDA.ditas(folga), [(11, StintCall::FuelLaps(13))]);
+    // À justa: de 4 em 4 voltas, no máximo três vezes, e nunca promete mais do que tem.
+    let justa = |v: &mut LapStart| {
+        v.wear = None;
+        v.fuel_laps = (v.lap >= 4).then(|| f32::from(v.total_laps - v.lap + 1) + 0.6);
+    };
+    assert_eq!(
+        CORRIDA.ditas(justa),
+        [
+            (4, StintCall::FuelLaps(17)),
+            (8, StintCall::FuelLaps(13)),
+            (12, StintCall::FuelLaps(9)),
+        ]
+    );
+    // Tão perto que pode ser o erro da medida: cala-se.
+    let empate = |v: &mut LapStart| {
+        v.wear = None;
+        v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) - 0.1);
+    };
+    assert_eq!(CORRIDA.ditas(empate), []);
+    // Não chega: diz quanto há (o "Poupa combustível" é do `car_health`).
+    let falta = |v: &mut LapStart| {
+        v.wear = None;
+        v.fuel_laps = (v.lap == 6).then_some(12.7);
+    };
+    assert_eq!(CORRIDA.ditas(falta), [(6, StintCall::FuelLaps(12))]);
+}
+
+#[test]
+fn gaps_are_said_when_they_close() {
+    let so_gaps = |f: &dyn Fn(u8) -> (Option<Gap>, Option<Gap>)| {
+        CORRIDA.ditas(|v| {
+            v.wear = None;
+            (v.ahead, v.behind) = f(v.lap);
+        })
+    };
+    // A apanhar o da frente, 0,3 s por volta desde a 8 (antes, longe demais).
+    let d = so_gaps(&|n| {
+        (
+            gap(
+                3,
+                if n < 8 {
+                    9_000
+                } else {
+                    5_300 - u32::from(n) * 300
+                },
+            ),
+            None,
+        )
+    });
+    assert_eq!(
+        d,
+        [
+            (8, StintCall::GapAhead(29)),
+            (11, StintCall::GapAhead(20)),
+            (14, StintCall::GapAhead(11)),
+            (17, StintCall::GapAhead(2)),
+        ]
+    );
+    // O de trás a chegar vem primeiro do que o da frente.
+    let d = so_gaps(&|n| {
+        let aproxima = 2_600 - u32::from(n.min(8)) * 200;
+        (gap(3, aproxima), gap(5, aproxima))
+    });
+    assert_eq!(d[0], (3, StintCall::GapAhead(20)), "o de trás ainda a 2 s");
+    assert_eq!(d[1], (6, StintCall::GapBehind(14)));
+    // Outro carro no lugar do da frente (alguém parou): não é aproximação, é calma.
+    let d = so_gaps(&|n| (gap(usize::from(n), 2_900 - u32::from(n) * 100), None));
+    assert!(d.windows(2).all(|w| w[1].0 - w[0].0 >= GAP_CALM_LAPS));
+}
+
+#[test]
+fn quiet_laps_get_a_gap_now_and_then_with_a_cap() {
+    let longa = Corrida {
+        voltas: 60,
+        ..CORRIDA
+    };
+    let d = longa.ditas(|v| {
+        v.wear = None;
+        v.ahead = gap(3, 4_000);
+    });
+    let voltas: Vec<u8> = d.iter().map(|x| x.0).collect();
+    assert_eq!(voltas, [3, 8, 13, 18, 23, 28, 33, 38], "de 5 em 5, até 8");
+    // Longe ou lado a lado: nada (lado a lado é com o spotter).
+    for ms in [0, 100, 6_000, 90_000] {
+        let d = CORRIDA.ditas(|v| {
+            v.wear = None;
+            v.ahead = gap(3, ms);
+            v.behind = gap(4, ms);
+        });
+        assert_eq!(d, [], "{ms}");
+    }
+    // Com Safety Car, calado; e a aproximação dele não conta como nossa.
+    let d = CORRIDA.ditas(|v| {
+        v.wear = None;
+        v.neutral = v.lap <= 9;
+        v.ahead = gap(3, if v.lap <= 9 { 4_000 } else { 1_000 });
+    });
+    assert_eq!(d[0], (10, StintCall::GapAhead(10)));
+}
+
+#[test]
+fn one_phrase_per_lap_and_only_in_a_race() {
+    let mut s = Stint::new();
+    let mut v = CORRIDA.volta(11, 1);
+    v.fuel_laps = Some(13.0);
+    v.ahead = gap(3, 2_000);
+    assert_eq!(s.on_lap(&v), Some(StintCall::FuelLaps(13)));
+    assert_eq!(s.on_lap(&v), None, "a mesma volta");
+    // Sem número de voltas (treino, contrarrelógio) ou depois do fim: nada.
+    for (lap, total) in [(5, 0), (0, 20), (21, 20)] {
+        let v = LapStart {
+            lap,
+            total_laps: total,
+            ..v
+        };
+        assert_eq!(Stint::new().on_lap(&v), None);
+    }
+}
+
+#[test]
+fn a_flashback_does_not_repeat_nor_invent() {
+    let c = Corrida {
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let mut s = Stint::new();
+    let mut d = Vec::new();
+    for n in 1..=5 {
+        d.extend(s.on_lap(&c.volta(n, 1)));
+    }
+    assert_eq!(d, [StintCall::SaveTyres]);
+    // Volta à volta 4 (já começada) e faz a 5 outra vez: o ritmo continua o mesmo.
+    s.on_flashback(4);
+    assert_eq!(s.on_lap(&c.volta(4, 1)), None);
+    assert_eq!(s.on_lap(&c.volta(5, 1)), None, "não repete");
+    let rate = s.wear_rate().expect("três voltas medidas");
+    assert!((rate - 5.0).abs() < 1e-3, "{rate}");
+}
+
+#[test]
+fn broken_numbers_are_ignored() {
+    for w in [f32::NAN, -3.0, 140.0] {
+        let d = CORRIDA.ditas(|v| {
+            v.wear = Some([w; 4]);
+            v.fuel_laps = Some(if w < 0.0 { w } else { f32::NAN });
+        });
+        assert_eq!(d, [], "{w}");
+    }
+}
+
+/// Cada frase que se pode dizer dá pedaços do catálogo, e o texto deles é o que se escreveu.
+#[test]
+fn every_phrase_is_in_the_catalog_word_for_word() {
+    let yaml = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice/catalog/pt-PT.yaml"),
+    )
+    .unwrap();
+    let texto = |id: &str| {
+        let l = yaml
+            .lines()
+            .find(|l| l.contains(&format!("{{id: {id},")))
+            .unwrap_or_else(|| panic!("{id}"));
+        l.split('"').nth(1).unwrap().to_string()
+    };
+    let mut todas = vec![StintCall::SaveTyres, StintCall::RearTyres];
+    todas.push(StintCall::TyresWorn);
+    todas.extend((1..=60).map(StintCall::FuelLaps));
+    todas.extend((1..=50).map(StintCall::GapAhead));
+    todas.extend((1..=50).map(StintCall::GapBehind));
+    for c in todas {
+        let ids = crate::speech::pieces(&c.text()).unwrap_or_else(|| panic!("{c:?}"));
+        assert!(ids.iter().all(|i| crate::speech::in_catalog(i)), "{ids:?}");
+        let junto: Vec<String> = ids.iter().map(|i| texto(i)).collect();
+        assert_eq!(junto.join(" "), c.text(), "{c:?}");
+    }
+    assert_eq!(
+        pieces("Tens combustível para mais sessenta e uma voltas."),
+        None
+    );
+    assert_eq!(pieces("Estás a dormir do carro da frente."), None);
+}

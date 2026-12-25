@@ -25,6 +25,7 @@ use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
 use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
 
+mod especialistas;
 pub mod licenca;
 mod painel;
 pub use licenca::{ContagemLicenca, ResumoLicenca};
@@ -237,6 +238,8 @@ pub struct Pipeline {
     seguir_plano: drivingai_engineer::RaceFollow,
     /// Pneus, tempo, combustível, bateria e danos para o ecrã ao vivo.
     painel: painel::Recolha,
+    /// O que dizem os pneus, a energia, o estratega e os elogios.
+    especialistas: especialistas::Especialistas,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -583,6 +586,7 @@ impl Pipeline {
             corrida: drivingai_engineer::RaceNow::default(),
             seguir_plano: drivingai_engineer::RaceFollow::new(),
             painel: painel::Recolha::default(),
+            especialistas: Default::default(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -937,7 +941,9 @@ impl Pipeline {
                             .car_status()
                             .map(|st| (n, *st, self.car_damage().copied()));
                     }
-                    self.volta_jogo = Some(volta);
+                    if self.volta_jogo.replace(volta) != Some(volta) {
+                        self.especialistas.na_meta(&l.cars, i);
+                    }
                     self.corrida.lap = l.cars[i].current_lap_num;
                     self.corrida.pit_stops = l.cars[i].num_pit_stops;
                     self.corrida.in_pits = l.cars[i].pit_status != 0;
@@ -967,6 +973,7 @@ impl Pipeline {
                         nas_boxes,
                     );
                     self.push_health(call.into_iter().collect(), now_ms);
+                    self.especialistas_na_volta(call.is_some(), now_ms);
                 }
             }
             Packet::CarDamage(c) => {
@@ -1767,6 +1774,7 @@ impl Pipeline {
         self.maybe_update_map(&lap);
         self.check_fatigue(now_ms);
         self.check_duel(&lap, now_ms);
+        self.elogia(lap.number, now_ms);
         self.check_target_beaten(&lap, now_ms);
     }
 
@@ -1827,6 +1835,7 @@ impl Pipeline {
             self.coach.resume_at(d.map_or(0.0, |s| s.distance_m), calls);
         }
         self.check_duel(&lap, now_ms);
+        self.elogia(lap.number, now_ms);
         self.check_target_beaten(&lap, now_ms);
     }
 
@@ -2460,6 +2469,7 @@ impl Pipeline {
         self.car_status = None;
         self.car_damage = None;
         self.painel.limpar();
+        self.especialistas = Default::default();
         self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
@@ -2537,6 +2547,7 @@ impl Pipeline {
         self.steward.reset();
         self.tyres.on_flashback();
         self.car_health.on_flashback();
+        self.especialistas.on_flashback(lap);
         self.speaking_until_ms = 0;
         self.speaking_topic = None;
         // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a

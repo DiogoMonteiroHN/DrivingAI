@@ -13,12 +13,14 @@ pub mod lingua;
 pub mod live;
 pub mod official;
 pub mod para_voz;
+pub mod praise;
 pub mod prefs;
 pub mod ptt;
 pub mod race_follow;
 pub mod speech;
 pub mod spotter;
 pub mod steward;
+pub mod stint;
 pub mod summary;
 pub mod target;
 pub mod team;
@@ -43,6 +45,7 @@ pub use para_voz::para_voz;
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
+pub use stint::{Gap, LapStart, Stint, StintCall};
 pub use summary::{
     RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,
