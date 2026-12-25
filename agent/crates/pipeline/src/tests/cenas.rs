@@ -116,21 +116,22 @@ fn a_repeat_never_says_the_track_is_green_when_it_is_not() {
 #[test]
 fn a_repeat_never_says_a_blue_flag_that_is_gone() {
     const AZUL: &str = "Bandeira azul, deixa passar.";
-    let azul = |acesa: bool| {
+    let azul = |acesa: bool, relogio_s: f32| {
         let status = car_status_fuel(16, 1, 100.0, 0.0, 50.0);
         let Ok(Packet::CarStatus(mut c)) = parse(&status) else {
             unreachable!();
         };
+        c.header.session_time = relogio_s;
         c.cars[0].vehicle_fia_flags = if acesa { 2 } else { 0 };
         Packet::CarStatus(c)
     };
     for acesa in [true, false] {
         let mut b = Luta::nova();
         b.ate(10.0);
-        b.dar(&azul(true));
+        b.dar(&azul(true, b.relogio()));
         assert_eq!(b.textos(), [AZUL]);
         b.ate(13.0);
-        b.dar(&azul(acesa));
+        b.dar(&azul(acesa, b.relogio()));
         b.falas.clear();
         b.p.on_driver_said("repete", b.pc_ms);
         b.ate(20.0);
@@ -263,6 +264,144 @@ fn a_flag_being_said_is_heard_whole_through_a_flashback() {
     b.ate_dizer(ESQUERDA);
     assert_eq!(b.vezes(SC), (1, 1), "{:?}", b.falas);
     assert!(!b.falas.last().unwrap().corta, "{:?}", b.falas);
+}
+
+/// Uma bandeira esperava pela vez quando o piloto pediu um flashback para antes dela, e a voz
+/// calou-se durante o menu. O pacote do evento, e os que chegam antes do das voltas, ainda não dizem
+/// para onde se voltou: não se começa a dizer nada, e o carro que lá está avisa-se logo.
+#[test]
+fn a_flag_undone_by_the_flashback_is_not_started_by_it() {
+    for (evento, movimento_antes) in [(true, false), (true, true), (false, true)] {
+        let mut b = Luta::nova();
+        b.ate(30.0);
+        b.outro = AO_LADO;
+        b.ate_dizer(ESQUERDA);
+        b.evento(b"RDFL");
+        b.ate(b.relogio() + 0.5);
+        b.falas.clear();
+        b.pausa(150);
+        if evento {
+            b.evento(b"FLBK");
+        }
+        b.instante = 28 * 60;
+        b.movimento_antes = movimento_antes;
+        let voltou = b.pc_ms;
+        b.ate(38.0);
+        assert_eq!(b.vezes(VERMELHA).0, 0, "{:?}", b.falas);
+        let aviso = &b.falas[0];
+        assert!(
+            aviso.texto == ESQUERDA && aviso.ms <= voltou + 200,
+            "{evento} {movimento_antes}, de volta aos {voltou}: {:?}",
+            b.falas
+        );
+    }
+    // Se é de antes desse momento, continua a contar: diz-se depois do aviso de lado.
+    let mut b = Luta::nova();
+    b.ate(30.0);
+    b.outro = AO_LADO;
+    b.ate_dizer(ESQUERDA);
+    b.evento(b"RDFL");
+    let dada = b.relogio();
+    b.ate(dada + 0.5);
+    b.pausa(150);
+    b.evento(b"FLBK");
+    b.instante = ((dada + 0.2) * 60.0) as u32;
+    b.ate(38.0);
+    assert_eq!(b.vezes(VERMELHA), (1, 1), "{:?}", b.falas);
+}
+
+/// O flashback chega com uma frase de segurança a ser dita e desfá-la: já não é verdade, e um carro
+/// ao lado não espera que ela acabe.
+#[test]
+fn a_flag_being_said_that_was_undone_does_not_hold_back_a_warning() {
+    for frase in [VERMELHA, PARADO, SC] {
+        let mut b = Luta::nova();
+        b.ate(30.0);
+        match frase {
+            VERMELHA => b.evento(b"RDFL"),
+            PARADO => (b.outro, b.v.1) = ((200.0, 0.0), 0.0),
+            _ => b.safety_car = 1,
+        }
+        if frase != VERMELHA {
+            b.ate_dizer(frase);
+        }
+        assert_eq!(b.textos(), [frase]);
+        b.ate(b.relogio() + 0.2);
+        b.pausa(10);
+        b.instante = 28 * 60;
+        (b.outro, b.v.1, b.safety_car) = (AO_LADO, b.v.0, 0);
+        let aviso = b.ate_dizer(ESQUERDA);
+        assert!(aviso <= 28.3, "{frase}: {aviso}: {:?}", b.falas);
+    }
+}
+
+/// Um carro da grelha que só arranca 0,9 s depois das luzes não está parado, nem quando um flashback
+/// volta à partida. Se não arrancar mesmo, avisa-se das duas vezes.
+#[test]
+fn a_late_start_is_not_a_stopped_car_even_after_a_flashback() {
+    for arranca in [true, false] {
+        let mut b = Luta::nova();
+        b.corrida = true;
+        b.ate(9.0);
+        b.outro = (120.0, 0.0);
+        b.v.1 = 0.0;
+        let partida = |b: &mut Luta, de: f32| {
+            b.falas.clear();
+            b.ate(de);
+            while b.relogio() < 14.0 {
+                if arranca {
+                    b.v.1 = (10.0 * (b.relogio() - 10.9)).max(0.0);
+                }
+                b.passo();
+            }
+            assert_eq!(b.vezes(PARADO).0, usize::from(!arranca), "{:?}", b.falas);
+        };
+        b.ate(10.0);
+        b.evento(b"LGOT");
+        partida(&mut b, 10.0);
+        b.v.1 = 0.0;
+        b.flashback(10.2);
+        partida(&mut b, 10.2);
+    }
+}
+
+/// Com um carro ao lado, não se diz como fazer a curva ("Trava nos 50."), mesmo que ele já lá
+/// estivesse quando o conselho chegou. Se ele se for embora a tempo, diz-se; senão, caduca.
+#[test]
+fn corner_advice_waits_while_a_car_is_alongside() {
+    const CONSELHO: &str = "Curva 5: estás a travar na placa dos 100. Trava nos 50.";
+    let com_carro_ate = |sai: f32| {
+        let mut b = Luta::nova();
+        b.ate(10.0);
+        b.outro = AO_LADO;
+        b.ate_dizer(ESQUERDA);
+        b.ate(16.0);
+        b.falas.clear();
+        let m = Message::new(
+            "corner.5",
+            Topic::Braking,
+            Priority::Normal,
+            CONSELHO,
+            b.pc_ms,
+            drivingai_engineer::arbiter::CORNER_TIP_TTL_MS,
+        );
+        b.p.arbiter.push(m, &DriverPrefs::default());
+        b.ate(sai);
+        assert_eq!(b.vezes(CONSELHO).0, 0, "{sai}: {:?}", b.falas);
+        b.outro = LONGE;
+        b.ate(40.0);
+        b.vezes(CONSELHO)
+    };
+    assert_eq!(com_carro_ate(21.0), (1, 1));
+    assert_eq!(com_carro_ate(30.0), (0, 0));
+    // Uma penalização não é um conselho: diz-se com o carro lá.
+    let mut b = Luta::nova();
+    b.ate(10.0);
+    b.outro = AO_LADO;
+    b.ate_dizer(ESQUERDA);
+    b.conta = (0, 5, 0);
+    b.ate(17.0);
+    assert_eq!(b.vezes(CINCO), (1, 1), "{:?}", b.falas);
 }
 
 /// Um carro abranda à frente e fica parado: ouve-se que vai lento e, mal para, que está parado.

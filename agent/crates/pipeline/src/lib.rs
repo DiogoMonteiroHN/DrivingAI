@@ -16,8 +16,8 @@ use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::live::too_late_for;
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::spotter::{
-    BLUE_KEY, CHEQUERED_KEY, COMING_IN_KEY, CarLap, CarPose, RED_KEY, Radio, SIDE_KEY, SpotCall,
-    Spotter, TRACK_CLEAR_KEY, YELLOW_KEYS,
+    BLUE_KEY, CHEQUERED_KEY, COMING_IN_KEY, CarLap, CarPose, GRID_ROLL_MS, RED_KEY, Radio,
+    SIDE_KEY, SpotCall, Spotter, TRACK_CLEAR_KEY, YELLOW_KEYS,
 };
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
@@ -249,8 +249,16 @@ pub struct Pipeline {
     com_id_ms: Option<u64>,
     /// Sessão e número da imagem do último pacote de cada tipo (ver [`Self::fora_de_ordem`]).
     imagens: [(u64, u32); 6],
-    /// As bandeiras que o jogo dá uma só vez: (chave da frase, relógio da sessão).
-    eventos: Vec<(&'static str, f32)>,
+    /// Quando se entregou cada aviso de segurança: (chave da frase, relógio da sessão).
+    avisos: Vec<(&'static str, f32)>,
+    /// O relógio da sessão no último pacote, e no último das voltas.
+    sessao_s: f32,
+    voltas_s: f32,
+    /// O jogo voltou atrás e o pacote das voltas, que diz para onde, ainda não chegou (ver
+    /// [`Self::ler_relogio`]).
+    a_voltar_atras: bool,
+    /// O relógio da sessão quando as luzes se apagaram.
+    luzes_s: Option<f32>,
     /// Voltas com Safety Car (ou virtual) em parte delas: (volta, onde se viu primeiro).
     neutras: Vec<(u8, f32)>,
     /// O que espera pela vez para se repetir: a chave da frase que se repete.
@@ -530,6 +538,12 @@ struct Said {
 /// Um pacote com um número de imagem até tantas (meio segundo a 60 Hz) abaixo do último do mesmo
 /// tipo chegou fora de ordem.
 const IMAGENS_TROCADAS: u32 = 30;
+/// Um pacote com o relógio da sessão mais do que isto (s) atrás do último das voltas é de depois de
+/// um flashback; menos, só chegou fora de ordem.
+const RECUO_S: f32 = 0.5;
+/// O jogo só dá o estado da sessão (o Safety Car, as amarelas) duas vezes por segundo: um aviso dado
+/// até tanto tempo (s) depois do momento para onde se voltou pode já ser de antes dele.
+const ATRASO_SESSAO_S: f32 = 1.0;
 
 /// Frases sobre o estado da pista: a mais nova desmente as de antes.
 fn e_da_pista(chave: &str) -> bool {
@@ -691,7 +705,11 @@ impl Pipeline {
             uid_voltas: None,
             com_id_ms: None,
             imagens: Default::default(),
-            eventos: Vec::new(),
+            avisos: Vec::new(),
+            sessao_s: 0.0,
+            voltas_s: 0.0,
+            a_voltar_atras: false,
+            luzes_s: None,
             neutras: Vec::new(),
             a_repetir: String::new(),
             pista_por_dizer: false,
@@ -948,6 +966,9 @@ impl Pipeline {
         let vazio = self
             .sem_sessao(packet, now_ms)
             .or_else(|| self.fora_de_ordem(packet));
+        if vazio.is_none() {
+            self.ler_relogio(packet);
+        }
         let packet = vazio.as_ref().unwrap_or(packet);
         match packet {
             Packet::Motion(m) => {
@@ -1200,6 +1221,7 @@ impl Pipeline {
                 };
                 if msg.key == BANDEIRA {
                     self.nova_da_pista();
+                    self.anotar_aviso(BANDEIRA);
                 }
                 self.arbiter.push(msg, &self.prefs);
             }
@@ -1256,6 +1278,7 @@ impl Pipeline {
         {
             if matches!(e.event, Event::LightsOut) {
                 self.arrancou = true;
+                self.luzes_s = Some(self.sessao_s);
             }
             self.plano_feito = true;
             self.plano_info = None;
@@ -1277,10 +1300,6 @@ impl Pipeline {
                 } => self.spotter.safety_car_event(safety_car_type, event_type),
                 _ => None,
             };
-            if let Some(c) = &call {
-                self.eventos.retain(|(k, _)| *k != c.key);
-                self.eventos.push((c.key, e.header.session_time));
-            }
             self.push_spot(call.into_iter().collect(), now_ms);
         }
         // UDP Action (evento BUTN), se for ela a fonte do botão. Os botões antes da corrida
@@ -1322,7 +1341,7 @@ impl Pipeline {
                 Packet::LapData(l) => l.header.session_time,
                 _ => f32::NEG_INFINITY,
             };
-            self.undo_until(fb.lap, fb.distance_m, relogio);
+            self.undo_until(fb.lap, fb.distance_m, relogio, now_ms);
         }
         // Depois do flashback: o que este pacote traz de novo já não se perde com ele.
         self.diretor(packet, now_ms);
@@ -1396,16 +1415,19 @@ impl Pipeline {
         self.arbiter
             .withdraw(|m| m.before_m.is_some_and(|b| too_late_for(b, d, len)));
         let mut out = Vec::new();
-        if let Some(dec) = self.arbiter.poll(
-            DrivingState {
-                now_ms,
-                in_corner: in_corner(self.coach.braking_zones(), d),
-                speaking,
-                // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
-                driver_talking: self.ptt.blocks_engineer(),
-            },
-            &self.prefs,
-        ) {
+        if !self.a_voltar_atras
+            && let Some(dec) = self.arbiter.poll(
+                DrivingState {
+                    now_ms,
+                    in_corner: in_corner(self.coach.braking_zones(), d),
+                    speaking,
+                    // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
+                    driver_talking: self.ptt.blocks_engineer(),
+                    alongside: self.spotter.alongside(),
+                },
+                &self.prefs,
+            )
+        {
             let (Decision::Say(m) | Decision::Interrupt(m)) = &dec;
             self.spotter
                 .on_air(m, matches!(dec, Decision::Interrupt(_)), now_ms);
@@ -1530,6 +1552,32 @@ impl Pipeline {
         None
     }
 
+    /// O relógio da sessão, e se o jogo acabou de voltar atrás: pelo evento do flashback ou por um
+    /// pacote com o relógio atrasado. Até ao pacote das voltas, que diz para onde, não se começa a
+    /// dizer nada: uma bandeira que esperava pela vez pode já não ter acontecido.
+    fn ler_relogio(&mut self, packet: &Packet) {
+        let Some(h) = packet.header() else {
+            return;
+        };
+        // Os eventos vêm às vezes com o cabeçalho a zeros.
+        if h.session_uid != 0 || !matches!(packet, Packet::Event(_)) {
+            self.sessao_s = h.session_time;
+        }
+        match packet {
+            Packet::LapData(_) => {
+                self.voltas_s = h.session_time;
+                self.a_voltar_atras = false;
+            }
+            Packet::Event(e) => {
+                self.a_voltar_atras |= matches!(e.event, Event::Flashback { .. });
+            }
+            _ => {
+                self.a_voltar_atras |= self.uid_voltas == Some(h.session_uid)
+                    && h.session_time + RECUO_S < self.voltas_s;
+            }
+        }
+    }
+
     /// O que o engenheiro aprendeu com o uso (para guardar no PC).
     pub fn usage(&self) -> &UsageLog {
         &self.usage
@@ -1605,8 +1653,15 @@ impl Pipeline {
             if e_da_pista(c.key) && !c.text.is_empty() {
                 self.nova_da_pista();
             }
+            self.anotar_aviso(c.key);
             self.arbiter.push(c.message(now_ms), &self.prefs);
         }
+    }
+
+    /// Este aviso de segurança entregou-se agora (para um flashback saber se é de antes dele).
+    fn anotar_aviso(&mut self, chave: &'static str) {
+        self.avisos.retain(|(k, _)| *k != chave);
+        self.avisos.push((chave, self.sessao_s));
     }
 
     /// Safety Car em pista (ou virtual), numa corrida.
@@ -2776,7 +2831,10 @@ impl Pipeline {
         self.inicio_volta = None;
         self.na_meta = None;
         self.setores = None;
-        self.eventos.clear();
+        self.avisos.clear();
+        self.voltas_s = 0.0;
+        self.a_voltar_atras = false;
+        self.luzes_s = None;
         self.neutras.clear();
         self.pista_por_dizer = false;
         self.licenca = ContagemLicenca::new();
@@ -2926,7 +2984,7 @@ impl Pipeline {
     }
 
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
-    fn undo_until(&mut self, lap: u8, distance_m: f32, sessao_s: f32) {
+    fn undo_until(&mut self, lap: u8, distance_m: f32, sessao_s: f32, now_ms: u64) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
         // As voltas que o flashback apagou já não contam como saídas de pista.
         self.saidas.retain(|&(n, _, _)| lap_before(n, lap));
@@ -2962,11 +3020,19 @@ impl Pipeline {
         // antes desse momento, que continuam a contar e o jogo não volta a dar. O diretor não se
         // zera: ele sabe o que valia nesse momento, e zerá-lo engolia a penalização do pacote
         // seguinte.
-        let (diretor, eventos) = (&self.steward, &self.eventos);
-        let por_ouvir = self.arbiter.clear_except(|m| {
-            m.from == Specialist::Steward && diretor.ainda_vale(m.created_ms, &m.text, sessao_s)
-                || eventos.iter().any(|&(k, s)| m.key == k && s <= sessao_s)
-        });
+        let (diretor, avisos) = (&self.steward, &self.avisos);
+        let de_antes = |m: &Message, ate_s: f32| {
+            let dado = avisos.iter().find(|(k, _)| m.key == *k);
+            dado.map(|&(_, s)| s <= ate_s)
+        };
+        let uma_vez = [RED_KEY, CHEQUERED_KEY, COMING_IN_KEY];
+        let por_ouvir = self.arbiter.clear_except(
+            |m| {
+                m.from == Specialist::Steward && diretor.ainda_vale(m.created_ms, &m.text, sessao_s)
+                    || uma_vez.contains(&m.key.as_str()) && de_antes(m, sessao_s) == Some(true)
+            },
+            |m| de_antes(m, sessao_s + ATRASO_SESSAO_S) != Some(false),
+        );
         self.pista_por_dizer = false;
         // O resto volta a medir-se. O que se avisa uma só vez e ficou por ouvir tem de poder
         // avisar-se outra vez, se ainda for verdade.
@@ -2984,6 +3050,13 @@ impl Pipeline {
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
+        // De volta à partida: um carro da grelha pode ainda não ter tido tempo de arrancar.
+        if let Some(luzes) = self.luzes_s {
+            let ha_ms = ((sessao_s - luzes).max(0.0) * 1_000.0) as u64;
+            if ha_ms < GRID_ROLL_MS {
+                self.spotter.lights_out(now_ms.saturating_sub(ha_ms));
+            }
+        }
         self.tyres.on_flashback();
         self.car_health.on_flashback(lap);
         self.especialistas.on_flashback(lap);

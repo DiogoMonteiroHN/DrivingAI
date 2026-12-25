@@ -15,7 +15,7 @@
 //! frases já gravadas nas 4 línguas (`spot.*`, `flag.*`; ver [`crate::speech`]).
 //!
 //! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: o comprimento usado para "ao lado"
-//! ([`CAR_LENGTH_M`]), as larguras ([`SIDE_MIN_M`], [`SIDE_MAX_M`]), o sentido de
+//! ([`CAR_LENGTH_M`]), as larguras ([`SIDE_MIN_M`], [`SIDE_MAX_M`], [`CLEAR_SIDE_M`]), o sentido de
 //! `right_dir` (assume-se que aponta para a direita do carro, como diz a especificação da EA) e
 //! se os tempos de "Livre." e "Ainda lá está." ([`CLEAR_AFTER_MS`], [`STILL_THERE_MS`]) sabem
 //! bem em corrida.
@@ -51,6 +51,9 @@ pub const CLEAR_AFTER_MS: u64 = 3_000;
 /// Para dizer "Livre." o carro tem de estar mais longe do que isto (m) na direção do carro do
 /// piloto: a meio metro do para-choques ainda não há lugar para mudar de linha.
 pub const CLEAR_LENGTH_M: f32 = 7.0;
+/// … por mais aberto que vá, até esta distância lateral (m, cerca da largura da pista): um carro
+/// roda com roda que abriu a linha para além de [`SIDE_MAX_M`] continua lá, e pode voltar a fechar.
+pub const CLEAR_SIDE_M: f32 = 12.0;
 /// "Livre." só interessa até este tempo (ms) depois de o carro se afastar.
 pub const CLEAR_LATE_MS: u64 = 5_000;
 /// O mesmo carro que sai e volta ao mesmo lado antes deste tempo (ms) não se repete: o piloto
@@ -98,6 +101,14 @@ pub const STOPPED_MS: f32 = 4.2;
 /// Carro parado ou lento: só se está à frente entre estas distâncias na volta (m).
 pub const AHEAD_MIN_M: f32 = 30.0;
 pub const AHEAD_MAX_M: f32 = 400.0;
+/// Na partida, um carro da grelha que ainda não se mexeu (vai a menos do que isto, em m/s) só conta
+/// como parado depois deste tempo (ms) desde as luzes: pode só ter reagido tarde…
+pub const GRID_STILL_MS: f32 = 0.5;
+pub const GRID_REACT_MS: u64 = 1_200;
+/// … e um que já rola, mas ainda abaixo de [`STOPPED_MS`], depois deste.
+pub const GRID_ROLL_MS: u64 = 2_000;
+/// Quem fica preso na grelha avisa-se até mais perto (m): anda-se devagar, e esperou-se.
+pub const GRID_MIN_M: f32 = 10.0;
 /// Carro lento: o piloto vai a mais do que isto (m/s, ~120 km/h)…
 pub const SLOW_PLAYER_MIN_MS: f32 = 33.3;
 /// … e o outro vai a menos do que esta fração da velocidade da volta de referência do
@@ -120,6 +131,9 @@ pub const YELLOW_REPEAT_MS: u64 = 20_000;
 /// … mas, se o piloto ouviu "Pista livre." (ou não chegou a ouvir a amarela), basta ela ficar
 /// acesa este tempo (ms) para se dizer.
 pub const YELLOW_STAYS_MS: u64 = 3_000;
+/// Uma amarela só conta como apagada depois deste tempo (ms): é quando se diz "Pista livre.". Se
+/// voltar antes, é a mesma, e não se diz nada.
+pub const YELLOW_OFF_MS: u64 = 2_500;
 /// A bandeira azul só se repete depois deste tempo (ms), se ainda (ou outra vez) lá estiver.
 pub const BLUE_REPEAT_MS: u64 = 30_000;
 
@@ -356,8 +370,10 @@ struct Side {
     /// Conta como ocupado, e quando se viu lá alguém pela última vez.
     taken: bool,
     last_ms: u64,
-    /// O mesmo, mas ainda perto demais para se dizer "Livre." ([`CLEAR_LENGTH_M`]).
+    /// O mesmo, mas ainda perto demais para se dizer "Livre." ([`CLEAR_LENGTH_M`]): quando foi, e se
+    /// está lá agora.
     last_near_ms: u64,
+    near: bool,
     /// Algum dos últimos que lá estiveram ia atrás do piloto.
     was_behind: bool,
     known: Known,
@@ -371,7 +387,7 @@ struct Side {
 #[derive(Debug, Default)]
 struct SideNow {
     cars: Vec<usize>,
-    /// Há alguém ao lado ou quase ([`CLEAR_LENGTH_M`]).
+    /// Há alguém ao lado ou quase ([`CLEAR_LENGTH_M`], [`CLEAR_SIDE_M`]).
     near: bool,
     /// Algum vai atrás do piloto.
     behind: bool,
@@ -441,6 +457,7 @@ impl Side {
                 }
             }
         }
+        self.near = now.near;
         if now.near {
             self.last_near_ms = now_ms;
         }
@@ -536,11 +553,15 @@ pub struct Spotter {
     ahead: Vec<Ahead>,
     /// Está a dizer-se um deles, desde quando.
     ahead_on_air_ms: Option<u64>,
+    /// Quando se apagaram as luzes, e que carros ainda não arrancaram ([`GRID_REACT_MS`]).
+    grid: Option<(u64, Vec<bool>)>,
     /// Onde começam os setores 2 e 3 (m), aprendido com o carro do piloto.
     sector_start_m: [Option<f32>; 2],
     last_sector: Option<u8>,
-    /// Setores com amarela, desde quando (sem Safety Car), e quando se entregou cada uma.
+    /// Setores com amarela (ou apagada há menos de [`YELLOW_OFF_MS`]), quando se viu lá pela última
+    /// vez, desde quando (sem Safety Car), e quando se entregou cada uma.
     yellow: [bool; 3],
+    yellow_last_ms: [u64; 3],
     yellow_since_ms: [u64; 3],
     yellow_said_ms: [Option<u64>; 3],
     /// O piloto ouviu a amarela deste setor, e não ouviu "Pista livre." depois.
@@ -570,15 +591,26 @@ impl Spotter {
     /// de amarelas (o Safety Car já foi dito).
     pub fn set_safety_car(&mut self, on: bool) {
         if on {
-            // O que lá ficar depois da "Bandeira verde." é novidade.
+            // O que lá ficar depois da "Bandeira verde." é novidade; o que se apagar com ela, já
+            // ela o diz.
             self.yellow_heard = [false; 3];
+            self.yellow_announced = false;
         }
         self.safety_car = on;
     }
 
     /// Volta de formação, grelha ou contrarrelógio: sem avisos de outros carros.
     pub fn set_quiet_cars(&mut self, on: bool) {
+        if self.quiet_cars && !on {
+            self.lights_out(self.last_ms.unwrap_or_default());
+        }
         self.quiet_cars = on;
+    }
+
+    /// As luzes apagaram-se aos `at_ms` (o fim do silêncio da grelha, ou um flashback para esse
+    /// momento): ainda ninguém arrancou.
+    pub fn lights_out(&mut self, at_ms: u64) {
+        self.grid = Some((at_ms, vec![true; self.speeds.len()]));
     }
 
     /// Flashback: o que estava a contar era de uma linha do tempo apagada. Guarda só onde
@@ -633,6 +665,11 @@ impl Spotter {
             .iter()
             .map(|c| if finite(c.vel) { speed(c.vel) } else { 0.0 })
             .collect();
+        if let Some((_, on_grid)) = &mut self.grid {
+            for (g, &v) in on_grid.iter_mut().zip(&self.speeds) {
+                *g &= v < STOPPED_MS;
+            }
+        }
         // Uma frase na fila de que já não se sabe (a linha do tempo recomeçou): fora.
         let mut out = Vec::new();
         if radio.waiting && self.waiting.is_none() {
@@ -680,10 +717,11 @@ impl Spotter {
             }
             let along = dot(r, me.forward);
             let lateral = dot(r, me.right);
-            if along.abs() < CLEAR_LENGTH_M && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lateral.abs()) {
+            if along.abs() < CLEAR_LENGTH_M && lateral.abs() <= CLEAR_SIDE_M {
                 let side = &mut now[usize::from(lateral > 0.0)];
                 side.near = true;
-                if along.abs() < CAR_LENGTH_M {
+                if along.abs() < CAR_LENGTH_M && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lateral.abs())
+                {
                     side.cars.push(i);
                     side.behind |= along <= 0.0;
                 }
@@ -837,6 +875,11 @@ impl Spotter {
         })
     }
 
+    /// Há alguém ao lado, ou quase: é altura de avisos, não de conselhos.
+    pub fn alongside(&self) -> bool {
+        self.sides.iter().any(|s| s.taken || s.near)
+    }
+
     /// O piloto pediu para repetir a última frase de lado. O texto dela já pode ser mentira
     /// ("Livre." com um carro que entretanto encostou): diz-se o que há agora, quando houver
     /// vez, e muda ou retira-se como as outras frases de lado.
@@ -988,12 +1031,24 @@ impl Spotter {
             let Some(&v) = self.speeds.get(i) else {
                 continue;
             };
+            // Há quanto tempo está na grelha por arrancar.
+            let on_grid_ms = self
+                .grid
+                .as_ref()
+                .filter(|(_, g)| g.get(i) == Some(&true))
+                .map(|(t, _)| now_ms.saturating_sub(*t));
+            let min = on_grid_ms.map_or(AHEAD_MIN_M, |_| GRID_MIN_M);
             let ahead = (l.lap_distance_m - me.lap_distance_m).rem_euclid(track_length_m);
-            if !(AHEAD_MIN_M..=AHEAD_MAX_M).contains(&ahead) {
+            if !(min..=AHEAD_MAX_M).contains(&ahead) {
                 continue;
             }
             let text = if v < STOPPED_MS {
-                if just_stopped {
+                let wait = if v < GRID_STILL_MS {
+                    GRID_REACT_MS
+                } else {
+                    GRID_ROLL_MS
+                };
+                if just_stopped || on_grid_ms.is_some_and(|t| t < wait) {
                     continue;
                 }
                 CAR_STOPPED
@@ -1069,7 +1124,13 @@ impl Spotter {
             now[sector] = true;
         }
         for s in 0..3 {
-            if !now[s] || !self.yellow[s] || self.safety_car {
+            if now[s] {
+                self.yellow_last_ms[s] = now_ms;
+            }
+            let was = self.yellow[s];
+            self.yellow[s] =
+                now[s] || was && now_ms.saturating_sub(self.yellow_last_ms[s]) < YELLOW_OFF_MS;
+            if !self.yellow[s] || !was || self.safety_car {
                 self.yellow_since_ms[s] = now_ms;
             }
             if !now[s] || self.safety_car {
@@ -1078,7 +1139,7 @@ impl Spotter {
             let due = self.yellow_said_ms[s].is_none_or(|t| {
                 let said = now_ms.saturating_sub(t);
                 let stays = now_ms.saturating_sub(self.yellow_since_ms[s]) >= YELLOW_STAYS_MS;
-                !self.yellow[s] && said >= YELLOW_REPEAT_MS
+                !was && said >= YELLOW_REPEAT_MS
                     || !self.yellow_heard[s] && stays && said >= YELLOW_TTL_MS
             });
             if due {
@@ -1092,9 +1153,8 @@ impl Spotter {
                 ));
             }
         }
-        self.yellow = now;
         // As amarelas ditas acabaram (sem Safety Car, que tem o seu "Bandeira verde.").
-        if self.yellow_announced && !now.iter().any(|&y| y) && !self.safety_car {
+        if self.yellow_announced && !self.yellow.contains(&true) && !self.safety_car {
             self.yellow_announced = false;
             out.push(SpotCall::new(
                 TRACK_CLEAR_KEY,
@@ -1108,7 +1168,7 @@ impl Spotter {
 
     /// Há uma amarela (ou Safety Car): "Pista livre." que ainda espere já não é verdade.
     pub fn track_is_yellow(&self) -> bool {
-        self.safety_car || self.yellow.iter().any(|&y| y)
+        self.safety_car || self.yellow.contains(&true)
     }
 
     /// "Pista livre." não se chegou a dizer: as amarelas que o piloto ouviu continuam por

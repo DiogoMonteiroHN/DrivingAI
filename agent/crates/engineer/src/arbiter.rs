@@ -11,7 +11,8 @@
 //! - o que a segurança cortou a meio volta a dizer-se do princípio, uma vez, se ainda valer (o
 //!   que só valia naquele instante não volta: [`Message::only_now`]). O que é importante (uma
 //!   penalização, a chuva, a asa partida) volta as vezes que for preciso, enquanto não caducar;
-//! - a informação que pode esperar não se mete no meio de avisos de segurança.
+//! - a informação que pode esperar não se mete no meio de avisos de segurança;
+//! - com um carro ao lado, um conselho de curva não começa: espera que ele saia, ou caduca.
 
 use crate::corners::Corner;
 use crate::live::Call;
@@ -120,6 +121,8 @@ impl Message {
 
 /// Validade dos conselhos de curva (ms): se não houver uma reta a tempo, deixam de valer.
 pub const CORNER_TIP_TTL_MS: u64 = 12_000;
+/// Princípio da chave deles (segue-se o número da curva).
+pub const CORNER_KEY: &str = "corner.";
 
 impl Message {
     /// Conselho de curva vindo do treinador ao vivo.
@@ -127,7 +130,7 @@ impl Message {
         Message {
             before_m: call.before_m,
             ..Message::new(
-                format!("corner.{}", call.corner),
+                format!("{CORNER_KEY}{}", call.corner),
                 call.topic,
                 Priority::Normal,
                 call.text,
@@ -149,6 +152,9 @@ pub struct DrivingState {
     pub speaking: bool,
     /// O piloto está a falar (botão do volante carregado): só passam mensagens críticas.
     pub driver_talking: bool,
+    /// Há um carro ao lado ([`crate::spotter::Spotter::alongside`]): não é altura para travar
+    /// noutro sítio.
+    pub alongside: bool,
 }
 
 /// O que o árbitro manda fazer.
@@ -329,15 +335,20 @@ impl Arbiter {
 
     /// Como [`Arbiter::clear`], mas o que `fica` aceitar continua à espera da sua vez ou, se se
     /// está a dizer, continua a ser dito (cortado, volta à fila). Uma bandeira que se está a
-    /// dizer acaba sempre de se dizer: não volta à fila, e metade dela não serve. Devolve o que
-    /// saiu da fila: o piloto não o ouviu (ou não o ouviu inteiro).
-    pub fn clear_except(&mut self, fica: impl Fn(&Message) -> bool) -> Vec<Message> {
+    /// dizer e continua a ser verdade (`vale`) acaba de se dizer: não volta à fila, e metade dela
+    /// não serve. A que já não é verdade não faz esperar um aviso. Devolve o que saiu da fila: o
+    /// piloto não o ouviu (ou não o ouviu inteiro).
+    pub fn clear_except(
+        &mut self,
+        fica: impl Fn(&Message) -> bool,
+        vale: impl Fn(&Message) -> bool,
+    ) -> Vec<Message> {
         let (ficam, saem) = std::mem::take(&mut self.queue)
             .into_iter()
             .partition(|m| fica(m));
         self.queue = ficam;
         self.last_critical_ms = None;
-        let acaba = |m: &Message| m.priority == Priority::Critical && !m.only_now;
+        let acaba = |m: &Message| m.priority == Priority::Critical && !m.only_now && vale(m);
         if !self
             .current_msg
             .as_ref()
@@ -377,6 +388,7 @@ impl Arbiter {
             .iter()
             .enumerate()
             .filter(|(_, m)| calm || m.priority != Priority::Low)
+            .filter(|(_, m)| !(s.alongside && m.key.starts_with(CORNER_KEY)))
             .min_by(|(_, a), (_, b)| {
                 a.priority
                     .cmp(&b.priority)

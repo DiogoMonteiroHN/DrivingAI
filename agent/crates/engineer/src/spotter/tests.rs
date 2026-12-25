@@ -1,5 +1,6 @@
 use super::*;
 
+mod partida;
 mod pelotao;
 
 /// Piloto na origem a 50 m/s, virado para +x (direita = +z).
@@ -130,6 +131,56 @@ fn clear_waits_until_there_is_room() {
     assert!(run(&mut s, &[me(), car(-6.0, 2.0, 50.0)], 4_020, 6_000).is_empty());
     assert_eq!(
         run(&mut s, &[me(), car(-8.0, 2.0, 50.0)], 6_020, 7_000),
+        [CLEAR]
+    );
+}
+
+/// Um carro roda com roda que abre a linha continua lá: "Livre." era a pior frase falsa que se podia
+/// dizer. Só quando ele fica mesmo para trás.
+#[test]
+fn clear_is_never_said_with_a_car_alongside_on_a_wide_line() {
+    for (x, lado) in [
+        (-1.0, 5.1f32),
+        (-1.0, 5.5),
+        (-3.0, 7.0),
+        (-1.0, 8.0),
+        (2.0, 11.5),
+    ] {
+        for lado in [lado, -lado] {
+            let mut s = Spotter::new();
+            let perto = [me(), car(-1.0, 3.0 * lado.signum(), 50.0)];
+            let aviso = if lado > 0.0 { RIGHT } else { LEFT };
+            assert_eq!(run(&mut s, &perto, 0, 4_500), [aviso]);
+            let aberto = [me(), car(x, lado, 50.0)];
+            let calls = run(&mut s, &aberto, 4_520, 7_500);
+            assert!(calls.is_empty(), "{x} {lado}: {calls:?}");
+            // Mesmo atrás do piloto, só com 7 m de espaço.
+            assert!(run(&mut s, &[me(), car(-6.5, lado, 50.0)], 7_520, 9_000).is_empty());
+            let atras = [me(), car(-8.0, lado, 50.0)];
+            assert_eq!(run(&mut s, &atras, 9_020, 11_000), [CLEAR], "{x} {lado}");
+        }
+    }
+    // Abre até aos 6,2 m e fecha logo a seguir: nem "Livre." nem o mesmo aviso outra vez.
+    let mut s = Spotter::new();
+    let a = |z: f32| [me(), car(-1.0, z, 50.0)];
+    assert_eq!(run(&mut s, &a(3.0), 0, 3_500), [RIGHT]);
+    assert!(run(&mut s, &a(6.2), 3_520, 4_600).is_empty());
+    assert!(run(&mut s, &a(3.0), 4_620, 6_000).is_empty());
+    // Do outro lado da pista, ou numa pista ao lado, já não conta.
+    assert_eq!(run(&mut s, &a(14.0), 6_020, 8_000), [CLEAR]);
+}
+
+/// Colado atrás do piloto, na mesma linha: ainda não há 7 m.
+#[test]
+fn clear_waits_for_a_car_tucked_in_behind() {
+    let mut s = Spotter::new();
+    assert_eq!(
+        run(&mut s, &[me(), car(-3.0, 2.0, 50.0)], 0, 4_000),
+        [RIGHT]
+    );
+    assert!(run(&mut s, &[me(), car(-6.2, 0.2, 50.0)], 4_020, 6_000).is_empty());
+    assert_eq!(
+        run(&mut s, &[me(), car(-7.5, 0.2, 50.0)], 6_020, 7_000),
         [CLEAR]
     );
 }
@@ -574,13 +625,17 @@ fn yellow_flags_by_sector_after_learning_the_sectors() {
     assert!(s.on_marshal_zones(&z, 5_000.0, 3_500).is_empty(), "uma vez");
     let c = s.on_marshal_zones(&[(0.1, 3), (0.5, 3)], 5_000.0, 4_000);
     assert_eq!(texts(&c), [YELLOW[0]]);
-    let c = s.on_marshal_zones(&[(0.1, 0), (0.5, 1)], 5_000.0, 5_000);
+    let apagadas = [(0.1, 0), (0.5, 1)];
+    assert!(s.on_marshal_zones(&apagadas, 5_000.0, 5_000).is_empty());
+    let c = s.on_marshal_zones(&apagadas, 5_000.0, 4_000 + YELLOW_OFF_MS);
     assert_eq!(texts(&c), [TRACK_CLEAR]);
     // Volta a amarela no setor 2 pouco depois: não se repete (oscila no limite).
-    assert!(s.on_marshal_zones(&[(0.5, 3)], 5_000.0, 6_000).is_empty());
+    assert!(s.on_marshal_zones(&[(0.5, 3)], 5_000.0, 7_000).is_empty());
     // Com Safety Car, o fim das amarelas não diz "Pista livre.".
     s.set_safety_car(true);
-    assert!(s.on_marshal_zones(&[(0.5, 0)], 5_000.0, 7_000).is_empty());
+    for t in [8_000, 11_000, 14_000] {
+        assert!(s.on_marshal_zones(&[(0.5, 0)], 5_000.0, t).is_empty());
+    }
 }
 
 #[test]
@@ -681,13 +736,14 @@ fn many_stopped_cars_are_one_call_and_the_grid_is_quiet() {
 
 #[test]
 fn an_oscillating_yellow_says_track_clear_once() {
+    // Um segundo de cada; depois, apagada.
     let mut s = Spotter::new();
     s.on_lap_data(0, &[lap(100.0, 0)], 5_000.0, &fast, 0);
     s.on_lap_data(0, &[lap(1_700.0, 1)], 5_000.0, &fast, 1);
     s.on_lap_data(0, &[lap(3_400.0, 2)], 5_000.0, &fast, 2);
     let mut all = Vec::new();
-    for k in 0..8u64 {
-        let flag = if k % 2 == 0 { 3 } else { 0 };
+    for k in 0..14u64 {
+        let flag = if k < 8 && k % 2 == 0 { 3 } else { 0 };
         all.extend(texts(&s.on_marshal_zones(
             &[(0.5, flag)],
             5_000.0,
@@ -738,17 +794,18 @@ fn a_yellow_that_comes_back_and_stays_is_said() {
         [(1_000, YELLOW[1])]
     );
     assert_eq!(
-        zonas(&mut s, 15_000, 16_000, false, true),
-        [(15_000, TRACK_CLEAR)]
+        zonas(&mut s, 15_000, 18_000, false, true),
+        [(14_500 + YELLOW_OFF_MS, TRACK_CLEAR)]
     );
-    let volta = zonas(&mut s, 16_000, 60_000, true, true);
-    assert_eq!(volta, [(16_000 + YELLOW_STAYS_MS, YELLOW[1])]);
+    let volta = zonas(&mut s, 18_000, 60_000, true, true);
+    assert_eq!(volta, [(18_000 + YELLOW_STAYS_MS, YELLOW[1])]);
     // "Pista livre." por ouvir: ele ainda conta com a amarela, e não se repete.
     let mut s = com_setores();
     zonas(&mut s, 1_000, 15_000, true, true);
-    zonas(&mut s, 15_000, 16_000, false, false);
+    let livre = zonas(&mut s, 15_000, 18_000, false, false);
+    assert_eq!(livre.len(), 1, "{livre:?}");
     s.track_clear_unheard();
-    assert_eq!(zonas(&mut s, 16_000, 60_000, true, true), []);
+    assert_eq!(zonas(&mut s, 18_000, 60_000, true, true), []);
     // Caducou na fila: diz-se outra vez.
     let mut s = com_setores();
     zonas(&mut s, 1_000, 2_000, true, false);
@@ -763,6 +820,62 @@ fn a_yellow_that_comes_back_and_stays_is_said() {
     let resto = zonas(&mut s, 30_000, 60_000, true, true);
     assert_eq!(resto.len(), 1, "{resto:?}");
     assert!((31_000..=34_000).contains(&resto[0].0), "{resto:?}");
+}
+
+/// Uma amarela que apaga um instante e volta é a mesma: nem "Pista livre." nem a amarela outra vez.
+/// Só ao fim de uns segundos apagada é que a pista está livre.
+#[test]
+fn a_yellow_that_blinks_is_one_yellow() {
+    // Dois minutos com a amarela acesa e apagada tantos ms; no fim, apaga-se de vez.
+    let pisca = |acesa: u64, apagada: u64| {
+        let mut s = Spotter::new();
+        for (t, d) in [(0, 100.0), (1, 1_700.0), (2, 3_400.0)] {
+            s.on_lap_data(0, &[lap(d, t as u8)], 5_000.0, &fast, t);
+        }
+        let mut ditas = Vec::new();
+        for t in (1_000..140_000u64).step_by(500) {
+            let on = t < 121_000 && (t - 1_000) % (acesa + apagada) < acesa;
+            for c in s.on_marshal_zones(&[(0.5, if on { 3 } else { 0 })], 5_000.0, t) {
+                s.on_air(&c.message(t), false, t);
+                ditas.push((t, c.text));
+            }
+        }
+        ditas
+    };
+    for (acesa, apagada) in [(10_000, 1_000), (3_000, 2_000), (1_000, 1_000)] {
+        let ditas = pisca(acesa, apagada);
+        let textos: Vec<_> = ditas.iter().map(|d| d.1).collect();
+        assert_eq!(
+            textos,
+            [YELLOW[1], TRACK_CLEAR],
+            "{acesa}/{apagada}: {ditas:?}"
+        );
+        assert_eq!(ditas[0].0, 1_000);
+        assert!((121_000..=125_000).contains(&ditas[1].0), "{ditas:?}");
+    }
+    // Apagada tempo que chegue para se passar por lá: a pista esteve mesmo livre.
+    let ditas = pisca(20_000, 20_000);
+    let textos: Vec<_> = ditas.iter().map(|d| d.1).collect();
+    assert_eq!(textos, [YELLOW[1], TRACK_CLEAR].repeat(3), "{ditas:?}");
+}
+
+/// Depois do Safety Car é a "Bandeira verde." que diz que a pista está livre, uma vez só.
+#[test]
+fn track_clear_is_not_added_to_the_green_flag() {
+    let mut s = Spotter::new();
+    for (t, d) in [(0, 100.0), (1, 1_700.0), (2, 3_400.0)] {
+        s.on_lap_data(0, &[lap(d, t as u8)], 5_000.0, &fast, t);
+    }
+    let mut ditas = Vec::new();
+    for t in (1_000..90_000u64).step_by(500) {
+        let zona = [(0.5, if t < 40_000 { 3 } else { 0 })];
+        for c in s.on_marshal_zones(&zona, 5_000.0, t) {
+            s.on_air(&c.message(t), false, t);
+            ditas.push(c.text);
+        }
+        s.set_safety_car((5_000..60_000).contains(&t));
+    }
+    assert_eq!(ditas, [YELLOW[1]]);
 }
 
 /// "Repete" depois de uma frase de lado: diz-se o que há agora, nunca o texto de há bocado.

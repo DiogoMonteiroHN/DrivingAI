@@ -18,9 +18,11 @@
 //! | Poupar pneus, voltas de combustível, elogio | volta uma vez | fora | espera | os pneus não | diz-se, depois da calma; não se elogia essa volta |
 //! | "Repete" pedido | volta até caducar | fora | espera | diz-se se ainda for verdade | diz-se se ainda for verdade |
 //!
-//! Uma bandeira ou Safety Car que se está a dizer quando chega o flashback acaba de se dizer. Um
-//! "repete" sobre os carros ao lado responde com o que há agora. Um pacote fora de ordem não é um
-//! flashback (ver `cenas`).
+//! Uma bandeira ou Safety Car que se está a dizer quando chega o flashback acaba de se dizer, se é
+//! de antes do momento para onde se voltou; até ao pacote das voltas, que diz qual é, não se começa
+//! a dizer nada. Um "repete" sobre os carros ao lado responde com o que há agora. Com um carro ao
+//! lado, os conselhos de curva ficam à espera. Um pacote fora de ordem não é um flashback (ver
+//! `cenas`).
 
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;
@@ -57,6 +59,8 @@ pub(super) struct Luta {
     /// O outro carro: metros à frente e para a direita.
     pub outro: (f32, f32),
     pub safety_car: u8,
+    /// Os pacotes da sessão são os de uma corrida.
+    pub corrida: bool,
     pub nas_boxes: bool,
     /// Velocidade do piloto e do outro carro (m/s).
     pub v: (f32, f32),
@@ -66,6 +70,8 @@ pub(super) struct Luta {
     pub asa: u8,
     /// Mete pacotes a zeros e sem o id da sessão no meio dos outros.
     pub com_vazios: bool,
+    /// Em cada imagem, o pacote do movimento chega antes do das voltas.
+    pub movimento_antes: bool,
     pub falas: Vec<Fala>,
 }
 
@@ -82,11 +88,13 @@ impl Luta {
             conta: NADA,
             outro: LONGE,
             safety_car: 0,
+            corrida: false,
             nas_boxes: false,
             v: (MS, MS),
             voltas_antes: None,
             asa: 0,
             com_vazios: false,
+            movimento_antes: false,
             falas: Vec::new(),
         }
     }
@@ -130,20 +138,36 @@ impl Luta {
         l.cars[0].pit_status = self.nas_boxes.into();
         l.header.overall_frame_identifier = self.quadro;
         m.header.overall_frame_identifier = self.quadro;
-        let voltas = Packet::LapData(l);
-        self.dar(&voltas);
-        self.dar(&Packet::Motion(m));
+        m.header.session_time = s;
+        let (voltas, movimento) = (Packet::LapData(l), Packet::Motion(m));
+        if self.movimento_antes {
+            self.dar(&movimento);
+            self.dar(&voltas);
+        } else {
+            self.dar(&voltas);
+            self.dar(&movimento);
+        }
         self.voltas_antes = Some(voltas);
         if self.quadro.is_multiple_of(6) {
             let mut d = parse(&car_damage(5.0)).unwrap();
             if let Packet::CarDamage(d) = &mut d {
+                d.header.session_time = s;
                 d.cars[0].front_left_wing_damage = self.asa;
             }
             self.dar(&d);
         }
         if self.quadro.is_multiple_of(30) {
-            let b = com_safety_car(session(0, 30), self.safety_car);
-            self.dar(&parse(&b).unwrap());
+            let sessao = if self.corrida {
+                race_session(20, 0, 0)
+            } else {
+                session(0, 30)
+            };
+            let b = com_safety_car(sessao, self.safety_car);
+            let Ok(Packet::Session(mut p)) = parse(&b) else {
+                unreachable!()
+            };
+            p.header.session_time = s;
+            self.dar(&Packet::Session(p));
         }
         if self.com_vazios && self.quadro % 7 < 2 {
             for b in [
@@ -198,8 +222,14 @@ impl Luta {
 
     /// O menu do flashback demora 2 s, com o jogo parado.
     pub fn flashback(&mut self, para_s: f32) {
-        self.quadro += 120;
+        self.pausa(120);
         self.instante = (para_s * 60.0) as u32 - 1;
+    }
+
+    /// Tantas imagens sem o jogo enviar nada.
+    pub fn pausa(&mut self, imagens: u32) {
+        self.quadro += imagens;
+        self.pc_ms = u64::from(self.quadro) * 1_000 / 60;
     }
 
     pub fn textos(&self) -> Vec<&str> {

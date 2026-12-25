@@ -17,11 +17,11 @@ const DT: f32 = 1.0 / 60.0;
 const MIN_SPEED_022_MS: f32 = 11.0;
 
 /// Gerador fixo (LCG): as cenas são sempre as mesmas.
-struct Sorte(u32);
+pub(super) struct Sorte(pub u32);
 
 impl Sorte {
     /// Entre `a` e `b`.
-    fn entre(&mut self, a: f32, b: f32) -> f32 {
+    pub fn entre(&mut self, a: f32, b: f32) -> f32 {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         a + (b - a) * ((self.0 >> 8) as f32 / (1u32 << 24) as f32)
     }
@@ -59,6 +59,8 @@ struct Cena {
     /// Os que passaram voltam para trás do pelotão (comboio sem fim), a esta distância (m).
     recicla: Option<f32>,
     parado: bool,
+    /// Numa luta, até onde (m) os outros abrem a linha, e de quanto em quanto tempo (s).
+    abre: Option<(f32, f32)>,
 }
 
 fn carro(s: f32, lat: f32, ritmo: f32, r: &mut Sorte, onda: f32) -> Carro {
@@ -93,6 +95,7 @@ fn primeira_volta(semente: u32, largura: f32, agitacao: f32) -> Cena {
         carros,
         recicla: None,
         parado: true,
+        abre: None,
     }
 }
 
@@ -112,6 +115,7 @@ fn meio_do_pelotao(semente: u32, largura: f32, agitacao: f32) -> Cena {
         carros,
         recicla: None,
         parado: false,
+        abre: None,
     }
 }
 
@@ -132,6 +136,7 @@ fn comboio(semente: u32, largura: f32) -> Cena {
         carros,
         recicla: Some(45.0),
         parado: false,
+        abre: None,
     }
 }
 
@@ -155,6 +160,7 @@ fn passagens(semente: u32, largura: f32) -> Cena {
         carros,
         recicla: Some(200.0),
         parado: false,
+        abre: None,
     }
 }
 
@@ -174,6 +180,17 @@ fn luta_longa(semente: u32, largura: f32) -> Cena {
         carros,
         recicla: None,
         parado: false,
+        abre: None,
+    }
+}
+
+/// A mesma luta com os outros a abrir a linha até 9 m e a fechar, sem nunca deixarem de ir roda com
+/// roda ou quase.
+fn luta_aberta(semente: u32, largura: f32) -> Cena {
+    Cena {
+        nome: "luta a abrir a linha",
+        abre: Some((9.0, 4.0 + largura)),
+        ..luta_longa(semente, largura)
     }
 }
 
@@ -181,7 +198,7 @@ impl Cena {
     /// Um passo de simulação. `t`: segundos desde o início.
     fn anda(&mut self, t: f32) {
         let antes = self.carros.clone();
-        let luta = self.nome == "luta longa";
+        let luta = self.nome.starts_with("luta");
         for i in 0..antes.len() {
             let c = &mut self.carros[i];
             let onda = c.onda.0 * (std::f32::consts::TAU * t / c.onda.1 + c.onda.2).sin();
@@ -227,6 +244,10 @@ impl Cena {
                 {
                     c.alvo = c.base;
                 }
+            }
+            if let Some((ate, periodo)) = self.abre.filter(|_| i > 0) {
+                let aberto = 0.5 - 0.5 * (std::f32::consts::TAU * t / periodo + c.onda.2).cos();
+                c.alvo = c.base + c.base.signum() * (ate - self.largura) * aberto;
             }
             c.v = quer;
             c.s += quer * DT;
@@ -301,8 +322,19 @@ fn dos_lados(poses: &[CarPose], comprimento: f32) -> AoLado {
     out
 }
 
+/// Alguém de cada lado a menos de 7 m para a frente ou para trás, por mais aberto que vá: nesta
+/// pista não há outra ao lado. De propósito, sem os limites do spotter: com a mesma régua, um
+/// "Livre." com um carro roda com roda a 5,1 m passava por verdade.
 fn quase(poses: &[CarPose]) -> [bool; 2] {
-    dos_lados(poses, CLEAR_LENGTH_M).map(|l| !l.is_empty())
+    let me = poses[0];
+    let mut out = [false; 2];
+    for c in &poses[1..] {
+        let r = [0, 1, 2].map(|k| c.pos[k] - me.pos[k]);
+        if dot(r, me.forward).abs() < 7.0 {
+            out[usize::from(dot(r, me.right) > 0.0)] = true;
+        }
+    }
+    out
 }
 
 /// As regras da 0.2.2, para comparar: cada mudança de lado é uma frase crítica.
@@ -418,7 +450,7 @@ struct Medida {
     antes: Falas,
     agora: Falas,
     linha: Vec<(u64, AoLado)>,
-    /// Há alguém ao lado ou quase (`CLEAR_LENGTH_M`), em cada momento de `linha`.
+    /// Há alguém ao lado ou quase, por mais aberto que vá ([`quase`]), em cada momento de `linha`.
     quase: Vec<[bool; 2]>,
     /// Outras frases de segurança: as que se entregaram e as que se ouviram.
     bandeiras: (Falas, Falas),
@@ -652,6 +684,7 @@ fn cenas() -> Vec<Cena> {
         out.push(comboio(k + 2, largura));
         out.push(passagens(k + 3, largura));
         out.push(luta_longa(k + 4, largura));
+        out.push(luta_aberta(k + 5, largura));
     }
     out
 }

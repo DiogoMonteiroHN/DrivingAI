@@ -18,7 +18,7 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
 
 ## Engenheiro
-- 2026-12-25 — App 0.2.3 (por publicar): menos avisos de carros ao lado (−40 % no simulador de pelotão, sem perder nenhum) e mais do resto, em corrida no F1 25: pneus, combustível, distâncias, bandeira azul e Safety Car a recolher; elogio na melhor volta da sessão; zonas de travagem certas nas chicanes
+- 2026-12-25 — App 0.2.3 (por publicar): menos avisos de carros ao lado (−41 % no simulador de pelotão, sem perder nenhum), nunca "Livre." com um carro ainda lá, sem falsos carros parados na partida, conselhos de curva à espera enquanto há um carro ao lado e mais do resto, em corrida no F1 25: pneus, combustível, distâncias, bandeira azul e Safety Car a recolher; elogio na melhor volta da sessão; zonas de travagem certas nas chicanes
 - 2026-12-25 — App 0.2.3 (por publicar): diretor de corrida diz cada penalização uma só vez, também com flashbacks; um aviso que um flashback calou antes de se ouvir volta a dar-se se ainda for verdade; com Safety Car e nas boxes saem da fila as frases que já não servem
 - 2026-12-19 — Árbitro de mensagens; falar nas curvas passa a preferência do piloto
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
@@ -27,6 +27,7 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12-25 — Extras da volta (por publicar): bucket privado `telemetria`, tabelas `lap_extras` e `sessao_concorrentes`, interruptor dos outros carros no Super Admin (migração `20261220058000`); entram em «Exportar os meus dados» e saem com a conta
 
 ## Site
+- 2026-12-25 — Aceitar os Termos e a Privacidade (por publicar): só fica gravada a versão que a página mostrou; numa página aberta antes de o texto mudar, volta a perguntar com o texto novo
 - 2026-12-25 — Separador Carro na página da sessão (por publicar): caixa e motor, pneus e travões, bateria e danos de cada volta; o cartão «A tua equipa» deixa de mostrar frases que só valiam naquele instante
 
 ## Línguas e vozes

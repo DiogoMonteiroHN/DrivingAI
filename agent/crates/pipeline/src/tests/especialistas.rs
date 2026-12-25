@@ -137,7 +137,7 @@ fn a_flashback_goes_through_to_the_specialists() {
         &voltas()[..5],
     );
     let antes = format!("{:?}", p.especialistas);
-    p.undo_until(3, 500.0, f32::NEG_INFINITY);
+    p.undo_until(3, 500.0, f32::NEG_INFINITY, 0);
     let depois = format!("{:?}", p.especialistas);
     assert_ne!(antes, depois, "o desgaste das voltas 4 e 5 já não conta");
 }
