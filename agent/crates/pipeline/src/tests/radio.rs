@@ -565,9 +565,10 @@ fn track_clear_is_not_said_with_the_yellow_back() {
     };
     let falas = a_horas(
         &[
-            (0, setor(0, 100.0)),
+            (0, setor(0, LEN * 0.3 - 5.0)),
             (100, setor(1, LEN * 0.3)),
-            (200, setor(2, LEN * 0.7)),
+            (200, setor(1, LEN * 0.7 - 5.0)),
+            (300, setor(2, LEN * 0.7)),
             (1_000, zonas(true)),
             // Acaba e volta antes de haver vez para o dizer.
             (3_000, zonas(false)),

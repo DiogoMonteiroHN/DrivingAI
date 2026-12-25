@@ -365,6 +365,56 @@ fn a_late_start_is_not_a_stopped_car_even_after_a_flashback() {
     }
 }
 
+/// O mesmo quando a grelha se forma outra vez depois de uma bandeira vermelha, e num flashback para
+/// antes das luzes, quer o jogo volte a mandar o evento delas quer não. O piloto só anda com elas
+/// apagadas.
+#[test]
+fn a_late_start_is_not_a_stopped_car_on_a_restart_nor_before_the_lights() {
+    // Parados na grelha até às luzes; o da frente arranca 0,9 s depois delas, ou não arranca.
+    let partida = |b: &mut Luta, luzes: f32, evento: bool, arranca: bool| {
+        (b.outro, b.v) = ((120.0, 0.0), (0.0, 0.0));
+        b.ate(luzes);
+        assert_eq!(b.vezes(PARADO).0, 0, "{:?}", b.falas);
+        if evento {
+            b.evento(b"LGOT");
+        }
+        let dadas = b.pc_ms;
+        b.v.0 = 30.0;
+        while b.relogio() < luzes + 4.0 {
+            if arranca {
+                b.v.1 = (10.0 * (b.relogio() - luzes - 0.9)).max(0.0);
+            }
+            b.passo();
+        }
+        assert_eq!(b.vezes(PARADO).0, usize::from(!arranca), "{:?}", b.falas);
+        if let Some(f) = b.falas.iter().find(|f| f.texto == PARADO) {
+            assert!((1_200..1_400).contains(&(f.ms - dadas)), "{:?}", b.falas);
+        }
+        b.falas.clear();
+    };
+    for arranca in [true, false] {
+        for evento in [true, false] {
+            let mut b = Luta::nova();
+            b.corrida = true;
+            partida(&mut b, 10.0, true, arranca);
+            b.flashback(7.0);
+            partida(&mut b, 10.0, evento, arranca);
+        }
+        let mut b = Luta::nova();
+        b.corrida = true;
+        partida(&mut b, 10.0, true, arranca);
+        (b.outro, b.v.1) = (LONGE, 30.0);
+        b.ate(50.0);
+        b.falas.clear();
+        partida(&mut b, 60.0, true, arranca);
+        // De volta à corrida de antes dessa segunda partida: quem lá está parado avisa-se logo.
+        (b.outro, b.v) = ((120.0, 0.0), (30.0, 0.0));
+        b.flashback(48.0);
+        let aviso = b.ate_dizer(PARADO);
+        assert!(aviso <= 48.3, "{aviso}: {:?}", b.falas);
+    }
+}
+
 /// Com um carro ao lado, não se diz como fazer a curva ("Trava nos 50."), mesmo que ele já lá
 /// estivesse quando o conselho chegou. Se ele se for embora a tempo, diz-se; senão, caduca.
 #[test]

@@ -21,7 +21,7 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
   - **Distâncias.** Para o carro da frente (até 3 s) ou de trás (até 1,5 s) quando encurta, e uma leitura calma de 5 em 5 voltas (até 5 s). No máximo um terço das voltas, até 8. Se mudou mais de 3 décimas enquanto esperava pela vez, já não se diz;
   - **Elogios.** "Boa volta!" na melhor volta da sessão (a partir da terceira) e, uma vez por sessão, "Estás em ritmo, continua assim."; no máximo quatro, com cinco voltas entre eles. As voltas com Safety Car não contam;
   - **Bandeiras.** Azul, Safety Car a recolher e Virtual Safety Car a terminar. "Pista livre." só com a amarela apagada há 2,5 s: se piscar, é a mesma e não se diz nada. Depois do Safety Car basta "Bandeira verde.". Uma que volte depois de "Pista livre." e fique 3 s diz-se outra vez;
-  - **Partida.** Um carro da grelha que reage tarde não é um carro parado. Só se avisa de quem ainda não se mexeu 1,2 s depois de as luzes se apagarem (2 s, se já rola), e aí até a 10 m de distância; o mesmo num flashback para a partida. Quem arranca e para depois avisa-se logo;
+  - **Partida.** Um carro da grelha que reage tarde não é um carro parado. Só se avisa de quem ainda não se mexeu 1,2 s depois de as luzes se apagarem (2 s, se já rola), e aí até a 10 m de distância; o mesmo numa segunda partida, depois de uma bandeira vermelha, e num flashback para a partida ou para antes das luzes. Quem arranca e para depois avisa-se logo;
   - **Conselhos de curva.** Com um carro ao lado ficam à espera, e caducam se ele não sair em 12 s: não é altura para experimentar "Trava nos 50.";
   - **"Repete".** Sobre os carros ao lado, responde com o que há agora: nunca "Livre." com um carro lá. Uma bandeira ou uma distância que já não é verdade não se repete.
 - **O carro, volta a volta** (os dados são só do dono; nem os colegas de equipa veem):
@@ -58,32 +58,40 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 
   | Cena | 0.2.2 | Agora |
   |---|---|---|
-  | Primeira volta | 28,7 | 16,3 |
+  | Primeira volta | 28,7 | 16,4 |
   | Meio do pelotão | 22,6 | 13,1 |
   | Comboio a trocar de lado | 22,2 | 11,1 |
   | Passagens rápidas | 12,8 | 7,1 |
   | Luta longa | 6,9 | 10,1 |
   | Luta a abrir a linha (até 9 m de través) | 27,6 | 13,8 |
-  | **Total de frases** | **2235** | **1319 (−41 %)** |
+  | **Total de frases** | **2235** | **1323 (−41 %)** |
 
   Avisos de carro ao lado perdidos ou atrasados: 0 agora, 15 perdidos com as regras da 0.2.2 (caducavam atrás de outra frase). A luta longa fala mais do que na 0.2.2 por causa do lembrete de 10 em 10 s. A verdade com que se confere "Livre." não usa os limites do observador: só conta se há algum carro a menos de 7 m no comprimento, a qualquer distância de través. O simulador também confirma que o piloto nunca fica mais de 1,4 s só com um carro ao lado de que nunca ouviu falar. Com um acidente a cada 15 s (três frases de segurança seguidas), nenhum aviso nem bandeira se perde: um carro ao lado espera no máximo 2,2 s e uma bandeira 6,4 s.
-- **O que a revisão da junção encontrou** (25/12). O revisor escreveu um simulador de corridas inteiras (60 corridas inventadas de 20 voltas, com a verdade de cada instante ao lado do que se ouviu). As cenas mais curtas que ainda apanham cada defeito ficaram em `agent/crates/pipeline/src/tests/cenas.rs`; o simulador grande não está no repositório. Corrido outra vez depois das correções, com as mesmas corridas:
+- **Corridas inteiras em simulação** (25/12). Na revisão da junção, o revisor escreveu um simulador que inventa 60 corridas de 20 voltas com 20 carros, com a verdade de cada instante ao lado do que se ouviu. As cenas mais curtas que apanham cada defeito ficaram em `agent/crates/pipeline/src/tests/cenas.rs`; o simulador não está no repositório. Medido na versão final da voz, contra a 0.2.2 (medida na última revisão, com as mesmas corridas), primeiro sem falhas e depois com flashbacks, o botão de falar e perda de pacotes:
 
-  | O que se contou | Antes | Agora |
-  |---|---|---|
-  | Carros ao lado mais de 2 s sem nunca se ter falado deles | 29 | 6 |
-  | Carros parados à frente que ficaram sem "Carro parado…" | 13 | 0 |
-  | Conselhos de curva com Safety Car | 66 | 0 |
-  | Conselhos de curvas feitas nas boxes | 19 | 0 |
-  | Distâncias erradas em mais de 0,5 s | 6 de 147 | 0 de 148 |
-  | Frases por volta | 7,34 | 7,35 |
-  | A mesma frase duas vezes em menos de 8 s | 377 | 500 |
+  | O que se contou | 0.2.2, sem falhas | 0.2.3, sem falhas | 0.2.2, com falhas | 0.2.3, com falhas |
+  |---|---|---|---|---|
+  | Frases por volta | 9,54 | 7,07 | 12,03 | 7,72 |
+  | Carro ao lado nunca avisado, sem o piloto saber (em 3270 e 3520) | 62 | 2 | 95 | 3 |
+  | Aviso de lado atrasado mais de 1,5 s | 14 | 1 | 20 | 1 |
+  | Carro de que nunca se falou 2 s ou mais, com o lado já dado como ocupado | 9 | 5 | 10 | 9 |
+  | "Livre." ditos | 3570 | 372 | 3065 | 427 |
+  | "Livre." começado com alguém a menos de 7 m (até 12 m de través) | 2797 | 0 | 2361 | 0 |
+  | "Livre." com um carro a chegar ao lado enquanto se diz | 417 | 6 | 378 | 6 |
+  | Carro parado à frente sem "Carro parado…" | 14 | 0 | 1 | 0 |
+  | Conselhos de curva com Safety Car | 181 | 0 | 0 | 1 |
+  | Conselhos de curva com um carro ao lado, ou a menos de 7 m | 99 + 58 | 0 | 0 | 0 |
+  | "Bandeira verde." com Safety Car | 0 | 0 | 75 | 0 |
+  | Penalizações nunca ouvidas (em 259 e 257) | 14 | 0 | 89 | 0 |
+  | A mesma frase duas vezes em menos de 8 s | 89 | 507 | 2722 | 608 |
 
-  Vistos um a um, os 6 que sobram seguem as regras: em cinco, o carro já lá estava quando se falou desse lado (a frase vale por todos os que lá estão) e nunca esteve fora 3 s; no outro, avisou-se mal o carro anunciado se foi embora. **O preço:** a mesma frase repete-se mais vezes em menos de 8 s, quase sempre "Carro do lado…" por ser outro carro; é o que o Diogo deve ouvir com atenção no teste 1.
-
-  Com a rede a perder e a trocar pacotes, as mesmas 60 corridas deixam: 2 penalizações em 284 que nunca se ouviram (eram 3; os avisos de carros ao lado cortam-nas até passarem 20 s, e ficam escritas no ecrã) e um conselho de curva dito um terço de segundo antes de a app saber do Safety Car virtual.
-  Estes números são de antes das correções da segunda revisão da voz (as cinco de baixo) e não voltaram a medir-se: o simulador grande é do revisor.
+  - Nenhuma distância errada em mais de 0,5 s e nenhum conselho de curva nas boxes. Os 2 carros nunca avisados sem falhas estiveram lá 0,6 e 0,8 s: um aviso foi cortado a meio pelo do outro lado, o outro esperava por "Virtual Safety Car.". O conselho com Safety Car disse-se ao passar na meta. Com flashbacks a 0.2.2 não disse nenhum conselho de curva (não se investigou porquê), daí os zeros dela;
+  - **o preço:** sem falhas, a mesma frase repete-se mais vezes em menos de 8 s, quase sempre "Carro do lado…" por ser outro carro (na 0.2.2 havia um "Livre." pelo meio, e a conta dava menos); é o que o Diogo deve ouvir com atenção no teste 1.
 - **O que a segunda revisão da voz encontrou** (25/12), tudo corrigido e com um teste que falhava antes: "Livre." com um carro roda com roda que abriu a linha a mais de 5 m; uma bandeira que um flashback desfez a começar a dizer-se no próprio pacote do flashback, com o carro ao lado à espera dela; "Carro parado na pista, cuidado." na partida quando o da frente só reagia tarde (194 de 200 partidas inventadas com reações até 0,9 s; agora 0, e quem fica mesmo parado avisa-se sempre); o dobro das frases com uma amarela a piscar; e "Trava nos 50." com um carro ao lado. Os testes estão em `spotter/tests/partida.rs`, `spotter/tests/pelotao.rs` e `pipeline/src/tests/cenas.rs`.
+- **O que a última revisão da voz encontrou** (25/12), também corrigido e com teste:
+  - "Carro parado na pista, cuidado." de quem só reagia tarde, numa segunda partida ou num flashback para antes das luzes (196 e 199 de 200 partidas inventadas com reações até 0,9 s; agora 0, e quem fica mesmo parado avisa-se 1,2 s depois das luzes);
+  - depois de um flashback de mais de um setor, para a volta anterior, a bandeira amarela podia sair com o setor errado (7 vezes em 60 corridas com flashbacks até 90 s; agora 0);
+  - "Livre." nunca chegava quando o rival abria a linha à frente do piloto e só depois ficava para trás (9 lutas nas 120 corridas da tabela; agora nenhuma).
 - **Diretor de corrida** (defeito que vinha de trás): só reagia a subidas de exatamente 5 ou 10 s, a uma passagem pelas boxes e a um ou dois avisos até ao quinto; e um flashback engolia a penalização do pacote seguinte. Agora:
   - lê também o evento de penalização do F1 25 (`PENA`): qualquer valor em segundos, stop-go, grelha e desclassificação;
   - **cada penalização diz-se uma só vez**, venha primeiro o evento ou o contador, com o contador até 30 s atrasado, com o evento repetido, depois de cumprida ou com um flashback pelo meio;
@@ -305,7 +313,7 @@ Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). 
 Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
 
 - **O ramo tem tudo junto:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
-  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o ramo da 0.2.3 (`passo/app-0.2.3-voz`, `6320b6b5`, PR 468), que já traz o `main` (`14e9c13b`, com os dois passos da conta). A app não muda: a pasta `agent/` é igual à da 0.2.3.
+  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o ramo da 0.2.3 (`passo/app-0.2.3-voz`, `8ba24fa5`, PR 468), que já traz o `main` (`14e9c13b`, com os dois passos da conta). A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
   o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala;
@@ -335,7 +343,7 @@ Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o a
 **Antes de começar**
 - A **0.2.3 publicada** pelo menos até ao passo 3 dela (a migração `20261220058000` é precisa: sem ela a 059000 dá erro e não muda nada).
 - **A ordem das três migrações é `058000`, `059000`, `060000`** (a dos dois passos da conta vai a seguir a esta). Se a `060000` já estiver aplicada quando esta entrar, não faz mal: aplica-se a `059000` e **repete-se a `060000` no fim** (o mesmo texto; pode repetir-se). Sem isso, a tabela `debrief_chamadas` fica sem a regra dos dois passos. Ensaiado numa base local das duas maneiras.
-- Trazer para este ramo o que o `passo/app-0.2.3-voz` ou o `main` tiverem recebido depois de `6320b6b5`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, aparecem conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff 6320b6b5 <esse commit>` dar vazio.
+- Trazer para este ramo o que o `passo/app-0.2.3-voz` ou o `main` tiverem recebido depois de `8ba24fa5`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, aparecem conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff 8ba24fa5 <esse commit>` dar vazio.
 - Revisão independente deste ramo e o PR aberto e verde. **Juntar o PR ao `main` publica o site:** só no passo 3.
 
 **1. Migração** — só esta, nunca com `supabase db push`: `apply_migration` com o nome `chamada_debrief` e o texto exato de `supabase/migrations/20261220059000_chamada_debrief.sql`.
