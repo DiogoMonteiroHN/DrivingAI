@@ -307,13 +307,18 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
-## Conversa por voz com o engenheiro (25/12/2026, ramo `passo/conversa-final`): por publicar
+## Conversa por voz com o engenheiro (no ar desde 25/12/2026, #473): desligada, à espera dos passos do Diogo
 
 O piloto carrega em "Falar com o engenheiro" no debrief, o microfone abre e conversam seguido; pode interromper, escrever a meio e continuar por escrito.
-Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). **Nada está em produção, nada foi publicado e não se usou nenhuma chave verdadeira.**
-Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
+Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). Está desligada, só para o Super Admin e com 15 minutos por mês para todos: nenhum piloto vê nada de novo.
 
-- **O ramo tem tudo junto:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
+- **Publicado a 25/12/2026 (passos 1, 1b, 2 e 3 da ordem mais abaixo, conferidos um a um):**
+  - migração `059000` às 21:09 e `060000` às 21:21 (UTC), com o texto exato dos ficheiros: funções, permissões, RLS e ronda como nas tabelas; zero tabelas do piloto sem a regra dos dois passos;
+  - funções `apagar-conta` (`verify_jwt` ligado), `chamada-fim`, `chamada-modelo` e `chamada` (desligado): lidas de volta, todos os ficheiros iguais aos do repositório; as respostas da tabela do passo 2 batem certo;
+  - site no ar, sem erros nos registos da Vercel; a ronda dos 5 minutos corre sem falhas.
+- **Falta:** os passos do Diogo (4), a primeira conversa a sério (5), os textos legais (6) e abrir aos pilotos (7). Nunca se falou com o agente verdadeiro da LapsMate: o som a sério está por provar.
+- **Créditos da ElevenLabs:** o saldo vê-se em Super Admin → Conversa por voz. Abaixo da reserva (6 000) ninguém começa outra conversa. Quantos créditos gasta um minuto ainda não está medido: ver na primeira conversa.
+- **O que entrou no `main` com a #473:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
   Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o ramo da 0.2.3 (`passo/app-0.2.3-voz`, `8ba24fa5`, PR 468), que já traz o `main` (`14e9c13b`, com os dois passos da conta). A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
@@ -339,7 +344,7 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
   - um botão para apagar só uma conversa (hoje só por e-mail ou com a conta): é uma pergunta para o jurista;
   - os ids dos modelos (da IA e da voz) estão escritos no código, no `main` e neste ramo: se não devem estar num repositório público, tiram-se dos dois de uma vez.
 
-### Ordem de publicação da conversa (para quem publica)
+### Ordem de publicação da conversa (passos 1 a 3 feitos a 25/12/2026)
 
 Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o anterior conferido. A ordem é base de dados, funções, site, e só no fim se liga. Enquanto estiver desligada, nenhum piloto vê nada e nada gasta.
 
@@ -443,11 +448,11 @@ Antes de abrir, tratar também do que a última revisão achou (tudo de gravidad
 
 ### Os passos do Diogo (sem termos técnicos)
 
-Isto só começa depois de a 0.2.3 estar publicada. O Claude avisa-te quando os passos 1 a 3 de cima estiverem feitos; até lá não há nada para fazeres. Conta com meia hora.
+**Já podes começar** (os passos 1 a 3 de cima estão feitos desde 25/12). Conta com meia hora.
 
 **Tem à mão:** um computador com microfone e o Chrome; o telemóvel com os códigos do segundo passo; e a conta da ElevenLabs aberta noutro separador. A tua conta do LapsMate tem de ter plano pago (ou beta), a tua data de nascimento e os textos novos da 0.2.3 já aceites (o site pede-tos quando entras).
 
-1. **Na ElevenLabs, desliga o treino.** Em *Terms and Privacy* → *Data use*, desliga o uso dos teus conteúdos para treino (os nomes são os da ElevenLabs; se já não forem estes, pergunta ao Claude). Aponta o dia e a hora.
+1. **Na ElevenLabs, desliga o treino.** (Feito a 24/12/2026, às 21:56, hora de Lisboa: é essa a data a escrever no passo 1 da página.) Em *Terms and Privacy* → *Data use*, desliga o uso dos teus conteúdos para treino (os nomes são os da ElevenLabs; se já não forem estes, pergunta ao Claude). Aponta o dia e a hora.
 2. **Na ElevenLabs, cria uma chave nova** só para isto, com permissão para agentes, webhooks e leitura da conta. Copia-a. **Nunca a mandes no chat nem por e-mail:** só se cola na página do passo 4.
 3. **No LapsMate, abre Super Admin → Conversa por voz.** A página tem oito passos numerados e abre sozinha o próximo que falta. No cimo diz "Desligada" e "Para a ligares, falta:", com a lista.
 4. **Na página, por esta ordem:**
@@ -473,11 +478,12 @@ Isto só começa depois de a 0.2.3 estar publicada. O Claude avisa-te quando os 
 
 **O que só tu decides:** as quatro vozes (o plano dizia "só voz masculina" e uma das propostas é feminina); quanto queres gastar por mês; se os textos novos de privacidade estão bem ([`legal/conversa-por-voz.md`](legal/conversa-por-voz.md), o começo diz o que decidir) e se os lê um jurista; e quando abre aos pilotos. Só depois de esses textos estarem no site é que podes marcar a confirmação e carregar em "Abrir aos pilotos".
 
-## Dois passos da conta (por publicar, 25/12/2026, ramo `passo/dois-passos-conta`)
+## Dois passos da conta (em produção desde 25/12/2026: site #469, migração `20261220060000`)
+
+- **Aplicada a 25/12/2026, 21:21 UTC,** depois da `058000` e da `059000`, com o texto exato do ficheiro. Conferido: os md5 das duas funções, zero tabelas por fechar, 36 com a regra, e as sessões dos PCs ligados continuam vivas. **Falta:** ver o PC enviar uma volta depois disto, tirar `semPerfilPorRegistar` do site e fechar as funções que ainda aceitam só o primeiro passo.
 
 - **O que muda:** quem tem 2FA e só fez o primeiro passo deixa de abrir seja o que for da conta: no site (decide-se pelo que o Auth diz, não pelo cookie) e, com a migração, também nas tabelas e no Storage. As funções da base de dados e algumas Edge Functions ficam para outro passo. Quem não tem 2FA não nota nada. Estudo e limites: [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md).
-- **O site pode ir já**, sem a migração e sem publicar funções.
-- **A migração `20261220060000_dois_passos_na_base` vai depois da `058000` e da `059000`** (as tabelas novas delas também levam a regra). Se outra tabela do piloto chegar depois, corre-se outra vez: pode repetir-se.
+- **A migração `20261220060000_dois_passos_na_base` foi depois da `058000` e da `059000`** (as tabelas novas delas também levam a regra). Se outra tabela do piloto chegar depois, corre-se outra vez: pode repetir-se.
 - **Funções que muda**, em `md5(prosrc)`:
 
   | Função | Antes | Depois |

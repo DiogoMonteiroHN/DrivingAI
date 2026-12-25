@@ -44,7 +44,7 @@ Estes ficheiros são os únicos onde as duas contas escrevem. Para cada um, há 
 
 - `docs/artefactos/progresso/progresso.csv` e `docs/PROGRESSO.md`: **cada conta só muda as linhas dos seus passos**. Sempre num PR só de documentação, feito a partir do `main` acabado de atualizar, com merge logo. `PROGRESSO.md` volta-se a gerar (`python3 scripts/progresso.py`), nunca se edita à mão.
 - `docs/ESTADO.md`, `docs/PLANO.md`, `CLAUDE.md`: mudanças pequenas e só na sua parte, em PR só de documentação, com merge logo.
-- **Migrações** (`supabase/migrations/`): o nome leva a data e hora. Para nunca haver dois com o mesmo número, a **Conta A** termina o número em `00` (ex.: `20261220002000_…`) e a **Conta B** em `50` (ex.: `20261220002050_…`). Antes de criar uma, atualizar o `main` e usar um número maior que o último.
+- **Migrações** (`supabase/migrations/`): o nome leva a data e hora. Para nunca haver dois com o mesmo número, a **Conta A** termina o número em `00` (ex.: `20261220002000_…`) e a **Conta B** em `50` (ex.: `20261220002050_…`). Antes de criar uma, atualizar o `main` e usar um número maior que o último. Cada tabela nova com dados do piloto leva também a política `"dois passos: all"` (o texto está no fim da `20261220060000_dois_passos_na_base.sql`, em produção desde 25/12/2026): sem ela, quem só fez o primeiro passo do 2FA lê a tabela, e o teste `650` falha.
 - **Testes SQL** (`supabase/tests/`): a Conta A usa números (de 100 para cima, ex.: `100_preferencias.sql`); a Conta B usa o prefixo `b` (ex.: `b10_vozes.sql`). O `scripts/test-supabase.sh` corre os dois.
 - O artifact de progresso: quem fizer merge do progresso também o atualiza (o mesmo CSV).
 

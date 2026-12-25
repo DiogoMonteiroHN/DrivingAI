@@ -24,10 +24,13 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
 
 ## Cloud e painel
+- 2026-12-25 — Conversa por voz com o engenheiro (#473): funções `chamada`, `chamada-modelo` e `chamada-fim`, com limites de minutos e de euros, só para o Super Admin e desligada (migração `20261220059000`); os números que o engenheiro diz são sempre os medidos; `apagar-conta` já não falha se uma conversa acabar no mesmo instante
+- 2026-12-25 — Dois passos na base de dados (#469): quem tem 2FA e só fez o primeiro passo já não lê nem escreve nas tabelas do piloto nem no Storage (migração `20261220060000`, `docs/DOIS-PASSOS-NA-BASE.md`)
 - 2026-12-25 — PC ligado com 2FA (#470): entrar no site com o código já não desliga os PCs confirmados com os dois passos, também com a app 0.2.2; ativar o 2FA, "Desligar", mudar a palavra-passe e terminar as sessões continuam a desligá-los (migração `20261220061000`, `docs/PC-LIGADO-COM-2FA.md`)
 - 2026-12-25 — Extras da volta (#468): bucket privado `telemetria`, tabelas `lap_extras` e `sessao_concorrentes`, interruptor dos outros carros no Super Admin (migração `20261220058000`); entram em «Exportar os meus dados» e saem com a conta
 
 ## Site
+- 2026-12-25 — Debrief (#473): botão "Falar com o engenheiro", para conversar de viva voz, interromper ou escrever a meio, com a conversa guardada no debrief; só aparece quando o Super Admin a ligar; página Super Admin → Conversa por voz, com oito passos e "Desligar já"
 - 2026-12-25 — Os meus PCs (#470): um PC cuja ligação acabou aparece como desligado, com o que fazer para o ligar outra vez, e pode tirar-se da lista; os ligados mostram o dia em que foram vistos pela última vez
 - 2026-12-25 — Aceitar os Termos e a Privacidade (#468): só fica gravada a versão que a página mostrou; numa página aberta antes de o texto mudar, volta a perguntar com o texto novo
 - 2026-12-25 — Separador Carro na página da sessão (#468): caixa e motor, pneus e travões, bateria e danos de cada volta; o cartão «A tua equipa» deixa de mostrar frases que só valiam naquele instante
