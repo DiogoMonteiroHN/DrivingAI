@@ -115,6 +115,11 @@ export class Conversa {
     await pedido.catch(() => {});
   }
 
+  /** O piloto ainda diz isto e desliga: fica na transcrição, sem ninguém pedir uma resposta. */
+  desligar(fala: string): void {
+    this.mensagens.push({ role: "user", content: fala });
+  }
+
   /** O relógio anda: a ElevenLabs corta a conversa num dos dois limites do agente. */
   passar(segundos: number): void {
     if (this.estado !== "in-progress") return;
@@ -135,12 +140,13 @@ export class Conversa {
   }
 
   dados(): unknown {
+    const ultima = this.mensagens.findLastIndex((m) => m.role === "assistant");
     return {
       agent_id: "agent_sintetico01", conversation_id: this.id, status: this.estado,
       metadata: { call_duration_secs: this.segundos, cost: 1000, cost_fiat: this.usd, termination_reason: "end_call" },
       transcript: this.mensagens.map((m, i) => ({
         role: m.role === "user" ? "user" : "agent", message: m.content, original_message: null,
-        interrupted: this.interrompida && i === this.mensagens.length - 1, time_in_call_secs: i,
+        interrupted: this.interrompida && i === ultima, time_in_call_secs: i,
       })),
     };
   }

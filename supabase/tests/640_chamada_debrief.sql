@@ -97,7 +97,7 @@ begin
   -- Só o servidor.
   foreach tabela in array array['pedir_chamada(uuid,uuid,text,jsonb,text,jsonb,text,text)', 'retomar_chamada(uuid,uuid)',
     'ligar_conversa(uuid,text)', 'turno_chamada(text,int,text,text,text)', 'guardar_turno(bigint,text,jsonb,jsonb,jsonb,text,int)',
-    'terminar_chamada(uuid,uuid,text)', 'liquidar_conversa(text,int,numeric,text)', 'conversa_apagada(text)', 'chamadas_por_acertar()',
+    'terminar_chamada(uuid,uuid,text)', 'liquidar_conversa(text,int,numeric,text,text,text)', 'conversa_apagada(text)', 'chamadas_por_acertar()',
     'config_chamada_servidor()', 'guardar_endereco_chamada(text)', 'rever_chamadas()'] loop
     assert has_function_privilege('service_role', 'public.' || tabela, 'execute'), tabela;
     assert not has_function_privilege('authenticated', 'public.' || tabela, 'execute'), 'authenticated chama ' || tabela;
@@ -105,7 +105,8 @@ begin
   end loop;
   -- Ninguém.
   foreach tabela in array array['chamada_falta()', 'chamada_disponivel(uuid,text)', 'frases_ouvidas(jsonb,text)', 'chamada_falas(jsonb,int)',
-    'fechar_chamada(uuid,text)', 'acertar_chamada(uuid)', 'chamadas_a_fechar()', 'conversas_a_ver()'] loop
+    'fechar_chamada(uuid,text)', 'acertar_chamada(uuid)', 'chamadas_a_fechar()', 'conversas_a_ver()',
+    'fala_final_chamada(debrief_chamadas,text,text,text)'] loop
     foreach papel in array array['anon', 'authenticated', 'service_role'] loop
       assert not has_function_privilege(papel, 'public.' || tabela, 'execute'), papel || ' chama ' || tabela;
     end loop;
@@ -620,6 +621,149 @@ begin
 end $$;
 rollback to savepoint cortada;
 
+-- A última fala do piloto, quando a conversa acaba sem lhe responderem: fica uma vez só, e no seu lugar.
+savepoint fala_final;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  sb constant uuid := '00000000-0000-4000-8000-0000006401b0';
+  k constant text := 'conv_sintetica0020';
+  k2 constant text := 'conv_sintetica0021';
+  abre constant text := 'Olá. Começamos pelos pneus?';
+  ch uuid;
+  t jsonb;
+  r jsonb;
+  cenario int;
+  fim constant text := '["engenheiro", null, "Percebido."], ["piloto", null, "Pronto, vou jantar."]]';
+  inicio constant text := '[["engenheiro", null, "Olá. Começamos pelos pneus?"], ["piloto", null, "Sim"], ';
+  id_antes bigint;
+begin
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  for cenario in 1..13 loop
+    begin
+      ch := pg_temp.abre(b, sb, k);
+      perform pg_temp.diz(pg_temp.turno(k, 2, 'Sim', abre), jsonb_build_array(pg_temp.frase('Percebido.')));
+      case cenario
+        when 1 then
+          -- Terminou com a resposta a meio: a fala já cá estava. A transcrição não a repete.
+          t := pg_temp.turno(k, 4, 'Pronto, vou jantar.', 'Percebido.');
+          assert public.terminar_chamada(b, ch, 'piloto') = '{"estado": "terminada"}';
+          assert pg_temp.mensagens(ch) = (inicio || fim)::jsonb, pg_temp.mensagens(ch)::text;
+          assert public.estado_chamada(ch) #>> '{falas,-1,texto}' = 'Pronto, vou jantar.', 'o piloto vê-a logo';
+          assert pg_temp.diz(t, jsonb_build_array(pg_temp.frase('Bom jantar.'))) = '{"guardado": false, "motivo": "terminada"}';
+          assert public.liquidar_conversa(k, 60, 0.08, null, 'pronto vou jantar', 'Percebido.') ->> 'estado' = 'liquidada';
+          assert pg_temp.mensagens(ch) = (inicio || fim)::jsonb, 'repetiu-se: ' || pg_temp.mensagens(ch)::text;
+        when 2 then
+          -- Só cá estava o princípio (continuou a falar e desligou): fica inteira, na mesma mensagem.
+          perform pg_temp.turno(k, 4, 'Pronto', 'Percebido.');
+          perform public.terminar_chamada(b, ch, 'piloto');
+          id_antes := (select max(m.id) from public.debrief_mensagens m where m.chamada_id = ch);
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Pronto, vou jantar.', 'Percebido.');
+          assert pg_temp.mensagens(ch) = (inicio || fim)::jsonb and id_antes = (select max(m.id) from public.debrief_mensagens m where m.chamada_id = ch), pg_temp.mensagens(ch)::text;
+        when 3 then
+          -- Nem chegou a haver pedido. Entretanto o piloto já escreveu: a fala fica antes, por id e por hora.
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform pg_temp.passa(ch, interval '20 seconds');
+          update public.debrief_mensagens m set created_at = m.created_at - interval '20 seconds' where m.chamada_id = ch;
+          insert into public.debrief_mensagens (session_id, user_id, papel, texto) values (sb, b, 'piloto', 'Agora por escrito.');
+          assert public.liquidar_conversa(k, 60, 0.08, null, 'Pronto, vou jantar.', 'Percebido.') = '{"ok": true, "repetida": false, "estado": "liquidada"}';
+          assert pg_temp.mensagens(ch) = (inicio || fim)::jsonb, pg_temp.mensagens(ch)::text;
+          assert (select (array_agg(m.texto order by m.id desc))[1:2] from public.debrief_mensagens m where m.session_id = sb) = '{Agora por escrito.,"Pronto, vou jantar."}'
+             and (select (array_agg(m.texto order by m.created_at desc, m.id desc))[1:2] from public.debrief_mensagens m where m.session_id = sb) = '{Agora por escrito.,"Pronto, vou jantar."}', 'mudou a ordem';
+          assert (select origem = 'voz' and user_id = b from public.debrief_mensagens m where m.texto = 'Pronto, vou jantar.');
+          -- O mesmo aviso outra vez: nada.
+          assert public.liquidar_conversa(k, 60, 0.08, null, 'Pronto, vou jantar.', 'Percebido.') ->> 'repetida' = 'true'
+             and pg_temp.mensagens(ch) = (inicio || fim)::jsonb, 'o aviso repetido escreveu outra vez';
+        when 4 then
+          -- As mesmas palavras de antes, mas já depois de ouvir a resposta: é outra fala.
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, 'Percebido.', 'Sim.', '<Pneus>Percebido.</Pneus>');
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "Sim."]]')::jsonb, pg_temp.mensagens(ch)::text;
+        when 5 then
+          -- E sem ter chegado a ouvir a resposta: é a mesma.
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Sim.', abre);
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."]]')::jsonb, pg_temp.mensagens(ch)::text;
+        when 6 then
+          -- Sem se reconhecer o que ouviu antes, contam as palavras.
+          perform pg_temp.turno(k, 4, 'Acho que sim, gostei', 'Percebido.');
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Gostei.', 'Outra coisa');
+          assert pg_temp.mensagens(ch) -> -1 ->> 2 = 'Acho que sim, gostei' and jsonb_array_length(pg_temp.mensagens(ch)) = 4, pg_temp.mensagens(ch)::text;
+        when 7 then
+          perform pg_temp.turno(k, 4, 'Acho que sim', 'Percebido.');
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Vou jantar.', null);
+          assert pg_temp.mensagens(ch) -> -2 ->> 2 = 'Acho que sim' and pg_temp.mensagens(ch) -> -1 ->> 2 = 'Vou jantar.', pg_temp.mensagens(ch)::text;
+        when 8 then
+          -- Duas respostas iguais, a última por ouvir: também contam as palavras.
+          perform pg_temp.diz(pg_temp.turno(k, 4, 'E agora?', 'Percebido.'), jsonb_build_array(pg_temp.frase('Percebido.')));
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'E agora?', 'Percebido.');
+          assert jsonb_array_length(pg_temp.mensagens(ch)) = 5, pg_temp.mensagens(ch)::text;
+        when 9 then
+          -- Caiu com uma fala por responder e outra que nem chegou a pedido; voltou, e só depois veio a
+          -- transcrição. Fica tudo pela ordem, também para o engenheiro e para quem está a ver.
+          perform pg_temp.turno(k, 4, 'Então e o fim?', 'Percebido.');
+          perform pg_temp.passa(ch, interval '30 seconds');
+          perform public.ligar_conversa(ch, k2);
+          r := pg_temp.turno(k2, 0);
+          assert r ->> 'acao' = 'retomar' and r #> '{historico,2}' = '{"tipo": "resposta", "piloto": "Então e o fim?", "frases": [], "decisoes": []}', r::text;
+          perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Estou de volta.')));
+          assert public.liquidar_conversa(k, 60, 0.08, null, 'Então e o fim da corrida?', 'Percebido.') ->> 'estado' = 'aberta';
+          assert public.estado_chamada(ch) #>> '{falas,3,texto}' = 'Então e o fim da corrida?', public.estado_chamada(ch)::text;
+          perform public.terminar_chamada(b, ch, 'piloto');
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "Então e o fim da corrida?"], ["engenheiro", null, "Estou de volta."]]')::jsonb, pg_temp.mensagens(ch)::text;
+        when 10, 11 then
+          -- O mesmo, sem ter havido pedido; a transcrição chega antes (10) ou depois (11) de acabar.
+          perform public.ligar_conversa(ch, k2);
+          if cenario = 10 then
+            assert public.liquidar_conversa(k, 60, 0.08, null, 'Espera aí.', 'Percebido.') ->> 'estado' = 'aberta';
+            assert public.estado_chamada(ch) #>> '{falas,3,texto}' = 'Espera aí.', public.estado_chamada(ch)::text;
+          end if;
+          r := pg_temp.turno(k2, 0);
+          assert jsonb_array_length(r -> 'historico') = 13 - cenario, r::text;
+          assert cenario = 11 or r #> '{historico,2}' = '{"tipo": "resposta", "piloto": "Espera aí.", "frases": [], "decisoes": []}', r::text;
+          perform pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Estou de volta.')));
+          perform public.terminar_chamada(b, ch, 'piloto');
+          perform public.liquidar_conversa(k, 60, 0.08, null, 'Espera aí.', 'Percebido.');
+          assert public.liquidar_conversa(k2, 9, 0.01, null, 'Já está.', 'Estou de volta.') ->> 'estado' = 'liquidada';
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "Espera aí."], ["engenheiro", null, "Estou de volta."],
+            ["piloto", null, "Já está."]]')::jsonb, pg_temp.mensagens(ch)::text;
+        when 12 then
+          -- O piloto apagou o debrief antes de a transcrição chegar: não volta a aparecer nada.
+          perform public.terminar_chamada(b, ch, 'piloto');
+          delete from public.debrief_mensagens m where m.session_id = sb;
+          assert public.liquidar_conversa(k, 60, 0.08, null, 'Pronto, vou jantar.', 'Percebido.') ->> 'estado' = 'liquidada';
+          assert pg_temp.mensagens(ch) = '[]', pg_temp.mensagens(ch)::text;
+        when 13 then
+          -- E se apagou a sessão, também não.
+          perform public.terminar_chamada(b, ch, 'piloto');
+          delete from public.sessions s where s.id = sb;
+          assert public.liquidar_conversa(k, 60, 0.08, null, 'Pronto, vou jantar.', 'Percebido.') ->> 'estado' = 'liquidada';
+          assert not exists (select 1 from public.debrief_mensagens m where m.user_id = b);
+      end case;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+  end loop;
+
+  -- Falou antes de o engenheiro abrir a boca, e desligou: só há a fala dele.
+  ch := (pg_temp.pede(b, sb) ->> 'chamada')::uuid;
+  perform public.ligar_conversa(ch, k);
+  perform pg_temp.turno(k, 0);
+  perform public.terminar_chamada(b, ch, 'piloto');
+  assert pg_temp.mensagens(ch) = '[]';
+  begin
+    assert public.liquidar_conversa(k, 5, 0.01, null, '…', null) ->> 'ok' = 'true' and pg_temp.mensagens(ch) = '[]', 'só pontuação não é uma fala';
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+  perform public.liquidar_conversa(k, 5, 0.01, null, 'Afinal agora não posso.', null);
+  assert pg_temp.mensagens(ch) = '[["piloto", null, "Afinal agora não posso."]]', pg_temp.mensagens(ch)::text;
+end $$;
+rollback to savepoint fala_final;
+
 -- A ElevenLabs manda um histórico mais curto: uma fala nova é nova, venha na posição que vier.
 savepoint curto;
 do $$
@@ -676,6 +820,7 @@ begin
   foreach m in array array['-1, 0.1', '3601, 0.1', 'null, 0.1', '10, -0.1', '10, 51', $q$10, 'NaN'$q$] loop
     assert pg_temp.codigo(format('select public.liquidar_conversa(''conv_sintetica0010'', %s, null)', m)) = '22023', m;
   end loop;
+  assert pg_temp.codigo($q$select public.liquidar_conversa('conv_sintetica0010', 10, 0.1, null, repeat('x', 1001), null)$q$) = '22023', 'fala comprida';
   assert pg_temp.codigo(format('select public.terminar_chamada(%L, %L, %L)', b, ch, 'despedida')) = '22023', 'motivo que não é daqui';
   assert (pg_temp.c(ch)).estado = 'aberta' and (select estado = 'em_curso' from public.chamada_turnos where chamada_turnos.id = t::bigint), 'nada mudou';
   -- Outro piloto não termina nem retoma.
@@ -1223,6 +1368,14 @@ begin
   r := pg_temp.resposta('l2');
   assert r = '{"acao": "esperar"}', r::text;
 
+  -- Quem não é o dono recebe a resposta sem chegar ao trinco de todos (aqui, preso pela primeira ligação).
+  perform teste_dblink.dblink_exec('l1', 'begin');
+  perform pg_temp.agora('l1', 'select to_json(pg_advisory_xact_lock(hashtextextended(''chamada'', 0))::text)::text');
+  perform teste_dblink.dblink_exec('l4', 'set lock_timeout = ''500ms''');
+  assert pg_temp.agora('l4', format('select public.terminar_chamada(%L, %L, ''piloto'')::text', '00000000-0000-4000-8000-00000064a002', c)) = '{"estado": "desconhecida"}';
+  perform teste_dblink.dblink_exec('l4', 'set lock_timeout = ''20s''');
+  perform teste_dblink.dblink_exec('l1', 'commit');
+
   -- d) O piloto termina no mesmo instante em que chega o aviso final, e outro aviso igual: acerta-se uma vez.
   perform teste_dblink.dblink_exec('l1', 'begin');
   assert pg_temp.agora('l1', format('select public.terminar_chamada(%L, %L, ''piloto'')::text', '00000000-0000-4000-8000-00000064a001', c)) ->> 'estado' = 'terminada';
@@ -1247,6 +1400,18 @@ begin
     assert (r ->> 'ok')::boolean or r ->> 'erro' = 'teto', r::text;
   end loop;
   assert aceites = 3 and (select segundos from public.uso_chamada_total) = 220, format('%s aceites, %s s', aceites, (select segundos from public.uso_chamada_total));
+end $$;
+-- f) A conta desaparece enquanto o dono espera para terminar: já não há nada a terminar.
+do $$
+declare
+  c public.debrief_chamadas := (select x from public.debrief_chamadas x where x.estado = 'a_tocar' limit 1);
+begin
+  perform teste_dblink.dblink_exec('l1', 'reset role; begin');
+  perform pg_temp.agora('l1', 'select to_json(pg_advisory_xact_lock(hashtextextended(''chamada'', 0))::text)::text');
+  perform pg_temp.espera_por('l2', format('select public.terminar_chamada(%L, %L, ''piloto'')::text', c.user_id, c.id));
+  perform teste_dblink.dblink_exec('l1', format('delete from auth.users where id = %L', c.user_id));
+  perform teste_dblink.dblink_exec('l1', 'commit');
+  assert pg_temp.resposta('l2') = '{"estado": "desconhecida"}';
   for i in 1..8 loop perform teste_dblink.dblink_disconnect('l' || i); end loop;
 end $$;
 

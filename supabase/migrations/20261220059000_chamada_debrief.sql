@@ -162,6 +162,11 @@ create table public.chamada_turnos (
   frases jsonb not null default '[]',
   -- Quantas frases o piloto ouviu; nulo = todas.
   ouvidas int,
+  -- O que o piloto ainda disse depois desta resposta, sem ninguém lhe responder (liquidar_conversa).
+  depois text check (length(depois) between 1 and 1000),
+  -- Já no debrief: a mensagem com a fala do piloto, e o número guardado para um `depois` que chegue mais tarde.
+  mensagem bigint,
+  lugar bigint,
   decisoes jsonb not null default '[]',
   fim text check (fim in ('despedida', 'prazo', 'respostas', 'interruptor', 'falhas', 'silencio')),
   estado text not null default 'em_curso' check (estado in ('em_curso', 'feito', 'substituido')),
@@ -323,9 +328,9 @@ language sql immutable set search_path = '' as $$
   order by min(x.i)
 $$;
 
--- Fecha uma chamada por acabar e copia a conversa para o debrief. Quem chama já bloqueou a linha e,
--- se tiver o trinco 'chamada', chama a seguir acertar_chamada (é lá que uma chamada sem conversas
--- passa a sem_efeito, com a reserva de volta).
+-- Fecha uma chamada por acabar e copia a conversa para o debrief, também a fala do piloto a que ainda
+-- ninguém respondeu. Quem chama já bloqueou a linha e, se tiver o trinco 'chamada', chama a seguir
+-- acertar_chamada (é lá que uma chamada sem conversas passa a sem_efeito, com a reserva de volta).
 create function public.fechar_chamada(p_chamada uuid, p_motivo text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -340,32 +345,39 @@ begin
   if not found then
     return;
   end if;
-  update public.chamada_turnos x set estado = 'substituido' where x.chamada_id = c.id and x.estado = 'em_curso';
-  if c.session_id is null then
-    return;
-  end if;
-  -- O mesmo trinco do debrief escrito: as duas conversas não se misturam.
-  perform pg_advisory_xact_lock(hashtextextended('debrief:' || c.user_id::text, 0));
-  for t in select * from public.chamada_turnos x where x.chamada_id = c.id and x.estado = 'feito' order by x.ordem loop
-    if t.piloto is not null then
-      insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem, chamada_id)
-      values (c.session_id, c.user_id, 'piloto', t.piloto, 'voz', c.id);
-    end if;
-    for g in select * from public.chamada_falas(t.frases, t.ouvidas) loop
-      insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem, especialista, chamada_id)
-      values (c.session_id, c.user_id, 'engenheiro', g.texto, 'voz', g.especialista, c.id) returning id into m;
-      -- Fica em cada frase a mensagem onde está, para liquidar_conversa a poder corrigir.
-      for i in g.de .. g.ate loop
-        t.frases := jsonb_set(t.frases, array[(i - 1)::text, 'mensagem'], to_jsonb(m));
+  if c.session_id is not null then
+    -- O mesmo trinco do debrief escrito: as duas conversas não se misturam.
+    perform pg_advisory_xact_lock(hashtextextended('debrief:' || c.user_id::text, 0));
+    for t in select * from public.chamada_turnos x where x.chamada_id = c.id and x.estado <> 'substituido' order by x.ordem loop
+      if t.piloto is not null then
+        insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem, chamada_id)
+        values (c.session_id, c.user_id, 'piloto', t.piloto, 'voz', c.id) returning id into t.mensagem;
+      end if;
+      for g in select * from public.chamada_falas(t.frases, t.ouvidas) loop
+        insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem, especialista, chamada_id)
+        values (c.session_id, c.user_id, 'engenheiro', g.texto, 'voz', g.especialista, c.id) returning id into m;
+        -- Fica em cada frase a mensagem onde está, para liquidar_conversa a poder corrigir.
+        for i in g.de .. g.ate loop
+          t.frases := jsonb_set(t.frases, array[(i - 1)::text, 'mensagem'], to_jsonb(m));
+        end loop;
+      end loop;
+      if t.depois is not null then
+        insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem, chamada_id)
+        values (c.session_id, c.user_id, 'piloto', t.depois, 'voz', c.id);
+      else
+        -- A transcrição só chega depois de a chamada acabar, e o piloto pode já ter escrito mais no
+        -- debrief: guarda-se o lugar, para a última fala não mudar a ordem.
+        t.lugar := nextval(pg_get_serial_sequence('public.debrief_mensagens', 'id'));
+      end if;
+      update public.chamada_turnos x set frases = t.frases, mensagem = t.mensagem, lugar = t.lugar where x.id = t.id;
+      for d in select * from jsonb_array_elements(t.decisoes) loop
+        insert into public.debrief_decisoes (session_id, user_id, tipo, texto)
+        select c.session_id, c.user_id, d ->> 'tipo', d ->> 'texto'
+        where (select count(*) from public.debrief_decisoes x where x.session_id = c.session_id) < 10;
       end loop;
     end loop;
-    update public.chamada_turnos x set frases = t.frases where x.id = t.id;
-    for d in select * from jsonb_array_elements(t.decisoes) loop
-      insert into public.debrief_decisoes (session_id, user_id, tipo, texto)
-      select c.session_id, c.user_id, d ->> 'tipo', d ->> 'texto'
-      where (select count(*) from public.debrief_decisoes x where x.session_id = c.session_id) < 10;
-    end loop;
-  end loop;
+  end if;
+  update public.chamada_turnos x set estado = 'substituido' where x.chamada_id = c.id and x.estado = 'em_curso';
 end $$;
 
 -- Troca a reserva pelo que se gastou, quando a chamada já acabou e não falta saber de nenhuma
@@ -644,9 +656,11 @@ begin
   end if;
   select * into v from public.chamada_conversas x where x.conversa_id = p_conversa;
 
-  -- Uma resposta que ninguém acabou caduca em 20 s (também a de uma conversa anterior).
+  -- Uma resposta que ninguém acabou caduca em 20 s. Numa conversa anterior já ninguém volta a pedi-la:
+  -- se o piloto tinha falado, o turno fica como está, para a fala não se perder.
   update public.chamada_turnos x set estado = 'substituido'
-   where x.chamada_id = c.id and x.estado = 'em_curso' and x.pedido_em <= now() - interval '20 seconds';
+   where x.chamada_id = c.id and x.estado = 'em_curso' and x.pedido_em <= now() - interval '20 seconds'
+     and (x.conversa_id = p_conversa or x.piloto is null);
   select * into t from public.chamada_turnos x
    where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave and x.estado <> 'substituido';
   if t.estado = 'em_curso' then
@@ -736,12 +750,16 @@ begin
          respostas = x.respostas + (v_acao = 'responder')::int
    where x.id = c.id;
 
-  -- Com a fala do piloto a que ainda se está a responder, se a resposta foi largada a meio.
+  -- Com as falas do piloto a que ninguém respondeu: resposta largada a meio, ou ligação que caiu.
   select coalesce(jsonb_agg(jsonb_build_object('tipo', coalesce(h.tipo, 'resposta'), 'piloto', h.piloto, 'decisoes', h.decisoes,
            'frases', (select coalesce(jsonb_agg(f.j order by f.i), '[]') from jsonb_array_elements(h.frases) with ordinality f (j, i)
-                      where h.ouvidas is null or f.i <= h.ouvidas)) order by h.ordem), '[]')
+                      where h.ouvidas is null or f.i <= h.ouvidas)) order by h.ordem, h.i), '[]')
     into v_historico
-    from (select * from public.chamada_turnos x where x.chamada_id = c.id and x.estado <> 'substituido' order by x.ordem desc limit 30) h;
+    from (select x.ordem, y.* from public.chamada_turnos x
+          cross join lateral (values (0, x.tipo, x.piloto, x.frases, x.ouvidas, x.decisoes),
+                                     (1, null, x.depois, '[]', null, '[]')) y (i, tipo, piloto, frases, ouvidas, decisoes)
+          where x.chamada_id = c.id and x.estado <> 'substituido' and (y.i = 0 or y.piloto is not null)
+          order by x.ordem desc, y.i desc limit 30) h;
   insert into public.chamada_turnos (chamada_id, conversa_id, ordem, posicao, chave, piloto)
   values (c.id, p_conversa, (select coalesce(max(x.ordem), 0) + 1 from public.chamada_turnos x where x.chamada_id = c.id),
           p_posicao, p_chave, p_piloto)
@@ -826,8 +844,13 @@ begin
   if p_motivo is null or p_motivo not in ('piloto', 'sem_creditos', 'falhou') then
     raise exception 'motivo inválido' using errcode = '22023';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('chamada', 0));
-  perform 1 from public.debrief_chamadas x where x.id = p_chamada and x.user_id = p_user for update;
+  -- Primeiro o dono: quem não o é não chega ao trinco de todos. Depois dele, outra vez, porque a
+  -- conta pode ter sido apagada enquanto se esperava.
+  perform 1 from public.debrief_chamadas x where x.id = p_chamada and x.user_id = p_user;
+  if found then
+    perform pg_advisory_xact_lock(hashtextextended('chamada', 0));
+    perform 1 from public.debrief_chamadas x where x.id = p_chamada and x.user_id = p_user for update;
+  end if;
   if not found then
     return jsonb_build_object('estado', 'desconhecida');
   end if;
@@ -835,9 +858,54 @@ begin
   return jsonb_build_object('estado', public.acertar_chamada(p_chamada));
 end $$;
 
--- O que uma conversa durou e custou (do aviso final ou da ronda). Pode chegar antes ou depois de a
--- chamada acabar, e repetido.
-create function public.liquidar_conversa(p_conversa text, p_segundos int, p_custo_usd numeric, p_ouvido text) returns jsonb
+-- O que o piloto disse no fim de uma conversa, já sem resposta (`p_antes`: o que ouviu antes disso). Pode
+-- já cá estar, do pedido que se fez; pode estar cá só o princípio; ou nunca ter chegado a haver pedido.
+create function public.fala_final_chamada(c public.debrief_chamadas, p_conversa text, p_fala text, p_antes text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  t public.chamada_turnos;
+  -- O turno cuja resposta o piloto ouviu antes; nulo = não se sabe (nenhum, ou mais do que um parecido).
+  v_ouvido int;
+  -- Só as palavras, com um espaço de cada lado.
+  v_nova text := regexp_replace(lower(' ' || p_fala || ' '), '[^[:alnum:]]+', ' ', 'g');
+  v_havia text;
+begin
+  select case count(*) when 1 then max(x.ordem) end into v_ouvido from public.chamada_turnos x
+   where x.conversa_id = p_conversa and x.estado <> 'substituido' and p_antes ~ '[[:alnum:]]'
+     and public.frases_ouvidas(x.frases, p_antes) is not null;
+  select * into t from public.chamada_turnos x
+   where x.conversa_id = p_conversa and (x.estado <> 'substituido' or x.lugar is not null)
+     and x.piloto is not null and (v_ouvido is null or x.ordem > v_ouvido) order by x.ordem desc limit 1;
+  v_havia := regexp_replace(lower(' ' || t.piloto || ' '), '[^[:alnum:]]+', ' ', 'g');
+  if v_nova = v_havia or (v_ouvido is null and strpos(v_havia, v_nova) > 0) then
+    return;
+  elsif t.id is not null and (v_ouvido is not null or strpos(v_nova, right(v_havia, 200)) > 0) then
+    -- É a mesma fala, agora inteira.
+    update public.chamada_turnos x set piloto = p_fala where x.id = t.id;
+    update public.debrief_mensagens m set texto = p_fala where m.id = t.mensagem and m.chamada_id = c.id;
+    return;
+  end if;
+  -- É outra: fica a seguir ao último turno da conversa.
+  select * into t from public.chamada_turnos x
+   where x.conversa_id = p_conversa and (x.estado <> 'substituido' or x.lugar is not null) order by x.ordem desc limit 1;
+  if t.lugar is null then
+    update public.chamada_turnos x set depois = p_fala where x.id = t.id;
+  elsif t.mensagem is null and not t.frases @? '$[*].mensagem'
+        or exists (select 1 from public.debrief_mensagens m where m.chamada_id = c.id) then
+    -- Já está tudo no debrief (e o piloto não o apagou entretanto).
+    insert into public.debrief_mensagens (id, session_id, user_id, papel, texto, created_at, origem, chamada_id)
+    overriding system value values (t.lugar, c.session_id, c.user_id, 'piloto', p_fala, c.fim, 'voz', c.id);
+  end if;
+end $$;
+
+revoke execute on function public.fala_final_chamada(public.debrief_chamadas, text, text, text)
+  from public, anon, authenticated, service_role;
+
+-- O que uma conversa durou e custou (do aviso final ou da ronda), e o que a transcrição diz do fim: o
+-- que se ouviu da última resposta, se foi interrompida, e a última fala do piloto, se ninguém lhe
+-- respondeu. Pode chegar antes ou depois de a chamada acabar, e repetido.
+create function public.liquidar_conversa(p_conversa text, p_segundos int, p_custo_usd numeric, p_ouvido text,
+  p_fala text default null, p_antes text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.debrief_chamadas;
@@ -846,7 +914,8 @@ declare
   v_ouvidas int;
   g record;
 begin
-  if p_segundos is null or p_segundos not between 0 and 3600 or p_custo_usd not between 0 and 50 then
+  if p_segundos is null or p_segundos not between 0 and 3600 or p_custo_usd not between 0 and 50
+     or length(p_fala) > 1000 then
     raise exception 'acerto inválido' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('chamada', 0));
@@ -886,6 +955,10 @@ begin
         end if;
       end loop;
     end if;
+  end if;
+
+  if p_fala ~ '[[:alnum:]]' and c.session_id is not null then
+    perform public.fala_final_chamada(c, p_conversa, p_fala, left(p_antes, 20000));
   end if;
 
   -- Ainda aberta: se houve pedidos há pouco, o piloto pode estar a retomar.
@@ -980,14 +1053,14 @@ revoke execute on function
   public.pedir_chamada(uuid, uuid, text, jsonb, text, jsonb, text, text), public.retomar_chamada(uuid, uuid),
   public.ligar_conversa(uuid, text), public.turno_chamada(text, int, text, text, text),
   public.guardar_turno(bigint, text, jsonb, jsonb, jsonb, text, int), public.terminar_chamada(uuid, uuid, text),
-  public.liquidar_conversa(text, int, numeric, text), public.conversa_apagada(text), public.chamadas_por_acertar(),
+  public.liquidar_conversa(text, int, numeric, text, text, text), public.conversa_apagada(text), public.chamadas_por_acertar(),
   public.config_chamada_servidor(), public.guardar_endereco_chamada(text), public.rever_chamadas()
   from public, anon, authenticated;
 grant execute on function
   public.pedir_chamada(uuid, uuid, text, jsonb, text, jsonb, text, text), public.retomar_chamada(uuid, uuid),
   public.ligar_conversa(uuid, text), public.turno_chamada(text, int, text, text, text),
   public.guardar_turno(bigint, text, jsonb, jsonb, jsonb, text, int), public.terminar_chamada(uuid, uuid, text),
-  public.liquidar_conversa(text, int, numeric, text), public.conversa_apagada(text), public.chamadas_por_acertar(),
+  public.liquidar_conversa(text, int, numeric, text, text, text), public.conversa_apagada(text), public.chamadas_por_acertar(),
   public.config_chamada_servidor(), public.guardar_endereco_chamada(text), public.rever_chamadas()
   to service_role;
 
@@ -1031,7 +1104,9 @@ begin
       cross join lateral (
         select 0 as i, 'piloto' as papel, null as especialista, t.piloto as texto where t.piloto is not null
         union all
-        select g.de, 'engenheiro', g.especialista, g.texto from public.chamada_falas(t.frases, t.ouvidas) g) f
+        select g.de, 'engenheiro', g.especialista, g.texto from public.chamada_falas(t.frases, t.ouvidas) g
+        union all
+        select 1000, 'piloto', null, t.depois where t.depois is not null) f
      where t.chamada_id = c.id and t.estado <> 'substituido';
     select coalesce(jsonb_agg(d.j order by t.ordem, d.i), '[]') into v_decisoes
       from public.chamada_turnos t cross join lateral jsonb_array_elements(t.decisoes) with ordinality d (j, i)

@@ -3,6 +3,7 @@
 // handler.ts (testado sem Supabase). O segredo do aviso vem do Vault (config_chamada_servidor).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { acerto } from "../_shared/chamada-elevenlabs.ts";
 import type { ConfigServidor } from "../_shared/chamada-tipos.ts";
 import { handle } from "./handler.ts";
 
@@ -30,7 +31,7 @@ Deno.serve((req) =>
       return guardado.segredo;
     },
     async liquidar(c) {
-      await rpc("liquidar_conversa", { p_conversa: c.conversa, p_segundos: c.segundos, p_custo_usd: c.custo_usd, p_ouvido: c.ouvido });
+      await rpc("liquidar_conversa", acerto(c));
     },
     agoraS: () => Math.floor(Date.now() / 1000),
   })

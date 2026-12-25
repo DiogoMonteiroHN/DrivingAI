@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
+import { acerto } from "../_shared/chamada-elevenlabs.ts";
 import { baseFalsa, conversaLida, CONVERSA, deps as depsLinha, doSite, elevenLabsFalsa, CHAMADA, registos, SEGREDO_WEBHOOK } from "../chamada/falsos.ts";
 import { handle as linha } from "../chamada/handler.ts";
 import { type Deps, handle } from "./handler.ts";
@@ -26,7 +27,7 @@ function falso(mudar: Partial<Deps> = {}, b = baseFalsa()) {
     segredo: async () => SEGREDO_WEBHOOK,
     async liquidar(c) {
       liquidadas.push(c);
-      await b.rpc("servico")("liquidar_conversa", { p_conversa: c.conversa, p_segundos: c.segundos, p_custo_usd: c.custo_usd, p_ouvido: c.ouvido });
+      await b.rpc("servico")("liquidar_conversa", acerto(c));
     },
     agoraS: () => AGORA,
     ...mudar,
@@ -42,9 +43,9 @@ const RECUSADO = { status: 401, corpo: { ok: false } };
 
 test("aviso assinado: acerta a conversa com o que lá vem", async () => {
   const f = falso();
-  const data = conversaLida({ transcript: [{ role: "agent", message: "Os médios", original_message: "Os médios gastaram.", interrupted: true }] });
+  const data = conversaLida({ transcript: [{ role: "agent", message: "Os médios", original_message: "Os médios gastaram.", interrupted: true }, { role: "user", message: "Vou jantar." }] });
   assert.deepEqual(await f.enviar(pedido(aviso(data))), OK);
-  assert.deepEqual(f.liquidadas, [{ conversa: CONVERSA, estado: "done", segundos: 312, custo_usd: 0.416, ouvido: "Os médios" }]);
+  assert.deepEqual(f.liquidadas, [{ conversa: CONVERSA, estado: "done", segundos: 312, custo_usd: 0.416, ouvido: "Os médios", fala: "Vou jantar.", antes: "Os médios" }]);
 });
 
 test("assinatura em falta, errada, antiga, do futuro ou com o corpo mudado: 401 e nada muda", async () => {

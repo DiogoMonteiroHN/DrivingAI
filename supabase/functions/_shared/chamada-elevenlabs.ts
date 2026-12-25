@@ -6,7 +6,7 @@
 // - Os erros levam só um código. Nada do que a ElevenLabs escreveu, nem endereços, nem ids.
 
 import { iguais } from "../site-servidor/handler.ts";
-import { ID_CONVERSA, type LeituraConversa } from "./chamada-tipos.ts";
+import { ID_CONVERSA, type LeituraConversa, LIMITES } from "./chamada-tipos.ts";
 
 const API = "https://api.elevenlabs.io";
 const TEMPO_MS = 8_000;
@@ -48,6 +48,16 @@ export async function lerAte(r: Request | Response, max: number): Promise<string
   return new TextDecoder().decode(tudo);
 }
 
+export const COM_LETRAS = /[\p{L}\p{N}]/u;
+/** Sem caracteres invisíveis nem de controlo (nem meios caracteres), e com espaços simples. */
+export const limpar = (t: string) => t.normalize("NFC").replace(/[\p{Cf}\p{Cs}\p{Co}]/gu, "").replace(/[\p{Cc}\s]+/gu, " ").trim();
+/** O que o piloto disse de seguida, como uma só fala (null = nada, ou só pontuação). Corta por
+ *  caracteres inteiros, como a base de dados os conta, e fica o fim: é o que falta responder. */
+export function juntarFalas(falas: string[]): string | null {
+  const fala = falas.map(limpar).filter((t) => COM_LETRAS.test(t)).join(" ");
+  return [...fala].slice(-LIMITES.falaPiloto).join("").trim() || null;
+}
+
 /** Uma conversa da ElevenLabs: a resposta do GET ou o `data` do aviso (null = não serve). */
 export function lerConversa(dados: unknown): LeituraConversa | null {
   const d = objeto(dados);
@@ -60,16 +70,25 @@ export function lerConversa(dados: unknown): LeituraConversa | null {
   if (custo !== null && (typeof custo !== "number" || !(custo >= 0 && custo <= 50))) return null;
   // A última fala do agente. As que só chamam uma ferramenta não têm texto.
   const falas = (Array.isArray(d.transcript) ? d.transcript : []).map(objeto);
-  const ultima = falas.findLast((f) => f.role === "agent" && typeof f.message === "string");
+  const ultima = falas.findLastIndex((f) => f.role === "agent" && typeof f.message === "string");
+  // O Postgres não aceita o carácter nulo.
+  const dito = ultima < 0 ? null : (falas[ultima].message as string).replaceAll("\0", "").slice(0, 12_000).toWellFormed();
+  const fala = juntarFalas(falas.slice(ultima + 1).map((f) => f.role === "user" && typeof f.message === "string" ? f.message : ""));
   return {
     conversa: d.conversation_id,
     estado: d.status as LeituraConversa["estado"],
     segundos,
     custo_usd: custo,
-    // Interrompida: `message` é o que se ouviu. O Postgres não aceita o carácter nulo.
-    ouvido: ultima?.interrupted === true ? (ultima.message as string).replaceAll("\0", "").slice(0, 12_000).toWellFormed() : null,
+    // Interrompida: `message` é o que se ouviu.
+    ouvido: falas[ultima]?.interrupted === true ? dito : null,
+    fala,
+    antes: fala === null ? null : dito,
   };
 }
+
+/** Os argumentos de liquidar_conversa. */
+export const acerto = (c: Omit<LeituraConversa, "estado">) =>
+  ({ p_conversa: c.conversa, p_segundos: c.segundos, p_custo_usd: c.custo_usd, p_ouvido: c.ouvido, p_fala: c.fala, p_antes: c.antes });
 
 /** true se o aviso vem da ElevenLabs e é recente: `ElevenLabs-Signature: t=<unix>,v0=<hex>`, com o
  *  HMAC-SHA256 de "<t>.<corpo original>". */

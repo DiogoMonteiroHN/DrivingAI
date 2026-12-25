@@ -303,6 +303,39 @@ test("o aviso final nunca chega: a ronda pergunta à ElevenLabs e acerta, com o 
   await nadaPorFazer();
 });
 
+test("o piloto desliga antes de lhe responderem: a última fala fica no debrief, uma só vez", async () => {
+  const { r, c } = await ligar(5);
+  await c.falar();
+  // Com a resposta a meio: guarda-se logo no fecho. A transcrição traz a mesma fala, que não se repete.
+  const p = porta();
+  nuvem.guiao.push({ texto: "Bom jantar.", pausa: [0, p.promise] });
+  await c.largar("Pronto, vou jantar.", 0);
+  assert.deepEqual((await site(5, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
+  const falas = [["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"], ["piloto", null, "Pronto, vou jantar."]];
+  assert.deepEqual(await mensagens(r.chamada), falas);
+  p.resolve();
+  c.desligar("Pronto,  vou jantar");
+  c.acabar(20, 0.0267);
+  assert.equal(await c.avisar(), 200);
+  assert.equal((await ficha(r.chamada)).estado, "liquidada");
+  assert.deepEqual(await mensagens(r.chamada), falas);
+  await nadaPorFazer();
+
+  // Sem ter havido pedido (interrompeu e desligou): só a transcrição a tem, aqui lida pela ronda.
+  const { r: r2, c: c2 } = await ligar(5);
+  await c2.falar();
+  c2.interromper("Olá. A tua");
+  c2.desligar("Agora");
+  c2.desligar("não posso.");
+  assert.deepEqual((await site(5, { acao: "fechar", chamada: r2.chamada })).corpo, { ok: true });
+  assert.equal((await mensagens(r2.chamada)).length, 1);
+  c2.acabar(8, 0.0107);
+  await passar("3 minutes");
+  await ronda();
+  assert.deepEqual(await mensagens(r2.chamada), [["engenheiro", null, "Olá."], ["piloto", null, "Agora não posso."]]);
+  await nadaPorFazer();
+});
+
 test("nem o aviso nem a ronda têm resposta em 24 h: ao piloto conta o tempo falado, ao total a reserva", async () => {
   const antes = await total();
   const { r, c } = await ligar(6);

@@ -8,7 +8,7 @@
 // Toda a lógica está aqui (testada sem Supabase nem ElevenLabs); index.ts só liga ao Deno.
 
 import { configAgente, podeConfigurar } from "../_shared/chamada-agente.ts";
-import { clienteElevenLabs, lerAte } from "../_shared/chamada-elevenlabs.ts";
+import { acerto, clienteElevenLabs, lerAte } from "../_shared/chamada-elevenlabs.ts";
 import {
   CABECALHO_CONVERSA, CABECALHO_LINGUA, type ConfigServidor, CONVERSA_ENSAIO, type ErroChamada, ESPECIALISTAS, GRUPO_VOZ,
   type IdEspecialista, LIMITES, type Lingua, LINGUAS, type PorAcertar, REF, type RespostaLigar, type ResultadoLigar,
@@ -312,8 +312,8 @@ async function acertar(d: Deps, api: ReturnType<typeof clienteElevenLabs>, x: Po
   }
   const c = await api.conversa(x.conversa);
   if (c && (c.estado === "done" || c.estado === "failed")) {
-    await d.rpc("liquidar_conversa", { p_conversa: x.conversa, p_segundos: c.segundos, p_custo_usd: c.custo_usd, p_ouvido: c.ouvido });
+    await d.rpc("liquidar_conversa", acerto(c));
   } else if ((!c || c.estado === "initiated") && !x.com_falas && x.idade_s > BILHETE_MORTO_S) {
-    await d.rpc("liquidar_conversa", { p_conversa: x.conversa, p_segundos: 0, p_custo_usd: 0, p_ouvido: null });
+    await d.rpc("liquidar_conversa", acerto({ conversa: x.conversa, segundos: 0, custo_usd: 0, ouvido: null, fala: null, antes: null }));
   }
 }

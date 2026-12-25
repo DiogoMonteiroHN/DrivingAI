@@ -443,12 +443,12 @@ const LEITURA = `GET /v1/convai/conversations/${CONVERSA}`;
 
 test("ronda: uma chamada perdida acerta-se com o que a ElevenLabs diz", async () => {
   const { b } = await ronda([LER]);
-  assert.deepEqual(b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 312, p_custo_usd: 0.416, p_ouvido: null }]);
+  assert.deepEqual(b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 312, p_custo_usd: 0.416, p_ouvido: null, p_fala: null, p_antes: null }]);
   assert.equal(b.estado, "liquidada");
   assert.equal(b.reservado, 0);
   assert.equal(b.gasto, 312);
-  const f = await ronda([LER], { el: { [LEITURA]: { corpo: conversaLida({ status: "failed", transcript: [{ role: "agent", message: "Os mé", interrupted: true }] }, { cost_fiat: null }) } } });
-  assert.deepEqual(f.b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 312, p_custo_usd: null, p_ouvido: "Os mé" }]);
+  const f = await ronda([LER], { el: { [LEITURA]: { corpo: conversaLida({ status: "failed", transcript: [{ role: "agent", message: "Os mé", interrupted: true }, { role: "user", message: "Pronto." }] }, { cost_fiat: null }) } } });
+  assert.deepEqual(f.b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 312, p_custo_usd: null, p_ouvido: "Os mé", p_fala: "Pronto.", p_antes: "Os mé" }]);
 });
 
 test("ronda: ainda a correr, ou sem resposta que sirva, fica para a próxima", async (t) => {
@@ -470,7 +470,7 @@ test("ronda: um bilhete que ninguém usou devolve a reserva ao fim de 30 minutos
     const cedo = await ronda([{ ...LER, com_falas: false, idade_s: 1800 }], { el: { [LEITURA]: r } });
     assert.deepEqual(cedo.b.args("liquidar_conversa"), []);
     const { b } = await ronda([{ ...LER, com_falas: false, idade_s: 1801 }], { el: { [LEITURA]: r } });
-    assert.deepEqual(b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 0, p_custo_usd: 0, p_ouvido: null }]);
+    assert.deepEqual(b.args("liquidar_conversa"), [{ p_conversa: CONVERSA, p_segundos: 0, p_custo_usd: 0, p_ouvido: null, p_fala: null, p_antes: null }]);
     assert.equal(b.estado, "sem_efeito");
     assert.equal(b.reservado, 0);
   }

@@ -7,6 +7,7 @@
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
 import { textoFalado } from "../voz/falado.ts";
+import { COM_LETRAS, juntarFalas, limpar } from "./chamada-elevenlabs.ts";
 import { FRASES, numerosDitos, temNumero } from "./chamada-frases.ts";
 import {
   type Decisao,
@@ -29,10 +30,6 @@ const RE_REF = /\[\[([a-z0-9_]{1,40})\]\]/g;
 /** Uma referência colada a um sinal, a uma palavra ou a outra faria um número diferente
  *  ("-[[a]]", "[[a]][[b]]", "[[a]].[[b]]"). */
 const RE_COLADA = /(?<!^|[\s("“‘«'¿¡])\[\[|\]\](?!$|[\s.,;:!?…)"”’»'—])|\]\]\s*\[\[/u;
-const COM_LETRAS = /[\p{L}\p{N}]/u;
-
-/** Sem caracteres invisíveis nem de controlo (nem meios caracteres), e com espaços simples. */
-const limpar = (t: string) => t.normalize("NFC").replace(/[\p{Cf}\p{Cs}\p{Co}]/gu, "").replace(/[\p{Cc}\s]+/gu, " ").trim();
 
 // ---- O pedido da ElevenLabs ---------------------------------------------------------------
 
@@ -53,11 +50,9 @@ export function lerPedido(corpo: unknown): { posicao: number; piloto: string | n
   const conversa = mensagens.filter((m) => m?.role === "user" || m?.role === "assistant");
   const ultima = conversa.findLastIndex((m) => m.role === "assistant");
   const falas = conversa.slice(ultima + 1);
-  const fala = falas.map((m) => textoDe(m.content)).filter((t) => COM_LETRAS.test(t)).join(" ");
   return {
     posicao: ultima + 1 + (falas.length ? 1 : 0),
-    // Corta por caracteres inteiros, como a base de dados os conta. Fica o fim: é o que falta responder.
-    piloto: [...fala].slice(-LIMITES.falaPiloto).join("").trim() || null,
+    piloto: juntarFalas(falas.map((m) => textoDe(m.content))),
     ouvido: ultima < 0 ? null : textoDe(conversa[ultima].content),
   };
 }

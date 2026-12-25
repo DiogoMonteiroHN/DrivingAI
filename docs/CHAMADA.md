@@ -91,7 +91,8 @@ pedido), `segundos int`, `custo_usd numeric(10,5)`, `lida_em` (última vez que a
 `id bigint identity`, `chamada_id` → cascade, `conversa_id`, `ordem int` (1, 2… na chamada), `posicao int`,
 `chave text` (`^[0-9a-f]{64}$`), `tipo` (`TipoTurno`), `piloto text` (null ou 1–1000), `frases jsonb`
 (`Frase[]`, a resposta inteira), `ouvidas int` (quantas o piloto ouviu; null = todas), `decisoes jsonb` (`Decisao[]`), `fim text`, `estado`
-(`em_curso, feito, substituido`), `pedido_em`, `feito_em`.
+(`em_curso, feito, substituido`), `pedido_em`, `feito_em`; `depois text` (o que o piloto disse a seguir e já ninguém respondeu; null ou 1–1000),
+`mensagem bigint` (onde a fala dele ficou em `debrief_mensagens`), `lugar bigint` (o id guardado para uma última fala que chegue mais tarde).
 Único: `(conversa_id, posicao) where estado <> 'substituido'`.
 
 **`uso_chamada`** (`user_id` → `auth.users` cascade, `mes date`, `segundos int`, `eur numeric(10,4)`,
@@ -115,7 +116,7 @@ Incluem as reservas. A primeira ninguém lê; a segunda, o Super Admin.
 | `turno_chamada(p_conversa text, p_posicao int, p_chave text, p_piloto text, p_ouvido text)` | service_role | jsonb `ResultadoTurno` |
 | `guardar_turno(p_turno bigint, p_tipo text, p_frases jsonb, p_decisoes jsonb, p_uso jsonb, p_fim text, p_ouvidas int default null)` | service_role | jsonb `ResultadoGuardar` |
 | `terminar_chamada(p_user uuid, p_chamada uuid, p_motivo text)` | service_role | jsonb `ResultadoTerminar` |
-| `liquidar_conversa(p_conversa text, p_segundos int, p_custo_usd numeric, p_ouvido text)` | service_role | jsonb `ResultadoLiquidar` |
+| `liquidar_conversa(p_conversa text, p_segundos int, p_custo_usd numeric, p_ouvido text, p_fala text default null, p_antes text default null)` | service_role | jsonb `ResultadoLiquidar` |
 | `conversa_apagada(p_conversa text)` | service_role | void |
 | `chamadas_por_acertar()` | service_role | jsonb `PorAcertar[]` (até 10) |
 | `config_chamada_servidor()` | service_role | jsonb `ConfigServidor` |
@@ -129,7 +130,7 @@ Incluem as reservas. A primeira ninguém lê; a segunda, o Super Admin.
 As funções do Super Admin têm `grant … to authenticated` e verificam `is_super_admin()` por dentro.
 Internas (revogadas de todos, também da service_role): `chamada_disponivel(p_user, p_lingua)`,
 `fechar_chamada(p_chamada, p_motivo)`, `acertar_chamada(p_chamada) returns text` (o estado em que ficou),
-`frases_ouvidas(p_frases jsonb, p_ouvido text) returns int`, `chamada_falta() returns text[]`, `chamada_falas(p_frases, p_ouvidas)`
+`fala_final_chamada(c debrief_chamadas, p_conversa, p_fala, p_antes)`, `frases_ouvidas(p_frases jsonb, p_ouvido text) returns int`, `chamada_falta() returns text[]`, `chamada_falas(p_frases, p_ouvidas)`
 (junta as frases por quem fala), `chamadas_a_fechar()` e `conversas_a_ver()` (o trabalho da ronda: as mesmas condições em
 `rever_chamadas` e em `chamadas_por_acertar`). `chamada_vozes_ok(v jsonb)` verifica a coluna `vozes`; a service_role pode chamá-la.
 
@@ -174,14 +175,14 @@ também aqui, com a linha bloqueada: dois `religar` ao mesmo tempo passam os doi
 piloto falou depois; `p_piloto` = tudo o que ele disse depois dela, junto e já limpo, ou null se calado; `p_chave` = SHA-256 (hex)
 dessa fala (`''` se calado); `p_ouvido` = última mensagem `assistant` do pedido (`''` se vier vazia: não ouviu nada), ou null se não há nenhuma. Por esta ordem:
 1. Conversa desconhecida → `fim/desconhecida`.
-2. Turno igual (mesma conversa, posição e chave, não substituído): `feito` → `repetir`, mesmo com a chamada já terminada; `em_curso` → `esperar`. Se o repetido é o último turno da conversa e ela está viva, agora o piloto ouve-o todo (`ouvidas` = null), e um `fim` que estava por ouvir fecha a chamada. Antes disto, o que estiver `em_curso` há mais de 20 s em toda a chamada passa a `substituido`: se a conversa caiu antes de se dizer alguma coisa, a nova ainda recebe a abertura.
+2. Turno igual (mesma conversa, posição e chave, não substituído): `feito` → `repetir`, mesmo com a chamada já terminada; `em_curso` → `esperar`. Se o repetido é o último turno da conversa e ela está viva, agora o piloto ouve-o todo (`ouvidas` = null), e um `fim` que estava por ouvir fecha a chamada. Antes disto, o que estiver `em_curso` há mais de 20 s passa a `substituido`, se for desta conversa ou se não tiver fala do piloto: se a conversa caiu antes de se dizer alguma coisa, a nova ainda recebe a abertura; e uma fala que ficou sem resposta na conversa que caiu não se perde.
 3. Conversa `substituida` → `fim/substituida`; conversa `liquidada` ou chamada fora de `a_tocar`/`aberta` → `fim/terminada`.
 4. Posição **menor** do que a do último turno desta conversa: se a fala é a desse turno, ou já cá esteve nessa posição (pedido atrasado) → `repetir` esse último turno (`esperar`, se ainda está `em_curso`). Outra fala é **nova**, mesmo assim: a ElevenLabs encurtou o histórico `[?18]`; fica na posição a seguir ao último.
 5. 1.º pedido da conversa: conversa → `ativa`. 1.º da chamada: `aberta`, `aberta_em = now()`, `prazo = now() + segundos_reservados`.
 6. Mesma posição com outra chave (o piloto continuou a falar): o turno anterior → `substituido`.
 7. `p_ouvido` corrige `ouvidas` do último turno desta conversa, se já está `feito` (`frases_ouvidas`; sem se saber, fica como estava).
 8. Escolhe a `acao`: `despedir` (motivo `prazo` se já passou; `interruptor` se `ligada` é falso; `respostas` se esta seria a n.º `max_respostas`, só quando o piloto falou) → 1.º da chamada: `abertura` → 1.º de uma conversa nova: `retomar` → sem fala: `silencio` (3.ª vez seguida: `despedir/silencio`) → `responder` (soma 1 a `respostas`).
-9. Cria o turno `em_curso` e devolve `TurnoNovo`. `avisar_fim`: em `responder` ou `silencio`, com 60 s ou menos, se nenhum turno feito desde então o levou (se o que o levava foi substituído, vai no seguinte). `historico`: os turnos anteriores (até 30), só com as frases ouvidas; um que ainda esteja `em_curso` vai só com a fala do piloto. `falhas`: as que o piloto ouviu.
+9. Cria o turno `em_curso` e devolve `TurnoNovo`. `avisar_fim`: em `responder` ou `silencio`, com 60 s ou menos, se nenhum turno feito desde então o levou (se o que o levava foi substituído, vai no seguinte). `historico`: os turnos anteriores (até 30), só com as frases ouvidas; um que ainda esteja `em_curso` vai só com a fala do piloto, e o que ele disse sem resposta (`depois`) vai a seguir ao turno. `falhas`: as que o piloto ouviu.
 
 **`frases_ouvidas`** — tira etiquetas, põe em minúsculas e fica só com letras e algarismos, dos dois lados;
 conta quantas frases (`falado`) cabem inteiras no que se ouviu. Se o que se ouviu não for o início do que se
@@ -195,15 +196,23 @@ para o debrief contam só essas, até o mesmo pedido vir outra vez (`repetir`). 
 ouviu a despedida, e o piloto pode ter continuado a falar.
 
 **`fechar_chamada`** (o "primeiro que chegar"):
-- → `terminada`, `fim = now()`, `motivo_fim`; turnos `em_curso` → `substituido`; se a sessão ainda existe, copia por ordem para `debrief_mensagens` (`origem 'voz'`, `chamada_id`): a fala do piloto, e as frases ouvidas do engenheiro juntas por especialista seguido (uma mensagem cada, até 2000 caracteres). Guarda em cada frase o `mensagem` (id) onde ficou. Copia as decisões até haver 10 na sessão.
+- → `terminada`, `fim = now()`, `motivo_fim`; se a sessão ainda existe, copia por ordem para `debrief_mensagens` (`origem 'voz'`, `chamada_id`) os turnos `feito` **e** `em_curso` (o piloto terminou antes de lhe responderem): a fala do piloto, e as frases ouvidas do engenheiro juntas por especialista seguido (uma mensagem cada, até 2000 caracteres). Guarda em cada frase, e no turno, o `mensagem` (id) onde ficou. Copia as decisões até haver 10 na sessão. No fim, turnos `em_curso` → `substituido`.
+- A seguir a cada turno vai o `depois`; se não há, guarda-se o `lugar` (um id por usar). O debrief lê-se por id: a última fala que só chegue com a transcrição entra no sítio certo, mesmo que o piloto já tenha escrito mais.
 - Quem tem o trinco (`terminar`, `liquidar`, `por_acertar`) chama logo a seguir `acertar_chamada`: sem nenhuma linha em `chamada_conversas` (falhou antes do bilhete) → `sem_efeito`, com a reserva toda de volta.
 
 **`liquidar_conversa`** — segundos 0–3600; custo null ou 0–50 USD.
 - Conversa → `liquidada`, com segundos e custo. Custo null: calcula-se com `eur_por_minuto_chamada` e marca-se `estimado`.
 - `p_ouvido` (última fala, se foi interrompida): corrige `ouvidas` do último turno e, se já foi copiado, o texto das mensagens (sem frases ouvidas, apaga-se a mensagem).
+- `p_fala` (o que o piloto disse depois da última resposta, segundo a transcrição) e `p_antes` (o que ouviu antes disso): `fala_final_chamada`. Sem letras nem algarismos, não conta; mais de 1000 caracteres → `22023`. Se a sessão foi apagada, nada.
 - Chamada ainda aberta: só a fecha (`caiu`) se o último pedido foi há mais de 2 min; senão deixa-a aberta, para o piloto poder retomar.
 - `acertar_chamada`, se a chamada está `terminada` e não falta nenhuma conversa: segundos = soma; `custo_eur` = (custos das conversas + tokens × `precos_modelo`) ÷ `usd_por_eur`; troca a reserva pelo valor real em `uso_chamada` e `uso_chamada_total` (no `mes` da chamada); apaga os turnos, `valores`, `notas` e `abertura`; → `liquidada`. Se nunca abriu e são 0 s → `sem_efeito`, com a reserva toda de volta.
 - Ao passar 70% de `teto_minutos_mes` ou `teto_eur_mes`: `criar_aviso(<cada Super Admin>, 'chamada_teto', 'admin', {"pct": 70})`, uma vez por mês.
+
+**`fala_final_chamada`** — a última fala guarda-se uma só vez, e no seu lugar. Compara só as palavras (sem maiúsculas nem pontuação) com a última
+fala que cá está depois da resposta que o piloto ouviu (`p_antes`, por `frases_ouvidas`; se não se sabe qual foi, com a última fala da conversa):
+1. As mesmas palavras → já cá está, nada.
+2. A mesma fala, agora inteira (o pedido só trazia o princípio) → corrige o turno e a mensagem.
+3. Outra: chamada aberta → `depois` do último turno; já fechada → mensagem nova em `lugar`, com a hora do fim. Se o piloto já apagou o debrief, não volta.
 
 **`chamadas_por_acertar`** (chamada pela ronda, que é pública: repetir o pedido não faz nada)
 1. Fecha: `a_tocar` com o prazo passado (`sem_resposta`); `aberta` com o prazo passado há 60 s (`prazo`); `aberta` sem conversa viva e sem pedidos há 2 min (`caiu`).
@@ -236,7 +245,7 @@ ela manda o segredo antigo e `chamada-modelo` responde 401. Só se troca com a c
 **`estado_chamada`** — sem chamada:
 `{"disponivel":false,"motivo":"limite_piloto","minutos_restantes":0,"max_s":0}`. Com chamada (dele):
 `{"estado":"aberta","resta_s":412,"falas":[{"papel":"engenheiro","especialista":"pneus","texto":"…"}],"decisoes":[]}`.
-Em `a_tocar`/`aberta` lê os turnos (a fala do piloto aparece logo, mesmo com a resposta por fazer); depois lê
+Em `a_tocar`/`aberta` lê os turnos (a fala do piloto aparece logo, mesmo com a resposta por fazer, e o `depois` também); depois lê
 `debrief_mensagens` com essa `chamada_id`, e `decisoes` fica `[]` (já estão no debrief).
 
 ### 1.3 Funções que já existem e mudam
@@ -270,7 +279,7 @@ Testes que têm de acompanhar: `190_custos`, `420_apagar_conta` (lista das colun
 | `conversa_apagada` | — | — | marca | marca |
 
 - `ligar_conversa` com um id que já é de **outra** chamada → `22023`.
-- `terminar_chamada` só com `p_user` dono da chamada; senão `{"estado":"desconhecida"}`. Motivos: `piloto`, `sem_creditos`, `falhou`.
+- `terminar_chamada` só com `p_user` dono da chamada; senão `{"estado":"desconhecida"}`. O dono vê-se **antes** do trinco (quem não o é não faz esperar ninguém) e outra vez depois dele (a conta pode ter sido apagada à espera). Motivos: `piloto`, `sem_creditos`, `falhou`.
 - O aviso final pode chegar antes, depois ou nunca; `terminar` e `liquidar` em qualquer ordem dão o mesmo resultado.
 
 ### 1.5 Conta apagada com uma conversa por acertar
@@ -332,7 +341,7 @@ se devolve o bilhete. `religar`: igual, com `retomar_chamada`; se falhar, a cham
 
 **`POST /functions/v1/chamada/ronda`** — sem corpo (ignora-se) e sem segredo; responde sempre 204.
 Para cada item de `chamadas_por_acertar()`:
-- `ler`: `GET` da conversa. `done`/`failed` → `liquidar_conversa`. Ainda a correr → nada, volta na próxima. Nunca usada (`com_falas` falso, 404 ou `initiated`, mais de 30 min) → `liquidar_conversa(conversa, 0, 0, null)`. Outro erro → nada.
+- `ler`: `GET` da conversa. `done`/`failed` → `liquidar_conversa`. Ainda a correr → nada, volta na próxima. Nunca usada (`com_falas` falso, 404 ou `initiated`, mais de 30 min) → `liquidar_conversa(conversa, 0, 0, null)`, sem fala. Outro erro → nada.
 - `apagar`: `DELETE`; 200 ou 404 → `conversa_apagada`.
 
 ### 2.2 `chamada-modelo`
@@ -423,6 +432,8 @@ Assinatura = HMAC-SHA256 em hex de `<t>.<corpo original>` com o segredo do webho
   "metadata":{"call_duration_secs":312,"cost":2290,"cost_fiat":0.416,"termination_reason":"end_call"},
   "transcript":[{"role":"agent","message":"O nosso tempo acabou.","original_message":null,"interrupted":false,"time_in_call_secs":305}]}}
 ```
+Da transcrição só se tira o fim: a última fala do agente, se foi interrompida (`p_ouvido`), e o que o piloto disse depois dela, junto e limpo como
+nos pedidos (`p_fala`, com a fala do agente em `p_antes`). O resto não se guarda.
 
 | Resposta | Quando |
 |---|---|
@@ -439,7 +450,7 @@ Só chama `liquidar_conversa`. O `DELETE` na ElevenLabs é da ronda.
 | `_shared/chamada-tipos.ts` | tipos, `LIMITES`, `STATUS_ERRO`, `GRUPO_VOZ`, `ETIQUETA`, cabeçalhos, expressões dos ids |
 | `_shared/chamada-regras.ts` | `lerPedido(corpo: unknown): { posicao: number; piloto: string \| null; ouvido: string \| null } \| null` · `chaveDaFala(piloto: string \| null): Promise<string>` · `instrucoes(lingua, participantes): string` · `ficha(valores, notas): string` · `mensagens(historico, fala)` · `FERRAMENTAS` · `cortador(): { juntar(pedaco: string): Bruta[]; fim(): Bruta[] }` · `verificarFrase(b: Bruta, r: Regras): Frase \| null` · `verificarDecisao(d: unknown, r: Regras, falas: string[]): Decisao \| null` · `comEtiqueta(texto, especialista): string` · `quemFala(etiqueta, participantes)` |
 | `_shared/chamada-frases.ts` | `FRASES: Record<Lingua, FrasesFixas>` (`retomar, silencio1, silencio2, minuto, sem_numero, registado, falha, dito_por_ti, despedida: Record<FimServidor, string>`) · `temNumero(texto, lingua): boolean` · `numerosDitos(texto, falas: string[], lingua): boolean` (decisões) |
-| `_shared/chamada-elevenlabs.ts` | `clienteElevenLabs(chave: string, pedir: typeof fetch)` com `saldo()`, `bilhete(agente)`, `conversa(id)`, `apagar(id)`, `criarSegredo`, `criarWebhook`, `ligarRepeticoes`, `criarAgente`, `mudarAgente` · `lerAte(r, max): Promise<string \| null>` (corpo limitado, para as três funções) · `lerConversa(dados: unknown): LeituraConversa \| null` (serve o GET e o `data` do aviso) · `assinaturaValida(corpo, cabecalho, segredo, agoraS): Promise<boolean>` |
+| `_shared/chamada-elevenlabs.ts` | `clienteElevenLabs(chave: string, pedir: typeof fetch)` com `saldo()`, `bilhete(agente)`, `conversa(id)`, `apagar(id)`, `criarSegredo`, `criarWebhook`, `ligarRepeticoes`, `criarAgente`, `mudarAgente` · `lerAte(r, max): Promise<string \| null>` (corpo limitado, para as três funções) · `lerConversa(dados: unknown): LeituraConversa \| null` (serve o GET e o `data` do aviso) · `acerto(c)` (os argumentos de `liquidar_conversa`) · `limpar`, `juntarFalas(falas: string[]): string \| null`, `COM_LETRAS` (também para `lerPedido`) · `assinaturaValida(corpo, cabecalho, segredo, agoraS): Promise<boolean>` |
 | `_shared/chamada-agente.ts` | `configAgente(p: { lingua; config: ConfigServidor; base: string }): Record<string, unknown>` (secção 3.1) · `podeConfigurar(lingua, config): boolean`; e, por dentro, o código e a frase de espera de cada língua |
 | `chamada/`, `chamada-modelo/`, `chamada-fim/` | `handler.ts`: `Deps` e `handle(…)`; `index.ts`; `handler.test.ts`. `chamada/falsos.ts` é só dos testes |
 
@@ -562,7 +573,7 @@ mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
 - **Falta** nos textos legais dizer o que acontece às transcrições, também com a conta apagada (1.5).
 
 **Cenários que têm de ter teste** (além de cada recusa e de cada linha da tabela 1.4)
-- BASE: dois pedidos ao mesmo tempo não passam o teto; as canceladas contam; apagar a sessão ou a conta não devolve minutos no total; outro piloto não lê; aviso que nunca chega não cobra a reserva inteira ao piloto; religar usa o tempo que resta; mensagens corrigidas quando a última fala foi interrompida; resposta cortada (repetida, seguida em frente, e com a despedida por ouvir); histórico mais curto; conta apagada com uma conversa por acertar.
+- BASE: dois pedidos ao mesmo tempo não passam o teto; as canceladas contam; apagar a sessão ou a conta não devolve minutos no total; outro piloto não lê; aviso que nunca chega não cobra a reserva inteira ao piloto; religar usa o tempo que resta; mensagens corrigidas quando a última fala foi interrompida; resposta cortada (repetida, seguida em frente, e com a despedida por ouvir); histórico mais curto; conta apagada com uma conversa por acertar; quem não é o dono não espera pelo trinco, e o dono que perde a conta enquanto espera; a última fala sem resposta: em curso, só na transcrição, repetida, cortada, antes e depois de o piloto escrever mais, com o debrief apagado.
 - CEREBRO: 15 respostas seguidas; pedido repetido, em curso e com o piloto a continuar a falar; número inventado, por extenso e com referência errada; etiqueta por fechar; IA lenta, em baixo e a recusar; `end_call` em cada fim; ligação cortada antes e depois da primeira frase; número noutra língua; decisão com um número que o piloto não disse.
 - LINHA: cada falha antes do bilhete devolve a reserva; bilhete nunca sai se `ligar_conversa` falhar; assinatura errada, antiga e corpo alterado; `configAgente` com autenticação ligada e sem gravação; `aplicar_agente` repetido não cria um segundo; ronda com 404 e com conversa ainda a correr.
 
@@ -571,7 +582,7 @@ mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
 endereço, os cabeçalhos e o segredo que `aplicar_agente` lhe mandou. Cobre: configurar e ligar; uma conversa inteira até ao acerto
 (segundos, custo, debrief e nada por apagar); cancelar antes de abrir; falhar antes do bilhete; IA em baixo; aviso que nunca chega, com
 e sem resposta à ronda; religar; último minuto e prazo; ligação cortada a meio (repetida e largada, com os tokens contados); piloto calado,
-com os dois limites do agente a cortar na ElevenLabs a fingir; conta apagada a meio; registos sem falas, ids nem segredos. Não prova como a ElevenLabs e a IA se
+com os dois limites do agente a cortar na ElevenLabs a fingir; conta apagada a meio; registos sem falas, ids nem segredos; a última fala de quem desliga antes da resposta. Não prova como a ElevenLabs e a IA se
 comportam a sério: isso é a secção 5.
 
 ---
@@ -600,6 +611,7 @@ comportam a sério: isso é a secção 5.
 | `[?18]` | se alguma vez encurtam o histórico das mensagens (a posição baixava) | uma fala que ainda não se ouviu conta como nova, venha na posição que vier |
 | `[?19]` | se, quando o piloto fala por cima, fecham a ligação do pedido antigo, e que histórico mandam: a última resposta vazia, cortada ou nenhuma | vale o que mandarem; sem isso, as frases que tinham saído. Aos três casos responde-se bem |
 | `[?20]` | se a despedida de `max_conversation_duration_message` se ouve até ao fim | só se diz se o nosso prazo falhar |
+| `[?21]` | se a transcrição traz a última fala do piloto quando ele desliga logo a seguir, e quanto tempo depois chega | se não vier, o ecrã diz qual foi a frase que se perdeu |
 
 ---
 
@@ -632,7 +644,7 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - Os valores são os da mesma leitura do debrief escrito, só com o que está medido: voltas, setores, ritmo, desgaste, combustível, penalizações, setup, e as diferenças e somas já feitas. O texto traz sempre o assunto; nenhum se repete.
 - **Os pontos de travagem ficam de fora** (são metros desde a meta e há leituras más).
 - Vão no máximo 3 especialistas, um por voz, e só quem tem alguma coisa importante a dizer. Um que não vai pode ser citado, mas fala o engenheiro.
-- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. "Onde perdeste mais tempo" numa volta diz face a quê: à referência do piloto.
+- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. O tempo perdido ou ganho nas curvas (cada curva, a pior, a melhor, as piores somadas e as de cada volta) diz sempre face a quê: à referência do piloto.
 - A abertura diz um ou dois factos e faz uma pergunta. Se já há mensagens no debrief, só cumprimenta e segue.
 - Os textos em es, en-GB e pt-BR não foram revistos por um falante.
 
@@ -645,7 +657,7 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - O botão só aparece se a sessão tiver alguma volta com tempo. Quem carrega nele e já não pode falar vê o porquê no lugar da conversa.
 - **Sem rede a meio:** o adaptador avisa (`rede`) assim que o browser deixa de ter resposta do outro lado (6 s, medidos com um LiveKit local). O ecrã diz que o engenheiro não ouve; se voltar em 15 s segue, senão larga o microfone e pergunta se continua.
 - **Ao acabar,** o debrief lê-se outra vez da base de dados e continua por escrito, sem a página saltar; a IA do debrief escrito recebe o que se disse por voz. Isso só acontece depois de o servidor confirmar o fim. Sem rede, as falas ficam no ecrã, diz-se que ainda não estão guardadas e tenta-se de 10 em 10 segundos; até lá não se envia nem se abre outra.
-- O servidor só guarda uma fala do piloto quando o engenheiro lhe responde. Se a conversa acabar antes, o ecrã diz qual foi a frase que se perdeu.
+- **A última frase,** dita antes de acabar e já sem resposta, também fica no debrief: ou o pedido já tinha chegado, ou vem na transcrição, um pouco depois. Até se saber, continua no ecrã, no seu lugar, e o estado lê-se aos 2, 5, 10, 20, 40 e 70 segundos e depois de minuto a minuto, até 11 minutos. Só se o acerto já foi feito e ela não veio é que o ecrã diz qual foi a frase que se perdeu.
 - O que estava por enviar passa da caixa do debrief para depois da conversa (`web/src/lib/debrief-rascunho.ts`, no `sessionStorage`, lido uma vez) e da caixa da conversa para a do debrief.
 - `web/src/lib/conversa-elevenlabs.ts` é o único que toca no SDK (`@elevenlabs/client`, versão exata, porque usa o interior do pacote). O worklet de som é servido por nós (`web/public/vendor/elevenlabs/`).
 
@@ -660,9 +672,9 @@ pela função `chamada`; nenhum segredo volta ao browser. Depois de "Aplicar o a
 `scripts/e2e.sh` corre o site compilado, a base de dados e as três funções verdadeiras, com a ElevenLabs e a IA servidas em 127.0.0.1
 (`web/e2e/nuvem.mjs`, em cima da do ensaio do servidor). O passo `conversa-verdadeira` faz o caminho completo: configurar, ensaiar por texto,
 ligar só para o Super Admin, falar, um especialista com um número medido, um número inventado que cai, interromper, uma decisão, cair e voltar,
-terminar, acertar os minutos, continuar por escrito, despedir-se, e um piloto normal que não vê nada. O passo `conversa` prova o resto do ecrã com a rota a fingir.
+terminar com uma frase por responder, continuar por escrito, acertar os minutos (a frase entra antes do que se escreveu), despedir-se, e um piloto normal que não vê nada. O passo `conversa` prova o resto do ecrã com a rota a fingir.
 
-Os passos `conversa-fim`, `conversa-sem-rede` e `conversa-rascunho` provam o fim da conversa, a falta de rede e o texto por enviar.
+Os passos `conversa-fim`, `conversa-sem-rede` e `conversa-rascunho` provam o fim da conversa (com a última frase que chega depois e a que não chega), a falta de rede e o texto por enviar.
 
 **Por provar:** o som a sério. O adaptador do SDK nunca falou com a ElevenLabs: nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`,
 que o `next.config.ts` recusa na Vercel). Ficam por ver o `[?7]` com o arranque "…", o Safari, o iPhone e o Android, e os endereços da CSP

@@ -17,7 +17,7 @@ const LIDA = {
 const com = (mudar: Record<string, unknown>, meta: Record<string, unknown> = {}) => ({ ...LIDA, ...mudar, metadata: { ...LIDA.metadata, ...meta } });
 
 test("lerConversa: só os campos esperados", () => {
-  assert.deepEqual(lerConversa(LIDA), { conversa: CONVERSA, estado: "done", segundos: 312, custo_usd: 0.416, ouvido: null });
+  assert.deepEqual(lerConversa(LIDA), { conversa: CONVERSA, estado: "done", segundos: 312, custo_usd: 0.416, ouvido: null, fala: null, antes: null });
   assert.equal(lerConversa(com({}, { cost_fiat: null }))?.custo_usd, null);
   assert.equal(lerConversa(com({}, { cost_fiat: undefined }))?.custo_usd, null);
   assert.equal(lerConversa(com({ status: "in-progress" }))?.estado, "in-progress");
@@ -33,6 +33,27 @@ test("lerConversa: o que se ouviu da última fala do agente, se foi interrompida
   // Uma entrada só com ferramentas não é uma fala.
   assert.equal(falas({ role: "agent", message: "Os pne", interrupted: true }, { role: "agent", message: null, tool_calls: [{}] }), "Os pne");
   assert.equal(falas({ role: "agent", message: "Olá", interrupted: "true" }, null, 7), null);
+});
+
+test("lerConversa: o que o piloto disse no fim, sem resposta, e o que ouviu antes", () => {
+  const ler = (...transcript: unknown[]) => {
+    const c = lerConversa(com({ transcript }));
+    return [c?.ouvido, c?.fala, c?.antes];
+  };
+  const a = (message: unknown, interrupted = false) => ({ role: "agent", message, interrupted });
+  const u = (message: unknown) => ({ role: "user", message });
+  assert.deepEqual(ler(a("Olá."), u("Bom dia."), a("Diz."), u(" Pronto,\n vou\u200b jantar. ")), [null, "Pronto, vou jantar.", "Diz."]);
+  assert.deepEqual(ler(a("Diz lá o"), u("Um"), u("..."), u("Dois.")), [null, "Um Dois.", "Diz lá o"], "várias seguidas são uma só");
+  assert.deepEqual(ler(a("Diz l", true), u("Espera.")), ["Diz l", "Espera.", "Diz l"], "interrompeu e desligou");
+  assert.deepEqual(ler(a("", true), u("Espera.")), ["", "Espera.", ""]);
+  assert.deepEqual(ler(u("…"), u("Afinal não posso.")), [null, "Afinal não posso.", null], "antes de o engenheiro falar");
+  // Respondida, só pontuação, ou de outra forma: não há nada a guardar.
+  assert.deepEqual(ler(u("Adeus."), a("Até à próxima.")), [null, null, null]);
+  assert.deepEqual(ler(a("Diz."), u("…"), u(null), u(7), { role: "tool", message: "x" }), [null, null, null]);
+  // Uma ferramenta pelo meio não é uma resposta.
+  assert.deepEqual(ler(a("Diz."), u("Fica combinado."), a(null)), [null, "Fica combinado.", "Diz."]);
+  // Como a base de dados a aceita: 1000 caracteres inteiros, o fim.
+  assert.equal([...ler(u(`início ${"🏁".repeat(1100)}`))[1] as string].length, 1000);
 });
 
 test("lerConversa: uma forma estranha não serve", () => {

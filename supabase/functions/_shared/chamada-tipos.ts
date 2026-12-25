@@ -266,4 +266,8 @@ export type LeituraConversa = {
   custo_usd: number | null;
   /** O que se ouviu da última fala do agente, se foi interrompida; senão null. */
   ouvido: string | null;
+  /** O que o piloto disse depois disso, sem ninguém lhe responder; null se não disse nada. */
+  fala: string | null;
+  /** Com `fala`: a última fala do agente antes dela, como se ouviu (null se não houve nenhuma). */
+  antes: string | null;
 };
