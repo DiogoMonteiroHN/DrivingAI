@@ -11,6 +11,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { ficheiroExtras, linhaDoCarro, quadro, seguraMudanca } from "./extras-sinteticos.mjs";
+import { abrirNuvem, CHAVE_ELEVENLABS, CHAVE_IA_PAINEL } from "./nuvem.mjs";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
 
 const require = createRequire(import.meta.url);
@@ -70,6 +71,7 @@ function nota(t) {
 function verifica(cond, msg) {
   if (!cond) throw new Error(msg);
 }
+const igual = (visto, certo, msg) => verifica(JSON.stringify(visto) === JSON.stringify(certo), `${msg}: ${JSON.stringify(visto)}`);
 
 /** O token do link do e-mail nunca fica no relatório nem no resultado.json. */
 const semToken = (t) => String(t).replace(/token_hash=[^&\s"']+/g, "token_hash=…");
@@ -232,7 +234,8 @@ async function comPaginaAntiga(page, versao = null) {
 }
 
 // =======================================================================================
-const browser = await chromium.launch();
+// Microfone a fingir, já autorizado (o Chromium sem janela não sabe perguntar).
+const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 const novoContexto = () =>
   browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, locale: "pt-PT" });
 
@@ -655,6 +658,534 @@ await passo("factos-dos-dados", "O que as voltas dizem: a curva onde mais variou
   }
   await rest(token, "DELETE", `sessions?id=eq.${s.id}`);
 }, { depende: ["registo"] });
+
+/** A rota da conversa por voz, a fingir (a verdadeira fala com a função `chamada`). `srv` é o que o
+ *  servidor sabe; `srv.pedidos` guarda o que o ecrã mandou. Tudo sintético. */
+async function rotaConversa(ctx, srv) {
+  Object.assign(srv, { pedidos: [], disponivel: { disponivel: true, minutos_restantes: 28, max_s: 600 }, estado: "aberta", resta_s: 600, falas: [], decisoes: [], recusa: null }, srv);
+  await ctx.route(/\/debrief\/conversa(\?.*)?$/, async (r) => {
+    const q = r.request();
+    const responder = (json, status = 200) => r.fulfill({ status, json, headers: { "cache-control": "no-store" } }).catch(() => {});
+    // Estas respostas são dadas aqui e não passam pela rede: sem ela, também não há resposta.
+    if (srv.semRede) return r.abort("internetdisconnected").catch(() => {});
+    if (q.method() === "GET") {
+      return new URL(q.url()).searchParams.has("chamada")
+        ? responder({ estado: srv.estado, resta_s: srv.resta_s, falas: srv.falas, decisoes: srv.decisoes })
+        : responder(srv.disponivel);
+    }
+    const p = q.postDataJSON();
+    srv.pedidos.push(p);
+    if (p.acao === "fechar") {
+      srv.estado = "terminada";
+      return responder({ ok: true });
+    }
+    if (srv.recusa) return responder(...srv.recusa);
+    srv.estado = "aberta";
+    return responder({
+      ok: true, chamada: CHAMADA, token: `bilhete-sintetico-${srv.pedidos.length}`, conversa: "conv_sintetica", max_s: srv.resta_s,
+      participantes: [{ especialista: "performance", voz_id: "voz1" }, { especialista: "pneus", voz_id: "voz2" }, { especialista: "estratega", voz_id: "voz3" }],
+    });
+  });
+  return srv;
+}
+const CHAMADA = "00000000-0000-4000-8000-0000000000c1";
+const DESLIGADA = { disponivel: false, motivo: "desligada", minutos_restantes: 0, max_s: 0 };
+await passo("conversa", "Falar com o engenheiro: aviso, conversa, especialista, interromper, escrever, cair, terminar", async () => {
+  const sessao = `/pt/conta/sessoes/${sessaoA}`;
+  const politica = (r) => r.headers()["content-security-policy"] ?? "";
+  const VOZ = "wss://livekit.rtc.elevenlabs.io";
+  // A função desligada ou a rota por fazer: nem botão nem frase, e a CSP de sempre.
+  const antes = await abrir(pa, sessao);
+  verifica(!politica(antes).includes("elevenlabs"), "a página normal da sessão deixa ligar à voz");
+  verifica(!/Falar com o engenheiro/.test(await pa.locator("main").innerText()), "o botão aparece sem a função disponível");
+  for (const c of ["/pt?falar=1", "/pt/conta/sessoes?falar=1"]) {
+    verifica(!politica(await abrir(pa, c)).includes("elevenlabs"), `CSP da voz numa página que não é uma sessão: ${c}`);
+  }
+  const worklet = await pa.request.get(`${SITE}/vendor/elevenlabs/rawAudioProcessor.js`);
+  verifica(worklet.status() === 200 && /javascript/.test(worklet.headers()["content-type"]), "o worklet da voz não é servido pelo site");
+
+  const ctx = await novoContexto();
+  await ctx.addCookies(await ctxA.cookies());
+  // Conta os pedidos de microfone e guarda os que ficaram abertos.
+  await ctx.addInitScript(() => {
+    const m = navigator.mediaDevices;
+    const pedir = m.getUserMedia.bind(m);
+    window.microfones = [];
+    m.getUserMedia = async (c) => {
+      const s = await pedir(c);
+      window.microfones.push(...s.getTracks());
+      return s;
+    };
+  });
+  const srv = await rotaConversa(ctx, {});
+  const p = await ctx.newPage();
+  vigiar(p);
+  const painel = p.locator("#debrief-conversa");
+  const cartao = p.locator("section[aria-labelledby=debrief-titulo]");
+  const fio = async () => (await cartao.locator("ol > li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  const sdk = (e) => p.evaluate((ev) => window.lapsmateConversa.emitir(ev), e);
+  const fase = (f) => p.waitForSelector(`#debrief-conversa[data-fase=${f}]`, { timeout: 10_000 }).catch(async () => {
+    throw new Error(`a conversa não chegou a "${f}": ${(await cartao.innerText()).replace(/\s+/g, " ").slice(-300)}`);
+  });
+  const espera = (f, arg) => p.waitForFunction(f, arg, { timeout: 10_000 });
+  const comTexto = (t) => cartao.getByText(t, { exact: true }).last().waitFor({ timeout: 10_000 });
+  const estados = async (nome) => {
+    for (const [w, h] of [[390, 844], [1280, 900]]) {
+      await p.setViewportSize({ width: w, height: h });
+      verifica(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${nome}: a página alarga a ${w} px`);
+      const baixos = await painel.locator("button, input").evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent));
+      verifica(baixos.length === 0, `${nome}: alvos com menos de 44 px a ${w} px: ${baixos}`);
+      await painel.scrollIntoViewIfNeeded();
+      await p.waitForTimeout(150);
+      await cartao.screenshot({ path: path.join(RES, `conversa-${nome}-${w}.png`) });
+      await p.screenshot({ path: path.join(RES, `conversa-${nome}-ecra-${w}.png`) });
+    }
+  };
+
+  // O botão, pelo teclado; a página que abre é outra (carregamento completo), com a CSP da voz.
+  await abrir(p, sessao);
+  await cartao.getByRole("link", { name: "Falar com o engenheiro" }).focus();
+  const [r] = await Promise.all([p.waitForResponse((x) => x.url().includes("falar=1") && x.request().isNavigationRequest()), p.keyboard.press("Enter")]);
+  verifica(politica(r).includes(VOZ) && !politica(r).includes("unsafe-eval"), "a página para falar não vem com a CSP da voz");
+  await fase("parada");
+  const aviso = await painel.innerText();
+  for (const t of ["não com uma pessoa", "ElevenLabs passa a tua voz a texto", "até 1 dia", "Anthropic", "não o áudio", "Não digas dados pessoais", "Até 10 min por conversa. Este mês ainda tens 28 min."]) {
+    verifica(aviso.includes(t), `falta no aviso: ${t}`);
+  }
+  verifica(await p.evaluate(() => window.microfones.length) === 0 && srv.pedidos.length === 0, "pediu o microfone ou abriu a conversa antes do aviso aceite");
+  verifica(await p.evaluate(() => document.activeElement?.id) === "debrief-conversa", "o foco não foi para o aviso");
+  await estados("aviso");
+  await painel.getByRole("button", { name: "Prefiro escrever" }).click();
+  await p.waitForFunction(() => !location.search);
+  verifica(await cartao.getByRole("button", { name: "Começar o debrief" }).evaluate((b) => b === document.activeElement), "Prefiro escrever: o foco não foi para onde se escreve");
+
+  // Começar a falar.
+  await cartao.getByRole("link", { name: "Falar com o engenheiro" }).click();
+  await fase("parada");
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  verifica(JSON.stringify(srv.pedidos) === JSON.stringify([{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }]), `pedido errado: ${JSON.stringify(srv.pedidos)}`);
+  await sdk({ tipo: "som", falando: true });
+  await sdk({ tipo: "fala", papel: "engenheiro", texto: "Boas. A tua melhor volta foi a três, em um vinte e dois quatro cinco cinco." });
+  verifica((await fio()).at(-1).includes("um vinte e dois"), "a fala não apareceu logo");
+  srv.falas = [{ papel: "engenheiro", especialista: null, texto: "Boas. A tua melhor volta foi a 3, em 1:22,455." }];
+  await comTexto(srv.falas[0].texto);
+  verifica((await fio()).length === 1, `a fala ficou repetida: ${await fio()}`);
+  verifica(await painel.getByText("A falar: Engenheiro").count() === 1, "não diz que o engenheiro está a falar");
+  await sdk({ tipo: "som", falando: false });
+  await painel.getByText("A ouvir-te").waitFor();
+  await estados("a-ouvir");
+
+  // O piloto fala; responde um especialista, com o nome aceso.
+  await sdk({ tipo: "fala", papel: "piloto", texto: "E os pneus, aguentavam?" });
+  await painel.getByText("A pensar…").waitFor();
+  srv.falas.push({ papel: "piloto", especialista: null, texto: "E os pneus, aguentavam?" });
+  await sdk({ tipo: "som", falando: true });
+  await sdk({ tipo: "voz", voz_id: "voz2" });
+  await sdk({ tipo: "fala", papel: "engenheiro", texto: "<Pneus>Médios: dois vírgula um por cento de desgaste por volta. Dava para mais oito voltas.</Pneus>" });
+  srv.falas.push({ papel: "engenheiro", especialista: "pneus", texto: "Médios: 2,1% de desgaste por volta. Dava para mais 8 voltas." });
+  srv.decisoes = [{ tipo: "alvo", texto: "Mais 8 voltas com os médios." }];
+  await comTexto(srv.falas[2].texto);
+  verifica((await fio()).at(-1).startsWith("Pneus "), `a fala não tem o nome do especialista: ${(await fio()).at(-1)}`);
+  verifica((await painel.locator("li[data-aceso]").allInnerTexts()).join() === "Pneus", "o nome do especialista não está aceso");
+  verifica(await painel.getByText("A falar: Pneus").count() === 1, "não diz quem está a falar");
+  await estados("especialista");
+  // Num telemóvel, a fala mais nova fica sempre à vista por cima do bloco da conversa.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await painel.evaluate((x) => x.scrollIntoView({ block: "end" }));
+
+  // Interromper: volta logo a ouvir, e no fio fica só o que se ouviu.
+  await sdk({ tipo: "interrompida" });
+  await painel.getByText("A ouvir-te").waitFor();
+  await sdk({ tipo: "fala", papel: "piloto", texto: "Espera, e a curva 8?" });
+  srv.falas = [...srv.falas.slice(0, 2), { papel: "engenheiro", especialista: "pneus", texto: "Médios: 2,1% de desgaste por volta." }, { papel: "piloto", especialista: null, texto: "Espera, e a curva 8?" }];
+  await comTexto("Médios: 2,1% de desgaste por volta.");
+  verifica((await fio()).length === 4, `fio errado depois de interromper: ${JSON.stringify(await fio())}`);
+
+  // Escrever a meio e silenciar o microfone, sem sair da conversa.
+  await painel.getByRole("textbox", { name: "Escrever ao engenheiro" }).fill("Travo cedo de mais?");
+  await p.keyboard.press("Enter");
+  verifica((await p.evaluate(() => window.lapsmateConversa.escritas)).join() === "Travo cedo de mais?", "o que se escreve não vai pela conversa");
+  verifica((await fio()).at(-1) === "Tu Travo cedo de mais?", "o que se escreve não aparece no fio");
+  await p.waitForTimeout(200);
+  const [fala, bloco] = [await cartao.locator("ol > li").last().boundingBox(), await painel.boundingBox()];
+  verifica(fala.y >= 0 && fala.y + fala.height <= bloco.y, `a última fala ficou tapada: ${JSON.stringify({ fala, bloco })}`);
+  srv.falas.push({ papel: "piloto", especialista: null, texto: "Travo cedo de mais?" });
+  await painel.getByRole("button", { name: "Silenciar microfone" }).click();
+  verifica(await p.evaluate(() => window.lapsmateConversa.mudo), "o microfone não ficou silenciado");
+  await painel.getByRole("button", { name: "Ativar microfone" }).click();
+  verifica(await p.evaluate(() => !window.lapsmateConversa.mudo), "o microfone não voltou");
+
+  // O último minuto (o tempo certo é o do servidor).
+  srv.resta_s = 42;
+  await sdk({ tipo: "fala", papel: "engenheiro", texto: "Falta cerca de um minuto para acabarmos." });
+  srv.falas.push({ papel: "engenheiro", especialista: null, texto: "Falta cerca de um minuto para acabarmos." });
+  await painel.getByText(/^Faltam (4\d|3\d) s$/).waitFor();
+  await estados("ultimo-minuto");
+
+  // Cai a rede: pergunta, larga o microfone e volta à mesma conversa.
+  srv.resta_s = 300;
+  await sdk({ tipo: "fim", motivo: "caiu" });
+  await fase("caiu");
+  await p.waitForTimeout(300);
+  await estados("caiu");
+  verifica(await p.evaluate(() => window.lapsmateConversa.fechada), "caiu e a ligação antiga ficou por fechar");
+  const n = (await fio()).length;
+  await painel.getByRole("button", { name: "Continuar a falar" }).click();
+  await fase("aberta");
+  verifica(JSON.stringify(srv.pedidos.at(-1)) === JSON.stringify({ acao: "religar", chamada: CHAMADA }), "não voltou à mesma conversa");
+  verifica((await fio()).length === n, "perdeu falas ao voltar");
+
+  // O servidor guardou a conversa no debrief (aqui, escrita diretamente na base de dados do teste).
+  const { user } = await tokenDaSessao(ctxA);
+  await rest(SR, "POST", "debrief_mensagens", srv.falas.map(({ papel, texto }) => ({ session_id: sessaoA, user_id: user.id, papel, texto })), { Prefer: "return=minimal" });
+
+  // Terminar: fecha no servidor, larga o microfone, e o debrief continua por escrito.
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+  verifica(srv.pedidos.at(-1).acao === "fechar" && await p.evaluate(() => window.lapsmateConversa.fechada), "terminar não fechou a conversa");
+  verifica(await p.evaluate(() => window.microfones.length > 0 && window.microfones.every((t) => t.readyState === "ended")), "o microfone ficou aberto");
+  verifica((await fio()).length === n && await p.locator("#debrief-texto").isVisible(), "depois de terminar não se pode continuar por escrito no mesmo fio");
+  // A página volta a ler o debrief: as mesmas falas, uma vez cada, agora com "Ouvir".
+  await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor();
+  verifica(!p.url().includes("falar"), "depois de terminar, recarregar a página voltava a abrir a conversa");
+  verifica((await fio()).length === n && (await fio()).some((x) => x.startsWith("Pneus ")), `falas repetidas ou sem nome depois de terminar: ${JSON.stringify(await fio())}`);
+  await estados("acabada");
+  await rest(SR, "DELETE", `debrief_mensagens?session_id=eq.${sessaoA}`, undefined, { Prefer: "return=minimal" });
+
+  // Sair a meio fecha sempre. (O Playwright não vê os pedidos de uma página que já está a sair:
+  // para recarregar e fechar o separador, dá-se o aviso que o browser dá à página.)
+  for (const [como, sair] of [["dentro do site", () => p.locator(`main a[href="/pt/conta/sessoes"]`).first().click()], ["fechar o separador", () => p.evaluate(() => void dispatchEvent(new PageTransitionEvent("pagehide")))]]) {
+    await abrir(p, `${sessao}?falar=1`);
+    await painel.getByRole("button", { name: "Começar a falar" }).click();
+    await fase("aberta");
+    const quantos = srv.pedidos.length;
+    await sair();
+    for (let i = 0; i < 50 && srv.pedidos.length === quantos; i++) await p.waitForTimeout(100);
+    verifica(srv.pedidos.at(-1).acao === "fechar" && srv.pedidos.at(-1).chamada === CHAMADA, `sair da página (${como}) não fechou a conversa`);
+  }
+
+  // Chegar por dentro do site (o documento não tem a CSP da voz): recarrega-se sozinha.
+  await abrir(p, "/pt/conta/sessoes");
+  await p.evaluate((u) => window.next.router.push(u), `${sessao}?falar=1`);
+  await fase("parada");
+  verifica(await espera(() => performance.getEntriesByType("navigation")[0].name.includes("falar=1")), "não recarregou a página para falar");
+
+  // Dois separadores: há uma conversa aberta.
+  srv.disponivel = { disponivel: false, motivo: "em_curso", minutos_restantes: 20, max_s: 0, chamada_por_terminar: CHAMADA };
+  srv.estado = "aberta";
+  await abrir(p, `${sessao}?falar=1`);
+  await painel.getByRole("button", { name: "Continuar aqui essa conversa" }).waitFor();
+  await estados("em-curso");
+  srv.pedidos.length = 0;
+  await painel.getByRole("button", { name: "Terminar essa e começar outra" }).click();
+  await fase("aberta");
+  verifica(srv.pedidos.map((x) => x.acao).join() === "fechar,ligar", `ordem errada: ${srv.pedidos.map((x) => x.acao)}`);
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+
+  // Uma recusa do servidor, com a sua frase; e sem minutos não há botão, só o porquê.
+  srv.disponivel = { disponivel: true, minutos_restantes: 28, max_s: 600 };
+  srv.recusa = [{ ok: false, erro: "teto" }, 429];
+  await abrir(p, `${sessao}?falar=1`);
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await painel.getByText("As conversas por voz esgotaram por agora.").waitFor();
+  await estados("recusa");
+  srv.disponivel = { disponivel: false, motivo: "limite_piloto", minutos_restantes: 0, max_s: 0 };
+  await abrir(p, sessao);
+  await cartao.getByText("Já usaste os teus minutos deste mês.").waitFor();
+  verifica(await cartao.getByRole("link", { name: "Falar com o engenheiro" }).count() === 0, "sem minutos: o botão não devia aparecer");
+
+  // As outras línguas: nada por traduzir, e sem alargar a página.
+  srv.disponivel = { disponivel: true, minutos_restantes: 28, max_s: 600 };
+  srv.recusa = null;
+  await p.setViewportSize({ width: 390, height: 844 });
+  for (const [l, b] of [["br", "Começar a falar"], ["es", "Empezar a hablar"], ["en", "Start talking"]]) {
+    await abrir(p, `/${l}/conta/sessoes/${sessaoA}?falar=1`);
+    await painel.getByRole("button", { name: b }).click();
+    await fase("aberta");
+    verifica(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${l}: a página alarga a 390 px`);
+    await cartao.screenshot({ path: path.join(RES, `conversa-${l}-390.png`) });
+    verifica(srv.pedidos.at(-1).lingua === { br: "pt-BR", es: "es-ES", en: "en-GB" }[l], `${l}: língua errada no pedido`);
+  }
+  await ctx.close();
+
+  // Microfone recusado: frase própria, e não se gasta uma tentativa.
+  const ctxSem = await novoContexto();
+  await ctxSem.addCookies(await ctxA.cookies());
+  // O que o browser responde quando o piloto carrega em "Bloquear".
+  await ctxSem.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+  });
+  const semMic = await rotaConversa(ctxSem, {});
+  const ps = await ctxSem.newPage();
+  vigiar(ps);
+  await abrir(ps, `${sessao}?falar=1`);
+  await ps.getByRole("button", { name: "Começar a falar" }).click();
+  await ps.getByText("Não temos acesso ao teu microfone.").waitFor();
+  verifica(semMic.pedidos.length === 0, "microfone recusado e mesmo assim abriu uma conversa");
+  await ps.locator("section[aria-labelledby=debrief-titulo]").screenshot({ path: path.join(RES, "conversa-microfone-1280.png") });
+  await ctxSem.close();
+}, { depende: ["sessao"] });
+
+/** A página da sessão, já com a rota e a voz a fingir: o que os passos do fim da conversa precisam. */
+async function paraFalar() {
+  const ctx = await novoContexto();
+  await ctx.addCookies(await ctxA.cookies());
+  const srv = await rotaConversa(ctx, {});
+  const p = await ctx.newPage();
+  vigiar(p);
+  await p.setViewportSize({ width: 390, height: 844 });
+  const painel = p.locator("#debrief-conversa");
+  const cartao = p.locator("section[aria-labelledby=debrief-titulo]");
+  const { user } = await tokenDaSessao(ctxA);
+  const x = {
+    ctx, srv, p, painel, cartao, sessao: `/pt/conta/sessoes/${sessaoA}`,
+    botaoFalar: cartao.getByRole("link", { name: "Falar com o engenheiro" }),
+    fio: async () => (await cartao.locator("ol > li").allInnerTexts()).map((y) => y.replace(/\s+/g, " ").replace(/ ?Ouvir$/, "").trim()),
+    sdk: (e) => p.evaluate((ev) => window.lapsmateConversa.emitir(ev), e),
+    fase: (f, ms = 10_000) => p.waitForSelector(`#debrief-conversa[data-fase=${f}]`, { timeout: ms }).catch(async () => {
+      throw new Error(`a conversa não chegou a "${f}": ${p.url()} ${(await cartao.innerText().catch(() => "(sem cartão)")).replace(/\s+/g, " ").slice(-300)}`);
+    }),
+    /** Abre a conversa, já com `srv.falas` no ecrã. */
+    async conversar() {
+      await abrir(p, `${x.sessao}?falar=1`);
+      await painel.getByRole("button", { name: "Começar a falar" }).click();
+      await x.fase("aberta");
+      if (srv.falas.length) await cartao.getByText(srv.falas.at(-1).texto, { exact: true }).waitFor({ timeout: 10_000 });
+    },
+    /** O que o servidor faz ao fechar: as falas passam para o debrief (aqui, escritas na base de dados do teste). */
+    guardar: () => rest(SR, "POST", "debrief_mensagens", srv.falas.map(({ papel, texto }) => ({ session_id: sessaoA, user_id: user.id, papel, texto })), { Prefer: "return=minimal" }),
+    limpar: () => rest(SR, "DELETE", `debrief_mensagens?session_id=eq.${sessaoA}`, undefined, { Prefer: "return=minimal" }),
+    /** O fim da conversa está à vista (e não o topo da página)? */
+    async aVista(quando) {
+      const r = await p.evaluate(() => {
+        const { top, bottom } = document.getElementById("debrief-conversa").getBoundingClientRect();
+        return { top: Math.round(top), bottom: Math.round(bottom), altura: innerHeight, scrollY: Math.round(scrollY) };
+      });
+      verifica(r.scrollY > 0 && r.top >= 0 && r.bottom <= r.altura, `${quando}: o fim da conversa ficou fora do ecrã: ${JSON.stringify(r)}`);
+    },
+    async fotos(nome) {
+      for (const [w, h] of [[1280, 900], [390, 844]]) {
+        await p.setViewportSize({ width: w, height: h });
+        verifica(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${nome}: a página alarga a ${w} px`);
+        await cartao.screenshot({ path: path.join(RES, `conversa-${nome}-${w}.png`) });
+      }
+    },
+  };
+  return x;
+}
+const FALAS_LONGAS = Array.from({ length: 12 }, (_, i) => (i % 2
+  ? { papel: "piloto", especialista: null, texto: `Pergunta sintética número ${i}.` }
+  : { papel: "engenheiro", especialista: null, texto: `Resposta sintética número ${i}. ${"Mais uma frase inventada para ocupar espaço. ".repeat(3).trim()}` }));
+
+await passo("conversa-fim", "O fim da conversa: fica à vista, só promete o que ficou guardado, e volta a ver se se pode falar", async () => {
+  const x = await paraFalar();
+  const { p, srv, painel, cartao, sdk, fase } = x;
+  // Pelo botão, pela despedida e sem microfone; com e sem a ajuda do browser a segurar o que se vê (o Safari não a tem).
+  for (const [como, acabar, frase] of [
+    ["Terminar conversa", () => painel.getByRole("button", { name: "Terminar conversa" }).click(), "A conversa acabou. Ficou aqui escrita e podes continuar por escrito."],
+    ["despedida", async () => { srv.estado = "terminada"; await sdk({ tipo: "fim", motivo: "saiu" }); }, "A conversa acabou. Ficou aqui escrita e podes continuar por escrito."],
+    ["microfone perdido", () => sdk({ tipo: "microfone" }), "Ficámos sem o teu microfone e a conversa acabou. Está aqui escrita e podes continuar por escrito."],
+  ]) {
+    for (const ancora of ["auto", "none"]) {
+      srv.falas = FALAS_LONGAS;
+      await x.conversar();
+      await p.addStyleTag({ content: `* { overflow-anchor: ${ancora} !important }` });
+      await p.waitForTimeout(200);
+      await x.guardar();
+      await acabar();
+      await fase("acabada");
+      await painel.getByText(frase, { exact: true }).waitFor();
+      // A página voltou a ler o debrief (os botões de ouvir) e deixou de pedir a conversa.
+      await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor();
+      await p.waitForTimeout(500);
+      verifica(!p.url().includes("falar"), `${como}: o endereço ainda pede a conversa`);
+      verifica((await x.fio()).length === FALAS_LONGAS.length, `${como}: falas repetidas ou a menos`);
+      await x.aVista(`${como} (overflow-anchor: ${ancora})`);
+      await x.limpar();
+    }
+  }
+
+  // Acaba antes de o engenheiro responder: a última frase só chega ao debrief com a transcrição. Até lá
+  // vê-se na mesma; depois vem de lá; e só se já não vier é que se diz que se perdeu.
+  const jantar = { papel: "piloto", especialista: null, texto: "Pronto, vou jantar." };
+  const perdida = painel.getByText("A tua última frase já não ficou guardada: “Pronto, vou jantar.”");
+  for (const chega of [true, false]) {
+    srv.falas = FALAS_LONGAS.slice(0, 2);
+    await x.conversar();
+    await sdk({ tipo: "fala", ...jantar });
+    await x.guardar();
+    await painel.getByRole("button", { name: "Terminar conversa" }).click();
+    await fase("acabada");
+    await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor();
+    igual([(await x.fio()).length, (await x.fio()).at(-1), await perdida.count()], [3, "Tu Pronto, vou jantar.", 0], "a última frase, ainda por guardar");
+    const relida = p.waitForRequest((r) => r.headers().rsc === "1" && new URL(r.url()).pathname === x.sessao, { timeout: 40_000 });
+    if (chega) {
+      srv.falas = [jantar];
+      await x.guardar();
+      srv.falas = [...FALAS_LONGAS.slice(0, 2), jantar];
+    }
+    srv.estado = "liquidada";
+    await relida;
+    if (!chega) await perdida.waitFor();
+    await p.waitForTimeout(500);
+    igual([(await x.fio()).length, (await x.fio()).at(-1) === "Tu Pronto, vou jantar.", await perdida.count()], chega ? [3, true, 0] : [2, false, 1], "a última frase, depois da transcrição");
+    if (!chega) await x.fotos("frase-perdida");
+    await x.limpar();
+  }
+
+  // Ninguém disse nada: não se diz que ficou escrita. E os minutos batem certo um com o outro.
+  srv.falas = [];
+  srv.disponivel = { disponivel: true, minutos_restantes: 8, max_s: 500 };
+  await abrir(p, `${x.sessao}?falar=1`);
+  await painel.getByText("Até 8 min por conversa. Este mês ainda tens 8 min.").waitFor();
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+  await painel.getByText("A conversa acabou.", { exact: true }).waitFor();
+
+  // Chegou ao limite nesta conversa: o botão sai, com o porquê.
+  srv.disponivel = { disponivel: true, minutos_restantes: 28, max_s: 600 };
+  srv.falas = FALAS_LONGAS.slice(0, 2);
+  await x.conversar();
+  srv.disponivel = { disponivel: false, motivo: "tentativas", minutos_restantes: 20, max_s: 0 };
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+  const porque = "Abriste muitas conversas seguidas. Tenta mais tarde ou continua por escrito.";
+  await cartao.getByText(porque).waitFor();
+  verifica(await x.botaoFalar.count() === 0, "chegou ao limite e o botão continua a prometer outra conversa");
+  await p.waitForFunction(() => !location.search);
+  // E quem carregou nele noutro separador vê o porquê no lugar da conversa, com o foco lá.
+  await x.guardar();
+  await abrir(p, `${x.sessao}?falar=1#debrief-conversa`);
+  await painel.getByText(porque).waitFor();
+  verifica(await painel.evaluate((e) => e === document.activeElement && e.getAttribute("role") === "alert"), "o porquê não ficou com o foco");
+  verifica(await cartao.getByText(porque).count() === 1 && !p.url().includes("falar"), "o porquê aparece duas vezes, ou o endereço ainda pede a conversa");
+  await x.aVista("sem poder falar");
+  await x.fotos("recusada");
+  await x.limpar();
+  // Desligada: nada de novo à vista, nem com o endereço escrito à mão.
+  srv.disponivel = DESLIGADA;
+  await abrir(p, `${x.sessao}?falar=1`);
+  await p.waitForFunction(() => !location.search);
+  verifica(await painel.count() === 0 && !/conversa/i.test(await cartao.innerText()), "desligada: aparece alguma coisa da conversa por voz");
+
+  // Sem nenhuma volta com tempo, ou sem voltas, não há de que falar: nem se oferece.
+  srv.disponivel = { disponivel: true, minutos_restantes: 28, max_s: 600 };
+  const { token } = await tokenDaSessao(ctxA);
+  const vazias = [];
+  for (const tempos of [[], [null, null]]) {
+    const [s] = await rest(token, "POST", "sessions", { jogo: "f1-25", ano_regras: 2025, pista: "pista:11", carro: "E2E sintético", tipo_sessao: "treino", condicoes: { sintetico: true } });
+    vazias.push(s.id);
+    if (tempos.length) await rest(token, "POST", "laps", tempos.map((tempo_ms, i) => ({ session_id: s.id, numero: i + 1, tempo_ms, valida: true })), { Prefer: "return=minimal" });
+    await abrir(p, `/pt/conta/sessoes/${s.id}`);
+    verifica(await cartao.count() === 1 && await x.botaoFalar.count() === 0, `sessão com ${tempos.length} voltas sem tempo: o botão não devia aparecer`);
+  }
+  await abrir(p, x.sessao);
+  await x.botaoFalar.waitFor();
+  await rest(token, "DELETE", `sessions?id=in.(${vazias})`);
+  await x.ctx.close();
+}, { depende: ["sessao", "equipa"] });
+
+await passo("conversa-sem-rede", "Sem rede: o ecrã diz, a conversa não se perde e a página não se troca pela de erro do browser", async () => {
+  const x = await paraFalar();
+  const { p, srv, painel, cartao, sdk, fase, ctx } = x;
+  const rede = async (ha) => {
+    srv.semRede = !ha;
+    await ctx.setOffline(!ha);
+  };
+  const porGuardar = "Sem ligação: a conversa ainda não ficou guardada. Continuamos a tentar. Não feches esta página.";
+  srv.falas = FALAS_LONGAS;
+  await x.conversar();
+  await sdk({ tipo: "som", falando: true });
+  await sdk({ tipo: "som", falando: false });
+  await painel.getByText("A ouvir-te").waitFor();
+
+  // Falha por instantes: diz-se logo e, se voltar, segue.
+  await sdk({ tipo: "rede", ha: false });
+  await painel.getByText("Sem rede, a tentar voltar").first().waitFor({ timeout: 2000 });
+  verifica(await painel.getByText("A ouvir-te").count() === 0, "sem rede e continua a dizer que ouve");
+  verifica(await painel.getByRole("button", { name: "Enviar" }).isDisabled(), "sem rede e deixa enviar para ninguém");
+  await x.fotos("sem-rede");
+  await sdk({ tipo: "rede", ha: true });
+  await painel.getByText("A ouvir-te").waitFor();
+
+  // Não volta: ao fim de uns 15 s larga o microfone e pergunta.
+  await painel.getByRole("textbox").fill("Outra ideia a meio, por enviar");
+  await rede(false);
+  await sdk({ tipo: "rede", ha: false });
+  await fase("caiu", 20_000);
+  verifica(await p.evaluate(() => window.lapsmateConversa.fechada), "desistiu e deixou a ligação aberta");
+
+  // "Continuar por escrito" ainda sem rede: fica tudo no ecrã, e diz-se que falta guardar.
+  const falas = await x.fio();
+  await painel.getByRole("button", { name: "Continuar por escrito" }).click();
+  await fase("acabada");
+  await painel.getByText(porGuardar).waitFor();
+  await p.waitForTimeout(6000);
+  verifica(p.url().startsWith(SITE) && JSON.stringify(await x.fio()) === JSON.stringify(falas), `sem rede perdeu-se a conversa: ${p.url()}`);
+  verifica(await p.locator("#debrief-texto").inputValue() === "Outra ideia a meio, por enviar", "o que estava por enviar não passou para a caixa do debrief");
+  verifica(await cartao.getByRole("button", { name: "Enviar", exact: true }).isDisabled() && await x.botaoFalar.count() === 0, "sem rede deixa enviar ou abrir outra conversa");
+  await x.fotos("por-guardar");
+  // Voltou a rede: guarda sozinha, e o que se estava a escrever continua na caixa.
+  await x.guardar();
+  await rede(true);
+  await painel.getByText("Ficou aqui escrita e podes continuar por escrito.").waitFor({ timeout: 25_000 });
+  await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor();
+  verifica(srv.pedidos.at(-1).acao === "fechar", `voltou a rede e a conversa não ficou fechada: ${JSON.stringify(srv.pedidos)}`);
+  await p.waitForFunction(() => !location.search);
+  verifica(JSON.stringify(await x.fio()) === JSON.stringify(falas) && await p.locator("#debrief-texto").inputValue() === "Outra ideia a meio, por enviar", "voltou a rede e perdeu-se alguma coisa");
+  verifica(await cartao.getByRole("button", { name: "Enviar", exact: true }).isEnabled(), "voltou a rede e não deixa enviar");
+  await x.limpar();
+
+  // "Terminar conversa" sem rede: o mesmo.
+  await x.conversar();
+  await rede(false);
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await painel.getByText(porGuardar).waitFor();
+  await p.waitForTimeout(6000);
+  verifica(p.url().startsWith(SITE) && JSON.stringify(await x.fio()) === JSON.stringify(falas), `terminar sem rede perdeu a conversa: ${p.url()}`);
+  await rede(true);
+  await painel.getByText("Ficou aqui escrita e podes continuar por escrito.").waitFor({ timeout: 25_000 });
+  await ctx.close();
+}, { depende: ["sessao", "equipa"] });
+
+await passo("conversa-rascunho", "Da escrita para a voz e de volta: o que se estava a escrever não se perde", async () => {
+  const x = await paraFalar();
+  const { p, srv, painel, fase } = x;
+  const caixa = p.locator("#debrief-texto");
+  srv.falas = FALAS_LONGAS.slice(0, 2);
+  await x.guardar();
+  await abrir(p, x.sessao);
+  const frase = "Senti a traseira solta na curva 8 e travei tarde na 1.";
+  await caixa.fill(frase);
+  await x.botaoFalar.click();
+  await fase("parada");
+  await painel.getByRole("button", { name: "Prefiro escrever" }).click();
+  verifica(await caixa.inputValue() === frase, `Prefiro escrever: a caixa voltou com "${await caixa.inputValue()}"`);
+  verifica(await caixa.evaluate((c) => c === document.activeElement), "Prefiro escrever: o foco não foi para a caixa");
+  await p.waitForFunction(() => !location.search);
+  await p.waitForTimeout(500);
+  verifica(await caixa.evaluate((c) => { const { top, bottom } = c.getBoundingClientRect(); return scrollY > 0 && top >= 0 && bottom <= innerHeight; }), "Prefiro escrever: a página saltou e a caixa ficou fora do ecrã");
+  verifica(await caixa.inputValue() === frase, "Prefiro escrever: a caixa perdeu o texto ao limpar o endereço");
+
+  await x.botaoFalar.click();
+  await fase("parada");
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  await painel.getByRole("textbox").fill("E outra ideia a meio");
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+  await p.waitForFunction(() => !location.search);
+  verifica(await caixa.inputValue() === `${frase}\nE outra ideia a meio`, `depois da conversa a caixa tem "${await caixa.inputValue()}"`);
+  // Já está na caixa: não volta a aparecer noutra altura, nem noutra sessão.
+  verifica(await p.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes("rascunho")).length) === 0, "o rascunho ficou guardado depois de voltar para a caixa");
+  await x.limpar();
+  await x.ctx.close();
+}, { depende: ["sessao", "equipa"] });
 
 await passo("avancado", "Modo avançado da sessão: gráficos, engenheiro, comparar com uma volta aberta", async () => {
   // Volta 1: a melhor. Volta 2: trava 14 m mais cedo na curva 8 e sai mais devagar.
@@ -1111,7 +1642,7 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await captura(pa, "admin-2fa-errado");
   await pa.fill("input[name=codigo]", totp(segredo));
   await Promise.all([pa.waitForURL((u) => !u.pathname.includes("/2fa"), { timeout: 15_000 }), pa.click("form button[type=submit]")]);
-  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "extras", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia"]) {
+  for (const pg of ["relatorios", "pagamentos", "empresa", "custos", "extras", "linguas", "desafios", "campeonatos", "avaliacoes", "beta", "voz", "ia", "conversa"]) {
     await abrir(pa, `/pt/admin/${pg}`);
     verifica(pa.url().includes(`/admin/${pg}`), `/admin/${pg}: foi para ${pa.url()}`);
     await captura(pa, `admin-${pg}`);
@@ -1132,6 +1663,342 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await abrir(pb, "/pt/admin/relatorios", { estado: 404 });
   await captura(pb, "admin-recusado-piloto-b");
 }, { depende: ["registo"] });
+
+/** A rota da conversa, pedida pela própria página (com a sessão e a origem dela). */
+const rota = (page, sessao, { q = "", corpo } = {}) => page.evaluate(async ([u, c]) => {
+  const r = await fetch(u, c ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) } : {});
+  return { status: r.status, corpo: await r.json() };
+}, [`/pt/conta/sessoes/${sessao}/debrief/conversa${q}`, corpo]);
+// O site publicado antes da migração da conversa (E2E_MIGRACOES_ATE): tudo o resto funciona na mesma.
+const TEM_CONVERSA = (await fetch(`${SB}/rest/v1/rpc/config_chamada_servidor`, {
+  method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: "{}",
+})).ok;
+
+if (!TEM_CONVERSA) await passo("conversa-sem-migracao", "Sem a migração da conversa por voz: o debrief escrito continua e nada novo aparece", async () => {
+  const nuvem = await abrirNuvem(Number(process.env.E2E_PORTA_NUVEM), SB);
+  try {
+    const p = await ctxA.newPage();
+    vigiar(p);
+    const cartao = p.locator("section[aria-labelledby=debrief-titulo]");
+    for (const q of ["", "?falar=1"]) {
+      await abrir(p, `/pt/conta/sessoes/${sessaoA}${q}`);
+      verifica(await cartao.count() === 1 && !/Falar com o engenheiro/.test(await cartao.innerText()), `sem a migração: ${q || "página normal"}`);
+    }
+    igual(await rota(p, sessaoA), { status: 200, corpo: DESLIGADA }, "GET");
+    igual((await rota(p, sessaoA, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" } })).corpo.ok, false, "ligar");
+    igual(await rota(p, sessaoA, { q: `?chamada=${CHAMADA}` }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "GET ?chamada");
+    nuvem.guiaoEscrito.push({ resposta: "A tua melhor foi a volta 3. Como a sentiste?", decisoes: [] }, { resposta: "Então fica combinado.", decisoes: [{ tipo: "treino", texto: "Repetir a volta 3." }] });
+    await cartao.getByRole("button", { name: "Começar o debrief" }).click();
+    await cartao.getByText("A tua melhor foi a volta 3. Como a sentiste?").waitFor();
+    await p.fill("#debrief-texto", "Senti o carro bem.");
+    await cartao.getByRole("button", { name: "Enviar", exact: true }).click();
+    await cartao.getByText("Então fica combinado.").waitFor();
+    verifica(/Repetir a volta 3\./.test(await cartao.innerText()), "falta a decisão");
+    await captura(p, "conversa-sem-migracao");
+    await abrir(p, "/pt/admin/conversa");
+    await p.getByText("A base de dados ainda não tem a conversa por voz.").waitFor();
+    await captura(p, "admin-conversa-sem-migracao");
+    for (const pg of ["custos", "voz", "ia"]) await abrir(p, `/pt/admin/${pg}`);
+    await p.close();
+  } finally {
+    nuvem.fecharTudo();
+  }
+}, { depende: ["sessao", "admin"] });
+
+if (TEM_CONVERSA) await passo("conversa-verdadeira", "Falar com o engenheiro pelas funções verdadeiras: configurar, ligar, conversar, terminar, continuar por escrito", async () => {
+  const nuvem = await abrirNuvem(Number(process.env.E2E_PORTA_NUVEM), SB);
+  try {
+    await conversaVerdadeira(nuvem);
+  } finally {
+    nuvem.fecharTudo();
+  }
+}, { depende: ["sessao", "equipa", "admin"] });
+
+/** O caminho completo, com a base de dados e as funções verdadeiras; só a ElevenLabs, a IA e o som são
+ *  a fingir. Os números que o engenheiro diz saem da corrida SINTÉTICA de Monza, enviada como a app. */
+async function conversaVerdadeira(nuvem) {
+  const { user, token } = await tokenDaSessao(ctxA);
+  const sessao = await criarMonza({ token, user });
+  const pagina = `/pt/conta/sessoes/${sessao}`;
+  const p = await ctxA.newPage();
+  vigiar(p);
+  const cartao = p.locator("section[aria-labelledby=debrief-titulo]");
+  const painel = p.locator("#debrief-conversa");
+  const limpo = (x) => x.replace(/\s+/g, " ").trim();
+  const fio = async () => (await cartao.locator("ol > li").allInnerTexts()).map(limpo);
+  const sdk = (e) => p.evaluate((ev) => window.lapsmateConversa.emitir(ev), e);
+  const fase = (f) => p.waitForSelector(`#debrief-conversa[data-fase=${f}]`, { timeout: 15_000 }).catch(async () => {
+    throw new Error(`a conversa não chegou a "${f}": ${limpo(await cartao.innerText()).slice(-300)}`);
+  });
+  const temNoFio = async (texto) => {
+    for (let i = 0; i < 60; i++) {
+      if ((await fio()).includes(texto)) return;
+      await p.waitForTimeout(250);
+    }
+    throw new Error(`falta no fio: "${texto}". Está: ${JSON.stringify(await fio())}`);
+  };
+
+  // 1. Tudo nasce desligado, também para o Super Admin.
+  await abrir(p, pagina);
+  igual(await rota(p, sessao), { status: 200, corpo: DESLIGADA }, "por configurar");
+  verifica(!/Falar com o engenheiro/.test(await cartao.innerText()), "o botão aparece antes de se ligar");
+
+  // 2. O Super Admin prepara-a, passo a passo, e liga-a só para ele.
+  const guardar = async (botao, ok, onde = p) => {
+    await Promise.all([p.waitForURL((u) => u.searchParams.get("ok") === ok, { timeout: 30_000 }), onde.getByRole("button", { name: botao, exact: true }).click()]);
+  };
+  await abrir(p, "/pt/admin/ia");
+  await p.fill("input[name=chave]", CHAVE_IA_PAINEL);
+  await guardar("Guardar a chave", "chave");
+  await abrir(p, "/pt/admin/conversa");
+  await captura(p, "conversa-admin-por-preparar");
+  await p.fill("#passo-treino input[name=quando]", new Date(Date.now() - 864e5).toISOString().slice(0, 16));
+  await guardar("Guardar a data", "treino");
+  await p.locator("#passo-chave input[name=valor]").first().fill(CHAVE_ELEVENLABS);
+  await guardar("Guardar", "chave", p.locator("#passo-chave form").first());
+  const VOZES = { engenheiro: "vozSintetica00", voz1: "vozSintetica01", voz2: "vozSintetica02", voz3: "vozSintetica03" };
+  for (const [papel, id] of Object.entries(VOZES)) await p.fill(`#passo-vozes input[name=${papel}]`, id);
+  await guardar("Guardar as vozes", "vozes");
+  await guardar("Aplicar o agente", "agente_criado");
+  verifica(nuvem.agentes.size === 1 && nuvem.webhooks.size === 1 && nuvem.segredos.size === 1, "o agente não ficou criado uma só vez");
+  // O pg_cron passa de 5 em 5 minutos; aqui não se espera por ele.
+  await rest(SR, "POST", "rpc/rever_chamadas", {});
+  // Ensaiar por texto: a primeira resposta da IA, sem voz e sem escrever nada.
+  await abrir(p, "/pt/admin/conversa?passo=ensaio");
+  nuvem.guiao.push({ texto: "Os pneus aguentaram. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus>" });
+  await p.getByRole("button", { name: "Perguntar" }).click();
+  await p.locator("#passo-ensaio p", { hasText: /^Pneus: Vi o desgaste, médios: / }).waitFor({ timeout: 20_000 });
+  await captura(p, "conversa-admin-ensaio");
+  await abrir(p, "/pt/admin/conversa");
+  await guardar("Ligar só para mim", "ligada");
+  await p.getByRole("heading", { name: "Ligada só para ti" }).waitFor();
+  await captura(p, "conversa-admin-ligada");
+
+  // 3. Abre a sessão e começa a falar: o bilhete vem da função `chamada`.
+  await abrir(p, pagina);
+  await cartao.getByRole("link", { name: "Falar com o engenheiro" }).click();
+  await fase("parada");
+  verifica(limpo(await painel.innerText()).includes("Até 10 min por conversa. Este mês ainda tens 15 min."), "os minutos do aviso não são os da base de dados");
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  verifica(/Pneus/.test(await painel.innerText()), "os especialistas da conversa não aparecem");
+  /** A conversa do lado da ElevenLabs a fingir: o bilhete que o browser recebeu diz qual é. */
+  const doBilhete = async () => {
+    await p.waitForFunction(() => window.lapsmateConversa && !window.lapsmateConversa.fechada);
+    const c = nuvem.conversas.get(`conv_sintetica${(await p.evaluate(() => window.lapsmateConversa.token)).split("-").at(-1)}`);
+    verifica(c, "o bilhete não é de nenhuma conversa");
+    return c;
+  };
+  /** O piloto fala, a ElevenLabs a fingir pede a resposta a `chamada-modelo` e o ecrã recebe os
+   *  acontecimentos que o SDK lhe daria. Fica a falar: quem chama diz quando acabou. */
+  const dizer = async (c, piloto) => {
+    if (piloto) await sdk({ tipo: "fala", papel: "piloto", texto: piloto });
+    // Sem fala, o que o adaptador verdadeiro manda para o engenheiro falar primeiro.
+    const dito = await c.falar(piloto ?? "…");
+    const texto = [...dito.pedacos, dito.fim?.message ?? ""].join("").trim();
+    await sdk({ tipo: "som", falando: true });
+    const quem = /<([^/>]+)>/.exec(texto)?.[1];
+    if (quem) await sdk({ tipo: "voz", voz_id: c.agente.conversation_config.tts.supported_voices.find((v) => v.label === quem).voice_id });
+    await sdk({ tipo: "fala", papel: "engenheiro", texto });
+    return { ...dito, texto };
+  };
+  const calar = () => sdk({ tipo: "som", falando: false });
+
+  const c1 = await doBilhete();
+  const abertura = await dizer(c1, null);
+  verifica(abertura.texto.includes("volta treze: um minuto e vinte e quatro"), `a abertura não diz a melhor volta: ${abertura.texto}`);
+  verifica(nuvem.pedidosIA.length === 1, "a abertura gastou IA");
+  // No ecrã, a frase do servidor, com o número como a página o mostra.
+  await cartao.getByText(/^Olá\. A tua melhor foi a volta 13: 1:24,000\. /).waitFor({ timeout: 15_000 });
+  await calar();
+
+  // Um especialista, com o número medido; e a IA inventa outro, que não chega a ninguém.
+  nuvem.guiao.push({ texto: "Passo aos pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Perdeste nove décimos por volta. Sentiste isso?" });
+  const pneus = await dizer(c1, "Como foram os médios?");
+  verifica(pneus.texto.includes("três vírgula vinte e cinco por cento") && !/nove/.test(pneus.texto), `a resposta falada não é a medida: ${pneus.texto}`);
+  await painel.getByText("A falar: Pneus").waitFor();
+  await temNoFio("Pneus Vi o desgaste, médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas.");
+  verifica(!/nove décimos/.test((await fio()).join()), "um número inventado chegou ao ecrã");
+  await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-especialista.png") });
+  await calar();
+
+  // Interrompe a meio, e combina-se uma coisa.
+  nuvem.guiao.push({ texto: "Percebo. Diz-me em que voltas foi, para eu comparar." });
+  await dizer(c1, "Senti, a traseira fugia.");
+  await sdk({ tipo: "interrompida" });
+  c1.interromper("Percebo. Diz-me em");
+  nuvem.guiao.push({ texto: "Combinado, fica para a próxima corrida.", ferramentas: [["registar_decisao", { tipo: "alvo", texto: "Poupar os médios no início." }]] });
+  await dizer(c1, "Para a próxima poupo os médios no início.");
+  await temNoFio("Tu Para a próxima poupo os médios no início.");
+  await temNoFio("Engenheiro Percebo.");
+  await cartao.locator("ul li", { hasText: /^Alvo: Poupar os médios no início\.$/ }).waitFor({ timeout: 15_000 });
+  await calar();
+
+  // Cai a rede: a mesma conversa, com um bilhete novo e o tempo que resta.
+  await sdk({ tipo: "fim", motivo: "caiu" });
+  await fase("caiu");
+  await painel.getByRole("button", { name: "Continuar a falar" }).click();
+  await fase("aberta");
+  const c2 = await doBilhete();
+  verifica(c2 !== c1, "a retomar usou o bilhete antigo");
+  await dizer(c2, null);
+  await temNoFio("Engenheiro Estou de volta. Continuamos onde ficámos?");
+  await calar();
+  // O diretor está nesta conversa; o estratega não, e por isso não fala com voz própria.
+  nuvem.guiao.push({ texto: "<Diretor>Contei [[penalizacoes]].</Diretor> <Estratega>Eu via a [[paragem]].</Estratega>" });
+  await dizer(c2, "E as penalizações?");
+  await temNoFio("Diretor desportivo Contei 2 penalizações.");
+  await temNoFio("Engenheiro Eu via a paragem entre as voltas 10 e 11, de médios para macios.");
+  await calar();
+  const [{ id: chamada }] = await rest(token, "GET", "debrief_chamadas?select=id,estado&estado=eq.aberta");
+
+  // Uma conversa só se vê e só se continua na página da sua sessão.
+  await abrir(pa, `/pt/conta/sessoes/${sessaoA}`);
+  const alheia = { status: 400, corpo: { ok: false, erro: "pedido" } };
+  igual(await rota(pa, sessaoA, { q: `?chamada=${chamada}` }), alheia, "conversa de outra sessão");
+  igual(await rota(pa, sessaoA, { corpo: { acao: "religar", chamada } }), alheia, "religar noutra sessão");
+  verifica((await rota(pa, sessao, { q: `?chamada=${chamada}` })).status === 200, "a conversa não se lê na sua sessão");
+
+  // 4. Terminar: fica tudo no debrief, com o nome de quem falou. A última frase, a que já ninguém
+  // responde, só está na transcrição: até ela chegar, continua no ecrã.
+  const ULTIMA = "Vou jantar, depois vejo o resto.";
+  await sdk({ tipo: "fala", papel: "piloto", texto: ULTIMA });
+  c2.desligar(ULTIMA);
+  const antes = await fio();
+  igual(antes.at(-1), `Tu ${ULTIMA}`, "a última frase no ecrã");
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+  await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor({ timeout: 15_000 });
+  const FALAS = [
+    ["engenheiro", null, null],
+    ["piloto", null, "Como foram os médios?"],
+    ["engenheiro", null, "Passo aos pneus."],
+    ["engenheiro", "pneus", "Vi o desgaste, médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas."],
+    ["engenheiro", null, "Sentiste isso?"],
+    ["piloto", null, "Senti, a traseira fugia."],
+    ["engenheiro", null, "Percebo."],
+    ["piloto", null, "Para a próxima poupo os médios no início."],
+    ["engenheiro", null, "Combinado, fica para a próxima corrida."],
+    ["engenheiro", null, "Estou de volta. Continuamos onde ficámos?"],
+    ["piloto", null, "E as penalizações?"],
+    ["engenheiro", "diretor", "Contei 2 penalizações."],
+    ["engenheiro", null, "Eu via a paragem entre as voltas 10 e 11, de médios para macios."],
+  ];
+  const guardadas = async () => await rest(token, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=papel,especialista,texto,origem,chamada_id&order=id`);
+  const linhas = await guardadas();
+  FALAS[0][2] = linhas[0].texto;
+  verifica(/^Olá\. A tua melhor foi a volta 13: 1:24,000\. /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
+  igual(linhas.map((m) => [m.papel, m.especialista, m.texto]), FALAS, "falas guardadas");
+  verifica(linhas.every((m) => m.origem === "voz" && m.chamada_id === chamada), "as falas não dizem que foram por voz");
+  igual((await fio()).map((x) => limpo(x.replace(/ ?Ouvir$/, ""))), antes, `o debrief não ficou como a conversa (era ${JSON.stringify(antes)})`);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-acabada-390.png") });
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-acabada-1280.png") });
+
+  // 5. Continua por escrito, no mesmo fio: a IA recebe o que se disse por voz.
+  nuvem.guiaoEscrito.push({ resposta: "Por escrito: os médios gastaram 3,25% por volta.", decisoes: [] });
+  await p.fill("#debrief-texto", "Repete-me o desgaste, por favor.");
+  await cartao.getByRole("button", { name: "Enviar", exact: true }).click();
+  await cartao.getByText("Por escrito: os médios gastaram 3,25% por volta.").waitFor({ timeout: 15_000 });
+  igual((await guardadas()).slice(-2).map((m) => [m.papel, m.texto, m.origem]), [["piloto", "Repete-me o desgaste, por favor.", "texto"], ["engenheiro", "Por escrito: os médios gastaram 3,25% por volta.", "texto"]], "escrito");
+  const escrito = JSON.stringify(nuvem.escritos.at(-1).messages);
+  for (const t of ["Senti, a traseira fugia.", "de médios para macios"]) verifica(escrito.includes(t), `o debrief escrito não sabe do que se falou: ${t}`);
+
+  // 6. O aviso final da ElevenLabs, das duas ligações: os minutos ficam pelos que se falaram, e a última
+  // frase entra no debrief antes do que já se escreveu depois dela.
+  const relida = p.waitForRequest((r) => r.headers().rsc === "1" && new URL(r.url()).pathname === pagina, { timeout: 70_000 });
+  c1.acabar(95, 0.127);
+  c2.acabar(40, 0.0533);
+  igual([await c1.avisar(), await c2.avisar()], [200, 200], "aviso final");
+  igual((await guardadas()).slice(-4).map((m) => m.texto), [FALAS.at(-1)[2], ULTIMA, "Repete-me o desgaste, por favor.", "Por escrito: os médios gastaram 3,25% por volta."], "a última frase no seu lugar");
+  await relida;
+  await p.waitForTimeout(500);
+  const fim = (await fio()).slice(-3).map((x) => limpo(x.replace(/ ?Ouvir$/, "")));
+  igual(fim, [`Tu ${ULTIMA}`, "Tu Repete-me o desgaste, por favor.", "Engenheiro Por escrito: os médios gastaram 3,25% por volta."], "o fio depois da transcrição");
+  verifica(!/já não ficou guardada/.test(await cartao.innerText()), "diz que se perdeu uma frase que ficou guardada");
+  igual((await rest(token, "GET", `debrief_chamadas?id=eq.${chamada}&select=estado,segundos,motivo_fim`))[0], { estado: "liquidada", segundos: 135, motivo_fim: "piloto" }, "acerto");
+  igual((await rota(p, sessao)).corpo, { disponivel: true, minutos_restantes: 12, max_s: 600 }, "minutos depois do acerto");
+
+  // Com Termos novos por aceitar, a página aberta há dias não abre outra conversa; fechar passa sempre.
+  const comTermos = (versao) => rest(SR, "PATCH", `profiles?id=eq.${user.id}`, { termos_versao: versao }, { Prefer: "return=minimal" });
+  const [{ termos_versao: aceite }] = await rest(token, "GET", `profiles?id=eq.${user.id}&select=termos_versao`);
+  await comTermos("2020-01-01");
+  const semSessao = { status: 401, corpo: { ok: false, erro: "sessao" } };
+  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }, { acao: "religar", chamada }]) igual(await rota(p, sessao, { corpo }), semSessao, `${corpo.acao} sem os Termos novos`);
+  igual(await rota(p, sessao, { corpo: { acao: "fechar", chamada } }), { status: 200, corpo: { ok: true } }, "fechar sem os Termos novos");
+  await comTermos(aceite);
+
+  // 7. Outra conversa: segue de onde ficou, e acaba quando o piloto se despede.
+  await abrir(p, `${pagina}?falar=1`);
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  const c3 = await doBilhete();
+  await dizer(c3, null);
+  await temNoFio("Engenheiro Olá outra vez. Seguimos de onde ficámos. O que queres ver agora?");
+  nuvem.guiao.push({ texto: "Bom trabalho, até à próxima.", ferramentas: [["terminar_conversa", {}]] });
+  const adeus = await dizer(c3, "Obrigado, até amanhã.");
+  igual(adeus.fim?.reason, "despedida", "despedida");
+  await sdk({ tipo: "fim", motivo: "saiu" });
+  await fase("acabada");
+  await temNoFio("Engenheiro Bom trabalho, até à próxima. Ouvir").catch(() => temNoFio("Engenheiro Bom trabalho, até à próxima."));
+  c3.acabar(20, 0.03);
+  igual(await c3.avisar(), 200, "aviso da segunda");
+  verifica(nuvem.guiao.length === 0 && nuvem.guiaoEscrito.length === 0, "respostas da IA por usar");
+
+  // 8. Um piloto normal (com plano, pela equipa) não vê nada: nem botão, nem rota, nem dados, nem painel.
+  const doB = await criarSessao((await tokenDaSessao(ctxB)).token, [83_300, 83_100, 83_250]);
+  const tokenB = (await tokenDaSessao(ctxB)).token;
+  const semNada = async () => {
+    await abrir(pb, `/pt/conta/sessoes/${doB}`);
+    verifica(!/Falar com o engenheiro/.test(await pb.locator("main").innerText()), "o piloto B vê o botão");
+    igual(await rota(pb, doB), { status: 200, corpo: DESLIGADA }, "o piloto B");
+    igual(await rota(pb, doB, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" } }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "o piloto B a ligar");
+  };
+  await semNada();
+  igual(await rota(pb, doB, { q: `?chamada=${chamada}` }), alheia, "a conversa de A vista por B");
+  igual(await rest(tokenB, "GET", `debrief_chamadas?select=id`), [], "conversas que B lê");
+  igual(await rest(tokenB, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=id`), [], "falas de A que B lê");
+  await abrir(pb, "/pt/admin/conversa", { estado: 404 });
+  // É mesmo o interruptor que decide: aberta aos pilotos, B já tem o botão; fechada, deixa de o ter.
+  await abrir(p, "/pt/admin/conversa?passo=ligar");
+  await p.check("#passo-ligar input[name=confirmo]");
+  await guardar("Abrir aos pilotos", "pilotos");
+  await abrir(pb, `/pt/conta/sessoes/${doB}`);
+  await pb.getByRole("link", { name: "Falar com o engenheiro" }).waitFor();
+  await abrir(p, "/pt/admin/conversa?passo=ligar");
+  await guardar("Voltar a ser só para mim", "so_admin");
+  await semNada();
+
+  // 9. Os gastos no painel, e desligar já.
+  await abrir(p, "/pt/admin/conversa");
+  verifica(limpo(await p.locator("main").innerText()).includes("2 conversas"), "o painel não conta as duas conversas");
+  await captura(p, "conversa-admin-depois");
+  await abrir(p, "/pt/admin/custos");
+  await captura(p, "conversa-admin-custos");
+  await abrir(p, "/pt/admin/conversa");
+  await guardar("Desligar já", "desligada");
+  await abrir(p, pagina);
+  igual(await rota(p, sessao), { status: 200, corpo: DESLIGADA }, "depois de desligar");
+  verifica(!/Falar com o engenheiro/.test(await cartao.innerText()) && (await fio()).length > FALAS.length, "desligada: o botão fica, ou as falas desaparecem");
+
+  // 10. Nem nomes nem ids à IA; nem falas nem segredos nos registos; e nada pedido a mais ninguém.
+  const pedidosIA = JSON.stringify([nuvem.pedidosIA, nuvem.escritos]);
+  for (const x of [PILOTO_A.nome_publico, PILOTO_A.email, user.id, sessao, chamada, c1.id]) verifica(!pedidosIA.includes(x), "a IA recebeu um nome ou um id");
+  const { access_token } = await sessaoDosCookies(ctxA);
+  const proibido = {
+    "uma fala": /traseira fugia|Vou jantar|Como foram os médios|Repete-me o desgaste|Seguimos de onde|Estou de volta/,
+    "um segredo": new RegExp([CHAVE_ELEVENLABS, CHAVE_IA_PAINEL, SR, process.env.E2E_SITE_SERVIDOR_TOKEN, access_token, ...nuvem.segredos.values(), ...[...nuvem.webhooks.values()].map((w) => w.segredo)].join("|")),
+    "um bilhete": /bilhete-sintetico/,
+  };
+  for (const f of readdirSync(process.env.E2E_LOGS).filter((f) => /^(funcao-|site\.log|proxy-)/.test(f))) {
+    const registo = readFileSync(path.join(process.env.E2E_LOGS, f), "utf8");
+    for (const [o_que, x] of Object.entries(proibido)) verifica(!x.test(registo), `${f} tem ${o_que}`);
+  }
+  igual(nuvem.estranhos, [], "pedidos que a nuvem a fingir não conhece");
+  nota(`${nuvem.pedidosIA.length} pedidos à IA a fingir por voz, ${nuvem.escritos.length} por escrito; ${nuvem.pedidosElevenLabs.length} à ElevenLabs a fingir`);
+  await p.close();
+}
 
 // ---------------------------------------------------------------------------------------
 // Dois passos: o ataque. Alguém com o e-mail (ou a palavra-passe) do piloto A, que tem 2FA, faz só
@@ -1288,11 +2155,17 @@ await passo("dois-passos-paginas", "Dois passos: sem os fatores no cookie, nenhu
   c.igual("modo avançado", await rota(`/pt/conta/sessoes/${sessaoA}/avancado`), [403, "2fa"]);
   c.igual("extras da volta", await rota(`/pt/conta/sessoes/${sessaoA}/avancado/extras`), [403, "2fa"]);
   c.igual("voz do debrief", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/voz?m=${mensagemVoz}`), [403, "2fa"]);
+  c.igual("conversa por voz: pode falar?", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/conversa`), [401, "sessao"]);
+  c.igual("conversa por voz: até onde ia", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/conversa?chamada=${CHAMADA}`), [401, "sessao"]);
+  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }, { acao: "religar", chamada: CHAMADA }, { acao: "fechar", chamada: CHAMADA }]) {
+    const r = await falso.request.post(`${SITE}/pt/conta/sessoes/${sessaoA}/debrief/conversa`, { data: corpo, headers: { Origin: SITE, "sec-fetch-site": "same-origin" } });
+    c.igual(`conversa por voz: ${corpo.acao}`, [r.status(), (await r.json()).erro], [401, "sessao"]);
+  }
   c.igual("amostra da voz (Super Admin)", await rota("/pt/admin/voz/amostra?lingua=pt-PT&voz=AAAAAAAAAAAA"), [404, null]);
   const exportar = await falso.request.post(`${SITE}/pt/conta/exportar/ficheiro`, { form: { formato: "json", parte: "conta", pagina: "0" }, headers: { Origin: SITE }, maxRedirects: 0 });
   c.igual("exportar os dados", [exportar.status(), (exportar.headers().location ?? "").split("?")[0]], [303, "/pt/entrar/2fa"]);
   // Nenhuma destas passa por a rota estar partida: com os dois passos, abrem.
-  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}/avancado/extras`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
+  for (const [caminho, certo] of [["/pt/conta/convites/cartao/4x5", 200], [`/pt/conta/sessoes/${sessaoA}/avancado`, 200], [`/pt/conta/sessoes/${sessaoA}/avancado/extras`, 200], [`/pt/conta/sessoes/${sessaoA}/debrief/conversa`, 200], [`/pt/conta/sessoes/${sessaoA}`, 200]]) {
     c.igual(`${caminho} com os dois passos`, (await ctxA.request.get(SITE + caminho, { maxRedirects: 0 })).status(), certo);
   }
   c.fim("o segundo passo não foi pedido");
@@ -1504,7 +2377,13 @@ await passo("dois-passos-sem-perfil", "Dois passos: com 2FA e o registo por acab
   await ctx.close();
 }, { depende: ["admin"] });
 
-await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage também os pedem; a app do PC não", async () => {
+// Com E2E_MIGRACOES_ATE, o site publicado antes da migração dos dois passos: a base de dados ainda não os pede.
+// (A chave de serviço não a pode chamar: 403. Se não existir, 404.)
+const TEM_DOIS_PASSOS_NA_BASE = (await fetch(`${SB}/rest/v1/rpc/falta_segundo_passo`, {
+  method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: "{}",
+})).status !== 404;
+if (!TEM_DOIS_PASSOS_NA_BASE) console.log("- dois-passos-base: não corre (sem a migração dos dois passos na base de dados)");
+if (TEM_DOIS_PASSOS_NA_BASE) await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage também os pedem; a app do PC não", async () => {
   const { token: completo, user } = await tokenDaSessao(ctxA);
   const primeiro = await soPrimeiroPasso(PILOTO_A.email);
   const { token: meio } = await tokenDaSessao(primeiro);
@@ -1524,6 +2403,10 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   }
   c.igual("licenses: com os dois passos", await quantas(completo, "licenses", "nivel"), true);
   c.igual("licenses: só com o primeiro", await quantas(meio, "licenses", "nivel"), false);
+  // A conversa por voz: a que o Super Admin teve com o engenheiro (conversa-verdadeira).
+  c.igual("debrief_chamadas: com os dois passos", await quantas(completo, "debrief_chamadas", "id"), true);
+  c.igual("debrief_chamadas: só com o primeiro", await quantas(meio, "debrief_chamadas", "id"), false);
+  c.igual("estado_chamada", [(await api(completo, "POST", "rest/v1/rpc/estado_chamada", {})).status, (await api(meio, "POST", "rest/v1/rpc/estado_chamada", {})).status], [200, 403]);
   c.igual("public_setups: é de todos", await quantas(meio, "public_setups", "id"), true);
   c.igual("criar uma sessão", (await api(meio, "POST", "rest/v1/sessions", novaSessao)).status, 403);
   c.igual("mudar o perfil", (await api(meio, "PATCH", `rest/v1/profiles?id=eq.${user.id}`, { nome: "Outro" })).status, 204);
@@ -1558,7 +2441,7 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   c.igual("PC desligado: enviar", (await api(pc.access_token, "POST", "rest/v1/sessions", novaSessao)).status, 401);
   c.igual("PC desligado: renovar", (await renovarPc(pc)).status, 400);
   c.fim("a base de dados não respondeu como devia");
-}, { depende: ["admin", "equipa", "sessao", "especialistas", "dois-passos-preparar"] });
+}, { depende: ["admin", "equipa", "sessao", "especialistas", "conversa-verdadeira", "dois-passos-preparar"] });
 
 // No fim: fecha o segundo passo do piloto A.
 await passo("admin-2fa-por-fora", "Super Admin: o 2FA feito fora do site não dá acesso", async () => {

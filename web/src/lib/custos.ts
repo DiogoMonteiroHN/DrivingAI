@@ -32,6 +32,20 @@ export function tamanho(bytes: number): string {
   return `${(bytes / 1e6).toFixed(1).replace(".", ",")} MB`;
 }
 
+/** Segundos em minutos e segundos: "45 s", "12 min 30 s", "15 min". */
+export function duracao(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos));
+  const min = Math.floor(s / 60);
+  if (s === 0) return "0 min";
+  return [min > 0 ? `${min} min` : "", s % 60 > 0 ? `${s % 60} s` : ""].filter(Boolean).join(" ");
+}
+
+/** Soma de custos: null só quando não se sabe nenhum. */
+export function somar(partes: readonly (number | null)[]): number | null {
+  const sabidas = partes.filter((p) => p !== null);
+  return sabidas.length ? sabidas.reduce((t, p) => t + p, 0) : null;
+}
+
 /** Euros com 2 casas (ou "—" sem preço), à portuguesa. */
 export function euros(v: number | string | null | undefined): string {
   if (v === null || v === undefined || v === "") return "—";

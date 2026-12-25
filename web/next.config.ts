@@ -1,8 +1,14 @@
 import type { NextConfig } from "next";
 
-// Cabeçalhos de segurança (a CSP, com nonce por pedido, está em src/proxy.ts).
+// Só para os testes ponta a ponta: a conversa por voz a fingir (src/lib/conversa-simulada.ts).
+const conversaSimulada = process.env.CONVERSA_SIMULADA === "1";
+if (conversaSimulada && process.env.VERCEL) throw new Error("CONVERSA_SIMULADA é só para testes locais: nunca na Vercel.");
+
+// Cabeçalhos de segurança (a CSP, com nonce por pedido, está em src/lib/csp.ts).
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Fica escrito no código ao compilar: vazio, o adaptador a fingir nem entra no site.
+  env: { CONVERSA_SIMULADA: conversaSimulada ? "1" : "" },
   async headers() {
     return [
       {

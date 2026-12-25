@@ -3,7 +3,8 @@
 // e valida a resposta: o que não encaixa é ignorado (nunca rebenta a página).
 import type { IdModulo } from "./modulos.ts";
 
-export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa" | "plano_pago" | "plano_acaba" | "livre_resolucao";
+export type TipoAviso = "licenca_nivel" | "pc_ligado" | "equipa_entrou" | "beta_decisao" | "recompensa" | "plano_pago" | "plano_acaba" | "livre_resolucao"
+  | "chamada_teto";
 export type Aviso = {
   id: number;
   tipo: TipoAviso;
@@ -15,7 +16,7 @@ export type Aviso = {
 export type Novidades = { modulos: Partial<Record<IdModulo, number>>; porLer: number; avisos: Aviso[] };
 
 const MODULOS: readonly IdModulo[] = ["sessoes", "licenca", "equipa", "plano", "pcs", "admin"];
-const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa", "plano_pago", "plano_acaba", "livre_resolucao"];
+const TIPOS: readonly TipoAviso[] = ["licenca_nivel", "pc_ligado", "equipa_entrou", "beta_decisao", "recompensa", "plano_pago", "plano_acaba", "livre_resolucao", "chamada_teto"];
 
 const contagem = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -84,5 +85,10 @@ export function textoAviso(
       .replace("{data}", () => (Number.isNaN(Date.parse(ate)) ? "" : data(ate)));
   }
   if (a.tipo === "livre_resolucao") return modelos.livre_resolucao;
+  if (a.tipo === "chamada_teto") {
+    // As conversas por voz chegaram a esta percentagem do teto do mês (migração 20261220059000).
+    const pct = a.dados.pct;
+    return modelos.chamada_teto.replace("{pct}", () => (typeof pct === "number" && Number.isInteger(pct) ? String(pct) : ""));
+  }
   return modelos.pc_ligado;
 }

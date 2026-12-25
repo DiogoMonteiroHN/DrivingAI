@@ -20,7 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/chamada`, migração `20261220059000` (24/12)
+- Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/conversa-final` (servidor e site, por cima da 0.2.3), migração `20261220059000` (25/12). A publicar pela ordem do `ESTADO.md`
 - Dois passos (2FA) na base de dados: aplicar a migração `20261220060000` depois da `058000` e da `059000` (o código já está no `main`, #469). **Para as duas contas:** a partir dela, cada tabela nova com dados do piloto precisa da política `"dois passos: all"` (o texto está no fim da migração; o teste `650` falha se faltar)
 - "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 

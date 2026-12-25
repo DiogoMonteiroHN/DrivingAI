@@ -3,6 +3,7 @@
 import { type CodigoLingua, REGISTO_LINGUAS } from "../i18n/linguas.ts";
 import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { carroConhecido, categoriaConfirmada, rotuloCarro } from "./carros.ts";
+import type { IdEspecialista } from "./equipa-sessao.ts";
 import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
 import { mediana, travagemDuvidosa } from "./travagens.ts";
@@ -19,7 +20,15 @@ export const TIPOS_DECISAO = ["setup", "treino", "alvo", "nota"] as const;
 export type TipoDecisao = (typeof TIPOS_DECISAO)[number];
 export type Decisao = { tipo: TipoDecisao; texto: string };
 export type RespostaEngenheiro = { resposta: string; decisoes: Decisao[] };
-export type Mensagem = { id?: number; papel: "piloto" | "engenheiro"; texto: string };
+/** `origem` e `especialista` só vêm nas da conversa por voz: quem não os tem foi escrito. */
+export type Mensagem = {
+  id?: number;
+  papel: "piloto" | "engenheiro";
+  texto: string;
+  origem?: "texto" | "voz";
+  /** Quem da equipa disse a fala (null ou nada: o engenheiro). */
+  especialista?: IdEspecialista | null;
+};
 
 /** Limites (iguais aos da base de dados, que volta a validar tudo). */
 export const MAX_PILOTO = 1000;
@@ -92,7 +101,7 @@ const comparadas = (v: VoltaDebrief) =>
   (v.corner_metrics ?? []).filter((m): m is Comparada => typeof m.delta_ms === "number" && Number.isFinite(m.delta_ms));
 
 /** Texto das condições (só chaves e valores simples; o resto ignora-se). */
-function condicoesTexto(c: unknown): string {
+export function condicoesTexto(c: unknown): string {
   if (typeof c !== "object" || c === null || Array.isArray(c)) return "—";
   const partes: string[] = [];
   const andar = (o: Record<string, unknown>, prefixo: string, nivel: number) => {
@@ -110,6 +119,14 @@ function condicoesTexto(c: unknown): string {
   return partes.length ? partes.slice(0, 20).join(", ") : "—";
 }
 
+/** O carro, em inglês. Um "f1" de antes da app 0.2.2 pode ter sido de F2: diz-se que não se sabe. */
+export const carroDaSessao = (s: SessaoDebrief): string =>
+  carroConhecido(s.carro) && !categoriaConfirmada(s.jogo, s.carro, s.condicoes)
+    ? "F1 25 car, category not recorded (F1 2026, F1 2025 or F2)" : rotuloCarro(s.carro, "en", s.jogo);
+
+/** Numa corrida de resistência a lista volta a volta não vai inteira (as contas, sim). */
+const MAX_LISTA = 200;
+
 /** Os dados da sessão em texto compacto, só com o que está medido. É a única fonte de
  *  números do engenheiro (as instruções proíbem-lhe inventar outros). */
 export function contextoSessao(
@@ -119,14 +136,11 @@ export function contextoSessao(
   /** A grelha de microssetores da página (grelhaMicrosetores): a mesma volta ideal do ecrã. */
   g: Grelha | null,
 ): string {
-  const voltas = [...s.laps].sort((a, b) => a.numero - b.numero).slice(0, 200);
+  const voltas = [...s.laps].sort((a, b) => a.numero - b.numero);
   const validas = voltas.filter((v) => v.valida && typeof v.tempo_ms === "number");
   const melhor = validas.reduce<VoltaDebrief | null>((m, v) => (m === null || v.tempo_ms! < m.tempo_ms! ? v : m), null);
-  // Um "f1" de antes da app 0.2.2 pode ter sido de F2: diz-se que não se sabe.
-  const carro = carroConhecido(s.carro) && !categoriaConfirmada(s.jogo, s.carro, s.condicoes)
-    ? "F1 25 car, category not recorded (F1 2026, F1 2025 or F2)" : rotuloCarro(s.carro, "en", s.jogo);
   const linhas: string[] = [];
-  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${carro}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
+  linhas.push(`Game: ${s.jogo}. Track: ${nomePista}. Car: ${carroDaSessao(s)}. Session type: ${s.tipo_sessao}. Date: ${s.created_at.slice(0, 10)}.`);
   linhas.push(`Conditions: ${condicoesTexto(s.condicoes)}.`);
   linhas.push(`Laps: ${voltas.length} in total, ${validas.length} valid with an official time (count for best lap).`);
   linhas.push("Lap times are written m:ss.mmm, as the driver sees them on screen; sector times in seconds.");
@@ -144,7 +158,9 @@ export function contextoSessao(
     "Reference lap: for each lap, the best valid complete lap driven before it in this session in similar track conditions, so it can change during the session; laps driven before there was one are compared with a later one, and the first reference lap has no deltas. Turn deltas are against it: + = time lost, - = time gained.",
     "Lap list (number | time | valid | S1 s | S2 s | S3 s | turns measured vs the reference lap, 0 = none, or this lap was the first reference):",
   );
-  for (const v of voltas) {
+  const listadas = voltas.slice(-MAX_LISTA);
+  if (listadas.length < voltas.length) linhas.push(`(only the last ${MAX_LISTA} of the ${voltas.length} laps are listed; everything else here counts all of them)`);
+  for (const v of listadas) {
     linhas.push(`${v.numero} | ${volta(v.tempo_ms)} | ${v.valida ? "yes" : "no"} | ${seg(v.s1_ms)} | ${seg(v.s2_ms)} | ${seg(v.s3_ms)} | ${comparadas(v).length}`);
   }
 
@@ -304,7 +320,8 @@ export const ESQUEMA_RESPOSTA = {
 export function validarResposta(x: unknown): RespostaEngenheiro | null {
   if (typeof x !== "object" || x === null) return null;
   const { resposta, decisoes } = x as { resposta?: unknown; decisoes?: unknown };
-  const r = limparTexto(resposta, MAX_ENGENHEIRO);
+  // As marcas do que foi dito por voz (marcaVoz) são só para o modelo: nunca chegam ao piloto.
+  const r = limparTexto(typeof resposta === "string" ? resposta.replace(RE_MARCA, "") : resposta, MAX_ENGENHEIRO);
   if (!r) return null;
   const ds: Decisao[] = [];
   for (const d of Array.isArray(decisoes) ? decisoes : []) {
@@ -315,6 +332,25 @@ export function validarResposta(x: unknown): RespostaEngenheiro | null {
     if (ds.length < MAX_DECISOES_POR_RESPOSTA) ds.push({ tipo: tipo as TipoDecisao, texto: texto.replace(/\n/g, " ") });
   }
   return { resposta: r, decisoes: ds };
+}
+
+const NOME_NA_MARCA: Record<IdEspecialista, string> = {
+  performance: "performance", spotter: "spotter", diretor: "rules", pneus: "tyre", energia: "fuel and energy",
+  estratega: "strategy", meteorologia: "weather", setup: "setup", sistemas: "car systems",
+};
+/** Como vai marcada uma mensagem dita por voz (e por quem da equipa). As escritas vão como estão. */
+const marcaVoz = (m: Mensagem) =>
+  m.origem !== "voz" ? "" : m.papel === "engenheiro" && m.especialista ? `[spoken by the ${NOME_NA_MARCA[m.especialista]} specialist] ` : "[spoken] ";
+const RE_MARCA = /\[spoken(?: by the [a-z ]{3,30} specialist)?\]\s*/gi;
+
+/** O que o engenheiro que escreve precisa de saber do que se disse por voz; "" se ainda não se
+ *  falou (as instruções ficam como sempre). */
+export function notaDaVoz(historico: Mensagem[]): string {
+  if (!historico.some((m) => m.origem === "voz")) return "";
+  return [
+    "Part of this debrief was a voice conversation: those messages start with [spoken], or with the specialist of your team who said it. It is the same debrief: carry on from what was said, without greeting or summarising again, and keep to what was agreed.",
+    "The driver's spoken words come from speech recognition and may have mistakes: if something makes no sense, ask. Your replies now are written: never write those marks yourself.",
+  ].join("\n");
 }
 
 /** A conversa no formato da API: começa sempre pelo piloto (o pedido de abertura) e
@@ -330,7 +366,7 @@ export function conversaParaModelo(
     if (ult.role === role) ult.content += `\n\n${content}`;
     else out.push({ role, content });
   };
-  for (const m of historico) juntar(m.papel === "piloto" ? "user" : "assistant", m.texto);
+  for (const m of historico) juntar(m.papel === "piloto" ? "user" : "assistant", marcaVoz(m) + m.texto);
   if (nova !== null) juntar("user", nova);
   return out;
 }

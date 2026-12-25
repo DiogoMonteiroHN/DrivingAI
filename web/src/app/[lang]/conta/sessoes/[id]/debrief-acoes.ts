@@ -1,18 +1,14 @@
 "use server";
 
-import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
+import { hasLocale } from "@/i18n/config";
 import { exigirConta } from "@/lib/conta";
 import {
-  conversaParaModelo, type Decisao, instrucoes, LINGUA_DO_SITE, limparTexto, MAX_PILOTO, type Mensagem,
+  conversaParaModelo, type Decisao, instrucoes, LINGUA_DO_SITE, limparTexto, MAX_PILOTO, type Mensagem, notaDaVoz,
 } from "@/lib/debrief";
 import { lerSessaoDebrief, montarContexto } from "@/lib/debrief-contexto";
 import { lerDebrief } from "@/lib/debrief-dados";
+import { dependenciasContexto } from "@/lib/debrief-dependencias";
 import { iaConfigurada, perguntarEngenheiro } from "@/lib/debrief-ia";
-import { frasesVoz } from "@/lib/frases-voz";
-import { grelhaMicrosetores } from "@/lib/microsetores";
-import { estadoProgramas, programasParaEngenheiro } from "@/lib/programas";
-import { programasDaBase, sessoesParaProgramas } from "@/lib/programas-dados";
 
 export type EstadoDebrief = {
   mensagens: Mensagem[];
@@ -51,23 +47,9 @@ export async function falarComEngenheiro(anterior: EstadoDebrief, dados: FormDat
   if (pedido === "plano" || pedido === "cheio") return { ...atual, erro: pedido, rascunho: piloto ?? undefined };
   if (pedido !== "ok") return { ...atual, erro: "falhou", rascunho: piloto ?? undefined };
 
-  const dic = await getDictionary(lang);
-  const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "short", timeZone: FUSO[lang] });
-  const { contexto } = await montarContexto(supabase, user.id, sessao, s, {
-    programas: async () => {
-      const [sessoes, daBase] = await Promise.all([sessoesParaProgramas(supabase, user.id), programasDaBase(supabase)]);
-      return sessoes
-        ? `Training programmes (names in the driver's language; suggest them by these exact names for a training decision):\n${programasParaEngenheiro(
-          estadoProgramas(sessoes, grelhaMicrosetores, daBase),
-          dic.conta.treino.programas,
-          (iso) => fmtData.format(new Date(iso)),
-        )}`
-        : "";
-    },
-    frases: () => frasesVoz(HTML_LANG[lang]),
-    campos: dic.biblioteca.nomesValores,
-  });
-  const sistema = `${instrucoes(LINGUA_DO_SITE[lang])}\n\nSession data:\n${contexto}`;
+  const { contexto } = await montarContexto(supabase, user.id, sessao, s, await dependenciasContexto(supabase, user.id, lang));
+  const nota = notaDaVoz(atual.mensagens);
+  const sistema = `${instrucoes(LINGUA_DO_SITE[lang])}${nota && `\n\n${nota}`}\n\nSession data:\n${contexto}`;
   const ia = await perguntarEngenheiro(sistema, conversaParaModelo(atual.mensagens, piloto, ABERTURA));
   if (!ia.ok) return { ...atual, erro: ia.erro, rascunho: piloto ?? undefined };
 

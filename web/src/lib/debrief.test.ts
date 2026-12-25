@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  contextoSessao, conversaParaModelo, instrucoes, limparTexto, type SessaoDebrief, validarResposta,
+  contextoSessao, conversaParaModelo, instrucoes, limparTexto, type Mensagem, notaDaVoz, type SessaoDebrief, validarResposta,
 } from "./debrief.ts";
 import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
@@ -41,6 +41,17 @@ test("contexto: só o medido, melhor volta, ideal e curvas", () => {
   assert.match(c, /inicio=seco/);
   assert.doesNotMatch(c, /lixo/);
   assert.match(c, /2026-12-19 \[setup\] Menos asa/);
+});
+
+test("contexto com mais de 200 voltas: as contas são de todas, só a lista é que não", () => {
+  const laps = Array.from({ length: 240 }, (_, i) => volta(i + 1, i === 9 ? 100_000 : 105_000));
+  const c = contextoSessao({ ...sessao, laps }, "Spa", [], null);
+  assert.match(c, /Laps: 240 in total, 240 valid/);
+  assert.match(c, /Best valid lap: lap 10, 1:40\.000/);
+  assert.match(c, /\(only the last 200 of the 240 laps are listed;/);
+  assert.equal(c.match(/^\d+ \| 1:4/gm)?.length, 200);
+  assert.match(c, /^240 \| /m);
+  assert.doesNotMatch(contextoSessao(sessao, "Spa", [], null), /are listed/);
 });
 
 test("números das curvas: oficiais só nas sessões que o dizem", () => {
@@ -361,4 +372,26 @@ test("conversa alterna papéis e começa pelo piloto", () => {
     { role: "assistant", content: "Resumo" },
     { role: "user", content: "a\n\nb\n\nc" },
   ]);
+});
+
+test("continuar por escrito o que se disse por voz: marcado, com quem o disse", () => {
+  const escrito: Mensagem[] = [{ papel: "engenheiro", texto: "Resumo" }, { papel: "piloto", texto: "ok" }];
+  assert.equal(notaDaVoz(escrito), "", "sem voz, as instruções ficam como sempre");
+  const tudo: Mensagem[] = [
+    ...escrito,
+    { papel: "engenheiro", texto: "Vamos aos pneus.", origem: "voz", especialista: null },
+    { papel: "engenheiro", texto: "médios: 2,10% de desgaste por volta.", origem: "voz", especialista: "pneus" },
+    { papel: "piloto", texto: "senti-os a cair", origem: "voz", especialista: null },
+  ];
+  assert.deepEqual(conversaParaModelo(tudo, "e agora por escrito", "Começa"), [
+    { role: "user", content: "Começa" },
+    { role: "assistant", content: "Resumo" },
+    { role: "user", content: "ok" },
+    { role: "assistant", content: "[spoken] Vamos aos pneus.\n\n[spoken by the tyre specialist] médios: 2,10% de desgaste por volta." },
+    { role: "user", content: "[spoken] senti-os a cair\n\ne agora por escrito" },
+  ]);
+  assert.match(notaDaVoz(tudo), /carry on from what was said/);
+  // Se o modelo copiar uma marca, o piloto não a vê.
+  assert.equal(validarResposta({ resposta: "[spoken by the fuel and energy specialist] Vamos. [spoken] Ok." })?.resposta, "Vamos. Ok.");
+  assert.equal(validarResposta({ resposta: "[spoken] " }), null);
 });

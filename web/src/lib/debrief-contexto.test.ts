@@ -69,6 +69,27 @@ test("contexto de Monza: o que já tinha, os factos da equipa e os programas", a
   assert.match(r.contexto, /Best valid lap: lap 13, 1:24\.000\./);
 });
 
+test("os dados do carro que ainda não chegaram: nem o debrief escrito nem a conversa dizem que não foram medidos", async () => {
+  const dias = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000).toISOString();
+  // Uma sessão sem consumo: os pneus e a energia ficariam "sem dados".
+  const ler = async (s: Partial<SessaoDebrief>, extras: Resposta = { data: [] }) => {
+    const { supabase } = falso((p) => (p.tabela === "lap_extras" ? extras : p.campos.includes("lap_consumo") ? { data: [] } : respostas(p)));
+    return montarContexto(supabase, "eu", "s1", { ...monza, jogo: "f1-25", tipo_sessao: "treino", ...s }, dep);
+  };
+  const aEspera = await ler({ created_at: dias(1) });
+  assert.deepEqual([aEspera.aChegar, aEspera.leituras.extras], [true, undefined]);
+  assert.match(aEspera.contexto, /still be on its way from the driver's PC: say you do not have it yet, never that it was not measured/);
+  assert.equal(aEspera.equipa.semDados.some((id) => id === "pneus" || id === "energia"), false);
+  // Já passou o tempo que a app guarda, é outro jogo, já chegaram, ou não se conseguiu ler: tudo como antes.
+  const passou = await ler({ created_at: dias(15) });
+  assert.deepEqual([passou.aChegar, passou.leituras.extras], [false, false]);
+  assert.ok(["pneus", "energia"].every((id) => (passou.equipa.semDados as string[]).includes(id)));
+  for (const r of [passou, await ler({ created_at: dias(1), jogo: "acc" }), await ler({ created_at: dias(1) }, { data: [{ numero: 1 }] }), await ler({ created_at: dias(1) }, { error: {} })]) {
+    assert.equal(r.aChegar, false);
+    assert.doesNotMatch(r.contexto, /on its way/);
+  }
+});
+
 test("se as leituras da equipa falharem, o debrief continua", async () => {
   const semVoltas: SessaoDebrief = { ...monza, condicoes: null, laps: [] };
   for (const mau of [() => ({ error: { message: "x" } }), () => { throw new Error("rede"); }]) {

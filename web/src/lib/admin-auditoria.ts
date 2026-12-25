@@ -5,7 +5,7 @@
 /** Áreas que a base de dados regista (o mesmo nome que admin_auditoria.area). */
 export const AREAS = [
   "linguas", "paises", "desafios", "campeonatos", "campeonato_rondas", "beta", "beta_feedback", "empresa",
-  "voz", "voz_modelo", "ia", "custos", "pagamentos", "avaliacoes", "super_admins", "utilizadores", "recompensas",
+  "voz", "voz_modelo", "ia", "chamada", "custos", "pagamentos", "avaliacoes", "super_admins", "utilizadores", "recompensas",
   "precos", "metodos_pagamento", "fornecedores_pagamento", "programas_faturacao", "extras",
 ] as const;
 export type Area = (typeof AREAS)[number];

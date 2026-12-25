@@ -70,6 +70,14 @@ insert into public.clips (id, user_id, momento, tamanho_bytes, duracao_ms, grava
 -- Anomalia em nome da Ana com o cliente do Stripe de outra conta (o detalhe não sai).
 insert into public.pagamentos_anomalias (evento_id, user_id, motivo, detalhe) values
   ('evt_Export1', '00000000-0000-0000-0000-0000000043a0', 'cliente_de_outra_conta', '{"subscricao": "sub_DoBruno1", "cliente": "cus_DoBruno1"}');
+-- Conversas por voz no debrief: uma de cada um (dados sintéticos).
+insert into public.debrief_chamadas (user_id, session_id, lingua, estado, mes, prazo, segundos_reservados, eur_reservados, valores, notas, abertura, aviso_versao, aviso_em) values
+  ('00000000-0000-0000-0000-0000000043a0', '00000000-0000-0000-0000-0000000043a1', 'pt-PT', 'terminada', '2026-12-01', now(), 600, 1.1, '[{"ref": "interno"}]', 'notas internas', 'abertura interna', '2026-12-24', now()),
+  ('00000000-0000-0000-0000-0000000043b0', '00000000-0000-0000-0000-0000000043b1', 'pt-PT', 'terminada', '2026-12-01', now(), 540, 1.0, null, null, null, '2026-12-24', now());
+insert into public.uso_chamada (user_id, mes, segundos, eur, tentativas) values
+  ('00000000-0000-0000-0000-0000000043a0', '2026-12-01', 600, 1.1, 1), ('00000000-0000-0000-0000-0000000043b0', '2026-12-01', 540, 1.0, 1);
+insert into public.debrief_mensagens (session_id, user_id, papel, texto, origem, especialista) values
+  ('00000000-0000-0000-0000-0000000043a1', '00000000-0000-0000-0000-0000000043a0', 'engenheiro', 'falado com a Ana', 'voz', 'pneus');
 insert into public.country_waitlist (email, country) values ('ANA.EXPORT@exemplo.pt', 'US'), ('outra.export@exemplo.pt', 'US');
 
 -- 1. Permissões: o anónimo não exporta; a função interna do JWT não é para o anónimo.
@@ -110,6 +118,13 @@ begin
          and position('ABCDEFGH' in t) = 0 and position(repeat('d', 64) in t) = 0 and position(repeat('e', 64) in t) = 0, 'sem códigos de segurança';
   assert r -> 'pagamentos_anomalias' -> 0 ->> 'motivo' = 'cliente_de_outra_conta' and position('DoBruno' in t) = 0, 'sem ids do Stripe de outra conta';
   assert jsonb_array_length(r -> 'country_waitlist') = 1, 'lista de espera pelo e-mail dela (sem maiúsculas)';
+  assert jsonb_array_length(r -> 'debrief_chamadas') = 1 and r #>> '{debrief_chamadas,0,segundos_reservados}' = '600'
+         and r #>> '{debrief_chamadas,0,aviso_versao}' = '2026-12-24' and position('intern' in t) = 0
+         and not (r #> '{debrief_chamadas,0}') ?| array['user_id', 'valores', 'notas', 'abertura'], 'conversas por voz: ' || (r -> 'debrief_chamadas')::text;
+  assert jsonb_array_length(r -> 'uso_chamada') = 1 and r #>> '{uso_chamada,0,segundos}' = '600' and not (r #> '{uso_chamada,0}') ? 'user_id', (r -> 'uso_chamada')::text;
+  assert c #>> '{debrief_mensagens,0,texto}' = 'falado com a Ana' and c #>> '{debrief_mensagens,0,especialista}' = 'pneus', 'as falas saem com as conversas';
+  -- O que as migrações anteriores acrescentaram continua lá.
+  assert v ? 'lap_extras' and v ? 'lap_consumo' and c ? 'sessao_concorrentes' and f ? 'telemetria' and r ? 'lugares_compras' and r ? 'uso_voz';
   assert position('00000000-0000-0000-0000-0000000043b0' in t) = 0, 'o id do Bruno aparece';
   assert position('bruno' in lower(t)) = 0, 'o Bruno aparece';
   assert position('rádio do Bruno' in t) = 0;
@@ -136,7 +151,8 @@ begin
     -- beta_convites (4.7): o convite usado já sai em beta_registo (ação 'convite', data e
     -- acesso); a linha só tem o e-mail da própria conta e o id de quem convidou.
     -- sessoes_2fa, desafios_2fa: ids internos do segundo passo (segurança), sem dados do piloto.
-    and x.t not in ('debrief_config', 'empresa', 'voz_config', 'voz_modelo', 'linguas', 'lugares_pedidos', 'beta_convites',
+    -- chamada_config: configuração da conversa por voz (só o id do Super Admin que a mudou).
+    and x.t not in ('debrief_config', 'chamada_config', 'empresa', 'voz_config', 'voz_modelo', 'linguas', 'lugares_pedidos', 'beta_convites',
                     'sessoes_2fa', 'desafios_2fa');
   assert falta is null, 'tabelas ligadas ao piloto fora da exportação (decidir): ' || falta;
 end $$;

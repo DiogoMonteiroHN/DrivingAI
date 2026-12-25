@@ -38,6 +38,10 @@ insert into storage.objects (bucket_id, name, owner, metadata) values
    '00000000-0000-0000-0000-0000000000c2', '{"size": 1000000}'),
   ('laps', '00000000-0000-0000-0000-0000000000c2/00000000-0000-0000-0000-0000000000d1/2.zst',
    '00000000-0000-0000-0000-0000000000c2', '{"size": 2000000}');
+-- Conversas por voz no debrief: duas acertadas do c2; uma do c3 por acertar (ainda não é custo).
+insert into public.debrief_chamadas (user_id, lingua, estado, mes, prazo, segundos_reservados, eur_reservados, segundos, custo_eur, aviso_versao, aviso_em)
+select ('00000000-0000-0000-0000-0000000000' || quem)::uuid, 'pt-PT', estado, date_trunc('month', now() at time zone 'utc')::date, now(), 600, 1.1, segundos, eur, '1', now()
+from (values ('c2', 'liquidada', 120, 0.25), ('c2', 'liquidada', 60, 0.1), ('c2', 'sem_efeito', 0, 0), ('c3', 'terminada', null, null)) x (quem, estado, segundos, eur);
 set local role service_role;
 select public.gastar_voz('00000000-0000-0000-0000-0000000000c2', 1000);
 select public.gastar_voz('00000000-0000-0000-0000-0000000000c2', 500);
@@ -57,6 +61,7 @@ begin
     where user_id = '00000000-0000-0000-0000-0000000000c2';
   assert r.sessoes = 1 and r.voltas = 2 and r.bytes = 3000000 and r.caracteres_voz = 1500;
   assert r.eur_armazenamento is null and r.eur_voz is null, 'sem preço, sem custo';
+  assert r.segundos_chamada = 180 and r.eur_chamada = 0.35, format('conversas por voz: %s', r);
   assert not exists (select 1 from public.custos_por_piloto(current_date - 30, current_date)
     where user_id = '00000000-0000-0000-0000-0000000000c3'), 'sem uso, não aparece';
   -- Com preços: 0,02 €/GB/mês e 0,30 € por 1000 caracteres.
@@ -67,7 +72,7 @@ begin
   -- Período fora: sem sessões nem voz (o espaço é o de agora).
   select * into strict r from public.custos_por_piloto(current_date - 400, current_date - 300)
     where user_id = '00000000-0000-0000-0000-0000000000c2';
-  assert r.sessoes = 0 and r.caracteres_voz = 0 and r.bytes = 3000000;
+  assert r.sessoes = 0 and r.caracteres_voz = 0 and r.bytes = 3000000 and r.segundos_chamada = 0 and r.eur_chamada = 0;
   assert pg_temp.fails($q$select * from public.custos_por_piloto(current_date, current_date - 1)$q$);
   assert pg_temp.fails($q$select * from public.custos_por_piloto(current_date - 366, current_date)$q$);
   assert not pg_temp.fails($q$select * from public.custos_por_piloto(current_date - 365, current_date)$q$);

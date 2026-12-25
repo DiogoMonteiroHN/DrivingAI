@@ -306,6 +306,21 @@ test("já apagado no Auth (pedido repetido) e conta sem perfil", async () => {
   assert.equal((await handle(eu(), { confirmacao: "Apagar" }, semPerfil.deps)).status, 200);
 });
 
+test("o Auth falha uma vez (outra escrita ao mesmo tempo na base de dados): tenta outra vez, e só outra", async () => {
+  for (const [falhas, status, vezes] of [[1, 200, 2], [2, 500, 2]] as const) {
+    const { deps, estado } = simulado();
+    const auth = deps.apagarUtilizador;
+    let pedidos = 0;
+    deps.apagarUtilizador = async (id) => {
+      if (++pedidos <= falhas) throw new Error("unexpected_failure");
+      return auth(id);
+    };
+    assert.equal((await handle(eu(), { confirmacao: "ana_apaga" }, deps)).status, status);
+    assert.equal(pedidos, vezes);
+    assert.equal(estado.apagado, status === 200);
+  }
+});
+
 test("duplo clique: o outro pedido já cancelou, este segue", async () => {
   const { deps, estado } = simulado({ cliente: "cus_A1", subs: [{ id: "sub_A1", customer: "cus_A1", status: "active" }], jaCanceladaPorOutro: true });
   assert.equal((await handle(eu(), { confirmacao: "ana_apaga" }, deps)).status, 200);

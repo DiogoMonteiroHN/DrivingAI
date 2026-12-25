@@ -53,7 +53,7 @@ export type DadosEquipa = LeiturasEquipa & {
 /** Menos voltas do que isto é pouco: diz-se sempre "só N voltas medidas". */
 export const POUCAS_VOLTAS = 3;
 /** Com menos de 20 ms a página já mostra a curva como "igual" (tabela curva a curva). */
-const MIN_PERDA_MS = 20;
+export const MIN_PERDA_MS = 20;
 /** Tempo perdido no fim de uma volta e no início da seguinte para dizer que foi aí a paragem. */
 const PERDA_PARAGEM_MS = 12_000;
 /** E o que uma paragem perde de cada lado da meta (entrada e saída das boxes): um despiste perde-o
@@ -310,7 +310,7 @@ function ritmoStint(d: DadosEquipa, limpas: VoltaFactos[], junta: Junta) {
   junta("pneus", "ritmo_stint", { composto: s.composto, de: s.voltas[0].n, ate: s.voltas[n - 1].n, ms }, n, 2);
 }
 
-const compostoConhecido = (jogo: string, c: number | null): c is number => jogo === "f1-25" && c !== null && COMPOSTOS.has(c);
+export const compostoConhecido = (jogo: string, c: number | null): c is number => jogo === "f1-25" && c !== null && COMPOSTOS.has(c);
 
 /** O consumo que diz alguma coisa da condução: no contrarrelógio o jogo não gasta nada. */
 const consumoMedido = (d: DadosEquipa) =>
@@ -401,7 +401,7 @@ function mudancasSetup(setups: SetupFactos[]): { campo: string; de: number; para
       return campo !== "combustivel" && numero(de) && Math.abs(de - para) > 1e-4 ? [{ campo, de, para, antes: planos[i].volta, volta }] : [];
     }));
 }
-function aplanar(s: unknown): Record<string, number> {
+export function aplanar(s: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!s || typeof s !== "object" || Array.isArray(s)) return out;
   for (const [k, v] of Object.entries(s)) {
@@ -418,10 +418,10 @@ export type TextosFactos = {
   compostos: Record<string, string>;
   campos: Record<string, string>;
 };
-const nomeCampo = (campo: string, campos: Record<string, string>) =>
+export const nomeCampo = (campo: string, campos: Record<string, string>) =>
   campo.split(".").map((p) => campos[p] ?? p).join(", ");
 /** Número curto, sem zeros a mais: 24.5 → "24,5", 54 → "54". */
-const curto = (x: number, sep: Sep) => String(Math.round(x * 100) / 100).replace(".", sep);
+export const curto = (x: number, sep: Sep) => String(Math.round(x * 100) / 100).replace(".", sep);
 
 /** O facto numa frase, na língua de quem lê. */
 export function fraseFacto(f: Facto, t: TextosFactos, sep: Sep): string {
@@ -444,7 +444,7 @@ export function fraseFacto(f: Facto, t: TextosFactos, sep: Sep): string {
   return modelo.replace(/\{(\w+)\}/g, (tudo, k: string) => pecas[k] ?? tudo);
 }
 
-const NOME_EN: Record<IdEspecialista, string> = {
+export const NOME_EN: Record<IdEspecialista, string> = {
   performance: "performance", spotter: "spotter", diretor: "sporting director", pneus: "tyres", energia: "fuel and energy",
   estratega: "strategist", meteorologia: "weather", setup: "setup", sistemas: "car systems",
 };
