@@ -308,6 +308,22 @@ test("spotter: contactos; sem contactos nada a assinalar; o ruído da pista não
   assert.equal(de({ ...vazia, equipa: [linha("spotter", { importante: ["spot.car_stopped"] })] }, "spotter"), "Assinalou: “Carro parado na pista, cuidado”.");
 });
 
+test("o que só valia em pista não aparece no cartão: distâncias, combustível para tantas voltas, elogios", () => {
+  const limpo = { contactos: 0, penalizacoes: 0, saidas_pista: 0, voltas_apagadas: 0 };
+  const diz = (id: IdEspecialista, ids: string[]) => {
+    const d = { ...vazia, jogo: "f1-25", resumo: limpo, equipa: [linha(id, { ultima: ids })] };
+    assert.ok(ids.every((x) => Object.hasOwn(d.frases, x)), `sem frase: ${ids}`);
+    return factosEquipa(d).factos.filter((f) => f.especialista === id);
+  };
+  for (const [id, ids] of [
+    ["estratega", ["gap.start", "gap.behind.8"]], ["energia", ["fuel.laps.12"]], ["performance", ["praise.good_lap"]],
+    ["performance", ["fatigue.in_rhythm"]], ["spotter", ["flag.blue"]], ["spotter", ["flag.safety_car_in"]], ["spotter", ["flag.vsc_ending"]],
+  ] as [IdEspecialista, string[]][]) assert.deepEqual(diz(id, ids), [], ids.join(" "));
+  // O que continua a interessar depois da corrida fica.
+  assert.equal(diz("pneus", ["tyres.rear_exit"]).length, 1);
+  assert.equal(diz("estratega", ["plan.pit_window_open"]).length, 1);
+});
+
 test("quem o jogo não deixa ver fica 'sem dados', nunca 'sem nada'", () => {
   const limpo = { contactos: 0, penalizacoes: 0, saidas_pista: 0, voltas_apagadas: 0 };
   const de0 = (jogo: string) => factosEquipa({ ...vazia, jogo, resumo: limpo, equipa: [linha("performance")] }).semNada;
