@@ -281,6 +281,135 @@ fn in_the_other_games_a_late_official_time_also_completes_the_lap() {
     }
 }
 
+/// A volta 3 desde os `de` metros até à meta, com a "última volta" ainda a da volta 1.
+fn acaba_volta_3(tr: &mut F1SessionTracker, de: u32) {
+    for d in de..1000 {
+        tr.push(&lap_data(3, d as f32, d * 16, false, 16_000));
+    }
+}
+
+#[test]
+fn the_time_of_the_next_lap_never_completes_the_one_that_stayed_estimated() {
+    // A volta 2 ficou sem tempo. No fim da 3, a distância passa a zero (ou a "não se sabe") e a
+    // "última volta" já é a da 3, mas o número ainda não mudou.
+    for prompt in [true, false] {
+        for (d, relogio) in [(0.0, 0), (0.3, 16_005), (-1.0, 0), (-1.0, 16_005)] {
+            for pacotes in 1..=3 {
+                // Com a volta 3 toda, e com pacotes perdidos dos 400 m até à meta.
+                for vista in [1000, 400] {
+                    let mut tr = volta_2_sem_tempo(prompt, 300);
+                    for m in 300..vista {
+                        tr.push(&lap_data(3, m as f32, m * 16, false, 16_000));
+                    }
+                    for i in 0..pacotes {
+                        let m = if d < 0.0 { d } else { d + i as f32 };
+                        tr.push(&lap_data(3, m, relogio + i * 16, false, 15_990));
+                    }
+                    for i in 0..400 {
+                        tr.push(&lap_data(4, i as f32, i * 16, false, 15_990));
+                    }
+                    let caso = format!("{prompt}: {pacotes} pacotes aos {d} m, vista até {vista}");
+                    let volta_2 = &tr.laps().laps()[1];
+                    assert_eq!((volta_2.number, volta_2.time_ms), (2, 16_000), "{caso}");
+                    assert!(volta_2.time_estimated, "{caso}");
+                    assert_eq!(tr.take_completed(), None, "{caso}");
+                }
+            }
+        }
+    }
+    // Um pacote sem distância logo a seguir à meta não impede o tempo de a completar depois.
+    let mut tr = volta_2_sem_tempo(false, 90);
+    tr.push(&lap_data(3, -1.0, 1_440, false, 15_990));
+    assert_eq!(tr.take_completed(), None);
+    tr.push(&lap_data(3, 91.0, 1_456, false, 15_990));
+    assert_eq!(tr.take_completed(), Some(2));
+}
+
+#[test]
+fn a_lap_cut_short_never_gets_the_time_of_the_lap_before() {
+    // A volta 2 à espera do tempo e a 3 com poucos metros (reboque para as boxes, reinício): o
+    // tempo da 2 só aparece já na volta 4.
+    for prompt in [true, false] {
+        for (metros, atraso) in [(6, 1), (6, 30), (6, 90), (6, 250), (200, 1), (200, 90)] {
+            let mut tr = volta_2_sem_tempo(prompt, 5);
+            espera(&mut tr, 5..metros);
+            for i in 0..400 {
+                let ultima_volta = if i < atraso { 16_000 } else { 16_004 };
+                tr.push(&lap_data(4, i as f32, i * 16, false, ultima_volta));
+            }
+            let caso = format!("{prompt}: {metros} m, tempo {atraso} pacotes depois");
+            assert_eq!(ultima(&tr).0, 3, "{caso}");
+            assert!(ultima(&tr).2, "{caso}: {:?}", ultima(&tr));
+            assert_eq!(tr.take_completed(), None, "{caso}");
+        }
+    }
+    // F1 25: o histórico já deu o tempo da 2, mas a "última volta" só o mostra na volta 4.
+    let mut tr = volta_2_sem_tempo(true, 5);
+    tr.push(&history(0, &[16_000, 16_004], true));
+    assert_eq!(ultima(&tr), (2, 16_004, false));
+    tr.push(&lap_data(4, 0.0, 0, false, 16_000));
+    for i in 1..400 {
+        tr.push(&lap_data(4, i as f32, i * 16, false, 16_004));
+    }
+    assert_eq!((ultima(&tr).0, ultima(&tr).2), (3, true));
+    // Duas voltas curtas seguidas: o tempo da 3 (1,4 s) só aparece na 5, depois de a 4 acabar.
+    let mut tr = volta_2_sem_tempo(false, 85);
+    for i in 0..10 {
+        tr.push(&lap_data(4, i as f32, i * 16, false, 16_000));
+    }
+    for i in 0..200 {
+        tr.push(&lap_data(5, i as f32, i * 16, false, 1_376));
+    }
+    assert_eq!((ultima(&tr).0, ultima(&tr).2), (4, true));
+    // Uma volta inteira a seguir a uma sem tempo recebe o dela, como sempre.
+    for prompt in [true, false] {
+        let mut tr = volta_2_sem_tempo(prompt, 300);
+        acaba_volta_3(&mut tr, 300);
+        let l = tr.push(&lap_data(4, 0.0, 0, false, 15_990)).unwrap();
+        assert_eq!((l.number, l.time_ms, l.time_estimated), (3, 15_990, false));
+    }
+}
+
+#[test]
+fn a_lap_that_starts_in_the_second_half_keeps_the_games_flag() {
+    // Da volta 2 para o fim da 3 (reboque para as boxes): a volta acaba em poucos pacotes.
+    for (anulada, onde) in [(true, Some(0.0)), (false, None)] {
+        let mut tr = F1SessionTracker::new();
+        tr.push(&session(1000, UID));
+        full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+        for d in 0..100 {
+            tr.push(&lap_data(2, d as f32, d * 16, false, 16_000));
+        }
+        for i in 0..30 {
+            tr.push(&lap_data(3, 970.0 + i as f32, i * 16, anulada, 16_000));
+        }
+        for i in 0..200 {
+            tr.push(&lap_data(4, i as f32, i * 16, false, 16_000));
+        }
+        let l = tr.laps().laps().last().unwrap();
+        assert_eq!((l.number, l.valid), (3, !anulada));
+        assert_eq!(l.invalidated_m, onde);
+        assert!(l.time_estimated);
+    }
+}
+
+#[test]
+fn a_last_lap_of_zero_is_never_an_official_time() {
+    // Uma volta sem nenhuma amostra, com a "última volta" a zero ("não há tempo").
+    let mut tr = F1SessionTracker::new();
+    tr.push(&session(1000, UID));
+    full_lap(&mut tr, 1, 1000.0, 16.0, 0, None);
+    tr.push(&lap_data(2, 0.0, 0, false, 16_000));
+    for i in 0..10 {
+        tr.push(&lap_data(3, 990.0, i * 16, false, 16_000));
+    }
+    for i in 0..200 {
+        tr.push(&lap_data(4, i as f32, i * 16, false, 0));
+    }
+    let l = tr.laps().laps().last().unwrap();
+    assert_eq!((l.number, l.time_estimated), (3, true));
+}
+
 #[test]
 fn a_last_lap_time_that_changes_just_before_the_line_is_this_lap() {
     let mut tr = F1SessionTracker::new();
@@ -409,16 +538,17 @@ fn a_jump_in_the_lap_number_never_loses_the_lap_that_waits_for_its_time() {
 
 #[test]
 fn two_laps_never_close_in_the_same_packet() {
-    // Uma volta de poucos metros (o número mudou duas vezes seguidas): só se devolve uma volta
-    // por pacote, e nenhuma se perde.
+    // Da volta 3 só chegaram os primeiros pacotes e o último (o resto perdeu-se), com a 2 ainda à
+    // espera do tempo: só se devolve uma volta por pacote, e nenhuma se perde.
     for prompt in [true, false] {
         let mut tr = volta_2_sem_tempo(prompt, 5);
+        tr.push(&lap_data(3, 999.0, 15_984, false, 16_000));
         let mut saem = Vec::new();
         for (n, d) in [(4, 1), (4, 2), (4, 3)] {
             let l = tr.push(&lap_data(n, d as f32, d * 16, false, 16_300));
-            saem.extend(l.map(|l| l.number));
+            saem.extend(l.map(|l| (l.number, l.time_estimated)));
         }
-        assert_eq!(saem, [2, 3], "{prompt}");
+        assert_eq!(saem, [(2, true), (3, false)], "{prompt}");
     }
 }
 

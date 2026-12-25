@@ -75,6 +75,29 @@ fn without_the_new_time_the_lap_stays_estimated_after_a_flashback() {
 }
 
 #[test]
+fn a_redone_lap_without_its_time_never_gets_the_one_of_the_next_lap() {
+    // Flashback na meta: a volta 2 refeita fica estimada. No fim da 3, um pacote ainda com o
+    // número dela, já com a distância a zeros e a "última volta" nova.
+    for (d, relogio) in [(0.0, 0), (0.0, 16_005), (-1.0, 0)] {
+        for pacotes in 1..=3 {
+            let (mut tr, _) = volta_atras(980, 5);
+            anda(&mut tr, 3, 0, 1000, 0, ANTERIOR);
+            for _ in 0..pacotes {
+                tr.push(&lap_data(3, d, relogio, false, 16_050));
+            }
+            anda(&mut tr, 4, 0, 250, 0, 16_050);
+            assert_eq!(tr.take_completed(), None);
+            let v = dadas(&tr);
+            assert_eq!((v[1].0, v[1].2), (2, true), "{d} m: {v:?}");
+            // É o tempo da volta 3, mesmo que o relógio a zeros lhe tenha apagado as amostras.
+            if pacotes == 1 {
+                assert_eq!(v[2], (3, 16_050, false), "{d} m: {v:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn the_history_never_gives_the_time_of_the_lap_the_flashback_erased() {
     let (mut tr, _) = volta_atras(900, 3);
     anda(&mut tr, 3, 0, 10, 0, ANTERIOR);

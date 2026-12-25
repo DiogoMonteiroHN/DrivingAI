@@ -104,6 +104,11 @@ struct Pending {
     samples: Vec<Sample>,
     /// Valor de "última volta" que o jogo mandava durante esta volta (desatualizado).
     stale_last_ms: u32,
+    /// O jogo ainda não mostrou o tempo da volta anterior: a "última volta" que aparecer a seguir
+    /// pode ser a dela.
+    unsure: bool,
+    /// O relógio (ms) a que a volta chegou.
+    clock_ms: u32,
     waited: u32,
     flashbacks: u16,
     redone: Option<Redone>,
@@ -116,6 +121,10 @@ struct Late {
     /// O número da volta a decorrer enquanto a "última volta" pode mudar para a desta.
     next: u8,
     stale_last_ms: u32,
+    /// Essa volta já passou do meio: a "última volta" que mudar a partir daqui já pode ser a dela.
+    over: bool,
+    /// Ver [`Pending::clock_ms`].
+    clock_ms: u32,
     redone: Option<Redone>,
 }
 
@@ -162,6 +171,9 @@ pub struct F1SessionTracker {
     /// Pacotes da volta nova que ainda podem trazer a distância do fim da anterior.
     old_distance: u8,
     samples: Vec<Sample>,
+    /// O relógio (ms) da última amostra antes de ele voltar atrás nesta volta: no fim, o jogo pode
+    /// pô-lo a zero antes de mudar o número, e isso apaga as amostras.
+    peak_ms: u32,
     pending: Option<Pending>,
     last_telemetry: Option<CarTelemetry>,
     /// Houve um flashback e a última telemetria ainda é a de antes dele: pacotes das voltas que
@@ -408,12 +420,17 @@ impl F1SessionTracker {
                 // Se ainda havia uma volta à espera, fecha-a já com uma estimativa.
                 closed |= self.close_waiting(car.last_lap_time_ms);
                 self.late = None;
+                let before = self.laps.laps().last();
+                let stale = self.stale_last_ms;
+                let clock_ms = self.samples.last().map_or(0, |s| s.time_ms);
                 self.pending = Some(Pending {
                     number: cur,
                     invalidation: std::mem::take(&mut self.invalidation),
                     pit: self.current_pit,
                     samples: std::mem::take(&mut self.samples),
-                    stale_last_ms: self.stale_last_ms,
+                    stale_last_ms: stale,
+                    unsure: before.is_some_and(|l| l.time_estimated || l.time_ms != stale),
+                    clock_ms: clock_ms.max(std::mem::take(&mut self.peak_ms)),
                     waited: 0,
                     flashbacks: self.current_flashbacks,
                     redone: self.redone.take(),
@@ -431,6 +448,7 @@ impl F1SessionTracker {
             Some(cur) if lap_num != cur => {
                 // Flashback para uma volta anterior: o jogo deitou fora as voltas seguintes.
                 self.samples.clear();
+                self.peak_ms = 0;
                 self.current_pit = false;
                 // Um salto (pacotes perdidos, ou o contador do jogo voltou atrás): não se viu
                 // esta volta começar. Se já vier anulada, não se sabe onde foi.
@@ -514,8 +532,10 @@ impl F1SessionTracker {
         self.note_status(car, new_number);
         let d = car.lap_distance_m;
         if self.old_distance > 0 && self.track_length_m.is_some_and(|len| d > len / 2.0) {
-            // Ainda é a distância do fim da volta anterior: não é uma amostra desta.
+            // Ainda é a distância do fim da volta anterior: não é uma amostra desta, nem um sítio
+            // dela. A marca de anulada já é a dela.
             self.old_distance -= 1;
+            self.track_invalidation(car.current_lap_invalid, -1.0);
         } else {
             if d >= 0.0 {
                 self.old_distance = 0;
@@ -629,16 +649,22 @@ impl F1SessionTracker {
     /// A "última volta" do jogo mudou já depois de a volta fechar com uma estimativa. Só na
     /// primeira metade da volta seguinte: mais tarde já pode ser o tempo dessa.
     fn late_last_lap(&mut self, car: &LapData) {
-        let Some(l) = &self.late else { return };
-        let early = self
-            .track_length_m
-            .is_some_and(|len| car.lap_distance_m < len / 2.0);
-        if early
-            && car.current_lap_num == l.next
-            && car.last_lap_time_ms != l.stale_last_ms
-            && Redone::allows(l.redone.as_ref(), car.last_lap_time_ms)
+        let (d, ms) = (car.lap_distance_m, car.last_lap_time_ms);
+        let Some(l) = &mut self.late else { return };
+        // Sem distância (negativa) não se sabe onde vai o carro.
+        if car.current_lap_num != l.next || d.is_nan() || d < 0.0 {
+            return;
+        }
+        // Voltar muito atrás também conta: no fim da volta a distância pode passar a zero antes
+        // de o número mudar, com a "última volta" já nova.
+        let seen = self.samples.last().map_or(0.0, |s| s.distance_m);
+        l.over |= d < seen / 2.0 || self.track_length_m.is_none_or(|len| d > len / 2.0);
+        if !l.over
+            && ms != l.stale_last_ms
+            && clock_near(l.clock_ms, ms)
+            && Redone::allows(l.redone.as_ref(), ms)
         {
-            self.complete_late(car.last_lap_time_ms, LAST_LAP);
+            self.complete_late(ms, LAST_LAP);
         }
     }
 
@@ -668,7 +694,8 @@ impl F1SessionTracker {
         } else {
             0
         };
-        ms.saturating_add(ahead) >= samples.last().map_or(0, |s| s.time_ms)
+        // Zero é "não há tempo".
+        ms > 0 && ms.saturating_add(ahead) >= samples.last().map_or(0, |s| s.time_ms)
     }
 
     /// Guarda onde a volta passou de válida a anulada. O jogo mantém-na anulada até ao fim;
@@ -722,6 +749,7 @@ impl F1SessionTracker {
                 // que ficou "no futuro". Sem o relógio para trás é ruído ou a passagem da
                 // linha antes de mudar o número da volta: ignora.
                 if lap_time_ms < last.time_ms {
+                    self.peak_ms = self.peak_ms.max(last.time_ms);
                     let keep = self.samples.partition_point(|s| s.distance_m < distance);
                     self.samples.truncate(keep);
                     self.invalidation = self.invalidation.rewound_to(distance);
@@ -770,7 +798,9 @@ impl F1SessionTracker {
         let Some(p) = &self.pending else {
             return false;
         };
-        let new = last_lap_ms != p.stale_last_ms && Redone::allows(p.redone.as_ref(), last_lap_ms);
+        let new = last_lap_ms != p.stale_last_ms
+            && Redone::allows(p.redone.as_ref(), last_lap_ms)
+            && (!p.unsure || clock_near(p.clock_ms, last_lap_ms));
         if new && self.close_official(last_lap_ms, LAST_LAP) {
             return true;
         }
@@ -858,6 +888,8 @@ impl F1SessionTracker {
             number: p.number,
             next: p.number.wrapping_add(1),
             stale_last_ms: p.stale_last_ms,
+            over: false,
+            clock_ms: p.clock_ms,
             redone: p.redone,
         });
         self.note_samples(&lap, received);
@@ -902,6 +934,12 @@ impl F1SessionTracker {
             None
         }
     }
+}
+
+/// O relógio da volta chegou perto de `ms` (95 %)? Uma volta interrompida nunca lá chega: esse
+/// tempo é de outra volta.
+fn clock_near(clock_ms: u32, ms: u32) -> bool {
+    clock_ms >= ms - ms / 20
 }
 
 /// Tempo da volta estimado: última amostra + o que falta até à meta à última velocidade.
