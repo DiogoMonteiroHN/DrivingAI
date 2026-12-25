@@ -1,15 +1,14 @@
-# Extras da volta: texto para a Política de Privacidade (à espera do sim do Diogo)
+# Extras da volta: texto para a Política de Privacidade (parte A aprovada e publicada)
 
-> **À espera do sim do Diogo. Nada disto está publicado.** A **parte A** (o carro do piloto) já está escrita em
-> `web/src/legal/` (pt.ts, br.ts, es.ts, en.ts) no ramo da app 0.2.3, com a `VERSAO_LEGAL` nova (2026-12-26). Fica pública
-> quando esse ramo entrar no `main`, e aí o site pede a todos os pilotos que aceitem outra vez: por isso só entra
-> depois de o Diogo aprovar o texto e, se ele quiser, de um jurista o ler. A **parte B** (os outros carros) é só
-> proposta: não está no site. O que se grava, ao pormenor, está em
+> **A parte A (o carro do piloto) foi aprovada pelo Diogo a 25/12/2026 e está publicada** em `web/src/legal/` (pt.ts, br.ts,
+> es.ts, en.ts), com a `VERSAO_LEGAL` 2026-12-26: o site pede a todos os pilotos que aceitem outra vez, e só depois disso
+> o servidor guarda esses dados. Nenhum jurista a leu ainda. **A parte B (os outros carros) continua à espera da decisão do
+> Diogo:** é só proposta e não está no site. O que se grava, ao pormenor, está em
 > [`../formatos/EXTRAS-DA-VOLTA.md`](../formatos/EXTRAS-DA-VOLTA.md).
 
 ## O que o Diogo tem de decidir
 
-1. **A parte A está bem assim?** Lê-a em baixo, na tua língua; é palavra por palavra o que está no ramo (um teste
+1. ~~**A parte A está bem assim?**~~ Sim (Diogo, 25/12/2026). Lê-a em baixo, na tua língua; é palavra por palavra o que está no ramo (um teste
    falha se deixar de ser). Se mudares uma frase, muda-se aqui e em `web/src/legal/`, nas 4 línguas.
 2. **E os outros carros?** São duas partes, que se podem publicar juntas ou uma de cada vez:
 
