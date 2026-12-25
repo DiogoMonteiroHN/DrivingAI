@@ -8,9 +8,10 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`, junto com o modo avançado em `passo/app-0.2.2-junta` e `passo/app-0.2.2-junta-final`): por publicar
+## App 0.2.2 (publicada a 25/12/2026, #461)
 
-- **Já em produção (24/12, pela coordenadora, com o OK do Diogo):** as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`), e a função `volta-aberta` (versão 9, que já lê os ficheiros da app: 14 bytes por amostra). **Falta, por esta ordem:** o `main` (site) e o release da app. A função `voz` não muda: a que está no ar (versão 11, publicada a 24/12, com os números por palavras) já é a do `main`. Um tempo por palavras gasta cerca do dobro dos caracteres; os tetos ficaram como estavam (1000 por pedido e 10 000 por dia e piloto). O Diogo ouviu quatro vozes para o português de Portugal e escolheu manter a atual (Chris). A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
+- **Publicada a 25/12 às 00:34 UTC** (assinatura aprovada pelo Diogo; workflow `release-app` sobre o `main` 771ad2e5): release `app-v0.2.2` com o instalador, a assinatura e o `latest.json`. Conferido pela coordenadora com o que está publicado: o `latest.json` aponta para o instalador da 0.2.2 e a assinatura dele bate certo com a chave pública da app; o site oferece a 0.2.2. **Falta:** o Diogo confirmar que o aviso aparece na app dele e que a atualização instala.
+- **Já em produção (24/12, pela coordenadora, com o OK do Diogo):** as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`), e a função `volta-aberta` (versão 9, que já lê os ficheiros da app: 14 bytes por amostra). O `main` (site) e o release da app seguiram a 25/12. A função `voz` não muda: a que está no ar (versão 11, publicada a 24/12, com os números por palavras) já é a do `main`. Um tempo por palavras gasta cerca do dobro dos caracteres; os tetos ficaram como estavam (1000 por pedido e 10 000 por dia e piloto). O Diogo ouviu quatro vozes para o português de Portugal e escolheu manter a atual (Chris). A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
 - **O que entra:**
   - cada volta segue para o site logo que acaba, com os setores; o resumo da última sessão já não espera pela seguinte; um flashback desfaz a volta que já tinha seguido, com as medidas dela;
   - números oficiais das curvas em 24 pistas do F1 25, medidas por curva em todas as voltas e o sítio onde a volta foi anulada;
@@ -65,7 +66,7 @@
 ## Modo avançado na página da sessão (no ar desde 24/12/2026, #462)
 
 - **O que mostra:** um interruptor Simples/Avançado na página da sessão (fica lembrado no browser). O avançado compara duas voltas: uma da sessão com outra dela, das outras sessões do piloto, dos colegas de equipa ou das voltas abertas, sempre na mesma pista, com o mesmo carro e a mesma condição no início. Traz os gráficos por distância (diferença de tempo, velocidade, acelerador, travão, mudança e volante), o mapa com o ponto da pista, as medidas curva a curva, os números da volta, pneus e combustível por volta, e "O que o engenheiro vê": até 3 frases, por regras e sem IA, só com perda clara e prova medida.
-- **Com a 0.2.2** (ramo `passo/app-0.2.2-junta-final`, por publicar com ela):
+- **Com a 0.2.2** (ramo já em produção com ela):
   - nas sessões com os números oficiais entram todas as curvas do circuito, com as zonas e os números da tabela simples e do debrief. As que se fazem a fundo só existem no mapa: medem-se no bocado de pista que sobra entre as outras, e para as frases são reta, a não ser que uma das voltas levante o pé ou trave ali. Quando não há lugar entre duas, medem-se juntas ("1+2", "14+15" em Sakhir);
   - as sessões antigas e os outros jogos ficam como estavam, só com as curvas que a app mediu;
   - fora da sessão, F1 só se compara com F1 e F2 com F2 (a chave nova do carro); no F1 25 a app sabe a categoria mas não a equipa, e a página di-lo. Sem carro registado, só se comparam voltas da mesma sessão. A categoria só é certa a partir da 0.2.2 (ver "O que falta");
@@ -184,7 +185,7 @@
   - **Por testar em produção (decisão do Diogo, 21:50: fica para o fim, com as voltas de reconhecimento; não bloqueia):** um primeiro debrief com resposta do engenheiro. **Feito a 24/12 (linha seguinte).**
   - **24/12, primeiro teste real no F1 25 (0.2.1, contrarrelógio em Sakhir, 4 voltas):** as voltas, os microsetores (a soma dá o tempo da volta), o setup e as curvas chegaram à cloud, sem erros da app nem do servidor; o debrief respondeu.
     - **Corrigido no site:** o debrief não via as curvas das voltas inválidas, dava uma "volta ideal" com uma só volta e lia os metros desde a meta como distância à curva.
-    - **Feito na app 0.2.2 (por publicar):** os setores (`s1_ms`, `s2_ms` e `s3_ms` iam sempre vazios); o erro do `tao` ao fechar ("cannot move state from Destroyed", 3 relatórios de 22/12); a versão certa nos relatórios e no `User-Agent` (diziam 0.1.0, a versão do workspace).
+    - **Feito na app 0.2.2 (publicada a 25/12):** os setores (`s1_ms`, `s2_ms` e `s3_ms` iam sempre vazios); o erro do `tao` ao fechar ("cannot move state from Destroyed", 3 relatórios de 22/12); a versão certa nos relatórios e no `User-Agent` (diziam 0.1.0, a versão do workspace).
     - **Decidido na 0.2.2:** as curvas têm a numeração oficial do circuito (a app encontrava 8 em Sakhir, que tem 15, e dizia "curva 4" onde o piloto conhece outro número).
   - Se der erro, os registos da Vercel têm uma linha começada por `debrief:`.
   - A voz do debrief precisa também da chave e das vozes da ElevenLabs no Super Admin → Voz.
