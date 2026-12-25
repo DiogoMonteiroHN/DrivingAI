@@ -1,13 +1,20 @@
 //! Spotter (passo 3.5, parte 2): carros ao lado, carro parado ou lento à frente e bandeiras.
 //!
+//! Carros ao lado: avisa sempre, a tempo, quem chega a um lado que estava livre, e cala-se no
+//! resto (o mesmo carro que sai e volta, "Livre." depois de uma passagem rápida). Um
+//! simulador de pelotão nos testes (`tests/pelotao.rs`) conta as frases por volta e confirma
+//! que nenhum aviso se perde nem se atrasa.
+//!
 //! Só usa telemetria publicada pelo jogo (no F1 25: posições e direções de todos os carros no
 //! pacote de movimento, distância na volta de cada carro no pacote das voltas, zonas dos
 //! comissários no pacote de sessão e os eventos de bandeira vermelha e de xadrez). Diz só
 //! frases já gravadas nas 4 línguas (`spot.*`, `flag.*`; ver [`crate::speech`]).
 //!
 //! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: o comprimento usado para "ao lado"
-//! ([`CAR_LENGTH_M`]), as larguras ([`SIDE_MIN_M`], [`SIDE_MAX_M`]) e o sentido de
-//! `right_dir` (assume-se que aponta para a direita do carro, como diz a especificação da EA).
+//! ([`CAR_LENGTH_M`]), as larguras ([`SIDE_MIN_M`], [`SIDE_MAX_M`]), o sentido de
+//! `right_dir` (assume-se que aponta para a direita do carro, como diz a especificação da EA) e
+//! se os tempos de "Livre." e "Ainda lá está." ([`CLEAR_AFTER_MS`], [`STILL_THERE_MS`]) sabem
+//! bem em corrida.
 
 use crate::arbiter::Priority;
 
@@ -25,12 +32,31 @@ pub const HEIGHT_MAX_M: f32 = 4.0;
 pub const MIN_SPEED_MS: f32 = 11.0;
 /// Um carro ao lado tem de estar lá este tempo (ms) antes de se dizer.
 pub const SIDE_HOLD_MS: u64 = 100;
-/// "Livre" só depois de estar livre este tempo (ms), para não dizer livre/ao lado em ciclo.
+/// Um lado só conta como livre depois deste tempo (ms) sem ninguém, para não dizer livre/ao
+/// lado em ciclo.
 pub const CLEAR_HOLD_MS: u64 = 400;
-/// "Ainda lá está." depois deste tempo (ms) lado a lado (uma vez por cada vez).
-pub const STILL_THERE_MS: u64 = 5_000;
-/// Validade das frases de lado (ms): ditas tarde já não servem.
+/// "Livre." só se diz depois de uma luta com este tempo (ms) lado a lado, e só se o carro
+/// ficou para trás do piloto, onde ele não o vê. Uma passagem rápida ou um carro que seguiu
+/// em frente veem-se: não se diz nada.
+pub const CLEAR_AFTER_MS: u64 = 3_000;
+/// Para dizer "Livre." o carro tem de estar mais longe do que isto (m) na direção do carro do
+/// piloto: a meio metro do para-choques ainda não há lugar para mudar de linha.
+pub const CLEAR_LENGTH_M: f32 = 7.0;
+/// O mesmo carro que sai e volta ao mesmo lado antes deste tempo (ms) não se repete: o piloto
+/// foi avisado e não ouviu "Livre.". Outro carro diz-se sempre.
+pub const SAME_CAR_BACK_MS: u64 = 3_000;
+/// "Livre." espera este tempo (ms) depois de um aviso, para nunca ficar no lugar dele.
+pub const CLEAR_GAP_MS: u64 = 1_500;
+/// "Ainda lá está." depois deste tempo (ms) lado a lado sem sair (uma vez por cada aviso).
+pub const STILL_THERE_MS: u64 = 10_000;
+/// Validade de "Livre." e de "Ainda lá está." (ms): ditos tarde já não servem.
 pub const SIDE_TTL_MS: u64 = 1_500;
+/// Validade de um aviso de carro ao lado (ms). Pode esperar por outra frase de segurança; se o
+/// carro sair entretanto, o aviso é retirado ([`SpotCall::withdraw`]).
+pub const WARNING_TTL_MS: u64 = 4_000;
+
+/// Chave das frases de lado (a nova toma o lugar da que espera ou da que está a ser dita).
+pub const SIDE_KEY: &str = "spotter.lado";
 
 /// Carro parado: abaixo desta velocidade (m/s, ~15 km/h).
 pub const STOPPED_MS: f32 = 4.2;
@@ -96,16 +122,34 @@ pub struct SpotCall {
     pub text: &'static str,
     pub priority: Priority,
     pub ttl_ms: u64,
+    /// Qualquer frase de segurança nova a pode cortar a meio (só "Livre.").
+    pub yields: bool,
 }
 
 impl SpotCall {
-    fn side(text: &'static str) -> Self {
+    /// Aviso de carro ao lado.
+    fn warning(text: &'static str) -> Self {
         SpotCall {
-            key: "spotter.lado",
+            key: SIDE_KEY,
             text,
             priority: Priority::Critical,
-            ttl_ms: SIDE_TTL_MS,
+            ttl_ms: WARNING_TTL_MS,
+            yields: false,
         }
+    }
+
+    /// "Livre.": nunca atrasa um aviso novo.
+    fn clear(text: &'static str) -> Self {
+        SpotCall {
+            ttl_ms: SIDE_TTL_MS,
+            yields: true,
+            ..Self::warning(text)
+        }
+    }
+
+    /// Sem texto: o aviso de lado que ainda espera já não vale (o carro saiu).
+    pub fn withdraw() -> Self {
+        Self::warning("")
     }
 }
 
@@ -143,20 +187,113 @@ fn finite(v: [f32; 3]) -> bool {
     v.iter().all(|x| x.is_finite())
 }
 
-/// Lados ocupados (esquerda, direita).
-type Sides = (bool, bool);
+/// Um dos lados do piloto.
+///
+/// A regra que segura tudo: o piloto só muda de ideia com o que ouve. Depois de "Carro do lado
+/// esquerdo." o silêncio quer dizer "continua lá"; por isso não é preciso repetir o mesmo
+/// carro, nem dizer "Livre." quando se vê que ele se foi.
+#[derive(Debug, Default)]
+struct Side {
+    /// Desde quando há alguém sem falhas (para [`SIDE_HOLD_MS`]).
+    since_ms: Option<u64>,
+    /// Conta como ocupado, e quando se viu lá alguém pela última vez.
+    taken: bool,
+    last_ms: u64,
+    /// O mesmo, mas ainda perto demais para se dizer "Livre." ([`CLEAR_LENGTH_M`]).
+    last_near_ms: u64,
+    /// Algum dos últimos que lá estiveram ia atrás do piloto.
+    was_behind: bool,
+    /// O piloto foi avisado e não ouviu "Livre.": desde quando.
+    told_ms: Option<u64>,
+    /// Quem lá esteve há pouco e quando.
+    cars: Vec<(usize, u64)>,
+}
+
+/// Quem está de um lado neste momento.
+#[derive(Debug, Default)]
+struct SideNow {
+    cars: Vec<usize>,
+    /// Há alguém ao lado ou quase ([`CLEAR_LENGTH_M`]).
+    near: bool,
+    /// Algum vai atrás do piloto.
+    behind: bool,
+}
+
+impl Side {
+    /// Lê quem está deste lado; `true` se é preciso avisar o piloto.
+    fn read(&mut self, now: &SideNow, now_ms: u64) -> bool {
+        let mut warn = false;
+        if now.cars.is_empty() {
+            self.since_ms = None;
+            if self.taken && now_ms.saturating_sub(self.last_ms) >= CLEAR_HOLD_MS {
+                self.taken = false;
+            }
+        } else {
+            let since = *self.since_ms.get_or_insert(now_ms);
+            if !self.taken && now_ms.saturating_sub(since) >= SIDE_HOLD_MS {
+                self.taken = true;
+                self.cars
+                    .retain(|&(_, t)| now_ms.saturating_sub(t) <= SAME_CAR_BACK_MS);
+                let known = self.told_ms.is_some()
+                    && now.cars.iter().all(|c| self.cars.iter().any(|k| k.0 == *c));
+                if !known {
+                    self.told_ms = Some(now_ms);
+                    warn = true;
+                }
+            }
+            if self.taken {
+                self.last_ms = now_ms;
+                self.was_behind = now.behind;
+                for &c in &now.cars {
+                    match self.cars.iter_mut().find(|k| k.0 == c) {
+                        Some(k) => k.1 = now_ms,
+                        None => self.cars.push((c, now_ms)),
+                    }
+                }
+            }
+        }
+        if now.near {
+            self.last_near_ms = now_ms;
+        }
+        warn
+    }
+
+    /// Está livre e vale a pena dizê-lo: houve luta, e o carro já se afastou.
+    fn clear_due(&self, now_ms: u64) -> bool {
+        let Some(told) = self.told_ms.filter(|_| !self.taken) else {
+            return false;
+        };
+        self.was_behind
+            && self.last_ms.saturating_sub(told) >= CLEAR_AFTER_MS
+            && (now_ms.saturating_sub(self.last_near_ms) >= CLEAR_HOLD_MS
+                || now_ms.saturating_sub(self.last_ms) >= SAME_CAR_BACK_MS)
+    }
+
+    /// Está lá alguém há muito tempo, sem sair ([`STILL_THERE_MS`]).
+    fn still_there(&self, now_ms: u64) -> bool {
+        self.taken
+            && self
+                .since_ms
+                .is_some_and(|t| now_ms.saturating_sub(t) >= STILL_THERE_MS)
+    }
+
+    /// O piloto já não conta com este lado ocupado.
+    fn forget(&mut self) {
+        self.told_ms = None;
+        self.cars.clear();
+    }
+}
 
 #[derive(Debug, Default)]
 pub struct Spotter {
-    /// O último lado entregue ao engenheiro (pode ter caducado sem ser dito, se outra
-    /// mensagem crítica estava a ser dita).
-    said: Sides,
-    /// O que se vê agora e desde quando.
-    seen: Sides,
-    seen_since_ms: u64,
-    /// Desde quando está lado a lado sem mudar (para "Ainda lá está.").
-    alongside_since_ms: Option<u64>,
+    /// Esquerda e direita.
+    sides: [Side; 2],
+    /// O último aviso: quando, que lados cobria, e se já se disse "Ainda lá está.".
+    warned_ms: Option<u64>,
+    warned_sides: [bool; 2],
     still_said: bool,
+    /// O último aviso ainda espera por outra frase de segurança (ver [`Self::set_waiting`]).
+    waiting: bool,
     /// Velocidade (m/s) de cada carro, do último pacote de movimento.
     speeds: Vec<f32>,
     /// Último aviso de carro parado ou lento por carro.
@@ -248,78 +385,121 @@ impl Spotter {
             && self.speeds[player] >= MIN_SPEED_MS
             && !me_lap.in_pits
             && !self.quiet_cars;
-        let mut sides = (false, false);
-        if ok {
-            for (i, c) in cars.iter().enumerate() {
-                if i == player || !finite(c.pos) {
-                    continue;
-                }
-                // Só carros em pista (fora das boxes) e a correr.
-                match laps.get(i) {
-                    Some(l) if l.active && !l.in_pits => {}
-                    _ => continue,
-                }
-                let r = [
-                    c.pos[0] - me.pos[0],
-                    c.pos[1] - me.pos[1],
-                    c.pos[2] - me.pos[2],
-                ];
-                if r[1].abs() > HEIGHT_MAX_M {
-                    continue;
-                }
-                let along = dot(r, me.forward);
-                let lateral = dot(r, me.right);
-                if along.abs() < CAR_LENGTH_M && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lateral.abs())
-                {
-                    if lateral < 0.0 {
-                        sides.0 = true;
-                    } else {
-                        sides.1 = true;
-                    }
+        if !ok {
+            // Parado, nas boxes ou calado: não se diz "Livre." (não se sabe se está). Se
+            // continuar lá alguém quando o piloto voltar a andar, avisa-se de novo.
+            return self.forget_sides();
+        }
+        let mut now = [SideNow::default(), SideNow::default()];
+        for (i, c) in cars.iter().enumerate() {
+            if i == player || !finite(c.pos) {
+                continue;
+            }
+            // Só carros em pista (fora das boxes) e a correr.
+            match laps.get(i) {
+                Some(l) if l.active && !l.in_pits => {}
+                _ => continue,
+            }
+            let r = [
+                c.pos[0] - me.pos[0],
+                c.pos[1] - me.pos[1],
+                c.pos[2] - me.pos[2],
+            ];
+            if r[1].abs() > HEIGHT_MAX_M {
+                continue;
+            }
+            let along = dot(r, me.forward);
+            let lateral = dot(r, me.right);
+            if along.abs() < CLEAR_LENGTH_M && (SIDE_MIN_M..=SIDE_MAX_M).contains(&lateral.abs()) {
+                let side = &mut now[usize::from(lateral > 0.0)];
+                side.near = true;
+                if along.abs() < CAR_LENGTH_M {
+                    side.cars.push(i);
+                    side.behind |= along <= 0.0;
                 }
             }
         }
-        self.update_sides(sides, now_ms)
+        self.update_sides(&now, now_ms)
     }
 
-    fn update_sides(&mut self, sides: Sides, now_ms: u64) -> Vec<SpotCall> {
-        if sides != self.seen {
-            self.seen = sides;
-            self.seen_since_ms = now_ms;
+    /// O último aviso de lado ainda está na fila do engenheiro (outra frase de segurança a ser
+    /// dita). Diz-se antes de cada [`Self::on_motion`]: um aviso que o piloto não ouviu não
+    /// conta como dado, e se o carro sair antes de ser dito é retirado.
+    pub fn set_waiting(&mut self, on: bool) {
+        self.waiting = on;
+    }
+
+    fn forget_sides(&mut self) -> Vec<SpotCall> {
+        self.sides = Default::default();
+        self.warned_ms = None;
+        if std::mem::take(&mut self.waiting) {
+            return vec![SpotCall::withdraw()];
         }
-        let mut out = Vec::new();
-        let hold = if sides == (false, false) {
-            CLEAR_HOLD_MS
-        } else {
-            SIDE_HOLD_MS
-        };
-        if sides != self.said && now_ms.saturating_sub(self.seen_since_ms) >= hold {
-            let text = match (self.said, sides) {
-                (_, (true, true)) => THREE_WIDE,
-                ((true, true), (true, false)) => CLEAR_RIGHT,
-                ((true, true), (false, true)) => CLEAR_LEFT,
-                (_, (true, false)) => LEFT,
-                (_, (false, true)) => RIGHT,
-                (_, (false, false)) => CLEAR,
-            };
-            out.push(SpotCall::side(text));
-            self.said = sides;
-            self.alongside_since_ms = (sides != (false, false)).then_some(now_ms);
-            self.still_said = false;
+        Vec::new()
+    }
+
+    /// O aviso para quem está ao lado agora.
+    fn warning_now(&mut self, now_ms: u64) -> SpotCall {
+        self.warned_sides = [self.sides[0].taken, self.sides[1].taken];
+        self.warned_ms = Some(now_ms);
+        self.still_said = false;
+        SpotCall::warning(match self.warned_sides {
+            [true, true] => THREE_WIDE,
+            [true, false] => LEFT,
+            _ => RIGHT,
+        })
+    }
+
+    fn update_sides(&mut self, now: &[SideNow; 2], now_ms: u64) -> Vec<SpotCall> {
+        let warn = [0, 1].map(|k| self.sides[k].read(&now[k], now_ms));
+        // Um aviso que ainda não se disse e o carro já saiu: o piloto não foi avisado dele.
+        let mut lost = false;
+        if self.waiting {
+            for k in 0..2 {
+                if self.warned_sides[k] && !self.sides[k].taken {
+                    self.sides[k].forget();
+                    self.warned_sides[k] = false;
+                    lost = true;
+                }
+            }
         }
-        if let Some(t) = self.alongside_since_ms
+        if warn[0] || warn[1] || (lost && self.warned_sides != [false, false]) {
+            return vec![self.warning_now(now_ms)];
+        }
+        if lost {
+            self.warned_ms = None;
+            return vec![SpotCall::withdraw()];
+        }
+        let since_warning = self.warned_ms.map(|t| now_ms.saturating_sub(t));
+        if !self.waiting && since_warning.is_none_or(|t| t >= CLEAR_GAP_MS) {
+            for k in 0..2 {
+                if !self.sides[k].clear_due(now_ms) {
+                    continue;
+                }
+                self.sides[k].forget();
+                self.warned_sides[k] = false;
+                let other = &mut self.sides[1 - k];
+                if other.taken || now[1 - k].near {
+                    return vec![SpotCall::clear([CLEAR_LEFT, CLEAR_RIGHT][k])];
+                }
+                other.forget();
+                self.warned_sides = [false, false];
+                return vec![SpotCall::clear(CLEAR)];
+            }
+        }
+        // Não é perigo novo: importante, mas não interrompe. Uma vez por cada aviso.
+        if since_warning.is_some_and(|t| t >= STILL_THERE_MS)
             && !self.still_said
-            && self.said == sides
-            && now_ms.saturating_sub(t) >= STILL_THERE_MS
+            && self.sides.iter().any(|s| s.still_there(now_ms))
         {
-            // Não é perigo novo: importante, mas não interrompe.
-            out.push(SpotCall {
-                priority: Priority::High,
-                ..SpotCall::side(STILL_THERE)
-            });
             self.still_said = true;
+            return vec![SpotCall {
+                priority: Priority::High,
+                ttl_ms: SIDE_TTL_MS,
+                ..SpotCall::warning(STILL_THERE)
+            }];
         }
-        out
+        Vec::new()
     }
 
     /// Pacote das voltas: carro parado ou lento à frente; aprende onde começam os setores.
@@ -408,6 +588,7 @@ impl Spotter {
                     text,
                     priority: Priority::Critical,
                     ttl_ms: 4_000,
+                    yields: false,
                 }
             } else {
                 SpotCall {
@@ -415,6 +596,7 @@ impl Spotter {
                     text,
                     priority: Priority::High,
                     ttl_ms: 3_000,
+                    yields: false,
                 }
             });
         }
@@ -470,6 +652,7 @@ impl Spotter {
                     text: YELLOW[s],
                     priority: Priority::Critical,
                     ttl_ms: 5_000,
+                    yields: false,
                 });
             }
         }
@@ -482,6 +665,7 @@ impl Spotter {
                 text: TRACK_CLEAR,
                 priority: Priority::High,
                 ttl_ms: 5_000,
+                yields: false,
             });
         }
         out
@@ -494,6 +678,7 @@ impl Spotter {
             text: RED_FLAG,
             priority: Priority::Critical,
             ttl_ms: 10_000,
+            yields: false,
         }
     }
 
@@ -504,6 +689,7 @@ impl Spotter {
             text: CHEQUERED,
             priority: Priority::High,
             ttl_ms: 10_000,
+            yields: false,
         }
     }
 }

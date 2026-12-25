@@ -14,7 +14,7 @@ use drivingai_engineer::car_health::{CarHealth, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::speech::Recorded;
-use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
+use drivingai_engineer::spotter::{CarLap, CarPose, SIDE_KEY, SpotCall, Spotter};
 use drivingai_engineer::steward::{Counters, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
@@ -842,6 +842,8 @@ impl Pipeline {
                             right: c.right_dir,
                         })
                         .collect();
+                    self.spotter
+                        .set_waiting(self.arbiter.critical_waiting(SIDE_KEY));
                     let calls = self.spotter.on_motion(i, &poses, &self.spot_laps, now_ms);
                     self.push_spot(calls, now_ms);
                 }
@@ -1360,7 +1362,8 @@ impl Pipeline {
     fn push_spot(&mut self, calls: Vec<SpotCall>, now_ms: u64) {
         for c in calls {
             let msg = Message::new(c.key, Topic::Safety, c.priority, c.text, now_ms, c.ttl_ms)
-                .by(Specialist::Spotter);
+                .by(Specialist::Spotter)
+                .yielding(c.yields);
             self.arbiter.push(msg, &self.prefs);
         }
     }

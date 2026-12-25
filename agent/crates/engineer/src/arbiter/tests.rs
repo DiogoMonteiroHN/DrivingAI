@@ -282,3 +282,83 @@ fn a_phrase_that_is_not_recorded_is_not_said_and_does_not_take_the_turn() {
     assert!(a.pending().is_empty());
     assert_eq!(a.poll(st(5_200), &p), None);
 }
+
+#[test]
+fn a_critical_waits_for_another_unless_it_yields_or_is_replaced() {
+    let p = DriverPrefs::default();
+    let speaking = |now| DrivingState {
+        speaking: true,
+        ..st(now)
+    };
+    let diz = |livre: bool, chave: &str| {
+        let mut a = Arbiter::new();
+        a.push(
+            msg("lado", Topic::Safety, Priority::Critical, 0).yielding(livre),
+            &p,
+        );
+        assert!(a.poll(st(0), &p).is_some());
+        a.push(msg(chave, Topic::Safety, Priority::Critical, 100), &p);
+        said(a.poll(speaking(100), &p))
+    };
+    assert_eq!(
+        diz(false, "bandeira"),
+        None,
+        "uma crítica espera pela outra"
+    );
+    assert_eq!(diz(true, "bandeira").as_deref(), Some("!bandeira"));
+    assert_eq!(diz(false, "lado").as_deref(), Some("!lado"));
+}
+
+#[test]
+fn an_empty_message_takes_the_waiting_one_away() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("lado", Topic::Safety, Priority::Critical, 0), &p);
+    assert!(a.critical_waiting("lado") && !a.critical_waiting("outra"));
+    let vazia = Message::new("lado", Topic::Safety, Priority::Critical, "", 10, 1_000);
+    a.push(vazia, &p);
+    assert!(a.pending().is_empty() && a.poll(st(20), &p).is_none());
+}
+
+#[test]
+fn what_safety_cut_is_said_again_once_from_the_start() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    let falar = |now| DrivingState {
+        speaking: true,
+        ..st(now)
+    };
+    a.push(msg("pneus", Topic::Tyres, Priority::Normal, 0), &p);
+    assert_eq!(said(a.poll(st(0), &p)).as_deref(), Some("pneus"));
+    a.push(msg("lado", Topic::Safety, Priority::Critical, 500), &p);
+    assert_eq!(said(a.poll(falar(500), &p)).as_deref(), Some("!lado"));
+    a.finished_speaking(1_500);
+    assert_eq!(a.poll(st(3_900), &p), None, "respeita o intervalo");
+    assert_eq!(said(a.poll(st(4_000), &p)).as_deref(), Some("pneus"));
+    // Cortada outra vez: já chega.
+    a.push(msg("lado", Topic::Safety, Priority::Critical, 4_500), &p);
+    assert_eq!(said(a.poll(falar(4_500), &p)).as_deref(), Some("!lado"));
+    a.finished_speaking(5_500);
+    assert_eq!(a.poll(st(9_000), &p), None);
+    // Dita até ao fim: não volta.
+    let mut a = Arbiter::new();
+    a.push(msg("pneus", Topic::Tyres, Priority::Normal, 0), &p);
+    assert!(a.poll(st(0), &p).is_some());
+    a.finished_speaking(2_000);
+    a.push(msg("lado", Topic::Safety, Priority::Critical, 2_500), &p);
+    assert_eq!(said(a.poll(st(2_500), &p)).as_deref(), Some("lado"));
+    assert_eq!(a.poll(st(9_000), &p), None);
+}
+
+#[test]
+fn information_that_can_wait_stays_out_of_the_traffic() {
+    let p = DriverPrefs::default();
+    let mut a = Arbiter::new();
+    a.push(msg("lado", Topic::Safety, Priority::Critical, 0), &p);
+    assert!(a.poll(st(0), &p).is_some());
+    a.push(msg("distancia", Topic::Gaps, Priority::Low, 100), &p);
+    a.push(msg("conselho", Topic::Braking, Priority::Normal, 200), &p);
+    assert_eq!(said(a.poll(st(3_000), &p)).as_deref(), Some("conselho"));
+    assert_eq!(a.poll(st(CALM_MS - 1), &p), None);
+    assert_eq!(said(a.poll(st(CALM_MS), &p)).as_deref(), Some("distancia"));
+}

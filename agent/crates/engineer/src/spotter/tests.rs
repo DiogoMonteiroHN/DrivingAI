@@ -1,5 +1,7 @@
 use super::*;
 
+mod pelotao;
+
 /// Piloto na origem a 50 m/s, virado para +x (direita = +z).
 fn me() -> CarPose {
     CarPose {
@@ -51,27 +53,28 @@ fn car_alongside_left_then_three_wide_then_clear() {
     let mut s = Spotter::new();
     assert!(run(&mut s, &[me(), car(-20.0, -2.0, 50.0)], 0, 500).is_empty());
     // Encosta pela esquerda (direita é +z, por isso z negativo é esquerda).
-    let calls = run(&mut s, &[me(), car(2.0, -2.0, 50.0)], 520, 1_000);
+    let calls = run(&mut s, &[me(), car(-2.0, -2.0, 50.0)], 520, 1_000);
     assert_eq!(calls, [LEFT]);
+    // Um de cada lado, durante 4 s.
     let calls = run(
         &mut s,
-        &[me(), car(2.0, -2.0, 50.0), car(-1.0, 2.5, 50.0)],
+        &[me(), car(-2.0, -2.0, 50.0), car(-1.0, 2.5, 50.0)],
         1_020,
-        1_500,
+        5_000,
     );
     assert_eq!(calls, [THREE_WIDE]);
     // O da direita fica para trás: livre à direita.
     let calls = run(
         &mut s,
-        &[me(), car(2.0, -2.0, 50.0), car(-9.0, 2.5, 50.0)],
-        1_520,
-        2_100,
+        &[me(), car(-2.0, -2.0, 50.0), car(-9.0, 2.5, 50.0)],
+        5_020,
+        5_600,
     );
     assert_eq!(calls, [CLEAR_RIGHT]);
-    // Ainda lá está, ao fim de 5 s lado a lado (uma vez).
-    let calls = run(&mut s, &[me(), car(2.0, -2.0, 50.0)], 2_120, 8_000);
+    // Ainda lá está, ao fim de 10 s lado a lado (uma vez).
+    let calls = run(&mut s, &[me(), car(-2.0, -2.0, 50.0)], 5_620, 30_000);
     assert_eq!(calls, [STILL_THERE]);
-    let calls = run(&mut s, &[me(), car(30.0, -2.0, 50.0)], 8_020, 9_000);
+    let calls = run(&mut s, &[me(), car(-30.0, -2.0, 50.0)], 30_020, 31_000);
     assert_eq!(calls, [CLEAR]);
 }
 
@@ -79,15 +82,221 @@ fn car_alongside_left_then_three_wide_then_clear() {
 fn a_flicker_does_not_make_a_call_and_clear_waits() {
     let mut s = Spotter::new();
     // 60 ms ao lado não chega para dizer.
-    assert!(run(&mut s, &[me(), car(1.0, 2.0, 50.0)], 0, 60).is_empty());
+    assert!(run(&mut s, &[me(), car(-1.0, 2.0, 50.0)], 0, 60).is_empty());
     assert!(run(&mut s, &[me()], 80, 1_000).is_empty());
     assert_eq!(
-        run(&mut s, &[me(), car(1.0, 2.0, 50.0)], 1_020, 1_200),
+        run(&mut s, &[me(), car(-1.0, 2.0, 50.0)], 1_020, 5_000),
         [RIGHT]
     );
     // Sai 200 ms e volta: não diz "Livre." pelo meio.
-    assert!(run(&mut s, &[me()], 1_220, 1_400).is_empty());
-    assert!(run(&mut s, &[me(), car(1.0, 2.0, 50.0)], 1_420, 1_800).is_empty());
+    assert!(run(&mut s, &[me()], 5_020, 5_200).is_empty());
+    assert!(run(&mut s, &[me(), car(-1.0, 2.0, 50.0)], 5_220, 5_600).is_empty());
+}
+
+#[test]
+fn clear_only_after_a_fight_with_a_car_left_behind() {
+    // Passagem rápida (2 s ao lado): o aviso, e mais nada, fique ele à frente ou atrás.
+    for fim in [30.0f32, -30.0] {
+        let mut s = Spotter::new();
+        let calls = run(&mut s, &[me(), car(fim.signum(), -2.0, 50.0)], 0, 2_000);
+        assert_eq!(calls, [LEFT]);
+        let calls = run(&mut s, &[me(), car(fim, -2.0, 50.0)], 2_020, 9_000);
+        assert!(calls.is_empty(), "{calls:?}");
+    }
+    // Luta de 4 s: se ele seguiu em frente, vê-se; se ficou para trás, diz-se.
+    for (fim, esperado) in [(30.0, vec![]), (-30.0, vec![CLEAR])] {
+        let mut s = Spotter::new();
+        let x = if fim > 0.0 { 2.0 } else { -2.0 };
+        assert_eq!(run(&mut s, &[me(), car(x, -2.0, 50.0)], 0, 4_000), [LEFT]);
+        let calls = run(&mut s, &[me(), car(fim, -2.0, 50.0)], 4_020, 9_000);
+        assert_eq!(calls, esperado);
+    }
+}
+
+#[test]
+fn clear_waits_until_there_is_room() {
+    let mut s = Spotter::new();
+    assert_eq!(
+        run(&mut s, &[me(), car(-3.0, 2.0, 50.0)], 0, 4_000),
+        [RIGHT]
+    );
+    // A 40 cm do para-choques: já não está ao lado, mas ainda não há lugar.
+    assert!(run(&mut s, &[me(), car(-6.0, 2.0, 50.0)], 4_020, 6_000).is_empty());
+    assert_eq!(
+        run(&mut s, &[me(), car(-8.0, 2.0, 50.0)], 6_020, 7_000),
+        [CLEAR]
+    );
+}
+
+#[test]
+fn the_same_car_back_is_not_repeated_but_another_one_is() {
+    let ao_lado = [me(), car(-3.0, 2.0, 50.0), car(-40.0, 2.0, 50.0)];
+    let fora = [me(), car(-9.0, 2.0, 50.0), car(-40.0, 2.0, 50.0)];
+    let outro = [me(), car(-9.0, 2.0, 50.0), car(-3.0, 2.0, 50.0)];
+    let inicio = |s: &mut Spotter| {
+        assert_eq!(run(s, &ao_lado, 0, 1_000), [RIGHT]);
+        assert!(run(s, &fora, 1_020, 3_000).is_empty());
+    };
+    // Volta 2 s depois: o piloto já sabe.
+    let mut s = Spotter::new();
+    inicio(&mut s);
+    assert!(run(&mut s, &ao_lado, 3_020, 4_000).is_empty());
+    // Outro carro do mesmo lado diz-se sempre, e logo.
+    let mut s = Spotter::new();
+    inicio(&mut s);
+    assert_eq!(run(&mut s, &outro, 3_020, 3_140), [RIGHT]);
+    // O mesmo carro do outro lado também.
+    let mut s = Spotter::new();
+    inicio(&mut s);
+    let esquerda = [me(), car(-3.0, -2.0, 50.0), car(-40.0, 2.0, 50.0)];
+    assert_eq!(run(&mut s, &esquerda, 3_020, 3_140), [LEFT]);
+    // E o mesmo carro, do mesmo lado, se passou mais tempo.
+    let mut s = Spotter::new();
+    inicio(&mut s);
+    assert!(run(&mut s, &fora, 3_020, 5_500).is_empty());
+    assert_eq!(run(&mut s, &ao_lado, 5_520, 5_640), [RIGHT]);
+}
+
+#[test]
+fn after_clear_the_same_car_is_a_new_warning() {
+    let mut s = Spotter::new();
+    let ao_lado = [me(), car(-3.0, 2.0, 50.0)];
+    assert_eq!(run(&mut s, &ao_lado, 0, 4_000), [RIGHT]);
+    assert_eq!(
+        run(&mut s, &[me(), car(-9.0, 2.0, 50.0)], 4_020, 4_800),
+        [CLEAR]
+    );
+    assert_eq!(run(&mut s, &ao_lado, 4_820, 5_000), [RIGHT]);
+}
+
+#[test]
+fn going_slowly_never_says_clear_and_warns_again() {
+    let mut s = Spotter::new();
+    let ao_lado = car(-3.0, 2.0, 50.0);
+    assert_eq!(run(&mut s, &[me(), ao_lado], 0, 4_000), [RIGHT]);
+    // Um gancho muito lento, com o carro ainda lá: "Livre." era mentira.
+    let mut devagar = me();
+    devagar.vel = [8.0, 0.0, 0.0];
+    assert!(run(&mut s, &[devagar, ao_lado], 4_020, 6_000).is_empty());
+    assert_eq!(run(&mut s, &[me(), ao_lado], 6_020, 6_200), [RIGHT]);
+}
+
+/// O spotter e o árbitro juntos; `diz` devolve o que se ouviu (e se cortou o que se dizia).
+struct Voz {
+    s: Spotter,
+    a: crate::Arbiter,
+    ate: u64,
+}
+
+impl Voz {
+    fn nova() -> Self {
+        Voz {
+            s: Spotter::new(),
+            a: crate::Arbiter::new(),
+            ate: 0,
+        }
+    }
+
+    fn passo(&mut self, cars: &[CarPose], now: u64) -> Option<(String, bool)> {
+        use crate::arbiter::Decision;
+        let prefs = crate::DriverPrefs::default();
+        self.s.set_waiting(self.a.critical_waiting(SIDE_KEY));
+        for c in self.s.on_motion(0, cars, &on_track(cars.len()), now) {
+            let m = crate::Message::new(
+                c.key,
+                crate::Topic::Safety,
+                c.priority,
+                c.text,
+                now,
+                c.ttl_ms,
+            );
+            self.a.push(m.yielding(c.yields), &prefs);
+        }
+        let estado = crate::DrivingState {
+            now_ms: now,
+            speaking: now < self.ate,
+            ..Default::default()
+        };
+        let d = self.a.poll(estado, &prefs)?;
+        let corta = matches!(d, Decision::Interrupt(_));
+        let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+        self.ate = now + 1_900;
+        Some((m.text, corta))
+    }
+
+    fn corre(&mut self, cars: &[CarPose], from: u64, to: u64) -> Vec<(u64, String, bool)> {
+        (from..=to)
+            .step_by(20)
+            .filter_map(|t| self.passo(cars, t).map(|(x, c)| (t, x, c)))
+            .collect()
+    }
+
+    /// Outra frase de segurança (1,9 s, como as amarelas gravadas).
+    fn amarela(&mut self, now: u64) {
+        let m = crate::Message::new(
+            "spotter.amarela.2",
+            crate::Topic::Safety,
+            Priority::Critical,
+            YELLOW[1],
+            now,
+            5_000,
+        );
+        self.a.push(m, &crate::DriverPrefs::default());
+    }
+}
+
+#[test]
+fn a_warning_waits_for_a_flag_and_is_still_said() {
+    let ao_lado = [me(), car(-3.0, 2.0, 50.0)];
+    let mut v = Voz::nova();
+    v.amarela(0);
+    assert_eq!(v.passo(&[me()], 0).unwrap().0, YELLOW[1]);
+    // O carro chega logo a seguir: diz-se mal acabe a bandeira (na 0.2.2 já tinha caducado).
+    let ditas = v.corre(&ao_lado, 20, 4_000);
+    assert_eq!(ditas.len(), 1, "{ditas:?}");
+    assert_eq!((ditas[0].0, ditas[0].1.as_str()), (1_900, RIGHT));
+}
+
+#[test]
+fn a_warning_that_came_too_late_is_withdrawn_and_does_not_count() {
+    let mut v = Voz::nova();
+    v.amarela(0);
+    v.passo(&[me()], 0);
+    let ao_lado = [me(), car(-3.0, 2.0, 50.0)];
+    let fora = [me(), car(-20.0, 2.0, 50.0)];
+    // Passou por lá enquanto se dizia a bandeira: já não se avisa de um carro que saiu.
+    assert!(v.corre(&ao_lado, 20, 600).is_empty());
+    assert!(v.corre(&fora, 620, 2_400).is_empty());
+    // Como o piloto não ouviu nada, o mesmo carro a voltar é um aviso novo.
+    let ditas = v.corre(&ao_lado, 2_420, 2_600);
+    assert_eq!(ditas.len(), 1, "{ditas:?}");
+    assert_eq!(ditas[0].1, RIGHT);
+}
+
+#[test]
+fn half_of_a_waiting_three_wide_left_becomes_the_side_that_stayed() {
+    let mut v = Voz::nova();
+    v.amarela(0);
+    v.passo(&[me()], 0);
+    let dois = [me(), car(-3.0, 2.0, 50.0), car(-3.0, -2.0, 50.0)];
+    let um = [me(), car(-20.0, 2.0, 50.0), car(-3.0, -2.0, 50.0)];
+    assert!(v.corre(&dois, 20, 600).is_empty());
+    let ditas = v.corre(&um, 620, 4_000);
+    assert_eq!(ditas.len(), 1, "{ditas:?}");
+    assert_eq!(ditas[0].1, LEFT);
+}
+
+#[test]
+fn a_new_side_warning_cuts_the_old_one() {
+    let mut v = Voz::nova();
+    let um = [me(), car(-3.0, 2.0, 50.0), car(-40.0, -2.0, 50.0)];
+    let dois = [me(), car(-3.0, 2.0, 50.0), car(-3.0, -2.0, 50.0)];
+    assert_eq!(v.corre(&um, 0, 300).len(), 1);
+    // Ainda se está a dizer o da direita: "Três lado a lado." não espera que acabe.
+    assert_eq!(
+        v.corre(&dois, 320, 1_000),
+        [(420, THREE_WIDE.to_string(), true)]
+    );
 }
 
 #[test]
@@ -135,7 +344,8 @@ fn side_calls_are_critical_short_and_replace_each_other() {
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].priority, Priority::Critical);
     assert_eq!(calls[0].key, "spotter.lado");
-    assert_eq!(calls[0].ttl_ms, SIDE_TTL_MS);
+    assert_eq!(calls[0].ttl_ms, WARNING_TTL_MS);
+    assert!(!calls[0].yields);
 }
 
 /// Volta de referência a 80 m/s em todo o lado.

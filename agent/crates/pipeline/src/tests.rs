@@ -2370,7 +2370,8 @@ fn the_spotter_calls_a_car_alongside_and_clear_through_the_whole_agent() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     let mut said = Vec::new();
     let mut t = 0;
-    for (x, z, until) in [(-30.0, 2.0, 500), (1.0, 2.0, 1_000), (40.0, 2.0, 2_000)] {
+    // Uma luta de 4 s, e o carro fica para trás.
+    for (x, z, until) in [(-30.0, 2.0, 500), (-1.0, 2.0, 4_500), (-40.0, 2.0, 5_500)] {
         let (m, l) = two_cars(x, z);
         while t <= until {
             for pk in [&l, &m] {
