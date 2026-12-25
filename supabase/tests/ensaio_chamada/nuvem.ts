@@ -58,7 +58,8 @@ export class Conversa {
   calado = 0;
   usd: number | null = null;
   mensagens: Mensagem[] = [];
-  interrompida = false;
+  /** As respostas que o piloto interrompeu. */
+  cortadas = new Set<Mensagem>();
   nuvem: Nuvem;
   agente: Agente;
   constructor(id: string, nuvem: Nuvem, agente: Agente) {
@@ -99,7 +100,6 @@ export class Conversa {
     if (piloto !== null) this.mensagens.push({ role: "user", content: piloto });
     const dito = [...pedacos, fim?.message ?? ""].join("").trim();
     if (dito) this.mensagens.push({ role: "assistant", content: dito });
-    this.interrompida = false;
     return { pedacos, fim };
   }
 
@@ -132,13 +132,18 @@ export class Conversa {
   /** O piloto falou por cima da última resposta: só ouviu isto. */
   interromper(ouvido: string): void {
     this.mensagens.at(-1)!.content = ouvido;
-    this.interrompida = true;
+    this.cortadas.add(this.mensagens.at(-1)!);
+  }
+
+  /** O piloto falou por cima da última resposta antes de ouvir alguma coisa, e a ElevenLabs não a conta ([?19]). */
+  naoOuvir(): void {
+    this.mensagens.pop();
   }
 
   /** Desligou com a resposta a chegar: fica na transcrição, interrompida e sem texto ([?19]). */
   semResposta(): void {
     this.mensagens.push({ role: "assistant", content: "" });
-    this.interrompida = true;
+    this.interromper("");
   }
 
   acabar(segundos: number, usd: number | null): void {
@@ -146,13 +151,12 @@ export class Conversa {
   }
 
   dados(): unknown {
-    const ultima = this.mensagens.findLastIndex((m) => m.role === "assistant");
     return {
       agent_id: "agent_sintetico01", conversation_id: this.id, status: this.estado,
       metadata: { call_duration_secs: this.segundos, cost: 1000, cost_fiat: this.usd, termination_reason: "end_call" },
       transcript: this.mensagens.map((m, i) => ({
         role: m.role === "user" ? "user" : "agent", message: m.content, original_message: null,
-        interrupted: this.interrompida && i === ultima, time_in_call_secs: i,
+        interrupted: this.cortadas.has(m), time_in_call_secs: i,
       })),
     };
   }

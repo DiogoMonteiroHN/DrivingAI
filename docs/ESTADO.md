@@ -212,7 +212,8 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
   Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o `main` (`41ca85ac`, com a 0.2.2 e a #467) e o ramo `passo/app-0.2.3`. A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
-  o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
+  o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; o fim da transcrição já não apaga do debrief uma resposta que o piloto ouviu, nem confunde um "Sim" ou um "Não" do fim com o de outra fala;
+  no debrief não fica uma resposta que o piloto não chegou a ouvir, venha ela vazia, cortada ou nem venha no que a ElevenLabs conta; uma fala a que ninguém respondeu a tempo não desaparece se a conversa seguir em frente; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
   Com a 0.2.3: numa sessão que tenha os extras da volta, o engenheiro não diz que os pneus e os travões não foram medidos; diz que não os tem ali e que estão no separador Carro.
   Com a #467: também sabe a curva onde o piloto mais variou e o ritmo que perdeu no mesmo jogo de pneus.
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
@@ -264,7 +265,7 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
          bool_or(anon) as anon, string_agg(nome, ', ' order by nome collate "C") filter (where piloto) as piloto from f;
   ```
 
-  Tem de dar **27** funções, md5 **52f6a6e8**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
+  Tem de dar **27** funções, md5 **e07cb6b0**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
 - `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
 - As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
 - A ronda está marcada: `select schedule, active from cron.job where jobname = 'rever-chamadas';` → `*/5 * * * *`, `true`. Passados 5 minutos, `cron.job_run_details` diz `succeeded`. Se não houver linha, faltam `pg_cron` ou `pg_net`: parar aqui.

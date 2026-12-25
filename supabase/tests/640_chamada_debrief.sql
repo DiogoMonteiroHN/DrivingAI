@@ -106,7 +106,7 @@ begin
   -- Ninguém.
   foreach tabela in array array['chamada_falta()', 'chamada_disponivel(uuid,text)', 'frases_ouvidas(jsonb,text)', 'palavras_chamada(text)', 'chamada_falas(jsonb,int)',
     'fechar_chamada(uuid,text)', 'acertar_chamada(uuid)', 'chamadas_a_fechar()', 'conversas_a_ver()',
-    'fala_final_chamada(debrief_chamadas,text,text,text)'] loop
+    'fim_da_conversa(debrief_chamadas,text,text,text,text)'] loop
     foreach papel in array array['anon', 'authenticated', 'service_role'] loop
       assert not has_function_privilege(papel, 'public.' || tabela, 'execute'), papel || ' chama ' || tabela;
     end loop;
@@ -119,7 +119,7 @@ begin
   end loop;
   -- search_path fixo em todas; e nenhum update ou delete sem where (o Supabase recusa-os pela API).
   for f in select p.oid::regprocedure as nome, p.prosrc, p.proconfig from pg_proc p
-            where p.pronamespace = 'public'::regnamespace and p.proname ~ '(chamada|ligar_conversa|liquidar_conversa|conversa_apagada|conversas_a_ver|guardar_turno|frases_ouvidas)' loop
+            where p.pronamespace = 'public'::regnamespace and p.proname ~ '(chamada|ligar_conversa|liquidar_conversa|fim_da_conversa|conversa_apagada|conversas_a_ver|guardar_turno|frases_ouvidas)' loop
     assert f.proconfig = array['search_path=""'], f.nome || ' sem search_path fixo';
     assert not exists (select 1 from regexp_split_to_table(f.prosrc, ';') s
                        where s ~* '\m(update|delete from)\s+public\.' and s !~* '\mwhere\M'), f.nome || ' tem um update sem where';
@@ -585,6 +585,7 @@ declare
   ch uuid := pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', k);
   duas constant jsonb := jsonb_build_array(pg_temp.frase('Uma.'), pg_temp.frase('Duas.'));
   r jsonb;
+  ouviu record;
 begin
   r := pg_temp.turno(k, 2, 'Fala um.');
   assert pg_temp.diz(r, duas, ouvidas => 1) = '{"guardado": true}';
@@ -617,6 +618,45 @@ begin
     raise exception 'desfazer' using errcode = 'UNDO0';
   exception when sqlstate 'UNDO0' then null;
   end;
+  begin
+    -- O mesmo, e o pedido parado volta a chegar já com a conversa mais à frente: é um atrasado. Repete a última
+    -- resposta e a fala dele fica. Também se a parada é a última e o atrasado é de antes.
+    perform pg_temp.turno(k, 4, 'Fala dois.');
+    perform pg_temp.passa(ch, interval '21 seconds');
+    perform pg_temp.diz(pg_temp.turno(k, 6, 'Fala três.'), jsonb_build_array(pg_temp.frase('Três.')));
+    r := pg_temp.turno(k, 4, 'Fala dois.');
+    assert r ->> 'acao' = 'repetir' and r #>> '{frases,0,texto}' = 'Três.', r::text;
+    perform pg_temp.turno(k, 8, 'Fala quatro.');
+    perform pg_temp.passa(ch, interval '21 seconds');
+    assert pg_temp.turno(k, 6, 'Fala três.') ->> 'acao' = 'repetir';
+    begin
+      -- A parada, pedida outra vez, faz-se de novo.
+      r := pg_temp.turno(k, 8, 'Fala quatro.');
+      assert r ->> 'acao' = 'responder' and jsonb_array_length(r -> 'historico') = 4, r::text;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+    perform public.terminar_chamada(b, ch, 'piloto');
+    assert (select string_agg(m ->> 2, ' ' order by i) from jsonb_array_elements(pg_temp.mensagens(ch)) with ordinality x (m, i))
+      = 'Olá. Começamos pelos pneus? Fala um. Uma. Fala dois. Fala três. Três. Fala quatro.', 'perdeu uma fala: ' || pg_temp.mensagens(ch)::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+  for ouviu in select * from (values (null, null, 2), ('U', null, 0), ('Uma. Du', null, 1), ('Uma. Duas.', 0, 2), ('Não se reconhece', 1, 1)) x (dito, sairam, n) loop
+    begin
+      -- A ElevenLabs não fecha o pedido antigo e diz no seguinte o que se ouviu, com a resposta ainda a ser feita:
+      -- vale quando ela chega (n = quantas frases). A despedida que ele não ouviu toda não acaba a conversa.
+      r := pg_temp.turno(k, 4, 'Fala dois.');
+      perform pg_temp.turno(k, 6, 'Espera.', ouviu.dito);
+      assert pg_temp.diz(r, duas, case when ouviu.dito is not null then 'despedida' end, ouvidas => ouviu.sairam) = '{"guardado": true}'
+         and (pg_temp.c(ch)).estado = 'aberta', 'acabou a meio da fala do piloto: ' || ouviu::text;
+      perform public.terminar_chamada(b, ch, 'piloto');
+      assert (select string_agg(m ->> 2, ' ' order by i) from jsonb_array_elements(pg_temp.mensagens(ch)) with ordinality x (m, i))
+        = 'Olá. Começamos pelos pneus? Fala um. Uma. Fala dois. ' || (array['', 'Uma. ', 'Uma. Duas. '])[ouviu.n + 1] || 'Espera.', ouviu::text || pg_temp.mensagens(ch)::text;
+      raise exception 'desfazer' using errcode = 'UNDO0';
+    exception when sqlstate 'UNDO0' then null;
+    end;
+  end loop;
   assert jsonb_array_length(pg_temp.turno(k, 2, 'Fala um.') -> 'frases') = 2, 'a repetida vem inteira';
   assert jsonb_array_length(pg_temp.turno(k, 4, 'Fala dois.') #> '{historico,1,frases}') = 2, 'e o piloto ouviu-a toda';
 
@@ -699,10 +739,10 @@ begin
           perform public.liquidar_conversa(k, 60, 0.08, 'Percebido.', 'Sim.', '<Pneus>Percebido.</Pneus>');
           assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "Sim."]]')::jsonb, pg_temp.mensagens(ch)::text;
         when 5 then
-          -- E sem ter chegado a ouvir a resposta: é a mesma.
+          -- E sem ter chegado a ouvir a resposta: é a mesma, e a resposta sai do debrief.
           perform public.terminar_chamada(b, ch, 'piloto');
           perform public.liquidar_conversa(k, 60, 0.08, null, 'Sim.', abre);
-          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."]]')::jsonb, pg_temp.mensagens(ch)::text;
+          assert pg_temp.mensagens(ch) = (rtrim(inicio, ', ') || ']')::jsonb, pg_temp.mensagens(ch)::text;
         when 6 then
           -- Sem se reconhecer o que ouviu antes, contam as palavras.
           perform pg_temp.turno(k, 4, 'Acho que sim, gostei', 'Percebido.');
@@ -715,11 +755,11 @@ begin
           perform public.liquidar_conversa(k, 60, 0.08, null, 'Vou jantar.', null);
           assert pg_temp.mensagens(ch) -> -2 ->> 2 = 'Acho que sim' and pg_temp.mensagens(ch) -> -1 ->> 2 = 'Vou jantar.', pg_temp.mensagens(ch)::text;
         when 8 then
-          -- Duas respostas iguais, a última por ouvir: também contam as palavras.
+          -- Duas respostas iguais, a última por ouvir: contam as palavras da fala, e fica só a que ouviu.
           perform pg_temp.diz(pg_temp.turno(k, 4, 'E agora?', 'Percebido.'), jsonb_build_array(pg_temp.frase('Percebido.')));
           perform public.terminar_chamada(b, ch, 'piloto');
           perform public.liquidar_conversa(k, 60, 0.08, null, 'E agora?', 'Percebido.');
-          assert jsonb_array_length(pg_temp.mensagens(ch)) = 5, pg_temp.mensagens(ch)::text;
+          assert pg_temp.mensagens(ch) = (inicio || '["engenheiro", null, "Percebido."], ["piloto", null, "E agora?"]]')::jsonb, pg_temp.mensagens(ch)::text;
         when 9 then
           -- Caiu com uma fala por responder e outra que nem chegou a pedido; voltou, e só depois veio a
           -- transcrição. Fica tudo pela ordem, também para o engenheiro e para quem está a ver.
@@ -819,6 +859,98 @@ begin
   assert pg_temp.mensagens(ch) = '[["piloto", null, "Afinal agora não posso."]]', pg_temp.mensagens(ch)::text;
 end $$;
 rollback to savepoint fala_final;
+
+-- Como a ElevenLabs pode contar o fim ([?19]): a resposta que não se ouviu vem vazia, cortada, ou não vem. O debrief
+-- fica com o que o piloto disse e ouviu, e é o mesmo se o aviso chega antes ou depois de ele terminar.
+savepoint formas_do_fim;
+do $$
+declare
+  b constant uuid := '00000000-0000-4000-8000-0000006400b0';
+  k constant text := 'conv_sintetica0022';
+  abre constant text := 'Olá. Começamos pelos pneus?';
+  travoes constant text := 'Certo. Os travões aguentaram bem.';
+  outra constant text := 'Certo. Na outra curva travaste tarde.';
+  caso record;
+  ordem text;
+  passo text;
+  q jsonb;
+  r jsonb;
+  ch uuid;
+  ficou text;
+begin
+  for caso in select * from (values
+    -- Cada turno: posição, fala do piloto, o que ouviu antes, e a resposta (null = não se chegou a acabar).
+    ('interrompe a abertura antes de uma frase, diz uma coisa e termina',
+      '[]', 'O', 'Afinal agora não posso.', 'O', 'P: Afinal agora não posso.'),
+    ('o mesmo, sem a abertura na transcrição',
+      '[]', null, 'Afinal agora não posso.', null, 'P: Afinal agora não posso.'),
+    ('não ouve a abertura, e o pedido também não a traz',
+      '[[1, "E os travões?", null, "Os travões aguentaram bem."]]', null, 'E os travões?', null, 'P: E os travões?'),
+    ('o mesmo, com a abertura vazia no pedido',
+      '[[2, "E os travões?", "", "Os travões aguentaram bem."]]', null, 'E os travões?', null, 'P: E os travões?'),
+    ('duas respostas que começam igual: a segunda não vem na transcrição, e ele disse mais uma frase',
+      format('[[2, "E os travões?", %s, %s], [4, "E a outra curva?", "Certo.", %s]]', to_json(abre), to_json(travoes), to_json(outra)),
+      'Certo.', 'E a outra curva? E o motor?', 'Certo.', 'E: ' || abre || ' | P: E os travões? | E: Certo. | P: E a outra curva? E o motor?'),
+    ('o mesmo, com menos de uma frase',
+      format('[[2, "E os travões?", %s, %s], [4, "E a outra curva?", "Cer", %s]]', to_json(abre), to_json(travoes), to_json(outra)),
+      'Cer', 'E a outra curva? E o motor?', 'Cer', 'E: ' || abre || ' | P: E os travões? | P: E a outra curva? E o motor?'),
+    ('a última resposta não vem na transcrição',
+      format('[[2, "E os travões?", %s, "Os travões aguentaram bem."], [4, "E a outra curva?", "Os travões aguentaram bem.", "Na outra curva travaste tarde."]]', to_json(abre)),
+      null, 'E a outra curva?', 'Os travões aguentaram bem.', 'E: ' || abre || ' | P: E os travões? | E: Os travões aguentaram bem. | P: E a outra curva?'),
+    ('nem a que se deu com ele calado',
+      '[[1, null, null, "Estou aqui."]]', null, 'Vou jantar.', abre, 'E: ' || abre || ' | P: Vou jantar.'),
+    ('calado, e a transcrição traz a que ouviu',
+      '[[1, null, null, "Estou aqui."]]', null, 'Vou jantar.', 'Estou aqui.', 'E: ' || abre || ' | E: Estou aqui. | P: Vou jantar.'),
+    ('fala por cima do "Estou aqui", e o pedido não o traz',
+      '[[1, null, null, "Estou aqui."], [2, "E os travões?", "Olá. Começamos pelos pneus?", "Os travões aguentaram bem."]]', null, null, null,
+      'E: ' || abre || ' | P: E os travões? | E: Os travões aguentaram bem.'),
+    ('duas respostas vazias nos pedidos, que a transcrição não traz: as falas vêm juntas',
+      format('[[2, "E os travões?", %s, "Os travões aguentaram bem."], [4, "E a outra curva?", "", "Na outra curva travaste tarde."]]', to_json(abre)),
+      null, 'E os travões? E a outra curva? Vou jantar.', abre, 'E: ' || abre || ' | P: E os travões? | P: E a outra curva? Vou jantar.'),
+    ('ouve o princípio da que está a ser feita, igual ao de outra, e diz mais uma coisa',
+      format('[[2, "E os travões?", %s, %s], [4, "E a curva 4?", %s, null]]', to_json(abre), to_json(travoes), to_json(travoes)),
+      'Certo.', 'Deixa, vou jantar.', 'Certo.', 'E: ' || abre || ' | P: E os travões? | E: ' || travoes || ' | P: E a curva 4? | P: Deixa, vou jantar.'),
+    ('o mesmo, sem dizer mais nada',
+      format('[[2, "E os travões?", %s, %s], [4, "E a curva 4?", %s, null]]', to_json(abre), to_json(travoes), to_json(travoes)),
+      'Certo.', null, null, 'E: ' || abre || ' | P: E os travões? | E: ' || travoes || ' | P: E a curva 4?'),
+    ('a mesma resposta duas vezes, mas a do meio foi outra: ouviu a última',
+      format('[[2, "Não", %s, "Já vi."], [4, "E os travões?", "Já vi.", %s], [6, "Não", %s, "Já vi."]]', to_json(abre), to_json(travoes), to_json(travoes)),
+      null, 'Não travei tarde', 'Já vi.', 'E: ' || abre || ' | P: Não | E: Já vi. | P: E os travões? | E: ' || travoes || ' | P: Não | E: Já vi. | P: Não travei tarde')
+  ) x (nome, turnos, ouvido, fala, antes, fica) loop
+    foreach ordem in array array['terminar,liquidar', 'liquidar,terminar'] loop
+      begin
+        ch := pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', k);
+        for q in select * from jsonb_array_elements(caso.turnos::jsonb) loop
+          r := pg_temp.turno(k, (q ->> 0)::int, q ->> 1, q ->> 2);
+          if q ->> 3 is not null then
+            perform pg_temp.diz(r, (select jsonb_agg(pg_temp.frase(f)) from regexp_split_to_table(q ->> 3, '(?<=\.) ') f));
+          end if;
+        end loop;
+        foreach passo in array string_to_array(ordem, ',') loop
+          if passo = 'terminar' then
+            perform public.terminar_chamada(b, ch, 'piloto');
+          else
+            perform public.liquidar_conversa(k, 60, 0.08, caso.ouvido, caso.fala, caso.antes);
+          end if;
+        end loop;
+        ficou := (select string_agg(upper(left(m ->> 0, 1)) || ': ' || (m ->> 2), ' | ' order by i) from jsonb_array_elements(pg_temp.mensagens(ch)) with ordinality x (m, i));
+        assert ficou = caso.fica and (pg_temp.c(ch)).estado = 'liquidada', format('%s (%s): %s', caso.nome, ordem, ficou);
+        raise exception 'desfazer' using errcode = 'UNDO0';
+      exception when sqlstate 'UNDO0' then null;
+      end;
+    end loop;
+  end loop;
+
+  -- O aviso chega primeiro, com a resposta ainda a ser feita: fica o que ele ouviu dela, quando ela acabar.
+  ch := pg_temp.abre(b, '00000000-0000-4000-8000-0000006401b0', k);
+  r := pg_temp.turno(k, 2, 'E os travões?', abre);
+  perform public.liquidar_conversa(k, 60, 0.08, 'Certo. Os trav', 'Deixa.', 'Certo. Os trav');
+  assert pg_temp.diz(r, jsonb_build_array(pg_temp.frase('Certo.'), pg_temp.frase('Os travões aguentaram bem.'))) = '{"guardado": true}';
+  perform public.terminar_chamada(b, ch, 'piloto');
+  assert (select string_agg(m ->> 2, ' | ' order by i) from jsonb_array_elements(pg_temp.mensagens(ch)) with ordinality x (m, i))
+    = abre || ' | E os travões? | Certo. | Deixa.', pg_temp.mensagens(ch)::text;
+end $$;
+rollback to savepoint formas_do_fim;
 
 -- A ElevenLabs manda um histórico mais curto: uma fala nova é nova, venha na posição que vier.
 savepoint curto;

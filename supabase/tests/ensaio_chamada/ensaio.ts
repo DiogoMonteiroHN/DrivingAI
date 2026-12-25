@@ -357,6 +357,53 @@ test("o piloto desliga com a resposta a chegar, e a transcrição traz essa vazi
   await nadaPorFazer();
 });
 
+test("o debrief fica com o que o piloto disse e ouviu, mesmo quando fala por cima do engenheiro", async () => {
+  const abertura = ["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"];
+  const fechar = async (n: number, chamada: string, c: Conversa) => {
+    assert.deepEqual((await site(n, { acao: "fechar", chamada })).corpo, { ok: true });
+    c.acabar(10, 0.0133);
+    assert.equal(await c.avisar(), 200);
+    assert.equal((await ficha(chamada)).estado, "liquidada");
+    await nadaPorFazer();
+    return await mensagens(chamada);
+  };
+
+  // Interrompe a abertura antes de uma frase inteira, diz uma coisa e termina: é a única fala dele.
+  const { r, c } = await ligar(1);
+  await c.falar();
+  c.interromper("O");
+  c.desligar("Afinal agora não posso.");
+  assert.deepEqual(await fechar(1, r.chamada, c), [["piloto", null, "Afinal agora não posso."]]);
+
+  // Duas respostas que começam igual, e a segunda não chegou a sair.
+  const { r: r2, c: c2 } = await ligar(1);
+  await c2.falar();
+  nuvem.guiao.push({ texto: "Certo. Os travões aguentaram bem." }, { texto: "Certo. Na outra curva travaste tarde." });
+  await c2.falar("E os travões?");
+  c2.interromper("Certo.");
+  await c2.falar("E a outra curva?");
+  c2.naoOuvir();
+  c2.desligar("E o motor?");
+  assert.deepEqual(await fechar(1, r2.chamada, c2),
+    [abertura, ["piloto", null, "E os travões?"], ["engenheiro", null, "Certo."], ["piloto", null, "E a outra curva? E o motor?"]]);
+
+  // Pede outra coisa com a resposta ainda a ser feita, e a ligação dessa não se fecha: fica o que ouviu dela, e nada mais.
+  const { r: r3, c: c3 } = await ligar(9);
+  await c3.falar();
+  const p = porta();
+  const antes = nuvem.pedidosIA.length;
+  nuvem.guiao.push({ texto: "Os travões aguentaram bem. Mas a asa podia ter menos carga.", pausa: [40, p.promise] }, { texto: "Diz." });
+  const lenta = c3.perguntar("E os travões?");
+  while (nuvem.pedidosIA.length === antes) await new Promise((ok) => setTimeout(ok, 5));
+  c3.desligar("E os travões?");
+  c3.mensagens.push({ role: "assistant", content: "Os trav" });
+  await c3.falar("Espera.");
+  p.resolve();
+  await (await lenta).text();
+  assert.deepEqual(await fechar(9, r3.chamada, c3),
+    [abertura, ["piloto", null, "E os travões?"], ["piloto", null, "Espera."], ["engenheiro", null, "Diz."]]);
+});
+
 test("nem o aviso nem a ronda têm resposta em 24 h: ao piloto conta o tempo falado, ao total a reserva", async () => {
   const antes = await total();
   const { r, c } = await ligar(6);

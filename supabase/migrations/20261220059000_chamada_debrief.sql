@@ -162,6 +162,8 @@ create table public.chamada_turnos (
   frases jsonb not null default '[]',
   -- Quantas frases o piloto ouviu; nulo = todas.
   ouvidas int,
+  -- O que a ElevenLabs diz que ele ouviu, se o disse antes de a resposta estar guardada (guardar_turno conta-as).
+  ouvido text,
   -- O que o piloto ainda disse depois desta resposta, sem ninguém lhe responder (liquidar_conversa).
   depois text check (length(depois) between 1 and 1000),
   -- Já no debrief: a mensagem com a fala do piloto, e o número guardado para um `depois` que chegue mais tarde.
@@ -662,13 +664,13 @@ begin
   end if;
   select * into v from public.chamada_conversas x where x.conversa_id = p_conversa;
 
-  -- Uma resposta que ninguém acabou caduca em 20 s. Se o piloto tinha falado e já ninguém volta a pedi-la
-  -- (a conversa é outra ou já vai mais à frente), o turno fica como está, para a fala não se perder.
+  -- Uma resposta que ninguém acabou caduca em 20 s: se a voltarem a pedir, faz-se outra (mais abaixo, na mesma
+  -- posição). Até lá, e se a conversa já for mais à frente, um turno com uma fala do piloto fica, para ela não se perder.
   update public.chamada_turnos x set estado = 'substituido'
-   where x.chamada_id = c.id and x.estado = 'em_curso' and x.pedido_em <= now() - interval '20 seconds'
-     and (x.piloto is null or x.conversa_id = p_conversa and x.posicao >= p_posicao);
+   where x.chamada_id = c.id and x.estado = 'em_curso' and x.pedido_em <= now() - interval '20 seconds' and x.piloto is null;
   select * into t from public.chamada_turnos x
-   where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave and x.estado <> 'substituido';
+   where x.conversa_id = p_conversa and x.posicao = p_posicao and x.chave = p_chave
+     and (x.estado = 'feito' or x.estado = 'em_curso' and x.pedido_em > now() - interval '20 seconds');
   if t.estado = 'em_curso' then
     return jsonb_build_object('acao', 'esperar');
   end if;
@@ -690,6 +692,10 @@ begin
         return jsonb_build_object('acao', 'esperar');
       end if;
       p_posicao := t.posicao + 1;
+    elsif p_piloto is not null and p_posicao = t.posicao + 1 then
+      -- Entre o último turno (em que o piloto estava calado) e esta fala, o pedido não traz resposta nenhuma:
+      -- ele falou por cima dela antes de a ouvir.
+      p_ouvido := '';
     end if;
   end if;
   if v_repetir then
@@ -715,10 +721,11 @@ begin
   -- O piloto continuou a falar: a resposta anterior a esta posição deixa de valer.
   update public.chamada_turnos x set estado = 'substituido'
    where x.conversa_id = p_conversa and x.posicao = p_posicao and x.estado <> 'substituido';
-  -- O que o piloto ouviu é da resposta anterior; se essa não chegou a acabar, não é da que veio antes dela.
+  -- O que o piloto ouviu é da resposta anterior, também se ela ainda estiver a ser feita: nunca da que veio antes dela.
   if p_ouvido is not null then
-    update public.chamada_turnos x set ouvidas = coalesce(public.frases_ouvidas(x.frases, left(p_ouvido, 20000)), x.ouvidas)
-     where x.estado = 'feito' and x.id = (select y.id from public.chamada_turnos y
+    p_ouvido := left(p_ouvido, 20000);
+    update public.chamada_turnos x set ouvido = p_ouvido, ouvidas = coalesce(public.frases_ouvidas(x.frases, p_ouvido), x.ouvidas)
+     where x.estado <> 'substituido' and x.id = (select y.id from public.chamada_turnos y
                    where y.conversa_id = p_conversa and y.posicao < p_posicao order by y.ordem desc limit 1);
   end if;
 
@@ -777,7 +784,8 @@ end $$;
 
 -- Guarda a resposta de um turno. Os tokens contam sempre; com p_fim, fecha a chamada. Se a ligação
 -- caiu a meio, p_ouvidas diz quantas frases saíram: se o mesmo pedido vier outra vez, repete-se a
--- resposta inteira, e só aí é que um p_fim fecha a chamada (turno_chamada).
+-- resposta inteira, e só aí é que um p_fim fecha a chamada (turno_chamada). Se a ElevenLabs já disse o
+-- que o piloto ouviu desta resposta, vale isso.
 create function public.guardar_turno(p_turno bigint, p_tipo text, p_frases jsonb, p_decisoes jsonb, p_uso jsonb, p_fim text, p_ouvidas int default null)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -834,6 +842,7 @@ begin
   elsif t.estado <> 'em_curso' then
     return jsonb_build_object('guardado', false, 'motivo', case t.estado when 'feito' then 'repetido' else 'substituido' end);
   end if;
+  p_ouvidas := coalesce(public.frases_ouvidas(v_frases, t.ouvido), p_ouvidas);
   update public.chamada_turnos x
      set estado = 'feito', feito_em = now(), tipo = p_tipo, frases = v_frases, decisoes = v_decisoes, fim = p_fim, ouvidas = p_ouvidas
    where x.id = t.id;
@@ -864,55 +873,92 @@ begin
   return jsonb_build_object('estado', public.acertar_chamada(p_chamada));
 end $$;
 
--- O que o piloto disse no fim de uma conversa, já sem resposta (`p_antes`: o que ouviu antes disso). Pode
--- já cá estar, do pedido que se fez; pode estar cá só o princípio; ou nunca ter chegado a haver pedido.
-create function public.fala_final_chamada(c public.debrief_chamadas, p_conversa text, p_fala text, p_antes text) returns void
+-- O que a transcrição diz do fim de uma conversa: a última resposta (`p_ouvido`, se foi interrompida: é o que se
+-- ouviu dela) e o que o piloto disse a seguir (`p_fala`, com essa resposta em `p_antes`). A fala pode já cá estar,
+-- do pedido que se fez; pode estar cá só o princípio; ou nunca ter chegado a haver pedido.
+create function public.fim_da_conversa(c public.debrief_chamadas, p_conversa text, p_ouvido text, p_fala text, p_antes text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  t public.chamada_turnos;
-  -- O turno cuja resposta o piloto ouviu antes; nulo = não se sabe.
-  v_ouvido int;
-  -- Ouviu-lhe pelo menos uma frase inteira: com menos do que isso, a resposta pode ser outra.
-  v_certo boolean;
-  v_nova text := public.palavras_chamada(p_fala);
+  u public.chamada_turnos;  -- o último turno
+  a public.chamada_turnos;  -- o anterior a que pertence a última resposta da transcrição, se não é a do último
+  v_resposta text := left(coalesce(p_ouvido, p_antes), 20000);
+  v_tem_letras constant boolean := coalesce(v_resposta ~ '[[:alnum:]]', false);
+  v_nova text := case when p_fala ~ '[[:alnum:]]' then public.palavras_chamada(p_fala) end;
   v_havia text;
+  v_outras text;
+  v_ouviu int;
+  v_ouvidas int;
+  v_mesma boolean;
+  v_depois boolean;
+  g record;
 begin
-  -- Com respostas parecidas, vale a mais recente: o que ouviu antes é sempre o fim da transcrição. A não
-  -- ser que esta fala seja a desse turno: aí, a resposta dele é que ficou por ouvir.
-  select x.ordem, x.ouvidas > 0 into v_ouvido, v_certo
-    from (select y.ordem, y.piloto, public.frases_ouvidas(y.frases, p_antes) as ouvidas from public.chamada_turnos y
-           where y.conversa_id = p_conversa and y.estado <> 'substituido' and p_antes ~ '[[:alnum:]]') x
-   where x.ouvidas is not null
-   order by coalesce(public.palavras_chamada(x.piloto) = v_nova, false), x.ordem desc limit 1;
-  select * into t from public.chamada_turnos x
-   where x.conversa_id = p_conversa and (x.estado <> 'substituido' or x.lugar is not null)
-     and x.piloto is not null and (v_ouvido is null or x.ordem > v_ouvido) order by x.ordem desc limit 1;
-  v_havia := public.palavras_chamada(t.piloto);
-  -- As mesmas palavras, ou o fim delas (o pedido pode trazer também o que ele disse antes).
-  if right(v_havia, length(v_nova)) = v_nova then
-    return;
-  -- Já cá está o princípio. De uma muito comprida só se guarda o fim: aí contam as últimas letras.
-  elsif (v_certo and t.id is not null) or starts_with(v_nova, v_havia)
-        or (length(v_havia) > 200 and strpos(v_nova, right(v_havia, 200)) > 0) then
-    -- É a mesma fala, agora inteira.
-    update public.chamada_turnos x set piloto = p_fala where x.id = t.id;
-    update public.debrief_mensagens m set texto = p_fala where m.id = t.mensagem and m.chamada_id = c.id;
-    return;
-  end if;
-  -- É outra: fica a seguir ao último turno da conversa.
-  select * into t from public.chamada_turnos x
+  select * into u from public.chamada_turnos x
    where x.conversa_id = p_conversa and (x.estado <> 'substituido' or x.lugar is not null) order by x.ordem desc limit 1;
-  if t.lugar is null then
-    update public.chamada_turnos x set depois = p_fala where x.id = t.id;
-  elsif t.mensagem is null and not t.frases @? '$[*].mensagem'
-        or exists (select 1 from public.debrief_mensagens m where m.chamada_id = c.id) then
-    -- Já está tudo no debrief (e o piloto não o apagou entretanto).
-    insert into public.debrief_mensagens (id, session_id, user_id, papel, texto, created_at, origem, chamada_id)
-    overriding system value values (t.lugar, c.session_id, c.user_id, 'piloto', p_fala, c.fim, 'voz', c.id);
+  if not found then
+    return;
   end if;
+  v_havia := public.palavras_chamada(u.piloto);
+  v_ouvidas := public.frases_ouvidas(u.frases, v_resposta);
+  -- O último turno, antes desse, de que ele ouviu alguma coisa. Se falou mais vezes desde aí, a transcrição pode trazer
+  -- as falas todas juntas: as de trás já cá estão, e só interessa da do último turno em diante.
+  select coalesce(max(x.ordem), 0) into v_ouviu from public.chamada_turnos x
+   where x.conversa_id = p_conversa and x.ordem < u.ordem
+     and (x.ouvido ~ '[[:alnum:]]' or x.estado = 'feito' and x.ouvidas is distinct from 0);
+  select public.palavras_chamada(string_agg(x.piloto, ' ' order by x.ordem)) into v_outras from public.chamada_turnos x
+   where x.conversa_id = p_conversa and x.ordem > v_ouviu and x.ordem < u.ordem and (x.estado <> 'substituido' or x.lugar is not null);
+  if starts_with(v_nova, v_outras || substr(v_havia, 2)) then
+    p_fala := substr(p_fala, regexp_instr(p_fala, '[[:alnum:]]+', 1, regexp_count(v_outras, '[[:alnum:]]+') + 1));
+    v_nova := public.palavras_chamada(p_fala);
+  end if;
+
+  -- A fala é a do último turno, ou começa por ela. De uma muito comprida só se guarda o fim: aí contam as últimas letras.
+  v_mesma := coalesce(starts_with(v_nova, v_havia) or length(v_havia) > 200 and strpos(v_nova, right(v_havia, 200)) > 0, false);
+  -- Então a resposta que vem antes dela é a de um turno anterior, e a do último ele não a chegou a ouvir. O mesmo se
+  -- nesse último estava calado e a resposta não é a que lá está.
+  if v_tem_letras and (v_mesma or u.piloto is null and v_ouvidas is null) then
+    select * into a from public.chamada_turnos x
+     where x.conversa_id = p_conversa and x.ordem between v_ouviu and u.ordem - 1 and (x.estado <> 'substituido' or x.lugar is not null)
+       and (public.frases_ouvidas(x.frases, v_resposta) is not null or x.ouvido = v_resposta)
+     order by x.ordem desc limit 1;
+  end if;
+  -- E se a transcrição não traz resposta nenhuma, não ouviu nada.
+  update public.chamada_turnos x set ouvido = o.ouvido, ouvidas = coalesce(public.frases_ouvidas(x.frases, o.ouvido), x.ouvidas)
+    from (values (u.id, case when a.id is not null or v_resposta is null and v_nova is not null and v_ouviu = 0 then '' else p_ouvido end),
+                 -- Se podia ser das duas, a anterior fica como estava: já a corrigiu o pedido seguinte.
+                 (a.id, case when v_ouvidas is null then p_ouvido end)) o (id, ouvido)
+   where x.id = o.id and o.ouvido is not null;
+
+  -- Se ouviu alguma coisa da última resposta, o que disse é outra fala, mesmo com as mesmas palavras.
+  v_depois := a.id is null and v_tem_letras and v_ouvidas is not null;
+  if v_nova is null or not v_depois and right(v_havia, length(v_nova)) = v_nova then
+    null;  -- Já cá está, ou é o fim da que cá está (o pedido pode trazer também o que ele disse antes).
+  elsif not v_depois and v_mesma then
+    -- Só cá estava o princípio.
+    update public.chamada_turnos x set piloto = p_fala where x.id = u.id;
+    update public.debrief_mensagens m set texto = p_fala where m.id = u.mensagem and m.chamada_id = c.id;
+  elsif u.lugar is null then
+    update public.chamada_turnos x set depois = p_fala where x.id = u.id;
+  elsif c.session_id is not null and (u.mensagem is null and not u.frases @? '$[*].mensagem'
+        or exists (select 1 from public.debrief_mensagens m where m.chamada_id = c.id)) then
+    -- Já está tudo no debrief, e o piloto não o apagou entretanto (vê-se antes de tirar de lá o que ele não ouviu).
+    insert into public.debrief_mensagens (id, session_id, user_id, papel, texto, created_at, origem, chamada_id)
+    overriding system value values (u.lugar, c.session_id, c.user_id, 'piloto', p_fala, c.fim, 'voz', c.id);
+  end if;
+
+  -- No debrief fica só o que ele ouviu.
+  for g in select (f.j ->> 'mensagem')::bigint as id,
+                  left(string_agg(f.j ->> 'texto', ' ' order by f.i) filter (where f.i <= x.ouvidas), 2000) as texto
+             from public.chamada_turnos x cross join lateral jsonb_array_elements(x.frases) with ordinality f (j, i)
+            where x.id in (u.id, a.id) and x.ouvidas is not null and f.j ? 'mensagem' group by 1 loop
+    if g.texto is null then
+      delete from public.debrief_mensagens m where m.id = g.id and m.chamada_id = c.id;
+    else
+      update public.debrief_mensagens m set texto = g.texto where m.id = g.id and m.chamada_id = c.id;
+    end if;
+  end loop;
 end $$;
 
-revoke execute on function public.fala_final_chamada(public.debrief_chamadas, text, text, text)
+revoke execute on function public.fim_da_conversa(public.debrief_chamadas, text, text, text, text)
   from public, anon, authenticated, service_role;
 
 -- O que uma conversa durou e custou (do aviso final ou da ronda), e o que a transcrição diz do fim: o
@@ -924,9 +970,6 @@ language plpgsql security definer set search_path = '' as $$
 declare
   c public.debrief_chamadas;
   v public.chamada_conversas;
-  t public.chamada_turnos;
-  v_ouvidas int;
-  g record;
 begin
   if p_segundos is null or p_segundos not between 0 and 3600 or p_custo_usd not between 0 and 50
      or length(p_fala) > 1000 then
@@ -952,36 +995,7 @@ begin
     update public.debrief_chamadas x set estimado = true where x.id = c.id;
   end if;
 
-  -- A última fala foi interrompida: fica só o que o piloto ouviu, também no debrief se já lá está.
-  if p_ouvido is not null then
-    select * into t from public.chamada_turnos x
-     where x.conversa_id = p_conversa and x.estado = 'feito' order by x.ordem desc limit 1;
-    v_ouvidas := public.frases_ouvidas(t.frases, left(p_ouvido, 20000));
-    -- Sem uma frase inteira não se sabe de que resposta é. Se a seguir a esta o fim da chamada apanhou
-    -- outra a meio, é dessa, e esta o piloto ouviu-a. Só não é se essa já responde à última fala dele.
-    if v_ouvidas = 0 and exists (
-         select 1 from public.chamada_turnos x
-         where x.conversa_id = p_conversa and x.ordem > t.ordem and (x.estado <> 'substituido' or x.lugar is not null)
-           and starts_with(public.palavras_chamada(p_fala), public.palavras_chamada(x.piloto)) is not true) then
-      v_ouvidas := null;
-    end if;
-    if v_ouvidas is not null then
-      update public.chamada_turnos x set ouvidas = v_ouvidas where x.id = t.id;
-      for g in select (f.j ->> 'mensagem')::bigint as id,
-                      left(string_agg(f.j ->> 'texto', ' ' order by f.i) filter (where f.i <= v_ouvidas), 2000) as texto
-                 from jsonb_array_elements(t.frases) with ordinality f (j, i) where f.j ? 'mensagem' group by 1 loop
-        if g.texto is null then
-          delete from public.debrief_mensagens m where m.id = g.id and m.chamada_id = c.id;
-        else
-          update public.debrief_mensagens m set texto = g.texto where m.id = g.id and m.chamada_id = c.id;
-        end if;
-      end loop;
-    end if;
-  end if;
-
-  if p_fala ~ '[[:alnum:]]' and c.session_id is not null then
-    perform public.fala_final_chamada(c, p_conversa, p_fala, left(p_antes, 20000));
-  end if;
+  perform public.fim_da_conversa(c, p_conversa, p_ouvido, p_fala, p_antes);
 
   -- Ainda aberta: se houve pedidos há pouco, o piloto pode estar a retomar.
   if (select max(coalesce(x.ultima_em, x.criada_em)) from public.chamada_conversas x where x.chamada_id = c.id)
