@@ -120,7 +120,10 @@ São duas partes, que se podem publicar juntas ou uma de cada vez:
    com a regra de `marcas-e-licencas.md`, que para já só admite texto descritivo e não fala deste caso.
 9. **Termos da EA.** Confirmar que a telemetria publicada pelo jogo se pode guardar também para os outros carros.
 10. **Nova aceitação.** Confirmar se a parte A, que só fala do carro do próprio, pede mesmo uma nova aceitação ou
-    se basta avisar (secção 9 da política).
+    se basta avisar (secção 9 da política). Atenção: **a app não espera pela aceitação**. Só o site a pede; quem
+    instalar a 0.2.3 sem voltar ao site começa a enviar os dados novos sem ter aceitado o texto novo (já é assim
+    com as voltas). Nem a app nem a migração `20261220058000` olham para `termos_versao`. Se a aceitação for
+    obrigatória antes de gravar, é preciso mudar o código antes de publicar a app.
 
 ## O que o código já garante
 

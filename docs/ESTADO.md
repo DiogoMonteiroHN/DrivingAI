@@ -15,12 +15,13 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 ### O que muda para o piloto
 
 - **O engenheiro fala menos de carros e mais do resto.** Os primeiros dados reais mostraram um rádio quase só de "Livre." e carros ao lado, com os outros especialistas calados. Só com frases já gravadas nas 4 línguas:
-  - **Carros ao lado.** Avisa logo quem chega a um lado livre; com o carro lá e 10 s sem falar dele, lembra "Ainda lá está.". "Livre." só depois de uma luta de 3 s, com o carro já atrás e a mais de 7 m. O mesmo carro que sai e volta em menos de 3 s não se repete;
+  - **Carros ao lado.** Avisa logo quem chega a um lado livre; com o carro lá e 10 s sem falar dele, lembra "Ainda lá está.". "Livre." só depois de uma luta de 3 s, com o carro já atrás e a mais de 7 m. O mesmo carro que sai e volta em menos de 3 s não se repete, se dele já se tinha falado. Num comboio, se o carro anunciado se vai embora e fica outro de que nunca se falou, avisa-se outra vez;
   - **Pneus.** "Poupa os pneus" assim que se vê que não chegam à paragem; "Pneus gastos" duas voltas antes dos 60 %; uma leitura a meio do stint (a traseira, se se gasta bem mais, ou poupar, se vão acabar com 45 % ou mais). Uma vez cada por jogo de pneus;
   - **Combustível.** "Tens combustível para mais N voltas" a meio da corrida e, à justa (menos de uma volta de folga), de 4 em 4 voltas; três por corrida, nunca mais voltas do que as que faltam;
-  - **Distâncias.** Para o carro da frente (até 3 s) ou de trás (até 1,5 s) quando encurta, e uma leitura calma de 5 em 5 voltas (até 5 s). No máximo um terço das voltas, até 8;
-  - **Elogios.** "Boa volta!" na melhor volta da sessão (a partir da terceira) e, uma vez por sessão, "Estás em ritmo, continua assim."; no máximo quatro, com cinco voltas entre eles;
-  - **Bandeiras.** Azul, Safety Car a recolher e Virtual Safety Car a terminar.
+  - **Distâncias.** Para o carro da frente (até 3 s) ou de trás (até 1,5 s) quando encurta, e uma leitura calma de 5 em 5 voltas (até 5 s). No máximo um terço das voltas, até 8. Se mudou mais de 3 décimas enquanto esperava pela vez, já não se diz;
+  - **Elogios.** "Boa volta!" na melhor volta da sessão (a partir da terceira) e, uma vez por sessão, "Estás em ritmo, continua assim."; no máximo quatro, com cinco voltas entre eles. As voltas com Safety Car não contam;
+  - **Bandeiras.** Azul, Safety Car a recolher e Virtual Safety Car a terminar. Uma amarela que volta depois de "Pista livre." e fica 3 s diz-se outra vez;
+  - **"Repete".** Sobre os carros ao lado, responde com o que há agora: nunca "Livre." com um carro lá. Uma bandeira ou uma distância que já não é verdade não se repete.
 - **O carro, volta a volta** (os dados são só do dono; nem os colegas de equipa veem):
   - **na app:** por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista; e os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim. Dos outros jogos só a rotação do motor (o resto não se sabe);
   - **no servidor** (migração `20261220058000_telemetria_extras`): o bucket privado `telemetria` (300 MB para todos, um décimo por piloto), as tabelas `lap_extras` e `sessao_concorrentes`, que recusam qualquer chave fora do contrato, e o interruptor dos outros carros. Os extras entram em «Exportar os meus dados» e saem com a conta (apagar só uma volta ou uma sessão tira as linhas e o quadro, mas os ficheiros ficam até se apagar a conta, como já acontece com os das voltas);
@@ -41,11 +42,12 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
   - num flashback perdia-se para sempre um aviso que ainda ninguém tinha ouvido e que só se dá uma vez (Safety Car, chuva, asa partida, pneus gastos, poupar combustível). Agora volta a dar-se, se ainda for verdade;
   - uma penalização que se estava a dizer deixava de contar como dita, e outra frase podia começar por cima dela. Cortada duas vezes por carros ao lado, perdia-se. Agora continua, ou volta à fila até caducar (20 s);
   - uma frase cortada e dita outra vez depois de um flashback contava duas vezes na equipa e na transcrição;
-  - com Safety Car ainda se diziam conselhos de curva e distâncias que já estavam na fila; nas boxes, "poupa os pneus" e a chamada para parar. Agora saem da fila;
+  - com Safety Car ainda se diziam conselhos de curva e distâncias que já estavam na fila; nas boxes, "poupa os pneus" e a chamada para parar. Agora saem da fila. Uma volta com Safety Car em parte dela também não dá conselhos ao passar na meta, nem serve de referência, e das curvas feitas nas boxes não se fala;
+  - **um pacote que chega fora de ordem** (até meio segundo atrás do último do mesmo tipo) parecia um flashback: cortava o "Safety Car." a meio e apagava da fila a bandeira vermelha, que o jogo só dá uma vez. Agora ignora-se. Num flashback a sério, a vermelha, a de xadrez e o Safety Car a recolher que esperavam pela vez continuam à espera se já tinham sido dados nesse momento, e uma bandeira que se está a dizer acaba de se dizer;
   - **pacotes sem o id da sessão (UID 0) no meio de uma sessão que o tem** contavam como uma sessão nova, e o engenheiro repetia avisos já dados. Já não se leem em nenhuma parte da app, só os botões e os outros eventos. Se a sessão inteira vier sem id, lê-se como antes.
 - **O consumo e o desgaste são os mesmos em todo o lado.** A voz, o cartão «A tua equipa» e o separador Carro medem o combustível e o pneu mais gasto entre as mesmas duas passagens pela meta, e nenhum conta a volta da paragem (teste `a_voz_o_cartao_da_equipa_e_o_separador_carro_medem_o_mesmo`). Ficam duas diferenças, de propósito: a voz também não conta as voltas com Safety Car, e a média do cartão sim, porque o site não sabe em que voltas ele esteve; e o ecrã ao vivo mostra a margem do jogo até ao fim, enquanto a voz diz quantas voltas o depósito dá.
 - **O cartão «A tua equipa» deixou de mostrar o que só valia naquele instante** (distâncias, "Tens combustível para…", bandeira azul, elogios): lido depois da corrida, "Estás a oito décimas do carro de trás" não diz nada.
-- **Observador.** Só conta como dito o que se ouviu mesmo.
+- **Observador.** Só conta como dito o que se ouviu mesmo. Também à frente: "Carro lento à frente." já não cala "Carro parado na pista, cuidado." do mesmo carro, e um aviso que ficou por ouvir volta a dar-se.
   - Um aviso de lado espera pelas outras frases de segurança enquanto o carro lá estiver, e passa à frente das bandeiras que também esperam (um carro parado à frente também). Se o carro sair antes, não se diz nada, nem "Livre.". Se o aviso for cortado antes de se ouvir, volta a dizer-se;
   - "Ainda lá está." não interrompe e não fala dentro de uma curva. Muito devagar não se diz "Livre."; a conta para aos 32 km/h e recomeça aos 40, para não repetir o aviso num gancho.
 - **Árbitro.** A informação que pode esperar só se diz 6 s depois do último aviso de segurança. "A seguir, curva N" não se diz a menos de 100 m da travagem nem depois dela; "Pista livre.", a bandeira azul e as distâncias não se dizem se já não forem verdade. Em "só o essencial" fica só "Pneus gastos".
@@ -53,14 +55,29 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 
   | Cena | 0.2.2 | Agora |
   |---|---|---|
-  | Primeira volta | 28,7 | 16,2 |
-  | Meio do pelotão | 22,6 | 13,1 |
-  | Comboio a trocar de lado | 22,2 | 10,1 |
-  | Passagens rápidas | 12,8 | 6,9 |
+  | Primeira volta | 28,7 | 17,3 |
+  | Meio do pelotão | 22,6 | 14,0 |
+  | Comboio a trocar de lado | 22,2 | 11,2 |
+  | Passagens rápidas | 12,8 | 7,1 |
   | Luta longa | 6,9 | 10,1 |
-  | **Total de frases** | **1821** | **1093 (−40 %)** |
+  | **Total de frases** | **1821** | **1161 (−36 %)** |
 
-  Avisos de carro ao lado perdidos ou atrasados: 0 agora, 15 perdidos com as regras da 0.2.2 (caducavam atrás de outra frase). A luta longa fala mais do que na 0.2.2 por causa do lembrete de 10 em 10 s. Com um acidente a cada 15 s (três frases de segurança seguidas), nenhum aviso nem bandeira se perde: um carro ao lado espera no máximo 2,6 s (5,9 s sem passar à frente) e uma bandeira 6,2 s (5,0 s).
+  Avisos de carro ao lado perdidos ou atrasados: 0 agora, 15 perdidos com as regras da 0.2.2 (caducavam atrás de outra frase). A luta longa fala mais do que na 0.2.2 por causa do lembrete de 10 em 10 s. O simulador também confirma que o piloto nunca fica mais de 1,4 s só com um carro ao lado de que nunca ouviu falar. Com um acidente a cada 15 s (três frases de segurança seguidas), nenhum aviso nem bandeira se perde: um carro ao lado espera no máximo 2,2 s e uma bandeira 6,4 s.
+- **O que a revisão da junção encontrou** (25/12). O revisor escreveu um simulador de corridas inteiras (60 corridas inventadas de 20 voltas, com a verdade de cada instante ao lado do que se ouviu). As cenas mais curtas que ainda apanham cada defeito ficaram em `agent/crates/pipeline/src/tests/cenas.rs`; o simulador grande não está no repositório. Corrido outra vez depois das correções, com as mesmas corridas:
+
+  | O que se contou | Antes | Agora |
+  |---|---|---|
+  | Carros ao lado mais de 2 s sem nunca se ter falado deles | 29 | 6 |
+  | Carros parados à frente que ficaram sem "Carro parado…" | 13 | 0 |
+  | Conselhos de curva com Safety Car | 66 | 0 |
+  | Conselhos de curvas feitas nas boxes | 19 | 0 |
+  | Distâncias erradas em mais de 0,5 s | 6 de 147 | 0 de 148 |
+  | Frases por volta | 7,34 | 7,35 |
+  | A mesma frase duas vezes em menos de 8 s | 377 | 500 |
+
+  Vistos um a um, os 6 que sobram seguem as regras: em cinco, o carro já lá estava quando se falou desse lado (a frase vale por todos os que lá estão) e nunca esteve fora 3 s; no outro, avisou-se mal o carro anunciado se foi embora. **O preço:** a mesma frase repete-se mais vezes em menos de 8 s, quase sempre "Carro do lado…" por ser outro carro; é o que o Diogo deve ouvir com atenção no teste 1.
+
+  Com a rede a perder e a trocar pacotes, as mesmas 60 corridas deixam: 2 penalizações em 284 que nunca se ouviram (eram 3; os avisos de carros ao lado cortam-nas até passarem 20 s, e ficam escritas no ecrã) e um conselho de curva dito um terço de segundo antes de a app saber do Safety Car virtual.
 - **Diretor de corrida** (defeito que vinha de trás): só reagia a subidas de exatamente 5 ou 10 s, a uma passagem pelas boxes e a um ou dois avisos até ao quinto; e um flashback engolia a penalização do pacote seguinte. Agora:
   - lê também o evento de penalização do F1 25 (`PENA`): qualquer valor em segundos, stop-go, grelha e desclassificação;
   - **cada penalização diz-se uma só vez**, venha primeiro o evento ou o contador, com o contador até 30 s atrasado, com o evento repetido, depois de cumprida ou com um flashback pelo meio;
@@ -131,21 +148,22 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 
      - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
   3. **Site e texto de privacidade:** juntar o PR ao `main`; a Vercel publica.
+     - **A app não espera pela aceitação.** Só o site a pede: quem instalar a 0.2.3 e não voltar ao site começa a enviar os dados novos sem ter aceitado o texto novo. Já é assim com as voltas de hoje, e nem a app nem a migração `58000` olham para `termos_versao`. Se a leitura jurídica disser que a aceitação tem de vir antes de gravar (ponto 10 de [`legal/extras-da-volta.md`](legal/extras-da-volta.md)), é preciso mudar a app ou o servidor antes do passo 4.
      - Conferir: o site pede para aceitar o texto novo; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
-  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
+  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): só depois de decidido o ponto da aceitação do passo 3. Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
      - «O que mudou», pronto a colar (cabe no aviso da app, que mostra até 2000 caracteres; uma frase por linha, como na 0.2.2):
 
        ```text
        LapsMate 0.2.3 — O engenheiro fala quando ajuda: menos "Livre." e mais avisos que servem para alguma coisa.
-       Com um carro ao teu lado, avisa logo e volta a lembrar de 10 em 10 segundos enquanto ele lá estiver.
+       No F1 25, com um carro ao teu lado, avisa logo e volta a lembrar de 10 em 10 segundos enquanto ele lá estiver.
        Nas corridas do F1 25, fala-te também do desgaste dos pneus, das voltas que o combustível ainda dá e da distância para o carro da frente e de trás.
        No F1 25, avisa-te da bandeira azul e de quando o Safety Car vai recolher.
-       Quando fazes a melhor volta da sessão, diz-te.
-       Cada penalização é dita uma só vez, também quando usas um flashback.
+       De vez em quando, quando fazes a melhor volta da sessão, diz-te.
+       No F1 25, as penalizações de 5 e 10 segundos e a passagem pelas boxes são ditas uma só vez, também quando usas um flashback; as outras aparecem escritas no ecrã ao vivo.
        Depois de um flashback, só voltas a ouvir o que ainda é verdade.
        Corrigimos um erro que, em algumas chicanes, trocava o sítio da travagem.
        No site, abre uma sessão, carrega em Avançado e tens o separador Carro: motor, caixa, pneus, travões, bateria e danos de cada volta do F1 25.
-       No iRacing, no ACC e no Le Mans Ultimate, nesta versão chegam os elogios, as correções nas curvas e a rotação do motor.
+       No iRacing, no ACC e no Le Mans Ultimate, nesta versão chegam os elogios, as correções nas curvas e a rotação do motor. Nesses jogos ainda não avisa de carros ao lado.
        ```
 
      - Conferir: `curl -sL https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` diz 0.2.3 e a assinatura é válida com a chave pública da app; o site oferece a 0.2.3; a primeira volta aparece no separador Carro e o espaço ocupado no Super Admin deixa de ser zero.
@@ -157,14 +175,14 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 
 Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Faz por esta ordem. No fim de cada um, abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
 
-1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Ver: o jogo sem quebras de imagem; "Carro do lado…" sai a tempo; "Livre." não cansa; "Ainda lá está." ajuda ou chateia; no fim, todas as voltas têm motor, pneus e travões no site.
-2. **Corrida de 14 voltas ou mais, com uma paragem.** Ver: ele fala dos pneus, do combustível e das distâncias, e o que diz bate certo com o ecrã do jogo; não te manda poupar pneus depois da última paragem sem razão; na volta em que entras nas boxes acabas com os pneus velhos e a seguinte começa com os novos (se puderes, repete numa pista em que o teu lugar nas boxes fique do outro lado da meta).
-3. **Penalizações.** Corta curvas até à penalização e, noutra corrida, passa a velocidade nas boxes. Ver: cada uma dita uma só vez e com o valor certo.
+1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Ver: o jogo sem quebras de imagem; "Carro do lado…" sai a tempo; "Livre." não cansa; "Ainda lá está." ajuda ou chateia; quando outro carro toma o lugar do que ele anunciou, volta a avisar; no fim, todas as voltas têm motor, pneus e travões no site.
+2. **Corrida de 14 voltas ou mais, com uma paragem.** Ver: ele fala dos pneus só se não chegarem à paragem ou se a traseira se gastar bem mais; se estiverem bem, fica calado e isso está certo; o combustível ouve-se uma vez, a meio da corrida (mais vezes se estiver à justa); fala das distâncias, e o que diz bate certo com o ecrã do jogo; não te manda poupar pneus depois da última paragem sem razão; na volta em que entras nas boxes acabas com os pneus velhos e a seguinte começa com os novos (se puderes, repete numa pista em que o teu lugar nas boxes fique do outro lado da meta).
+3. **Penalizações.** Corta curvas até à penalização e, noutra corrida, passa a velocidade nas boxes. Ver: as de 5 e 10 segundos e a passagem pelas boxes ditas uma só vez e com o valor certo; se for outro valor, stop-go ou grelha, não se ouve: confirma que aparece escrito no painel da equipa.
 4. **Flashbacks:** na volta 1, logo a seguir à meta, com um carro ao lado, e para antes de uma penalização (e volta a cometê-la). Ver: o que desfizeste não aparece no site nem se ouve; a penalização repetida diz-se outra vez; os avisos e os segundos do jogo descem.
-5. **Safety Car** (corrida longa, com ele ligado nas opções). Ver: avisa quando sai e quando vai recolher; enquanto está em pista não dá conselhos de curva nem distâncias.
-6. **Botão de falar no meio de uma luta.** Carrega nele com um carro a chegar ao lado. Ver: o aviso do carro ouve-se na mesma e o resto espera; depois diz "repete".
+5. **Safety Car** (corrida longa, com ele ligado nas opções). Ver: avisa quando sai e quando vai recolher; enquanto está em pista não dá conselhos de curva nem distâncias, nem ao passar na meta.
+6. **Botão de falar no meio de uma luta.** Carrega nele com um carro a chegar ao lado. Ver: o aviso do carro ouve-se na mesma e o resto espera; depois diz "repete": se o carro já lá não estiver, responde "Livre.", e não o aviso de antes.
 7. **Três carros:** um de 2026, um de 2025 e um de F2, duas voltas de treino cada. Ver: asa ativa e ultrapassagem só no de 2026, DRS só nos outros, bateria só nos de F1.
-8. **Contrarrelógio, seis voltas, numa pista com uma chicane no princípio.** Ver: ouves "Boa volta!" quando melhoras; os conselhos da chicane são no mesmo sítio antes e depois da melhor volta; no site não há desgaste, danos nem combustível.
+8. **Contrarrelógio, seis voltas, numa pista com uma chicane no princípio.** Ver: ouves "Boa volta!" uma vez, a partir da terceira volta, se for a tua melhor; nas voltas logo a seguir não se repete, mesmo que melhores; os conselhos da chicane são no mesmo sítio antes e depois da melhor volta; no site não há desgaste, danos nem combustível.
 9. **Deixa-te dobrar numa corrida.** Ver: "Bandeira azul, deixa passar." quando a bandeira aparece no ecrã, e não depois.
 10. **iRacing, ACC ou LMU,** três voltas. Ver: as voltas chegam ao site como sempre; dos extras só a rotação do motor.
 
@@ -176,14 +194,15 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Faz por es
   - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos (contas com voltas simuladas); cada piloto fica no máximo com um décimo;
   - gravar frases novas (custa créditos de voz): as que faltam ao diretor de corrida e uma para dizer que os pneus estão bem e chegam ao fim do stint.
 - **O que falta:**
-  - tudo o que está em «Antes de começar» e a publicação. Os extras e o diretor de corrida já tiveram uma revisão independente (11 achados, todos corrigidos, com um teste cada menos os que eram só texto); a junção com a voz ainda não;
+  - tudo o que está em «Antes de começar» e a publicação. Os extras e o diretor de corrida já tiveram uma revisão independente (11 achados, todos corrigidos, com um teste cada menos os que eram só texto). A junção com a voz também (14 achados: 8 na voz, corrigidos com um teste cada, e 6 em textos); falta o revisor confirmar estas correções;
   - rever os textos novos em pt-BR, es-ES e en-GB;
   - ao juntar os ramos `passo/chamada*` e `passo/conversa-*`: trazem uma **cópia antiga** da `20261220058000`, sem o interruptor. Fica a deste ramo; e somam-se as contagens do teste `520_admin_auditoria_metricas.sql`.
-- **Gravado e ainda por ligar**, por falta de uma medida segura: bateria (a especificação não diz a capacidade) e Overtake (os campos existem no pacote "Car Telemetry 2", mas a app ainda não o lê), furo, dupla amarela e bandeira preta e branca (o jogo não as diz), troca para slicks ou chuva (o jogo diz o céu, não a pista), limites de pista com detalhe (é do diretor de corrida), "Box, box" e atacar/defender. "Melhor volta pessoal!" também não: a app só conhece as voltas da sessão.
+- **Gravado e ainda por ligar**, por falta de uma medida segura: bateria (a especificação não diz a capacidade), Overtake (a app já lê e grava, e vê-se no separador Carro; falta uma regra segura para falar dele), furo, dupla amarela e bandeira preta e branca (o jogo não as diz), troca para slicks ou chuva (o jogo diz o céu, não a pista), limites de pista com detalhe (é do diretor de corrida), "Box, box" e atacar/defender. "Melhor volta pessoal!" também não: a app só conhece as voltas da sessão.
 - **⚠️ Por confirmar no jogo, além do que os testes mostram** (só visto na especificação e em pacotes simulados; a lista dos extras está no contrato, «Por confirmar no jogo»):
   - se, depois da primeira paragem, a janela que o jogo publica (`m_pitStopWindowIdealLap`) passa a ser a da paragem seguinte. Enquanto não se souber, "Poupa os pneus" cala-se quando essa volta já passou;
   - os limites dos pneus (60 %, 45 % e a diferença entre trás e frente), que são uma primeira estimativa;
-  - de quanto em quanto tempo o jogo atualiza a distância para o carro da frente (`m_deltaToCarInFront`), e com que valor passa a meta;
+  - de quanto em quanto tempo o jogo atualiza a distância para o carro da frente (`m_deltaToCarInFront`), e com que valor passa a meta. Se for só de vez em quando, uma distância dita até 8 s depois da meta pode já ter mudado sem a app saber;
+  - se o número da imagem (`m_overallFrameIdentifier`) nunca anda para trás num flashback, como diz a especificação. É por ele que se ignora um pacote fora de ordem; se andasse, um flashback de mais de meio segundo continuava a ler-se como hoje;
   - se um stop-go mexe também nos segundos de penalização; se a desclassificação chega sempre pelo evento; se o jogo repete o evento da mesma penalização; e se o número que o evento traz é o da penalização (a especificação diz "tempo ganho, ou tempo gasto a fazer a ação");
   - por que ordem mudam o número da volta, o relógio e a distância na meta (a app aguenta as seis ordens que se simularam);
   - se os pacotes das voltas chegam a vir com UID 0 (sabe-se que os botões vêm assim, antes da corrida).
