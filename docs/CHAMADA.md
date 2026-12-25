@@ -5,8 +5,9 @@ Para quem constrói (24/12/2026). Diz **o quê**; o porquê ficou no desenho. No
 "conversa", nunca "chamada", "ligar" ou "desligar".
 
 - Tipos: `supabase/functions/_shared/chamada-tipos.ts`. Mudar o contrato é mudar os dois ficheiros.
-- As três partes estão juntas e isto descreve o que ficou. O ensaio `supabase/tests/ensaio_chamada/` corre a
+- As três partes do servidor estão juntas e isto descreve o que ficou. O ensaio `supabase/tests/ensaio_chamada/` corre a
   conversa inteira (funções e base de dados verdadeiras, ElevenLabs e IA a fingir): ver a secção 4.
+- O lado do site (rota, ecrã, valores e Super Admin) está na secção 6; o `scripts/e2e.sh` prova-o com o mesmo servidor.
 - Tudo nasce desligado (`ligada = false`, `so_admin = true`).
 - Os exemplos são **sintéticos** (ids, tempos e segredos inventados).
 - `[?n]` = por confirmar; a alternativa está no fim (secção 5).
@@ -550,17 +551,15 @@ mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
 | **BASE** | `supabase/migrations/20261220059000_chamada_debrief.sql`, `supabase/tests/640_chamada_debrief.sql` e os testes `190`, `420`, `430`, `520` |
 | **CEREBRO** | `supabase/functions/chamada-modelo/*`, `_shared/chamada-regras.ts`, `_shared/chamada-frases.ts` e os seus `.test.ts` |
 | **LINHA** | `supabase/functions/chamada/*`, `supabase/functions/chamada-fim/*`, `_shared/chamada-agente.ts`, `_shared/chamada-elevenlabs.ts` e os seus `.test.ts` |
-| **Quem junta** | `scripts/test-supabase.sh`, `supabase/tests/ensaio_chamada/*`, `_shared/chamada-tipos.ts`, este documento |
+| **Site** | `web/` (secção 6); os tipos são `web/src/lib/conversa-tipos.ts`, e um teste confirma que as listas são as do servidor |
+| **Quem junta** | `scripts/test-supabase.sh`, `scripts/e2e.sh`, `supabase/tests/ensaio_chamada/*`, `web/e2e/*`, `_shared/chamada-tipos.ts`, este documento |
 
 - Nenhum ficheiro tem dois donos. O CEREBRO só importa `chamada-tipos.ts`, `site-servidor/handler.ts` (`iguais`), `voz/falado.ts` e, da LINHA, `lerAte`.
 - Cada um testa com falsos: CEREBRO e LINHA com as respostas da secção 1; a ElevenLabs e a IA são funções injetadas. Nenhum teste sai da máquina.
 - Não há `supabase/config.toml`: `verify_jwt = false` diz-se ao publicar cada uma das três funções.
 - Falta alguma coisa no contrato? Pede-se a quem junta; não se inventa de um lado só.
-- Fora disto (outros passos): rota e ecrã no site, `chamada-valores.ts`, Super Admin, textos nas 4 línguas e textos legais. O site tem de:
-  - juntar `chamada_teto` a `web/src/lib/novidades.ts` (até lá ignora o aviso);
-  - em `chamada-valores.ts`, pôr o **assunto no texto de cada valor** (2.1) e **testar que todos o trazem**, nas 4 línguas;
-  - em `web/src/lib/debrief-dados.ts`, ler as **100 mensagens mais recentes** (ordem descendente e depois inverter). Hoje lê as 100 mais antigas: com uma ou duas conversas por voz na sessão, as últimas deixavam de aparecer;
-  - nos textos legais, dizer o que acontece às transcrições, também com a conta apagada (1.5).
+- O que o servidor pedia ao site e já está feito: `chamada_teto` em `web/src/lib/novidades.ts`; o **assunto no texto de cada valor** (2.1), com teste nas 4 línguas; as **100 mensagens mais recentes** em `web/src/lib/debrief-dados.ts`.
+- **Falta** nos textos legais dizer o que acontece às transcrições, também com a conta apagada (1.5).
 
 **Cenários que têm de ter teste** (além de cada recusa e de cada linha da tabela 1.4)
 - BASE: dois pedidos ao mesmo tempo não passam o teto; as canceladas contam; apagar a sessão ou a conta não devolve minutos no total; outro piloto não lê; aviso que nunca chega não cobra a reserva inteira ao piloto; religar usa o tempo que resta; mensagens corrigidas quando a última fala foi interrompida; resposta cortada (repetida, seguida em frente, e com a despedida por ouvir); histórico mais curto; conta apagada com uma conversa por acertar.
@@ -601,3 +600,61 @@ comportam a sério: isso é a secção 5.
 | `[?18]` | se alguma vez encurtam o histórico das mensagens (a posição baixava) | uma fala que ainda não se ouviu conta como nova, venha na posição que vier |
 | `[?19]` | se, quando o piloto fala por cima, fecham a ligação do pedido antigo, e que histórico mandam: a última resposta vazia, cortada ou nenhuma | vale o que mandarem; sem isso, as frases que tinham saído. Aos três casos responde-se bem |
 | `[?20]` | se a despedida de `max_conversation_duration_message` se ouve até ao fim | só se diz se o nosso prazo falhar |
+
+---
+
+## 6. O site
+
+S = `web/src/app/[lang]/conta/sessoes/[id]/`. Ao piloto diz-se sempre "conversa". Sem o interruptor, sem a função ou sem a migração, nada disto aparece.
+
+### 6.1 A rota (`S debrief/conversa/route.ts`; a lógica em `web/src/lib/conversa-servidor.ts`)
+
+Só pedidos da própria página; `no-store`; `maxDuration` 60. O browser escolhe a ação e a língua e mais nada: os valores, as notas, os
+participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
+
+| Pedido | Resposta |
+|---|---|
+| `GET` | `{ disponivel, motivo?, minutos_restantes, max_s, chamada_por_terminar? }` |
+| `GET ?chamada=<uuid>` | `{ estado, resta_s, falas: [{ papel, especialista, texto }], decisoes }` |
+| `POST {"acao":"ligar","lingua","aviso"}` | `{ ok: true, chamada, token, conversa, max_s, participantes: [{ especialista, voz_id }] }` |
+| `POST {"acao":"religar","chamada"}` | igual, com o tempo que resta |
+| `POST {"acao":"fechar","chamada"}` | `{ ok: true }`; ao sair da página vai com `keepalive` |
+
+- Erros `{ ok: false, erro, chamada? }` com os códigos de `STATUS_ERRO`, mais 409 `aviso` (o piloto leu um aviso antigo: `AVISO_CONVERSA`) e 422 `sem_dados`. `microfone` e `rede` só existem no browser.
+- `GET ?chamada=` e `religar` só respondem na página da **sessão dessa conversa**: noutra sessão, ou com o id de outro piloto, 400 `pedido`. `fechar` aceita qualquer conversa do próprio piloto (é assim que se termina a que ficou aberta noutra sessão).
+- Limite por minuto e por piloto: 120 leituras e 10 aberturas (429 `tentativas`).
+- Precisa de `SITE_SERVIDOR_TOKEN` (32 caracteres ou mais, o mesmo do Supabase).
+
+### 6.2 O que o engenheiro sabe (`web/src/lib/chamada-valores.ts`)
+
+- Os valores são os da mesma leitura do debrief escrito, só com o que está medido: voltas, setores, ritmo, desgaste, combustível, penalizações, setup, e as diferenças e somas já feitas. O texto traz sempre o assunto; nenhum se repete.
+- **Os pontos de travagem ficam de fora** (são metros desde a meta e há leituras más).
+- Vão no máximo 3 especialistas, um por voz, e só quem tem alguma coisa importante a dizer. Um que não vai pode ser citado, mas fala o engenheiro.
+- A abertura diz um ou dois factos e faz uma pergunta. Se já há mensagens no debrief, só cumprimenta e segue.
+- Os textos em es, en-GB e pt-BR não foram revistos por um falante.
+
+### 6.3 O ecrã
+
+- "Falar com o engenheiro" é um endereço normal (`?falar=1`), com carregamento completo: só essa página tem a CSP que deixa ligar aos servidores de voz (`web/src/lib/csp.ts`; `microphone=(self)`).
+- O aviso lê-se antes de se pedir o microfone. Recusar o microfone não gasta uma tentativa.
+- `web/src/lib/conversa-ligacao.ts` é a máquina de estados, sem browser: larga sempre o microfone e fecha sempre a conversa que abriu, também a que abre depois de se desistir.
+- As falas aparecem logo com o texto do SDK (números por extenso) e trocam-se pelas do servidor (com algarismos e o nome de quem falou). Se o servidor chegar primeiro, a fala não aparece duas vezes.
+- Ao acabar, o debrief lê-se outra vez da base de dados e continua por escrito; a IA do debrief escrito recebe o que se disse por voz.
+- `web/src/lib/conversa-elevenlabs.ts` é o único que toca no SDK (`@elevenlabs/client`, versão exata, porque usa o interior do pacote). O worklet de som é servido por nós (`web/public/vendor/elevenlabs/`).
+
+### 6.4 Super Admin → Conversa por voz
+
+Oito passos por ordem: treino, chave, vozes, agente, ensaio por texto, limites, línguas, ligar. Lê e escreve só pelas funções da secção 1 e
+pela função `chamada`; nenhum segredo volta ao browser. Depois de "Aplicar o agente" espera-se até 5 minutos pela ronda. Não se mudam na página:
+`eur_por_minuto_chamada`, `usd_por_eur`, `precos_modelo`, `modelo` e `modelo_voz`.
+
+### 6.5 O que está provado, e o que não
+
+`scripts/e2e.sh` corre o site compilado, a base de dados e as três funções verdadeiras, com a ElevenLabs e a IA servidas em 127.0.0.1
+(`web/e2e/nuvem.mjs`, em cima da do ensaio do servidor). O passo `conversa-verdadeira` faz o caminho completo: configurar, ensaiar por texto,
+ligar só para o Super Admin, falar, um especialista com um número medido, um número inventado que cai, interromper, uma decisão, cair e voltar,
+terminar, acertar os minutos, continuar por escrito, despedir-se, e um piloto normal que não vê nada. O passo `conversa` prova o resto do ecrã com a rota a fingir.
+
+**Por provar:** o som a sério. O adaptador do SDK nunca falou com a ElevenLabs: nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`,
+que o `next.config.ts` recusa na Vercel). Ficam por ver o `[?7]` com o arranque "…", o Safari, o iPhone e o Android, e os endereços da CSP
+(lidos no código do pacote).

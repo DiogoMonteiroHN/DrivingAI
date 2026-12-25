@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **20/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **25/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -61,23 +61,38 @@
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
-## Chamada de voz (desligada) (24/12/2026, ramo `passo/chamada`): só o servidor
+## Conversa por voz com o engenheiro (desligada) (25/12/2026, ramo `passo/conversa-site`): servidor e site juntos, por publicar
 
-Conversar seguido com o engenheiro no debrief, por voz: o piloto fala, ele responde logo e pode ser interrompido. Contrato completo em
-[`CHAMADA.md`](CHAMADA.md). **Nada está em produção, nada foi publicado e não se gastou nenhum crédito.**
+O piloto carrega em "Falar com o engenheiro" no debrief, o microfone abre e conversam seguido; pode interromper, escrever a meio e continuar por escrito.
+Contrato completo, com o lado do site na secção 6, em [`CHAMADA.md`](CHAMADA.md). **Nada está em produção, nada foi publicado e não se usou nenhuma chave verdadeira.**
 
-- **Feito:** a base de dados (`20261220059000_chamada_debrief`: limites, reservas, acertos), as funções `chamada`, `chamada-modelo` e
-  `chamada-fim`, e um ensaio completo com a ElevenLabs e a IA a fingir. Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
-  Duas revisões independentes; o que provaram está corrigido, com teste.
-- **Falta, por esta ordem:**
-  1. **Ensaio a sério** com a ElevenLabs, em pt-PT e só com dados inventados: responde às dúvidas da secção 5 do contrato.
-  2. **Página:** o botão "Falar com o engenheiro" no debrief, os valores (cada um com o assunto no texto) e a leitura das 100 mensagens mais recentes. Nos textos diz-se sempre "conversa".
-  3. **Super Admin:** ligar e desligar, limites, segredos, vozes, aplicar o agente e ver o gasto.
-  4. **Textos legais** nas 4 línguas: a voz passa pela ElevenLabs e a conversa pela IA, o que se guarda e quando se apaga (também com a conta apagada). Todos voltam a aceitar.
-  5. **Abertura:** migração e funções em produção, Diogo primeiro, depois os pilotos.
-- **Só o Diogo pode:** ouvir e aprovar a voz do engenheiro e as três dos especialistas; dar o OK ao ensaio a sério e a cada publicação (gastam
-  créditos ou mexem em produção); pôr a chave da ElevenLabs no Super Admin, com o 2FA (nunca no chat); mandar rever os textos legais por um jurista;
-  decidir quantos minutos e euros por mês na abertura.
+- **Feito:** a base de dados (`20261220059000_chamada_debrief`: limites, reservas, acertos), as funções `chamada`, `chamada-modelo` e `chamada-fim`, a rota e o
+  ecrã no debrief, o que o engenheiro sabe da sessão, a página Super Admin → Conversa por voz, os gastos em Custos e Métricas e os textos nas 4 línguas.
+  Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
+- **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`).
+  **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato.
+- **A esclarecer:** numa prova local do ecrã, o browser tentou ligar-se 4 vezes ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
+
+**Que ordem é segura:** as duas, corridas de ponta a ponta. O site novo funciona sem as migrações 058000 e 059000 (o debrief escrito continua, a conversa não aparece e a página
+do Super Admin diz que falta a base de dados), e o site de hoje no `main` (#461) funciona com as duas já aplicadas. **Recomendada: primeiro a base de dados, depois as funções, e o site no fim**,
+para a página do Super Admin já ter com que trabalhar. Para voltar atrás no site não é preciso mexer na base.
+
+**Passos de publicação, por ordem:**
+1. **PR (coordenadora):** o #461 entrou no `main` num só commit e, juntando-o diretamente, há conflitos em 14 ficheiros. Juntar primeiro `passo/app-0.2.2-final` (entra sem conflitos e tem os mesmos
+   ficheiros que o #461) e só depois esse commit do `main`, ficando com a versão deste ramo (`git merge -s ours 771ad2e5`). `passo/extras-final` (0.2.3) dá conflito em `EM-CURSO.md`, `ESTADO.md` e na rota de exportar.
+   Voltar a correr tudo, revisão independente e GitHub Actions.
+2. **Migrações (coordenadora, com o OK do Diogo):** `20261220058000_telemetria_extras` (é da 0.2.3) e **a seguir** `20261220059000_chamada_debrief`, que depende dela. Uma a uma, conferidas por md5.
+3. **Funções (coordenadora, com o OK do Diogo):** `chamada`, `chamada-modelo` e `chamada-fim`, as três com `verify_jwt = false`. Usam o `SITE_SERVIDOR_TOKEN` que já lá está (tem de ter 32 caracteres ou mais).
+   Conferir com um POST vazio: `chamada-modelo` e `chamada-fim` dão 401, e `chamada/ronda` dá 204.
+4. **Site:** PR no `main`; a Vercel publica. Nunca pôr `CONVERSA_SIMULADA` na Vercel (a compilação recusa). Conferir que um piloto não vê nada de novo.
+5. **Configurar (só o Diogo, com o 2FA):** Super Admin → Conversa por voz, passos 1 a 4: data em que desligou o treino, chave da ElevenLabs, vozes, "Aplicar o agente". Esperar até 5 minutos pela ronda.
+6. **Ensaiar por texto (Diogo):** passo 5 da página. Gasta um pouco da IA e nenhuma voz.
+7. **Primeira conversa a sério (Diogo):** "Ligar só para mim" e falar sobre uma sessão dele. Gasta créditos da ElevenLabs. Responder às dúvidas da secção 5 do contrato, e experimentar Chrome, Safari, iPhone e Android.
+8. **Textos legais** nas 4 línguas: a voz passa pela ElevenLabs e a conversa pela IA, o que se guarda e quando se apaga (também com a conta apagada). Todos voltam a aceitar.
+9. **Abrir aos pilotos (Diogo):** só depois do 7 e do 8. "Desligar já" para tudo na resposta seguinte.
+
+**Só o Diogo pode:** pôr a chave da ElevenLabs (no Super Admin, nunca no chat); confirmar que o treino com os dados da conta está desligado, e desde quando; ouvir e aprovar a voz do engenheiro e as três dos
+especialistas (o plano dizia "só voz masculina" e uma das propostas é feminina); dar o OK a cada publicação e a gastar créditos; fazer a primeira conversa; mandar rever os textos legais por um jurista; decidir minutos e euros por mês, e quando abre aos pilotos.
 
 ## Produção (20/12/2026)
 

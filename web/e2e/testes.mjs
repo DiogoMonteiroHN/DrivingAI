@@ -6,9 +6,10 @@
 // Resultado: capturas a 2x em $E2E_RESULTADOS e relatorio.html com cada passo.
 
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import path from "node:path";
+import { abrirNuvem, CHAVE_ELEVENLABS, CHAVE_IA_PAINEL } from "./nuvem.mjs";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
 
 const require = createRequire(import.meta.url);
@@ -1016,12 +1017,13 @@ await passo("legais", "Páginas públicas e legais nas 4 línguas", async () => 
   await ctx.close();
 });
 
+let segredo = null;
 await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do Super Admin", async () => {
   verifica(CODIGO_ADMIN, "falta E2E_PRIMEIRO_ADMIN_CODIGO");
   await abrir(pa, "/pt/admin/primeiro");
   await captura(pa, "admin-primeiro");
   await pa.getByRole("button", { name: "Ativar o 2FA" }).click();
-  const segredo = (await pa.locator("code").first().innerText({ timeout: 10_000 })).trim();
+  segredo = (await pa.locator("code").first().innerText({ timeout: 10_000 })).trim();
   await captura(pa, "admin-2fa-qr");
   await pa.fill("input[name=codigo][inputmode=numeric]", totp(segredo));
   await pa.getByRole("button", { name: "Confirmar" }).click();
@@ -1054,7 +1056,326 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   // Um piloto normal não entra no Super Admin.
   await abrir(pb, "/pt/admin/relatorios", { estado: 404 });
   await captura(pb, "admin-recusado-piloto-b");
+}, { depende: ["registo"] });
 
+/** A rota da conversa, pedida pela própria página (com a sessão e a origem dela). */
+const rota = (page, sessao, { q = "", corpo } = {}) => page.evaluate(async ([u, c]) => {
+  const r = await fetch(u, c ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) } : {});
+  return { status: r.status, corpo: await r.json() };
+}, [`/pt/conta/sessoes/${sessao}/debrief/conversa${q}`, corpo]);
+const igual = (visto, certo, msg) => verifica(JSON.stringify(visto) === JSON.stringify(certo), `${msg}: ${JSON.stringify(visto)}`);
+const DESLIGADA = { disponivel: false, motivo: "desligada", minutos_restantes: 0, max_s: 0 };
+// O site publicado antes da migração da conversa (E2E_MIGRACOES_ATE): tudo o resto funciona na mesma.
+const TEM_CONVERSA = (await fetch(`${SB}/rest/v1/rpc/config_chamada_servidor`, {
+  method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: "{}",
+})).ok;
+
+if (!TEM_CONVERSA) await passo("conversa-sem-migracao", "Sem a migração da conversa por voz: o debrief escrito continua e nada novo aparece", async () => {
+  const nuvem = await abrirNuvem(Number(process.env.E2E_PORTA_NUVEM), SB);
+  try {
+    const p = await ctxA.newPage();
+    vigiar(p);
+    const cartao = p.locator("section[aria-labelledby=debrief-titulo]");
+    for (const q of ["", "?falar=1"]) {
+      await abrir(p, `/pt/conta/sessoes/${sessaoA}${q}`);
+      verifica(await cartao.count() === 1 && !/Falar com o engenheiro/.test(await cartao.innerText()), `sem a migração: ${q || "página normal"}`);
+    }
+    igual(await rota(p, sessaoA), { status: 200, corpo: DESLIGADA }, "GET");
+    igual((await rota(p, sessaoA, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" } })).corpo.ok, false, "ligar");
+    igual(await rota(p, sessaoA, { q: `?chamada=${CHAMADA}` }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "GET ?chamada");
+    nuvem.guiaoEscrito.push({ resposta: "A tua melhor foi a volta 3. Como a sentiste?", decisoes: [] }, { resposta: "Então fica combinado.", decisoes: [{ tipo: "treino", texto: "Repetir a volta 3." }] });
+    await cartao.getByRole("button", { name: "Começar o debrief" }).click();
+    await cartao.getByText("A tua melhor foi a volta 3. Como a sentiste?").waitFor();
+    await p.fill("#debrief-texto", "Senti o carro bem.");
+    await cartao.getByRole("button", { name: "Enviar", exact: true }).click();
+    await cartao.getByText("Então fica combinado.").waitFor();
+    verifica(/Repetir a volta 3\./.test(await cartao.innerText()), "falta a decisão");
+    await captura(p, "conversa-sem-migracao");
+    await abrir(p, "/pt/admin/conversa");
+    await p.getByText("A base de dados ainda não tem a conversa por voz.").waitFor();
+    await captura(p, "admin-conversa-sem-migracao");
+    for (const pg of ["custos", "voz", "ia"]) await abrir(p, `/pt/admin/${pg}`);
+    await p.close();
+  } finally {
+    nuvem.fecharTudo();
+  }
+}, { depende: ["sessao", "admin"] });
+
+if (TEM_CONVERSA) await passo("conversa-verdadeira", "Falar com o engenheiro pelas funções verdadeiras: configurar, ligar, conversar, terminar, continuar por escrito", async () => {
+  const nuvem = await abrirNuvem(Number(process.env.E2E_PORTA_NUVEM), SB);
+  try {
+    await conversaVerdadeira(nuvem);
+  } finally {
+    nuvem.fecharTudo();
+  }
+}, { depende: ["sessao", "equipa", "admin"] });
+
+/** O caminho completo, com a base de dados e as funções verdadeiras; só a ElevenLabs, a IA e o som são
+ *  a fingir. Os números que o engenheiro diz saem da corrida SINTÉTICA de Monza, enviada como a app. */
+async function conversaVerdadeira(nuvem) {
+  const { user, token } = await tokenDaSessao(ctxA);
+  const sessao = await criarMonza({ token, user });
+  const pagina = `/pt/conta/sessoes/${sessao}`;
+  const p = await ctxA.newPage();
+  vigiar(p);
+  const cartao = p.locator("section[aria-labelledby=debrief-titulo]");
+  const painel = p.locator("#debrief-conversa");
+  const limpo = (x) => x.replace(/\s+/g, " ").trim();
+  const fio = async () => (await cartao.locator("ol > li").allInnerTexts()).map(limpo);
+  const sdk = (e) => p.evaluate((ev) => window.lapsmateConversa.emitir(ev), e);
+  const fase = (f) => p.waitForSelector(`#debrief-conversa[data-fase=${f}]`, { timeout: 15_000 }).catch(async () => {
+    throw new Error(`a conversa não chegou a "${f}": ${limpo(await cartao.innerText()).slice(-300)}`);
+  });
+  const temNoFio = async (texto) => {
+    for (let i = 0; i < 60; i++) {
+      if ((await fio()).includes(texto)) return;
+      await p.waitForTimeout(250);
+    }
+    throw new Error(`falta no fio: "${texto}". Está: ${JSON.stringify(await fio())}`);
+  };
+
+  // 1. Tudo nasce desligado, também para o Super Admin.
+  await abrir(p, pagina);
+  igual(await rota(p, sessao), { status: 200, corpo: DESLIGADA }, "por configurar");
+  verifica(!/Falar com o engenheiro/.test(await cartao.innerText()), "o botão aparece antes de se ligar");
+
+  // 2. O Super Admin prepara-a, passo a passo, e liga-a só para ele.
+  const guardar = async (botao, ok, onde = p) => {
+    await Promise.all([p.waitForURL((u) => u.searchParams.get("ok") === ok, { timeout: 30_000 }), onde.getByRole("button", { name: botao, exact: true }).click()]);
+  };
+  await abrir(p, "/pt/admin/ia");
+  await p.fill("input[name=chave]", CHAVE_IA_PAINEL);
+  await guardar("Guardar a chave", "chave");
+  await abrir(p, "/pt/admin/conversa");
+  await captura(p, "conversa-admin-por-preparar");
+  await p.fill("#passo-treino input[name=quando]", new Date(Date.now() - 864e5).toISOString().slice(0, 16));
+  await guardar("Guardar a data", "treino");
+  await p.locator("#passo-chave input[name=valor]").first().fill(CHAVE_ELEVENLABS);
+  await guardar("Guardar", "chave", p.locator("#passo-chave form").first());
+  const VOZES = { engenheiro: "vozSintetica00", voz1: "vozSintetica01", voz2: "vozSintetica02", voz3: "vozSintetica03" };
+  for (const [papel, id] of Object.entries(VOZES)) await p.fill(`#passo-vozes input[name=${papel}]`, id);
+  await guardar("Guardar as vozes", "vozes");
+  await guardar("Aplicar o agente", "agente_criado");
+  verifica(nuvem.agentes.size === 1 && nuvem.webhooks.size === 1 && nuvem.segredos.size === 1, "o agente não ficou criado uma só vez");
+  // O pg_cron passa de 5 em 5 minutos; aqui não se espera por ele.
+  await rest(SR, "POST", "rpc/rever_chamadas", {});
+  // Ensaiar por texto: a primeira resposta da IA, sem voz e sem escrever nada.
+  await abrir(p, "/pt/admin/conversa?passo=ensaio");
+  nuvem.guiao.push({ texto: "Os pneus aguentaram. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus>" });
+  await p.getByRole("button", { name: "Perguntar" }).click();
+  await p.locator("#passo-ensaio p", { hasText: /^Pneus: Vi o desgaste, médios: / }).waitFor({ timeout: 20_000 });
+  await captura(p, "conversa-admin-ensaio");
+  await abrir(p, "/pt/admin/conversa");
+  await guardar("Ligar só para mim", "ligada");
+  await p.getByRole("heading", { name: "Ligada só para ti" }).waitFor();
+  await captura(p, "conversa-admin-ligada");
+
+  // 3. Abre a sessão e começa a falar: o bilhete vem da função `chamada`.
+  await abrir(p, pagina);
+  await cartao.getByRole("link", { name: "Falar com o engenheiro" }).click();
+  await fase("parada");
+  verifica(limpo(await painel.innerText()).includes("Até 10 min por conversa. Este mês ainda tens 15 min."), "os minutos do aviso não são os da base de dados");
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  verifica(/Pneus/.test(await painel.innerText()), "os especialistas da conversa não aparecem");
+  /** A conversa do lado da ElevenLabs a fingir: o bilhete que o browser recebeu diz qual é. */
+  const doBilhete = async () => {
+    await p.waitForFunction(() => window.lapsmateConversa && !window.lapsmateConversa.fechada);
+    const c = nuvem.conversas.get(`conv_sintetica${(await p.evaluate(() => window.lapsmateConversa.token)).split("-").at(-1)}`);
+    verifica(c, "o bilhete não é de nenhuma conversa");
+    return c;
+  };
+  /** O piloto fala, a ElevenLabs a fingir pede a resposta a `chamada-modelo` e o ecrã recebe os
+   *  acontecimentos que o SDK lhe daria. Fica a falar: quem chama diz quando acabou. */
+  const dizer = async (c, piloto) => {
+    if (piloto) await sdk({ tipo: "fala", papel: "piloto", texto: piloto });
+    // Sem fala, o que o adaptador verdadeiro manda para o engenheiro falar primeiro.
+    const dito = await c.falar(piloto ?? "…");
+    const texto = [...dito.pedacos, dito.fim?.message ?? ""].join("").trim();
+    await sdk({ tipo: "som", falando: true });
+    const quem = /<([^/>]+)>/.exec(texto)?.[1];
+    if (quem) await sdk({ tipo: "voz", voz_id: c.agente.conversation_config.tts.supported_voices.find((v) => v.label === quem).voice_id });
+    await sdk({ tipo: "fala", papel: "engenheiro", texto });
+    return { ...dito, texto };
+  };
+  const calar = () => sdk({ tipo: "som", falando: false });
+
+  const c1 = await doBilhete();
+  const abertura = await dizer(c1, null);
+  verifica(abertura.texto.includes("volta treze: um minuto e vinte e quatro"), `a abertura não diz a melhor volta: ${abertura.texto}`);
+  verifica(nuvem.pedidosIA.length === 1, "a abertura gastou IA");
+  // No ecrã, a frase do servidor, com o número como a página o mostra.
+  await cartao.getByText(/^Olá\. A tua melhor foi a volta 13: 1:24,000\. /).waitFor({ timeout: 15_000 });
+  await calar();
+
+  // Um especialista, com o número medido; e a IA inventa outro, que não chega a ninguém.
+  nuvem.guiao.push({ texto: "Passo aos pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Perdeste nove décimos por volta. Sentiste isso?" });
+  const pneus = await dizer(c1, "Como foram os médios?");
+  verifica(pneus.texto.includes("três vírgula vinte e cinco por cento") && !/nove/.test(pneus.texto), `a resposta falada não é a medida: ${pneus.texto}`);
+  await painel.getByText("A falar: Pneus").waitFor();
+  await temNoFio("Pneus Vi o desgaste, médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas.");
+  verifica(!/nove décimos/.test((await fio()).join()), "um número inventado chegou ao ecrã");
+  await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-especialista.png") });
+  await calar();
+
+  // Interrompe a meio, e combina-se uma coisa.
+  nuvem.guiao.push({ texto: "Percebo. Diz-me em que voltas foi, para eu comparar." });
+  await dizer(c1, "Senti, a traseira fugia.");
+  await sdk({ tipo: "interrompida" });
+  c1.interromper("Percebo. Diz-me em");
+  nuvem.guiao.push({ texto: "Combinado, fica para a próxima corrida.", ferramentas: [["registar_decisao", { tipo: "alvo", texto: "Poupar os médios no início." }]] });
+  await dizer(c1, "Para a próxima poupo os médios no início.");
+  await temNoFio("Tu Para a próxima poupo os médios no início.");
+  await temNoFio("Engenheiro Percebo.");
+  await cartao.locator("ul li", { hasText: /^Alvo: Poupar os médios no início\.$/ }).waitFor({ timeout: 15_000 });
+  await calar();
+
+  // Cai a rede: a mesma conversa, com um bilhete novo e o tempo que resta.
+  await sdk({ tipo: "fim", motivo: "caiu" });
+  await fase("caiu");
+  await painel.getByRole("button", { name: "Continuar a falar" }).click();
+  await fase("aberta");
+  const c2 = await doBilhete();
+  verifica(c2 !== c1, "a retomar usou o bilhete antigo");
+  await dizer(c2, null);
+  await temNoFio("Engenheiro Estou de volta. Continuamos onde ficámos?");
+  await calar();
+  // O diretor está nesta conversa; o estratega não, e por isso não fala com voz própria.
+  nuvem.guiao.push({ texto: "<Diretor>Contei [[penalizacoes]].</Diretor> <Estratega>Eu via a [[paragem]].</Estratega>" });
+  await dizer(c2, "E as penalizações?");
+  await temNoFio("Diretor desportivo Contei 2 penalizações.");
+  await temNoFio("Engenheiro Eu via a paragem entre as voltas 10 e 11, de médios para macios.");
+  await calar();
+  const [{ id: chamada }] = await rest(token, "GET", "debrief_chamadas?select=id,estado&estado=eq.aberta");
+
+  // Uma conversa só se vê e só se continua na página da sua sessão.
+  await abrir(pa, `/pt/conta/sessoes/${sessaoA}`);
+  const alheia = { status: 400, corpo: { ok: false, erro: "pedido" } };
+  igual(await rota(pa, sessaoA, { q: `?chamada=${chamada}` }), alheia, "conversa de outra sessão");
+  igual(await rota(pa, sessaoA, { corpo: { acao: "religar", chamada } }), alheia, "religar noutra sessão");
+  verifica((await rota(pa, sessao, { q: `?chamada=${chamada}` })).status === 200, "a conversa não se lê na sua sessão");
+
+  // 4. Terminar: fica tudo no debrief, com o nome de quem falou.
+  const antes = await fio();
+  await painel.getByRole("button", { name: "Terminar conversa" }).click();
+  await fase("acabada");
+  await cartao.getByRole("button", { name: /^Ouvir/ }).first().waitFor({ timeout: 15_000 });
+  const FALAS = [
+    ["engenheiro", null, null],
+    ["piloto", null, "Como foram os médios?"],
+    ["engenheiro", null, "Passo aos pneus."],
+    ["engenheiro", "pneus", "Vi o desgaste, médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas."],
+    ["engenheiro", null, "Sentiste isso?"],
+    ["piloto", null, "Senti, a traseira fugia."],
+    ["engenheiro", null, "Percebo."],
+    ["piloto", null, "Para a próxima poupo os médios no início."],
+    ["engenheiro", null, "Combinado, fica para a próxima corrida."],
+    ["engenheiro", null, "Estou de volta. Continuamos onde ficámos?"],
+    ["piloto", null, "E as penalizações?"],
+    ["engenheiro", "diretor", "Contei 2 penalizações."],
+    ["engenheiro", null, "Eu via a paragem entre as voltas 10 e 11, de médios para macios."],
+  ];
+  const guardadas = async () => await rest(token, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=papel,especialista,texto,origem,chamada_id&order=id`);
+  const linhas = await guardadas();
+  FALAS[0][2] = linhas[0].texto;
+  verifica(/^Olá\. A tua melhor foi a volta 13: 1:24,000\. /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
+  igual(linhas.map((m) => [m.papel, m.especialista, m.texto]), FALAS, "falas guardadas");
+  verifica(linhas.every((m) => m.origem === "voz" && m.chamada_id === chamada), "as falas não dizem que foram por voz");
+  igual((await fio()).map((x) => limpo(x.replace(/ ?Ouvir$/, ""))), antes, `o debrief não ficou como a conversa (era ${JSON.stringify(antes)})`);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-acabada-390.png") });
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-acabada-1280.png") });
+
+  // 5. O aviso final da ElevenLabs, das duas ligações: os minutos ficam pelos que se falaram.
+  c1.acabar(95, 0.127);
+  c2.acabar(40, 0.0533);
+  igual([await c1.avisar(), await c2.avisar()], [200, 200], "aviso final");
+  igual((await rest(token, "GET", `debrief_chamadas?id=eq.${chamada}&select=estado,segundos,motivo_fim`))[0], { estado: "liquidada", segundos: 135, motivo_fim: "piloto" }, "acerto");
+  igual((await rota(p, sessao)).corpo, { disponivel: true, minutos_restantes: 12, max_s: 600 }, "minutos depois do acerto");
+
+  // 6. Continua por escrito, no mesmo fio: a IA recebe o que se disse por voz.
+  nuvem.guiaoEscrito.push({ resposta: "Por escrito: os médios gastaram 3,25% por volta.", decisoes: [] });
+  await p.fill("#debrief-texto", "Repete-me o desgaste, por favor.");
+  await cartao.getByRole("button", { name: "Enviar", exact: true }).click();
+  await cartao.getByText("Por escrito: os médios gastaram 3,25% por volta.").waitFor({ timeout: 15_000 });
+  igual((await guardadas()).slice(-2).map((m) => [m.papel, m.texto, m.origem]), [["piloto", "Repete-me o desgaste, por favor.", "texto"], ["engenheiro", "Por escrito: os médios gastaram 3,25% por volta.", "texto"]], "escrito");
+  const escrito = JSON.stringify(nuvem.escritos.at(-1).messages);
+  for (const t of ["Senti, a traseira fugia.", "de médios para macios"]) verifica(escrito.includes(t), `o debrief escrito não sabe do que se falou: ${t}`);
+
+  // 7. Outra conversa: segue de onde ficou, e acaba quando o piloto se despede.
+  await abrir(p, `${pagina}?falar=1`);
+  await painel.getByRole("button", { name: "Começar a falar" }).click();
+  await fase("aberta");
+  const c3 = await doBilhete();
+  await dizer(c3, null);
+  await temNoFio("Engenheiro Olá outra vez. Seguimos de onde ficámos. O que queres ver agora?");
+  nuvem.guiao.push({ texto: "Bom trabalho, até à próxima.", ferramentas: [["terminar_conversa", {}]] });
+  const adeus = await dizer(c3, "Obrigado, até amanhã.");
+  igual(adeus.fim?.reason, "despedida", "despedida");
+  await sdk({ tipo: "fim", motivo: "saiu" });
+  await fase("acabada");
+  await temNoFio("Engenheiro Bom trabalho, até à próxima. Ouvir").catch(() => temNoFio("Engenheiro Bom trabalho, até à próxima."));
+  c3.acabar(20, 0.03);
+  igual(await c3.avisar(), 200, "aviso da segunda");
+  verifica(nuvem.guiao.length === 0 && nuvem.guiaoEscrito.length === 0, "respostas da IA por usar");
+
+  // 8. Um piloto normal (com plano, pela equipa) não vê nada: nem botão, nem rota, nem dados, nem painel.
+  const doB = await criarSessao((await tokenDaSessao(ctxB)).token, [83_300, 83_100, 83_250]);
+  const tokenB = (await tokenDaSessao(ctxB)).token;
+  const semNada = async () => {
+    await abrir(pb, `/pt/conta/sessoes/${doB}`);
+    verifica(!/Falar com o engenheiro/.test(await pb.locator("main").innerText()), "o piloto B vê o botão");
+    igual(await rota(pb, doB), { status: 200, corpo: DESLIGADA }, "o piloto B");
+    igual(await rota(pb, doB, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" } }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "o piloto B a ligar");
+  };
+  await semNada();
+  igual(await rota(pb, doB, { q: `?chamada=${chamada}` }), alheia, "a conversa de A vista por B");
+  igual(await rest(tokenB, "GET", `debrief_chamadas?select=id`), [], "conversas que B lê");
+  igual(await rest(tokenB, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=id`), [], "falas de A que B lê");
+  await abrir(pb, "/pt/admin/conversa", { estado: 404 });
+  // É mesmo o interruptor que decide: aberta aos pilotos, B já tem o botão; fechada, deixa de o ter.
+  await abrir(p, "/pt/admin/conversa?passo=ligar");
+  await p.check("#passo-ligar input[name=confirmo]");
+  await guardar("Abrir aos pilotos", "pilotos");
+  await abrir(pb, `/pt/conta/sessoes/${doB}`);
+  await pb.getByRole("link", { name: "Falar com o engenheiro" }).waitFor();
+  await abrir(p, "/pt/admin/conversa?passo=ligar");
+  await guardar("Voltar a ser só para mim", "so_admin");
+  await semNada();
+
+  // 9. Os gastos no painel, e desligar já.
+  await abrir(p, "/pt/admin/conversa");
+  verifica(limpo(await p.locator("main").innerText()).includes("2 conversas"), "o painel não conta as duas conversas");
+  await captura(p, "conversa-admin-depois");
+  await abrir(p, "/pt/admin/custos");
+  await captura(p, "conversa-admin-custos");
+  await abrir(p, "/pt/admin/conversa");
+  await guardar("Desligar já", "desligada");
+  await abrir(p, pagina);
+  igual(await rota(p, sessao), { status: 200, corpo: DESLIGADA }, "depois de desligar");
+  verifica(!/Falar com o engenheiro/.test(await cartao.innerText()) && (await fio()).length > FALAS.length, "desligada: o botão fica, ou as falas desaparecem");
+
+  // 10. Nem nomes nem ids à IA; nem falas nem segredos nos registos; e nada pedido a mais ninguém.
+  const pedidosIA = JSON.stringify([nuvem.pedidosIA, nuvem.escritos]);
+  for (const x of [PILOTO_A.nome_publico, PILOTO_A.email, user.id, sessao, chamada, c1.id]) verifica(!pedidosIA.includes(x), "a IA recebeu um nome ou um id");
+  const { access_token } = await sessaoDosCookies(ctxA);
+  const proibido = {
+    "uma fala": /traseira fugia|Como foram os médios|Repete-me o desgaste|Seguimos de onde|Estou de volta/,
+    "um segredo": new RegExp([CHAVE_ELEVENLABS, CHAVE_IA_PAINEL, SR, process.env.E2E_SITE_SERVIDOR_TOKEN, access_token, ...nuvem.segredos.values(), ...[...nuvem.webhooks.values()].map((w) => w.segredo)].join("|")),
+    "um bilhete": /bilhete-sintetico/,
+  };
+  for (const f of readdirSync(process.env.E2E_LOGS).filter((f) => /^(funcao-|site\.log|proxy-)/.test(f))) {
+    const registo = readFileSync(path.join(process.env.E2E_LOGS, f), "utf8");
+    for (const [o_que, x] of Object.entries(proibido)) verifica(!x.test(registo), `${f} tem ${o_que}`);
+  }
+  igual(nuvem.estranhos, [], "pedidos que a nuvem a fingir não conhece");
+  nota(`${nuvem.pedidosIA.length} pedidos à IA a fingir por voz, ${nuvem.escritos.length} por escrito; ${nuvem.pedidosElevenLabs.length} à ElevenLabs a fingir`);
+  await p.close();
+}
+
+// No fim: fecha o segundo passo do piloto A.
+await passo("admin-2fa-por-fora", "Super Admin: o 2FA feito fora do site não dá acesso", async () => {
   // Com o e-mail do Super Admin (sessão só com o 1.º passo), o 2FA feito diretamente na API do Auth,
   // mesmo com um código certo, não dá acesso; e fecha o segundo passo no site.
   await ctxA.clearCookies();
@@ -1086,7 +1407,7 @@ await passo("admin", "Super Admin: 2FA (TOTP), código de arranque e páginas do
   await pa.locator("#erro-2fa").waitFor({ timeout: 10_000 });
   verifica(pa.url().includes("/entrar/2fa"), "o código descoberto por fora serviu no site");
   await captura(pa, "admin-2fa-fechado");
-}, { depende: ["registo"] });
+}, { depende: ["admin"] });
 
 await passo("telemovel", "Algumas páginas em telemóvel (390 px)", async () => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 }, locale: "pt-PT" });

@@ -7,10 +7,11 @@ local. Nada toca na cloud e não há dados reais: as contas são criadas na hora
 `condicoes.sintetico = true`).
 
 ```bash
-./scripts/e2e.sh            # monta tudo, corre os testes, desliga (≈ 2 min; a 1.ª vez demora mais)
+./scripts/e2e.sh            # monta tudo, corre os testes, desliga (≈ 4 min; a 1.ª vez demora mais)
 ./scripts/e2e.sh --manter   # igual, mas deixa ligado para ver à mão
 ./scripts/e2e.sh --testes   # volta a correr só os testes no ambiente ligado (precisa de base limpa para o passo do Super Admin)
 ./scripts/e2e.sh --parar    # desliga
+E2E_MIGRACOES_ATE=20261220057000 ./scripts/e2e.sh   # sem as migrações posteriores: o site publicado antes da base de dados
 ```
 
 Resultado em `.e2e/resultados/` (fora do git): **`relatorio.html`** com cada passo (ok /
@@ -41,7 +42,10 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 | `avancado` | modo avançado da sessão com voltas simuladas de Sakhir (`volta-sintetica.mjs`, ficheiros LMLAP no Storage): o ficheiro do modo que não chega (a sessão fica à vista e tenta-se outra vez), a frase da curva 8, ampliar, comparar com a volta aberta do piloto B, pedidos a mais (espera e abre sozinho), a leitura que não faz saltar os gráficos, lembrar ao recarregar, 390 px sem scroll horizontal; outro piloto 404, sem sessão 401, ids errados 400 ou 404 |
 | `avancado-oficiais` | o mesmo com uma sessão como a app 0.2.2 a manda: todas as curvas do circuito com o número oficial e a atribuição do OpenStreetMap, "Anulada na curva 12" igual na tabela das voltas e no modo avançado, comparar só com o mesmo carro (F1 com F1, nunca com F2) |
 | `legais` | início, termos, privacidade e cookies em pt, br, es, en (título, `lang` do HTML, sem texto por preencher) |
-| `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; 11 páginas do Super Admin; o piloto B recebe 404 |
+| `conversa-verdadeira` | falar com o engenheiro com a base de dados e as funções `chamada`, `chamada-modelo` e `chamada-fim` **verdadeiras**; a ElevenLabs e a IA são servidas em 127.0.0.1 (`nuvem.mjs`) e só o som é a fingir. Uma corrida sintética de Monza; o Super Admin configura, ensaia por texto e liga só para ele; fala; um especialista com o número medido e um número inventado que não chega ao ecrã; interromper, uma decisão, cair e continuar; terminar, com as falas no debrief e o nome de quem falou; o acerto dos minutos; continuar por escrito; outra conversa, com despedida; o piloto B não vê nada, até se abrir aos pilotos; "Desligar já"; nem nomes nem ids à IA, nem falas nem segredos nos registos |
+| `conversa-sem-migracao` | só com `E2E_MIGRACOES_ATE`, no lugar do anterior: sem a migração da conversa, o debrief escrito e o Super Admin funcionam e nada novo aparece |
+| `admin` | `/admin/primeiro`: ativar o 2FA (TOTP calculado no teste), código de arranque → Super Admin; entrar outra vez: Super Admin escondido (404) sem 2FA, código errado recusado com mensagem, código certo entra; as páginas do Super Admin; o piloto B recebe 404 |
+| `admin-2fa-por-fora` | o segundo passo feito diretamente na API do Auth, mesmo com o código certo, não dá Super Admin e fecha o segundo passo no site |
 | `telemovel` | 10 páginas a 390 px sem scroll horizontal; uma sessão com 24 microssetores: a página não anda para o lado e as tabelas deslizam dentro da sua caixa até à última coluna |
 
 ## Limites (o que **não** está coberto, e porquê)
@@ -59,11 +63,12 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
 - **HTTPS local:** um proxy (`proxy-tls.mjs`) põe HTTPS à frente do `next start`. Como o
   `next start` dá às rotas um `request.url` com a sua porta, o proxy ajusta o `Origin` das
   rotas (não das server actions) e os redirecionamentos absolutos. Na Vercel isto não existe.
-- **Conversa por voz:** a rota e a voz são a fingir; a base de dados, a função `chamada` e a
-  ElevenLabs a sério ficam de fora.
-- **App do Windows, PCs ligados, clips, voz, debrief com IA,
-  campeonatos/desafios com dados:** fora destes testes.
-- O passo `admin` cria o primeiro Super Admin: só passa numa base limpa (corrida completa).
+- **Conversa por voz:** o som e o SDK da ElevenLabs ficam de fora (`CONVERSA_SIMULADA=1`), e a
+  ElevenLabs e a IA são a fingir: não se prova como se comportam a sério
+  ([`docs/CHAMADA.md`](../../docs/CHAMADA.md), secção 5). A ronda do pg_cron chama-se à mão.
+- **Debrief com IA:** só as respostas a fingir de `conversa-verdadeira` e `conversa-sem-migracao`.
+- **App do Windows, PCs ligados, clips, voz, campeonatos/desafios com dados:** fora destes testes.
+- O passo `admin` cria o primeiro Super Admin (e `conversa-verdadeira` parte de tudo por configurar): só passa numa base limpa (corrida completa).
 - **Rede:** o site, o proxy e as funções escutam só em 127.0.0.1, mas o supabase CLI publica
   as portas do Docker em todas as interfaces (Postgres 55422 com a palavra-passe `postgres`,
   API 55421 com as chaves de demonstração do CLI, Mailpit 55424). Os dados são sintéticos;
@@ -71,4 +76,5 @@ O supabase CLI e o Deno (versões fixas no script) instalam-se em `.e2e/ferramen
   usar `--manter` só o tempo preciso.
 - Se o script arrancar o `dockerd` (Linux, como root), deixa-o a correr no fim.
 - Recusa-se a correr se existir `web/.env*` e tira do ambiente do site as chaves e os pixels
-  (`ANTHROPIC_API_KEY`, `GOOGLE_TAG_ID`, `META_PIXEL_ID`, …): nada sai para serviços reais.
+  (`GOOGLE_TAG_ID`, `META_PIXEL_ID`, …); a chave da IA é inventada e o endereço dela é 127.0.0.1
+  (`desvio.mjs` faz o mesmo às funções): nada sai para serviços reais.

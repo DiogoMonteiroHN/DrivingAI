@@ -5,6 +5,9 @@
 #   ./scripts/e2e.sh --manter   igual, mas deixa o ambiente ligado no fim (para ver à mão)
 #   ./scripts/e2e.sh --parar    desliga um ambiente deixado ligado
 #   ./scripts/e2e.sh --testes   só volta a correr os testes num ambiente deixado ligado
+#   E2E_MIGRACOES_ATE=20261220057000 ./scripts/e2e.sh
+#                               a base de dados só com as migrações até essa (inclusive): prova o
+#                               site novo contra uma base de dados que ainda não as tem todas
 #
 # O que monta (tudo em .e2e/, fora do git):
 #   - Supabase local em Docker (supabase CLI): Postgres com as migrações do repositório, Auth
@@ -12,6 +15,8 @@
 #   - As funções do Supabase a correr no Deno do PC (o Edge Runtime em Docker não chega aos
 #     pacotes npm: neste tipo de ambiente). Sem acesso à internet: ViaCEP/Photon, Stripe,
 #     ElevenLabs e Anthropic ficam "indisponíveis", como quando falham em produção.
+#   - Só para falar com o engenheiro: uma ElevenLabs e uma IA a fingir em 127.0.0.1
+#     (web/e2e/nuvem.mjs, aberta pelo passo que a usa). Nenhum pedido sai para as verdadeiras.
 #   - HTTPS local (certificado gerado na hora) à frente do site e do Supabase: o site exige-o.
 #   - O site em modo produção (next build + next start).
 # Depois corre web/e2e/testes.mjs (Playwright, Chromium) com contas de teste criadas na hora.
@@ -36,7 +41,13 @@ PORTA_SB=55443
 PORTA_SB_HTTP=55421
 PORTA_MAIL=55424
 FUNCOES=(registo site-servidor primeiro-admin apagar-conta corrigir-morada pagamentos pagamentos-referencia faturacao setup-engenheiro volta-aberta voz voz-admin ligar-app relatorio resumo-sessao clips)
+# A conversa por voz (docs/CHAMADA.md): servidas à parte, com a ElevenLabs e a IA a fingir.
+FUNCOES_CONVERSA=(chamada chamada-modelo chamada-fim)
+FUNCOES+=("${FUNCOES_CONVERSA[@]}")
 PORTA_FN=56000
+PORTA_NUVEM=56100
+# A chave de IA a fingir do debrief escrito: é a que a nuvem a fingir aceita.
+CHAVE_IA="chave-sintetica-da-ia"
 
 mkdir -p "$E2E" "$LOGS" "$RES"
 SB="$FERR/node_modules/.bin/supabase"
@@ -64,7 +75,7 @@ correr_testes() {
   echo "a correr os testes (Playwright)"
   set +e
   # shellcheck disable=SC1091
-  ( set -a; . "$E2E/ambiente.env"; set +a; node "$RAIZ/web/e2e/testes.mjs" )
+  ( set -a; . "$E2E/ambiente.env"; set +a; node --experimental-strip-types --no-warnings "$RAIZ/web/e2e/testes.mjs" )
   r=$?
   set -e
   echo "relatório: $RES/relatorio.html"
@@ -107,7 +118,7 @@ fi
 
 parar
 # Portas ocupadas (ex.: um ambiente antigo que ficou ligado) dariam testes contra o servidor errado.
-for p in "$PORTA_SITE_HTTP" "$PORTA_SITE" "$PORTA_SB" $(seq "$PORTA_FN" $((PORTA_FN + ${#FUNCOES[@]} - 1))); do
+for p in "$PORTA_SITE_HTTP" "$PORTA_SITE" "$PORTA_SB" "$PORTA_NUVEM" $(seq "$PORTA_FN" $((PORTA_FN + ${#FUNCOES[@]} - 1))); do
   if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then echo "A porta $p já está ocupada."; exit 1; fi
 done
 trap '[ "$MANTER" = 1 ] || parar' EXIT
@@ -120,6 +131,13 @@ cp "$RAIZ/web/e2e/supabase/config.toml" "$PROJ/supabase/config.toml"
 cp -r "$RAIZ/web/e2e/supabase/templates" "$PROJ/supabase/templates"
 # Cópia (não ligação): o CLI escreve ficheiros ao lado das migrações.
 cp -r "$RAIZ/supabase/migrations" "$PROJ/supabase/migrations"
+if [ -n "${E2E_MIGRACOES_ATE:-}" ]; then
+  [ -n "$(compgen -G "$RAIZ/supabase/migrations/${E2E_MIGRACOES_ATE}_*.sql")" ] || { echo "Não há migração $E2E_MIGRACOES_ATE."; exit 1; }
+  for m in "$PROJ"/supabase/migrations/*.sql; do
+    n="$(basename "$m")"
+    [[ "${n%%_*}" > "$E2E_MIGRACOES_ATE" ]] && { rm "$m"; echo "sem a migração $n"; }
+  done
+fi
 echo "a arrancar o Supabase local (migrações do repositório)"
 sb start --workdir "$PROJ" \
   -x studio,imgproxy,logflare,vector,realtime,edge-runtime,postgres-meta,supavisor \
@@ -135,12 +153,16 @@ PRIMEIRO_ADMIN_CODIGO="$(aleatorio)"
 # --- HTTPS local -------------------------------------------------------------------------
 TLS="$E2E/tls"
 mkdir -p "$TLS"
+# CA:FALSE: o Deno recusa como certificado de um servidor um que seja de autoridade.
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -addext "basicConstraints=critical,CA:FALSE" \
   -keyout "$TLS/chave.pem" -out "$TLS/cert.pem" >/dev/null 2>&1
 # O node do site confia no certificado local (mais o que já confiava).
 cat "$TLS/cert.pem" > "$TLS/confianca.pem"
 [ -n "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f "$NODE_EXTRA_CA_CERTS" ] && cat "$NODE_EXTRA_CA_CERTS" >> "$TLS/confianca.pem"
+# E o Deno das funções da conversa, que falam com o Supabase por HTTPS.
+cat "$TLS/cert.pem" > "$TLS/confianca-deno.pem"
+[ -n "${DENO_CERT:-}" ] && [ -f "$DENO_CERT" ] && cat "$DENO_CERT" >> "$TLS/confianca-deno.pem"
 
 # --- Funções do Supabase (Deno) ----------------------------------------------------------
 echo "{" > "$E2E/funcoes.json"
@@ -149,13 +171,22 @@ for f in "${FUNCOES[@]}"; do
   porta=$((PORTA_FN + i))
   [ "$i" -gt 0 ] && echo "," >> "$E2E/funcoes.json"
   printf '"%s": %d' "$f" "$porta" >> "$E2E/funcoes.json"
+  url="http://127.0.0.1:$PORTA_SB_HTTP"
+  extra=()
+  if [[ " ${FUNCOES_CONVERSA[*]} " == *" $f "* ]]; then
+    # Estas dizem à ElevenLabs o seu endereço público: tem de ser o https, como em produção.
+    url="https://localhost:$PORTA_SB"
+    extra=(--preload "$RAIZ/web/e2e/desvio.mjs")
+  fi
   # Rede só local: nada de chamadas a serviços externos a partir dos testes.
-  env SUPABASE_URL="http://127.0.0.1:$PORTA_SB_HTTP" SUPABASE_ANON_KEY="$ANON_KEY" \
+  env -u ANTHROPIC_BASE_URL -u ANTHROPIC_CUSTOM_HEADERS -u ANTHROPIC_AUTH_TOKEN \
+    SUPABASE_URL="$url" SUPABASE_ANON_KEY="$ANON_KEY" \
+    DENO_CERT="$TLS/confianca-deno.pem" E2E_NUVEM="http://127.0.0.1:$PORTA_NUVEM" \
     SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" ORIGENS_PERMITIDAS="https://localhost:$PORTA_SITE" \
     SITE_URL="https://localhost:$PORTA_SITE" IP_HASH_SECRET="$IP_HASH_SECRET" \
     SITE_SERVIDOR_TOKEN="$SITE_SERVIDOR_TOKEN" PRIMEIRO_ADMIN_CODIGO="$PRIMEIRO_ADMIN_CODIGO" \
     DENO_SERVE_ADDRESS="tcp:127.0.0.1:$porta" \
-    setsid "$DENO" run --quiet --allow-env --allow-read --allow-net=127.0.0.1,localhost \
+    setsid "$DENO" run --quiet --allow-env --allow-read --allow-net=127.0.0.1,localhost "${extra[@]}" \
     "$RAIZ/supabase/functions/$f/index.ts" >"$LOGS/funcao-$f.log" 2>&1 &
   echo $! >> "$E2E/pids"
   i=$((i + 1))
@@ -177,11 +208,13 @@ echo "a compilar o site (next build)"
 env -u GOOGLE_TAG_ID -u META_PIXEL_ID -u TIKTOK_PIXEL_ID -u VERCEL CONVERSA_SIMULADA=1 npm run build >"$LOGS/build.log" 2>&1 || { tail -30 "$LOGS/build.log"; exit 1; }
 # PROTECAO_LINK=desligada: sem CAPTCHA (não há Turnstile local); os limites por IP/e-mail
 # ficam ligados (IP_HASH_SECRET + site-servidor).
-# Sem chaves nem pixels do ambiente de quem corre (nada sai para serviços reais).
-env -u ANTHROPIC_API_KEY -u DEBRIEF_SERVIDOR_TOKEN -u DEBRIEF_MODELO -u GOOGLE_TAG_ID -u META_PIXEL_ID \
+# Sem chaves nem pixels do ambiente de quem corre (nada sai para serviços reais): a IA do debrief é
+# a que os testes fingem, com uma chave inventada.
+env -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_CUSTOM_HEADERS -u DEBRIEF_SERVIDOR_TOKEN -u DEBRIEF_MODELO -u GOOGLE_TAG_ID -u META_PIXEL_ID \
   -u TIKTOK_PIXEL_ID -u TURNSTILE_SITE_KEY -u VERCEL -u VERCEL_ENV \
   SUPABASE_URL="https://localhost:$PORTA_SB" SUPABASE_ANON_KEY="$ANON_KEY" \
   SITE_URL="https://localhost:$PORTA_SITE" SITE_SERVIDOR_TOKEN="$SITE_SERVIDOR_TOKEN" \
+  ANTHROPIC_API_KEY="$CHAVE_IA" ANTHROPIC_BASE_URL="http://127.0.0.1:$PORTA_NUVEM/api.anthropic.com" \
   IP_HASH_SECRET="$IP_HASH_SECRET" PROTECAO_LINK=desligada NODE_EXTRA_CA_CERTS="$TLS/confianca.pem" \
   setsid npx next start -p "$PORTA_SITE_HTTP" -H 127.0.0.1 >"$LOGS/site.log" 2>&1 &
 echo $! >> "$E2E/pids"
@@ -211,6 +244,9 @@ E2E_ANON_KEY=$ANON_KEY
 E2E_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
 E2E_PRIMEIRO_ADMIN_CODIGO=$PRIMEIRO_ADMIN_CODIGO
 E2E_RESULTADOS=$RES
+E2E_LOGS=$LOGS
+E2E_PORTA_NUVEM=$PORTA_NUVEM
+E2E_SITE_SERVIDOR_TOKEN=$SITE_SERVIDOR_TOKEN
 NODE_EXTRA_CA_CERTS=$TLS/confianca.pem
 FIM
 rm -f "$RES"/*.png
