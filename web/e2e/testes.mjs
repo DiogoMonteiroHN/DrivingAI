@@ -1039,6 +1039,33 @@ await passo("dois-passos-sem-2fa", "Dois passos: quem não tem 2FA não fica pre
   }
 }, { depende: ["registo-b"] });
 
+await passo("dois-passos-sem-perfil", "Dois passos: com 2FA e o registo por acabar, o código deixa continuar o registo", async () => {
+  const email = `sem-perfil-${corrida}@e2e.lapsmate.test`;
+  const r = await fetch(`${SB}/auth/v1/admin/users`, {
+    method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, email_confirm: true }),
+  });
+  verifica(r.ok, `criar a conta: ${r.status}`);
+  // O 2FA ligado pela API do Auth (o site só o liga no Super Admin).
+  const antes = await soPrimeiroPasso(email);
+  const { token } = await tokenDaSessao(antes);
+  const fator = (await api(token, "POST", "auth/v1/factors", { factor_type: "totp", friendly_name: "e2e" })).corpo;
+  const desafio = (await api(token, "POST", `auth/v1/factors/${fator.id}/challenge`, {})).corpo;
+  const feito = await api(token, "POST", `auth/v1/factors/${fator.id}/verify`, { challenge_id: desafio.id, code: totp(fator.totp.secret) });
+  verifica(feito.status === 200, `ligar o 2FA: ${feito.status}`);
+  await antes.close();
+
+  const ctx = await soPrimeiroPasso(email);
+  const p = await ctx.newPage();
+  vigiar(p);
+  await abrir(p, "/pt/registo");
+  verifica(p.url().includes("/pt/entrar/2fa"), `o registo mandou para ${p.url()}`);
+  await p.fill("input[name=codigo]", totp(fator.totp.secret));
+  await Promise.all([p.waitForURL((u) => u.pathname === "/pt/registo", { timeout: 15_000 }), p.click("form button[type=submit]")]);
+  await p.locator("input[name=apelido]").waitFor({ timeout: 10_000 });
+  await captura(p, "dois-passos-sem-perfil");
+  await ctx.close();
+}, { depende: ["admin"] });
+
 await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage também os pedem; a app do PC não", async () => {
   const { token: completo, user } = await tokenDaSessao(ctxA);
   const primeiro = await soPrimeiroPasso(PILOTO_A.email);
@@ -1071,15 +1098,19 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
 
   // A app do Windows: a sessão dela nasce só com o primeiro passo, mas foi preciso fazer os dois no site.
   const ligarApp = (corpo) => api(ANON, "POST", "functions/v1/ligar-app", corpo);
-  const pedido = await ligarApp({ acao: "pedir", versao: "0.2.2" });
-  verifica(pedido.status === 201, `ligar-app: ${pedido.status}`);
-  await abrir(pa, "/pt/ligar");
-  await pa.fill("input[name=codigo]", pedido.corpo.user_code);
-  await pa.getByRole("button", { name: "Continuar" }).click();
-  await pa.getByRole("button", { name: "Sim, é o meu PC" }).click();
-  await pa.getByText("PC ligado. Já podes voltar à app.").waitFor({ timeout: 10_000 });
-  const pc = (await ligarApp({ acao: "verificar", device_code: pedido.corpo.device_code })).corpo;
-  verifica(pc?.access_token && nivel(pc.access_token) === "aal1", "a app não recebeu a sessão");
+  const ligarPc = async () => {
+    const pedido = await ligarApp({ acao: "pedir", versao: "0.2.2" });
+    verifica(pedido.status === 201, `ligar-app: ${pedido.status}`);
+    await abrir(pa, "/pt/ligar");
+    await pa.fill("input[name=codigo]", pedido.corpo.user_code);
+    await pa.getByRole("button", { name: "Continuar" }).click();
+    await pa.getByRole("button", { name: "Sim, é o meu PC" }).click();
+    await pa.getByText("PC ligado. Já podes voltar à app.").waitFor({ timeout: 10_000 });
+    const sessao = (await ligarApp({ acao: "verificar", device_code: pedido.corpo.device_code })).corpo;
+    verifica(sessao?.access_token && nivel(sessao.access_token) === "aal1", "a app não recebeu a sessão");
+    return sessao;
+  };
+  const pc = await ligarPc();
   const usaPc = async (quando, token) => {
     c.igual(`${quando}: lê as sessões`, await quantas(token, "sessions"), true);
     const id = await criarSessao(token, [83_000, 82_500]);
@@ -1089,7 +1120,7 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
     c.igual(`${quando}: envia a telemetria`, r.status, 200);
   };
   await usaPc("PC ligado", pc.access_token);
-  const renovar = () => api(ANON, "POST", "auth/v1/token?grant_type=refresh_token", { refresh_token: pc.refresh_token });
+  const renovar = (sessao = pc) => api(ANON, "POST", "auth/v1/token?grant_type=refresh_token", { refresh_token: sessao.refresh_token });
   const renovada = await renovar();
   verifica(renovada.status === 200, `renovar a sessão do PC: ${renovada.status}`);
   Object.assign(pc, renovada.corpo);
@@ -1111,6 +1142,21 @@ await passo("dois-passos-base", "Dois passos: a API da base de dados e o Storage
   c.igual("PC desligado: ler", (await api(pc.access_token, "GET", "rest/v1/laps?select=id&limit=1")).status, 401);
   c.igual("PC desligado: enviar", (await api(pc.access_token, "POST", "rest/v1/sessions", novaSessao)).status, 401);
   c.igual("PC desligado: renovar", (await renovar()).status, 400);
+
+  // Outra entrada no site com o código: o Auth acaba com as outras sessões só com o primeiro passo, e a
+  // do PC é uma delas (docs/DOIS-PASSOS-NA-BASE.md, por resolver). Só se anota; o que tem de ser certo é
+  // que o token que sobra deixa logo de ler, mesmo com o PC ainda na lista.
+  const pc2 = await ligarPc();
+  const nova = await soPrimeiroPasso(PILOTO_A.email);
+  const p = await nova.newPage();
+  await abrir(p, "/pt/entrar/2fa?seguinte=/pt/conta/pcs");
+  await p.fill("input[name=codigo]", totp(segredo));
+  await Promise.all([p.waitForURL((u) => u.pathname === "/pt/conta/pcs", { timeout: 15_000 }), p.click("form button[type=submit]")]);
+  const depois = (await api(pc2.access_token, "GET", "rest/v1/profiles?select=id")).status;
+  const renova = (await renovar(pc2)).status;
+  c.igual("PC sem sessão no Auth: ler", depois, renova === 200 ? 200 : 401);
+  nota(`depois de outra entrada com o código, o PC: ler ${depois}, renovar ${renova}, PCs na lista ${await p.locator("main form:has(input[name=id])").count()}`);
+  await nova.close();
   c.fim("a base de dados não respondeu como devia");
 }, { depende: ["admin", "equipa", "sessao", "especialistas", "dois-passos-preparar"] });
 
