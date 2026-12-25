@@ -8,6 +8,10 @@
 --   - sessao_concorrentes: tempos, posição, pneus e paragens de todos os carros da sessão, só com
 --     números (nenhum nome de piloto, nem o número de corrida de quem é humano).
 --
+-- A parte dos OUTROS CARROS nasce DESLIGADA (extras_config, secção 3): enquanto o Diogo não decidir,
+-- a app não os grava, a base de dados recusa o quadro e o resto dos extras funciona na mesma. Liga-se
+-- no Super Admin, sem migração nem app nova.
+--
 -- As apps 0.2.1 e 0.2.2 não enviam nada disto e nada do que enviam muda: esta migração não toca
 -- em `laps`, `sessions` nem nas políticas do bucket `laps`.
 --
@@ -234,6 +238,70 @@ grant execute on function public.sessao_concorrentes_ok(jsonb) to authenticated,
 
 -- ---------------------------------------------------------------------------------------
 -- 3. Tabelas
+
+-- Uma linha com o interruptor dos concorrentes. Ninguém a lê nem escreve diretamente: a app e o site
+-- perguntam por extras_concorrentes(), o Super Admin muda por definir_extras_concorrentes().
+create table public.extras_config (
+  id boolean primary key default true check (id),
+  concorrentes boolean not null default false,
+  atualizado_em timestamptz not null default now()
+);
+insert into public.extras_config (id) values (true);
+alter table public.extras_config enable row level security;
+revoke all on public.extras_config from public, anon, authenticated;
+comment on table public.extras_config is
+  'Extras da volta: guardar (ou não) dados dos outros carros. Desligado por omissão.';
+
+-- A app pergunta ao arrancar e de 10 em 10 minutos; só um true liga. Mais tarde pode responder por
+-- piloto (é por isso que não é um endereço público).
+create function public.extras_concorrentes() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select c.concorrentes from public.extras_config c where c.id), false)
+$$;
+revoke execute on function public.extras_concorrentes() from public, anon;
+grant execute on function public.extras_concorrentes() to authenticated;
+
+create function public.definir_extras_concorrentes(p_ligado boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_super_admin() then
+    raise exception 'só o Super Admin com 2FA' using errcode = '42501';
+  end if;
+  if p_ligado is null then
+    raise exception 'valor em falta' using errcode = '22023';
+  end if;
+  insert into public.extras_config as c (id, concorrentes) values (true, p_ligado)
+  on conflict (id) do update set concorrentes = excluded.concorrentes, atualizado_em = now()
+    where c.concorrentes is distinct from excluded.concorrentes;
+end $$;
+revoke execute on function public.definir_extras_concorrentes(boolean) from public, anon;
+grant execute on function public.definir_extras_concorrentes(boolean) to authenticated;
+
+create trigger auditoria_extras after insert or update or delete on public.extras_config
+  for each row execute function public.auditar_alteracao_admin('extras', '', '', 'id', '');
+revoke truncate on public.extras_config from public, anon, authenticated, service_role;
+
+-- Super Admin: quanto espaço ocupam os extras de todos e quanto podem ocupar (o aviso dos 70 % é do
+-- site). Só contagens: nada de um piloto em particular.
+create function public.admin_extras() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_super_admin() then
+    raise exception 'só o Super Admin com 2FA' using errcode = '42501';
+  end if;
+  return (
+    select jsonb_build_object(
+      -- A mesma conta de pode_enviar_telemetria: sem tamanho conta pelo máximo.
+      'bytes', coalesce(sum(case when o.metadata ->> 'size' ~ '^[0-9]{1,15}$' then (o.metadata ->> 'size')::numeric else 512 * 1024 end), 0),
+      'teto', public.telemetria_teto_global(),
+      'ficheiros', count(*),
+      'quadros', (select count(*) from public.sessao_concorrentes),
+      'concorrentes', public.extras_concorrentes())
+    from storage.objects o where o.bucket_id = 'telemetria');
+end $$;
+revoke execute on function public.admin_extras() from public, anon;
+grant execute on function public.admin_extras() to authenticated;
+
 create table public.lap_extras (
   session_id uuid not null,
   numero int not null,
@@ -282,15 +350,19 @@ create policy "extras da volta: o próprio apaga" on public.lap_extras for delet
 
 create policy "concorrentes: só o dono lê" on public.sessao_concorrentes for select to authenticated
   using (user_id = (select auth.uid()));
+-- Escrever pede também o interruptor: desligado, a resposta é 403 e a app deita o quadro fora. Ler e
+-- apagar não dependem dele (o que é do piloto continua a poder sair e desaparecer).
 create policy "concorrentes: o próprio escreve" on public.sessao_concorrentes for insert to authenticated
   with check (
     user_id = (select auth.uid())
+    and (select public.extras_concorrentes())
     and exists (select 1 from public.sessions s where s.id = session_id and s.user_id = (select auth.uid()))
   );
 create policy "concorrentes: o próprio muda" on public.sessao_concorrentes for update to authenticated
   using (user_id = (select auth.uid()))
   with check (
     user_id = (select auth.uid())
+    and (select public.extras_concorrentes())
     and exists (select 1 from public.sessions s where s.id = session_id and s.user_id = (select auth.uid()))
   );
 create policy "concorrentes: o próprio apaga" on public.sessao_concorrentes for delete to authenticated

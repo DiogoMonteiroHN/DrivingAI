@@ -1,7 +1,8 @@
 -- Extras da volta e concorrentes (20261220058000, contrato em docs/formatos/EXTRAS-DA-VOLTA.md):
 -- só o dono lê e escreve (nem colegas, nem o dono da equipa, nem com a volta aberta ou o duelo
 -- ligado, nem o Super Admin); o ficheiro só para uma volta que existe, com tetos; JSON fechado e
--- dentro dos limites; apagar a volta, a sessão e a conta; exportação e custos.
+-- dentro dos limites; apagar a volta, a sessão e a conta; exportação e custos. Os concorrentes nascem
+-- desligados: aí a base de dados recusa o quadro e o resto dos extras entra na mesma.
 \set ON_ERROR_STOP on
 
 create function pg_temp.como(u uuid, aal text default 'aal1') returns void language plpgsql as $$
@@ -198,9 +199,16 @@ begin
           from storage.buckets where id = 'telemetria'), 'o bucket';
   foreach f in array array['public.pode_enviar_telemetria(text, text)', 'public.telemetria_teto_global()', 'public.extras_campos_ok(jsonb, jsonb)',
       'public.extras_carro_ok(jsonb)', 'public.sessao_concorrentes_ok(jsonb)', 'public.ficheiros_da_conta(uuid, int)', 'public.exportar_resumo()',
-      'public.exportar_meus_dados(text, int)', 'public.custos_por_piloto(date, date)', 'public.admin_metricas()'] loop
+      'public.exportar_meus_dados(text, int)', 'public.custos_por_piloto(date, date)', 'public.admin_metricas()',
+      'public.extras_concorrentes()', 'public.definir_extras_concorrentes(boolean)', 'public.admin_extras()'] loop
     assert not has_function_privilege('anon', f, 'execute'), 'anon executa ' || f;
   end loop;
+  -- O interruptor: ninguém lhe toca diretamente, e nasce desligado.
+  assert not has_table_privilege('anon', 'public.extras_config', 'select, insert, update, delete, truncate')
+     and not has_table_privilege('authenticated', 'public.extras_config', 'select, insert, update, delete, truncate')
+     and not has_any_column_privilege('authenticated', 'public.extras_config', 'select, insert, update'), 'extras_config aberta';
+  assert (select relrowsecurity from pg_class where oid = 'public.extras_config'::regclass), 'RLS em extras_config';
+  assert (select count(*) from public.extras_config) = 1 and not public.extras_concorrentes(), 'os concorrentes nascem desligados';
   assert not has_function_privilege('authenticated', 'public.telemetria_teto_global()', 'execute');
   assert not has_function_privilege('authenticated', 'public.ficheiros_da_conta(uuid, int)', 'execute');
   assert has_function_privilege('service_role', 'public.ficheiros_da_conta(uuid, int)', 'execute');
@@ -252,6 +260,55 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-4000-8000-0000000630b1', '00000000-0000-4000-8000-0000000630b0', 3, 90600, true),
   ('00000000-0000-4000-8000-0000000630b2', '00000000-0000-4000-8000-0000000630b0', 1, 92000, true);
 
+-- Desligado (como nasce): o quadro é recusado (403 para a app, que o deita fora); a linha do carro e o
+-- ficheiro entram. Só o Super Admin com 2FA muda o interruptor, e fica na auditoria.
+create function pg_temp.quadro_novo() returns text language sql as $$
+  select pg_temp.codigo($q$insert into public.sessao_concorrentes (session_id, dados) values ('00000000-0000-4000-8000-0000000630b1', '{"v":1,"final":false,"carros":[{"carro":0,"ia":false,"eu":true}]}')
+    on conflict (session_id) do update set dados = excluded.dados$q$) $$;
+grant execute on function pg_temp.quadro_novo() to public;
+do $$
+declare
+  u record;
+begin
+  for u in select * from (values ('00000000-0000-4000-8000-0000000630b0'::uuid, 'aal1'), ('00000000-0000-4000-8000-0000000630b0', 'aal2'),
+                                 ('00000000-0000-4000-8000-0000000630e0', 'aal1')) t (id, aal) loop
+    perform pg_temp.como(u.id, u.aal);
+    assert public.extras_concorrentes() is false, 'a app tem de receber false';
+    assert pg_temp.codigo('select public.definir_extras_concorrentes(true)') like '42501%', 'mudou sem ser Super Admin com 2FA';
+    assert pg_temp.codigo('select public.admin_extras()') like '42501%', 'leu o espaço de todos';
+    assert pg_temp.codigo('select 1 from public.extras_config') like '42501%' and pg_temp.codigo('update public.extras_config set concorrentes = true') like '42501%';
+    reset role;
+  end loop;
+  perform pg_temp.como(null);
+  assert pg_temp.codigo('select public.extras_concorrentes()') like '42501%', 'anónimo pergunta';
+  reset role;
+  perform pg_temp.como('00000000-0000-4000-8000-0000000630b0');
+  assert pg_temp.quadro_novo() like '42501%', 'o quadro entrou com a parte desligada: ' || pg_temp.quadro_novo();
+  assert pg_temp.envia('00000000-0000-4000-8000-0000000630b0/00000000-0000-4000-8000-0000000630b1/1.zst') = 'ok', 'o ficheiro não depende do interruptor';
+  assert pg_temp.codigo($q$do $x$ begin insert into public.lap_extras (session_id, numero, carro) values ('00000000-0000-4000-8000-0000000630b1', 1, '{"v":1,"boxes":false}');
+    delete from public.lap_extras; end $x$ $q$) = 'ok', 'a linha do carro não depende do interruptor';
+  reset role;
+
+  perform pg_temp.como('00000000-0000-4000-8000-0000000630e0', 'aal2');
+  assert public.admin_extras() = '{"bytes": 0, "teto": 314572800, "ficheiros": 0, "quadros": 0, "concorrentes": false}'::jsonb, public.admin_extras()::text;
+  assert pg_temp.codigo('select public.definir_extras_concorrentes(null)') like '22023%';
+  perform public.definir_extras_concorrentes(false);
+  perform public.definir_extras_concorrentes(true);
+  perform public.definir_extras_concorrentes(true);
+  assert public.extras_concorrentes() and (public.admin_extras() ->> 'concorrentes')::boolean, 'não ligou';
+  assert (select count(*) from public.admin_auditoria_lista(p_area => 'extras')) = 1, 'uma mudança, uma linha na auditoria';
+  assert (select (antes, depois) = ('{"concorrentes": false}'::jsonb, '{"concorrentes": true}'::jsonb) from public.admin_auditoria_lista(p_area => 'extras'));
+  reset role;
+  -- Sem a linha conta como desligado; ligar volta a criá-la.
+  delete from public.extras_config;
+  assert public.extras_concorrentes() is false, 'sem linha';
+  perform pg_temp.como('00000000-0000-4000-8000-0000000630e0', 'aal2');
+  perform public.definir_extras_concorrentes(true);
+  assert public.extras_concorrentes();
+  reset role;
+end $$;
+
+-- Daqui para a frente, ligado.
 -- O Bruno, como a app: linhas, ficheiros e quadro. Enviar a linha outra vez não faz nada (não é
 -- erro); o quadro substitui-se.
 select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
@@ -290,6 +347,19 @@ begin
   assert pg_temp.envia('00000000-0000-4000-8000-0000000630a0/00000000-0000-4000-8000-0000000630a1/1.zst') like '42501%', 'pasta da Ana';
   assert pg_temp.envia('00000000-0000-4000-8000-0000000630b0/00000000-0000-4000-8000-0000000630a1/1.zst') like '42501%', 'sessão da Ana na pasta dele';
 end $$;
+-- Desligar depois de haver quadros: não se escreve mais nenhum, e o piloto continua a ler (para
+-- exportar) e a poder apagar o seu.
+reset role;
+update public.extras_config set concorrentes = false;
+select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
+do $$ begin
+  assert pg_temp.quadro_novo() like '42501%', 'mudou o quadro com a parte desligada';
+  assert (select dados ->> 'final' from public.sessao_concorrentes) = 'true';
+  assert pg_temp.codigo($q$do $x$ begin delete from public.sessao_concorrentes; if found then raise exception 'apagou'; end if; end $x$ $q$) like '%apagou', 'não consegue apagar o seu';
+end $$;
+reset role;
+update public.extras_config set concorrentes = true;
+select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
 -- Nomes estranhos: recusados (42501), nunca outro erro.
 do $$
 declare
@@ -515,7 +585,8 @@ end $$;
 reset role;
 delete from storage.objects where bucket_id = 'telemetria' and name like '%/x/%';
 
--- 6. Custos e métricas somam os dois buckets (50 000 + 60 000 das voltas, 20 000 + 30 000 dos extras).
+-- 6. Custos e métricas somam os dois buckets (50 000 + 60 000 das voltas, 20 000 + 30 000 dos extras). A conta
+-- do espaço dos extras é a do teto: um ficheiro sem tamanho pesa o máximo.
 select pg_temp.como('00000000-0000-4000-8000-0000000630e0', 'aal2');
 do $$
 declare antes bigint;
@@ -523,10 +594,15 @@ begin
   assert (select bytes from public.custos_por_piloto(current_date - 1, current_date) where user_id = '00000000-0000-4000-8000-0000000630b0') = 160000,
     (select bytes from public.custos_por_piloto(current_date - 1, current_date) where user_id = '00000000-0000-4000-8000-0000000630b0')::text;
   antes := (public.admin_metricas() -> 'custos_30_dias' ->> 'bytes_voltas')::bigint;
+  assert (select (x ->> 'bytes')::bigint = 70000 and (x ->> 'ficheiros')::int = 3 and (x ->> 'quadros')::int = 2 from public.admin_extras() x), public.admin_extras()::text;
   reset role;
   perform pg_temp.peso('{"size": 1030000}');
   perform pg_temp.como('00000000-0000-4000-8000-0000000630e0', 'aal2');
   assert (public.admin_metricas() -> 'custos_30_dias' ->> 'bytes_voltas')::bigint = antes + 1000000, 'as métricas não contam a telemetria';
+  reset role;
+  perform pg_temp.peso(null);
+  perform pg_temp.como('00000000-0000-4000-8000-0000000630e0', 'aal2');
+  assert (public.admin_extras() ->> 'bytes')::bigint = 40000 + 512 * 1024, 'sem tamanho: ' || public.admin_extras()::text;
 end $$;
 reset role;
 
