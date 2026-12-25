@@ -3,7 +3,7 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
-- 2026-12-25 — App 0.2.3 (por publicar): extras de cada volta num ficheiro à parte (motor, caixa, pneus, travões, bateria e danos); o traçado e o quadro dos outros carros existem mas só se ligam no Super Admin, e estão desligados; o servidor só guarda estes dados depois de o piloto aceitar no site a Política de Privacidade que os descreve (até lá ficam no PC); pacotes sem o id da sessão no meio de uma sessão já não repetem avisos
+- 2026-12-25 — App 0.2.3 (#468): extras de cada volta num ficheiro à parte (motor, caixa, pneus, travões, bateria e danos); o traçado e o quadro dos outros carros existem mas só se ligam no Super Admin, e estão desligados; o servidor só guarda estes dados depois de o piloto aceitar no site a Política de Privacidade que os descreve (até lá ficam no PC); pacotes sem o id da sessão no meio de uma sessão já não repetem avisos
 - 2026-12-19 — Passo 10 (parte 1): app LapsMate (Tauri 2) com janela pequena (estado do jogo, voz, botão do volante, verificação do PC, ecrã ao vivo) e ícone na bandeja; o engenheiro continua com a janela fechada; instalador NSIS gerado no GitHub Actions
 - 2026-12-19 — Passo 12 (parte 1): verificação do sistema antes de jogar (`drivingai-gravador verificar`): Windows 11, processador, memória, disco, porta da telemetria livre, se o jogo está a enviar dados e no formato 2026, porta do ecrã, voz e cloud — verde/amarelo/vermelho, o que fazer e o que fica desligado
 - 2026-12-19 — Passo 13 (parte 1): registos leves em memória circular (últimos 10 min, ≤ 200 KB), escritos no disco só quando há erro (1 MB × 3), modo diagnóstico que se desliga no fim da sessão, relatório de erro sem dados pessoais (caminhos com o nome do utilizador e e-mails apagados) e com id anónimo do PC; se a app encravar, o relatório fica guardado para enviar
@@ -18,17 +18,19 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
 
 ## Engenheiro
-- 2026-12-25 — App 0.2.3 (por publicar): menos avisos de carros ao lado (−41 % no simulador de pelotão, sem perder nenhum), nunca "Livre." com um carro ainda lá, sem falsos carros parados na partida (também numa segunda partida ou num flashback para antes dela), a bandeira amarela no setor certo depois de um flashback longo, conselhos de curva à espera enquanto há um carro ao lado e mais do resto, em corrida no F1 25: pneus, combustível, distâncias, bandeira azul e Safety Car a recolher; elogio na melhor volta da sessão; zonas de travagem certas nas chicanes
-- 2026-12-25 — App 0.2.3 (por publicar): diretor de corrida diz cada penalização uma só vez, também com flashbacks; um aviso que um flashback calou antes de se ouvir volta a dar-se se ainda for verdade; com Safety Car e nas boxes saem da fila as frases que já não servem
+- 2026-12-25 — App 0.2.3 (#468): menos avisos de carros ao lado (−41 % no simulador de pelotão, sem perder nenhum), nunca "Livre." com um carro ainda lá, sem falsos carros parados na partida (também numa segunda partida ou num flashback para antes dela), a bandeira amarela no setor certo depois de um flashback longo, conselhos de curva à espera enquanto há um carro ao lado e mais do resto, em corrida no F1 25: pneus, combustível, distâncias, bandeira azul e Safety Car a recolher; elogio na melhor volta da sessão; zonas de travagem certas nas chicanes
+- 2026-12-25 — App 0.2.3 (#468): diretor de corrida diz cada penalização uma só vez, também com flashbacks; um aviso que um flashback calou antes de se ouvir volta a dar-se se ainda for verdade; com Safety Car e nas boxes saem da fila as frases que já não servem
 - 2026-12-19 — Árbitro de mensagens; falar nas curvas passa a preferência do piloto
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
 
 ## Cloud e painel
-- 2026-12-25 — Extras da volta (por publicar): bucket privado `telemetria`, tabelas `lap_extras` e `sessao_concorrentes`, interruptor dos outros carros no Super Admin (migração `20261220058000`); entram em «Exportar os meus dados» e saem com a conta
+- 2026-12-25 — PC ligado com 2FA (#470): entrar no site com o código já não desliga os PCs confirmados com os dois passos, também com a app 0.2.2; ativar o 2FA, "Desligar", mudar a palavra-passe e terminar as sessões continuam a desligá-los (migração `20261220061000`, `docs/PC-LIGADO-COM-2FA.md`)
+- 2026-12-25 — Extras da volta (#468): bucket privado `telemetria`, tabelas `lap_extras` e `sessao_concorrentes`, interruptor dos outros carros no Super Admin (migração `20261220058000`); entram em «Exportar os meus dados» e saem com a conta
 
 ## Site
-- 2026-12-25 — Aceitar os Termos e a Privacidade (por publicar): só fica gravada a versão que a página mostrou; numa página aberta antes de o texto mudar, volta a perguntar com o texto novo
-- 2026-12-25 — Separador Carro na página da sessão (por publicar): caixa e motor, pneus e travões, bateria e danos de cada volta; o cartão «A tua equipa» deixa de mostrar frases que só valiam naquele instante
+- 2026-12-25 — Os meus PCs (#470): um PC cuja ligação acabou aparece como desligado, com o que fazer para o ligar outra vez, e pode tirar-se da lista; os ligados mostram o dia em que foram vistos pela última vez
+- 2026-12-25 — Aceitar os Termos e a Privacidade (#468): só fica gravada a versão que a página mostrou; numa página aberta antes de o texto mudar, volta a perguntar com o texto novo
+- 2026-12-25 — Separador Carro na página da sessão (#468): caixa e motor, pneus e travões, bateria e danos de cada volta; o cartão «A tua equipa» deixa de mostrar frases que só valiam naquele instante
 
 ## Línguas e vozes
 - Em curso: biblioteca de frases gravadas (Gemini TTS) em PT-PT, PT-BR, ES-ES e EN-GB (branch `passo/voz-biblioteca`).

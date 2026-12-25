@@ -8,9 +8,9 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (25/12/2026, ramo `passo/app-0.2.3-voz`): por publicar
+## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (publicada a 25/12/2026, #468)
 
-Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Nada disto está em produção nem foi visto com o jogo ligado.
+Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Está tudo em produção; nada disto foi ainda visto com o jogo ligado.
 
 ### O que muda para o piloto
 
@@ -29,7 +29,7 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
   - **no servidor** (migração `20261220058000_telemetria_extras`): o bucket privado `telemetria` (300 MB para todos, um décimo por piloto), as tabelas `lap_extras` e `sessao_concorrentes`, que recusam qualquer chave fora do contrato, e o interruptor dos outros carros. Os extras entram em «Exportar os meus dados» e saem com a conta (apagar só uma volta ou uma sessão tira as linhas e o quadro, mas os ficheiros ficam até se apagar a conta, como já acontece com os das voltas);
   - **no site:** na página da sessão, em Avançado, o separador **Carro** (caixa e motor, pneus e travões, bateria, danos) e o separador **Concorrentes**, que só aparece com o interruptor ligado. No Super Admin, a página **Extras da volta**: o espaço ocupado, com aviso aos 70 %, e o interruptor (pede o 2FA). O que o jogo não disse aparece "—";
   - **só depois de o piloto aceitar:** o servidor só guarda estes dados quando ele aceita, no site, a Política de Privacidade que os descreve (`VERSAO_LEGAL` 2026-12-26). Até lá a app tenta, o servidor recusa com "mais tarde" sem guardar nada, e tudo fica no PC; depois seguem sozinhos em 2 minutos, no máximo, sem reabrir a app. O ecrã de aceitar diz numa frase o que mudou. Só conta a versão que a página mostrou: aceitar (ou criar conta) numa página aberta antes de o texto mudar não grava a nova, e o site volta a perguntar com o texto novo. Uma sessão recente ainda sem esses dados diz que podem estar a chegar do PC;
-  - **por aprovar pelo Diogo:** o texto dessa política, já escrito neste ramo nas 4 línguas (só o carro do piloto; o dos outros carros não entra). Está em [`legal/extras-da-volta.md`](legal/extras-da-volta.md). O que está publicado ainda não mudou.
+  - o texto dessa política, nas 4 línguas, foi **aprovado pelo Diogo a 25/12/2026** (só o carro do piloto; o dos outros carros não entra). Está em [`legal/extras-da-volta.md`](legal/extras-da-volta.md).
 - **O que chega em cada jogo.** Pneus, combustível, distâncias, bandeira azul e carro ao lado só funcionam no **F1 25**. No iRacing, no ACC e no Le Mans Ultimate, desta versão só chegam os elogios, o que muda nas curvas e a rotação do motor: a leitura desses jogos ainda não traz o estado do carro nem os danos, nem a posição dos outros carros em pista (o iRacing não a dá; no ACC e no LMU só lemos a do piloto).
 - **A volta normal não muda:** nem o ficheiro, nem as tabelas, nem o envio. A app nova funciona com o servidor de hoje (os extras esperam no PC) e a 0.2.2 com o servidor novo.
 - **Os outros carros estão desligados até o Diogo decidir.** São duas coisas do F1 25: o traçado de até 4 rivais por volta (o da frente, o de trás, o líder e o da volta mais rápida) e o quadro de todos os carros por sessão (tempos, setores, posição, pneus, paragens e penalizações; de pessoas só "Carro N" e a equipa, nunca nome, número nem conta de jogo).
@@ -124,6 +124,7 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 
 ### Publicar
 
+- **Publicado a 25/12/2026, pela ordem de baixo e conferido passo a passo:** a função `apagar-conta` (versão 10, `verify_jwt` ligado, ficheiros iguais aos do repositório); a migração (`20261225131722 telemetria_extras`: os 16 md5, as permissões, as 10 políticas e os triggers como na tabela, os outros carros desligados, as voltas que lá estavam sem uma mudança, e só os 4 avisos esperados no `get_advisors`); o site (#468), com o texto novo nas 4 línguas; e a app, assinada (a assinatura confere com a chave pública da 0.2.3 e com a da 0.2.2). Por ver ainda: alguém aceitar o texto, uma volta da 0.2.3 chegar ao separador Carro, e tudo o que está em «Testes para o Diogo fazer no jogo».
 - **Ordem de publicação** (faz a coordenadora, com o OK do Diogo; um passo só começa com o anterior conferido). Está assim porque a `apagar-conta` de hoje recusa um ficheiro do bucket novo e a conta ficava por apagar, e porque a app 0.2.3 começa a gravar assim que se instala.
   - **Antes de começar:** a revisão independente deste ramo feita e as correções dela confirmadas; o PR aberto e verde (também o Windows); e o **sim do Diogo à parte A** da privacidade ([`legal/extras-da-volta.md`](legal/extras-da-volta.md)), que já está neste ramo em `web/src/legal/`, com a `VERSAO_LEGAL` 2026-12-26. Juntar o PR ao `main` publica o site e pede a todos que aceitem outra vez: só se junta no passo 3.
   1. **Função `apagar-conta`**, com o `verify_jwt` **ligado** e os três ficheiros deste ramo (`index.ts`, `handler.ts`, `_shared/stripe.ts`): `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy apagar-conta --project-ref <projeto>` (sem `--no-verify-jwt`).
@@ -215,7 +216,7 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos (contas com voltas simuladas); cada piloto fica no máximo com um décimo;
   - gravar frases novas (custa créditos de voz): as que faltam ao diretor de corrida e uma para dizer que os pneus estão bem e chegam ao fim do stint.
 - **O que falta:**
-  - tudo o que está em «Antes de começar» e a publicação. Os extras e o diretor de corrida já tiveram uma revisão independente (11 achados, todos corrigidos, com um teste cada menos os que eram só texto). A junção com a voz também (14 achados: 8 na voz, corrigidos com um teste cada, e 6 em textos); falta o revisor confirmar estas correções;
+  - os testes no jogo, em cima. As revisões independentes estão feitas e a última disse que podia entrar; as três correções que saíram dela (voz, `8ba24fa5`) têm um teste cada, que falhava antes, e não tiveram outra revisão;
   - rever os textos novos em pt-BR, es-ES e en-GB;
   - ao juntar os ramos `passo/chamada*` e `passo/conversa-*`: trazem uma **cópia antiga** da `20261220058000`, sem o interruptor. Fica a deste ramo; e somam-se as contagens do teste `520_admin_auditoria_metricas.sql`.
 - **Gravado e ainda por ligar**, por falta de uma medida segura: bateria (a especificação não diz a capacidade), Overtake (a app já lê e grava, e vê-se no separador Carro; falta uma regra segura para falar dele), furo, dupla amarela e bandeira preta e branca (o jogo não as diz), troca para slicks ou chuva (o jogo diz o céu, não a pista), limites de pista com detalhe (é do diretor de corrida), "Box, box" e atacar/defender. "Melhor volta pessoal!" também não: a app só conhece as voltas da sessão.
@@ -321,8 +322,8 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
 
 - **Conferir na base de dados:**
   - `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('registar_desafio_2fa', 'falta_segundo_passo');` dá os da tabela;
-  - a pergunta de "Aplicar e conferir" do estudo dá **zero linhas** (antes dá 35);
-  - `select count(distinct polrelid) from pg_policy where polname like 'dois passos: %';` dá **36** (35 tabelas e o `storage.objects`).
+  - a pergunta de "Aplicar e conferir" do estudo dá **zero linhas** (antes dá 35 com a `058000` e a `059000` aplicadas, 34 sem a `059000`);
+  - `select count(distinct polrelid) from pg_policy where polname like 'dois passos: %';` dá **36** (35 tabelas e o `storage.objects`); sem a `059000`, 35.
 - **Conferir na app**, com o PC do Super Admin, que tem 2FA. Antes de aplicar, ver que está ligado e a enviar. Depois, sem sair nem voltar a entrar no site: dar uma volta, ver que a app não pede para ligar outra vez e que a volta aparece na página da sessão, com os gráficos do modo avançado (vêm do Storage).
 - **Ensaiado no ambiente local, por esta ordem:** site novo sem a migração, um PC ligado numa conta com 2FA, e depois a 058000, a 059000 e a 060000 com tudo a correr. O PC leu, enviou e renovou a sessão antes, depois, com a regra retirada e com ela posta outra vez. O teste `650` passa com as três. Em produção não se tocou.
 - **Voltar atrás:** tira só a regra; o resto da migração não fecha nada e pode ficar.
