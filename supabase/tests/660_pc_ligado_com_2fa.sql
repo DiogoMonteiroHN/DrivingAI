@@ -119,12 +119,17 @@ insert into public.app_dispositivos (user_id, session_id, pais, versao_app, liga
   select pg_temp.id('a0'), pg_temp.id(s), 'PT', '0.2.' || s, now() - make_interval(mins => s::int), array[pg_temp.id('f1')] from unnest(array['22', '23', '24', '25']) s;
 update auth.refresh_tokens set revoked = true where session_id = pg_temp.id('24');
 update auth.sessions set not_after = now() - interval '1 minute' where id = pg_temp.id('25');
+update auth.sessions set refreshed_at = '2026-12-01 10:00' where id = pg_temp.id('22');  -- o Auth escreve-a em UTC, sem fuso
 begin;
 select pg_temp.como('a0', '02', 'aal2');
 do $$ begin
   assert (select string_agg(versao_app || '=' || ligado, ' ') from public.meus_pcs() where versao_app is not null)
     = '0.2.22=true 0.2.23=true 0.2.24=false 0.2.25=false', (select string_agg(versao_app || '=' || ligado, ' ') from public.meus_pcs());
   assert (select count(*) from public.meus_pcs() where not ligado) = 3, 'o que perdeu a sessão não aparece como desligado';
+  -- E quando cada um renovou a sessão pela última vez (antes da primeira, quando foi ligado): "ligado" quer
+  -- dizer que o servidor o aceita, não que o PC ainda tenha com que voltar.
+  assert (select visto_em from public.meus_pcs() where versao_app = '0.2.22') = '2026-12-01 10:00+00'
+     and (select visto_em = ligado_em from public.meus_pcs() where versao_app = '0.2.23'), 'visto pela última vez';
   -- Tirar da lista um desligado é o mesmo "Desligar".
   assert public.desligar_dispositivo((select id from public.meus_pcs() where versao_app = '0.2.24'));
 end $$;
@@ -140,6 +145,16 @@ reset role;
 insert into auth.sessions (id, user_id, aal) values (pg_temp.id('b1'), pg_temp.id('b0'), 'aal1');
 select pg_temp.como('b0', 'b1');
 do $$ begin assert not exists (select 1 from public.meus_pcs()), 'viu os PCs de outro'; end $$;
+reset role;
+-- Sem 2FA, o token de um PC (ou do site) lê na tabela o que a página já mostrava, e mais nada: nem o id da
+-- sessão, nem com que app de autenticação foi confirmado.
+insert into public.app_dispositivos (user_id, session_id, pais) values (pg_temp.id('b0'), pg_temp.id('b2'), 'ES');
+select pg_temp.como('b0', 'b2');
+do $$ begin
+  assert (select string_agg(pais, ' ') from (select id, pais, versao_app, ligado_em from public.app_dispositivos) x) = 'ES', 'a lista de sempre';
+  assert pg_temp.codigo('select session_id from public.app_dispositivos') like '42501%', 'leu o id da sessão';
+  assert pg_temp.codigo('select fatores from public.app_dispositivos') like '42501%', 'leu os fatores';
+end $$;
 rollback;
 
 -- 6. "Desligar" tira-o mesmo com um código aceite na mesma altura (outra transação), e sem a linha a sessão
@@ -198,7 +213,31 @@ begin
   assert not public.entregar_ligacao(repeat('7', 64), pg_temp.id('42')), 'entregou uma sessão que já não existe';
 end $$;
 
--- 11. Ninguém de fora chama as funções internas; o piloto só a lista. E não escreve na linha do PC.
+-- 11. A sessão que o Auth já invalidou (um token de renovação antigo usado outra vez: há uma cópia) e a que
+-- passou do prazo não ficam: a entrada com o código acaba com elas, e com o token de acesso de quem copiou.
+do $$ begin
+  assert pg_temp.liga_pc('a0', '02', 'aal2', '51') = 'ok' and pg_temp.liga_pc('a0', '02', 'aal2', '52') = 'ok';
+end $$;
+update auth.refresh_tokens set revoked = true where session_id = pg_temp.id('51');
+update auth.sessions set not_after = now() - interval '1 minute' where id = pg_temp.id('52');
+-- Se o piloto ligar o PC outra vez antes disso, saem da lista e a sessão delas acaba logo ali.
+begin;
+do $$ begin
+  assert pg_temp.liga_pc('a0', '02', 'aal2', '53') = 'ok';
+  assert (select array_agg(session_id order by session_id) from public.app_dispositivos where user_id = pg_temp.id('a0'))
+    = array[pg_temp.id('41'), pg_temp.id('53')], 'ligar outra vez deixou na lista os que já não se renovam';
+  assert not pg_temp.vive('51') and not pg_temp.vive('52'), 'ficou a sessão de um PC tirado da lista';
+  assert pg_temp.vive('41') and pg_temp.vive('53'), 'ligar um PC desligou outro';
+end $$;
+rollback;
+select pg_temp.auth_aceita_codigo('a0', '02', 'f3');
+do $$ begin
+  assert not pg_temp.vive('51'), 'o código segurou uma sessão invalidada pelo Auth';
+  assert not pg_temp.vive('52'), 'o código segurou uma sessão fora de prazo';
+  assert pg_temp.vive('41'), 'o PC que ainda renova não ficou';
+end $$;
+
+-- 12. Ninguém de fora chama as funções internas; o piloto só a lista. E não escreve na linha do PC.
 do $$
 declare f text;
 begin
@@ -209,9 +248,12 @@ begin
   assert has_function_privilege('authenticated', 'public.meus_pcs()', 'execute') and not has_function_privilege('anon', 'public.meus_pcs()', 'execute');
   assert not has_function_privilege('authenticated', 'public.entregar_ligacao(text,uuid)', 'execute') and has_function_privilege('authenticated', 'public.confirmar_ligacao(text)', 'execute');
   assert not has_any_column_privilege('authenticated', 'public.app_dispositivos', 'insert, update') and not has_table_privilege('authenticated', 'public.app_dispositivos', 'delete');
+  -- O site em produção lê estas quatro colunas até passar a usar a meus_pcs().
+  assert (select string_agg(a.attname, ' ' order by a.attnum) from pg_attribute a where a.attrelid = 'public.app_dispositivos'::regclass
+          and a.attnum > 0 and not a.attisdropped and has_column_privilege('authenticated', a.attrelid, a.attnum, 'select')) = 'id pais versao_app ligado_em';
 end $$;
 
--- 12. Apagar a conta leva tudo, mesmo com um PC ligado.
+-- 13. Apagar a conta leva tudo, mesmo com um PC ligado.
 delete from auth.users where id in (pg_temp.id('a0'), pg_temp.id('b0'));
 do $$ begin
   assert not pg_temp.vive('41') and not exists (select 1 from public.app_dispositivos where user_id = pg_temp.id('a0')), 'sobrou alguma coisa da conta';

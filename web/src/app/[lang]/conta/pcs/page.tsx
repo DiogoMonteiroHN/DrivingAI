@@ -8,7 +8,7 @@ import { versaoPublicadaApp } from "@/lib/app-download";
 import { COR_MODULO, TRACO } from "../../_painel/icones";
 import { desligarPc } from "./acoes";
 
-type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string; ligado: boolean };
+type Pc = { id: number; pais: string | null; versao_app: string | null; ligado_em: string; ligado: boolean; visto_em?: string };
 
 /** Os PCs do piloto e se ainda estão ligados: a sessão de um PC pode ter acabado sem ele carregar em
  *  "Desligar" (docs/PC-LIGADO-COM-2FA.md). null se não se conseguiu ler. */
@@ -22,7 +22,7 @@ async function lerPcs(supabase: ClienteConfirmado): Promise<Pc[] | null> {
     .select("id, pais, versao_app, ligado_em")
     .order("ligado_em", { ascending: false })
     .limit(50);
-  return antiga.error ? null : (antiga.data ?? []).map((pc) => ({ ...(pc as Omit<Pc, "ligado">), ligado: true }));
+  return antiga.error ? null : (antiga.data ?? []).map((pc) => ({ ...(pc as Omit<Pc, "ligado" | "visto_em">), ligado: true }));
 }
 
 // Os PCs ligados à conta (PLANO §4.35), com "Desligar" (apaga a sessão desse PC). Os que já não estão
@@ -49,6 +49,8 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
     timeStyle: "short",
     timeZone: FUSO[lang],
   });
+  // Só o dia: com o PC aberto, a app só se mostra ao servidor de vez em quando.
+  const fmtDia = new Intl.DateTimeFormat(loc, { dateStyle: "long", timeZone: FUSO[lang] });
   const paises = new Intl.DisplayNames([loc], { type: "region" });
   return (
     <>
@@ -102,7 +104,11 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
                       <div>
                       <p className={`font-titulo text-xl ${pc.ligado ? "" : "text-texto-2"}`}>{t.pc.replace("{data}", quando)}</p>
                       <p className="text-sm text-texto-2">{onde}</p>
-                      {pc.ligado ? null : <p className="mt-1">{t.semSessao}</p>}
+                      {!pc.ligado ? (
+                        <p className="mt-1">{t.semSessao}</p>
+                      ) : pc.visto_em ? (
+                        <p className="text-sm text-texto-2">{t.visto.replace("{data}", fmtDia.format(new Date(pc.visto_em)))}</p>
+                      ) : null}
                       </div>
                     </div>
                     <form action={desligarPc}>
@@ -119,6 +125,7 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
                 })}
               </ul>
             )}
+            {pcs.some((pc) => pc.ligado) ? <p className="text-texto-2">{t.pedeOutraVez}</p> : null}
             <p className="text-sm text-texto-3">{t.nota}</p>
           </>
         )}

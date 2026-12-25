@@ -340,7 +340,7 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
 
 ## PC ligado com 2FA (por publicar, 25/12/2026, ramo `passo/pc-ligado-2fa`)
 
-- **O que muda:** um PC confirmado com os dois passos continua ligado quando o piloto entra outra vez no site com o código, sem fazer nada. "Os meus PCs" diz quais estão mesmo ligados. Serve já para a 0.2.2: não é preciso app nova nem publicar funções. Como funciona e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
+- **O que muda:** um PC confirmado com os dois passos continua ligado quando o piloto entra outra vez no site com o código, sem fazer nada. "Os meus PCs" diz quais ainda estão ligados e quando foram vistos pela última vez. Serve já para a 0.2.2: não é preciso app nova nem publicar funções. Como funciona e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
 - **Ordem de publicação** (um passo só começa com o anterior conferido):
   1. **Migração `20261220061000_pc_ligado_com_2fa`**, sozinha, com `apply_migration`. Pode ir antes ou depois da `058000`, da `059000` e da `060000`. Corre-se uma só vez: a segunda pára na primeira linha, sem mudar nada. Se faltar uma permissão nas tabelas do Auth, falha inteira e não fica nada a meio.
   2. **Site:** juntar o PR. Se for antes da migração, a página dos PCs fica como está hoje.
@@ -350,16 +350,17 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   | Função | Antes | Depois |
   |---|---|---|
   | `confirmar_ligacao(text)` | `e334e85c59cdc926358b08ea2f759420` (= 20261220001000) | `4bd8c9c58d61943b30ed06b2c4bab943` |
-  | `entregar_ligacao(text, uuid)` | `cefccdbbd35dce7a2cf053e085c16876` (= 20261220001000) | `eb4a0fb4f77d8bd8f69b76ddc2e69cef` |
+  | `entregar_ligacao(text, uuid)` | `cefccdbbd35dce7a2cf053e085c16876` (= 20261220001000) | `2fc6437f800e77d6f98c1d30f43993b0` |
   | `fatores_servem(uuid, uuid[])` (interna) | não existe | `24dbbe2dac2abaa25df1c41afd2fcc7d` |
-  | `sessao_de_pc_fica(uuid, uuid)` (interna) | não existe | `5eb8b6f46c53930647bb059bca60d7e3` |
+  | `sessao_de_pc_fica(uuid, uuid)` (interna) | não existe | `6b41c2ade4d0a2824f6c8a78718128b6` |
   | `manter_pc_ligado()` (interna) | não existe | `7d0fc7a435fab36aba720d3b70225bf2` |
   | `sessao_renovavel(uuid)` (interna) | não existe | `eb1fd43945ac29858e7be9dc2cc8fe8a` |
-  | `meus_pcs()` | não existe | `91aa4afade885a729e1f7fa1fc71a161` |
+  | `meus_pcs()` | não existe | `0e98f6a02a0d650184f2ef6d58a23493` |
 
 - **Conferir na base de dados:**
   - `select proname, md5(prosrc) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('confirmar_ligacao', 'entregar_ligacao', 'fatores_servem', 'sessao_de_pc_fica', 'manter_pc_ligado', 'sessao_renovavel', 'meus_pcs');` dá os da tabela;
   - `select tgenabled from pg_trigger where tgname = 'manter_pc_ligado' and tgrelid = 'auth.sessions'::regclass;` dá **O**;
+  - `select string_agg(column_name, ' ' order by column_name) from information_schema.column_privileges where table_schema = 'public' and table_name = 'app_dispositivos' and grantee = 'authenticated' and privilege_type = 'SELECT';` dá **id ligado_em pais versao_app** (são as que o site em produção lê);
   - se a `060000` já estiver aplicada, a pergunta de conferência dela continua a dar **zero linhas**.
 - **Conferir no painel do Supabase** (Authentication → Sessions): os limites de tempo e de inatividade das sessões, o limite das sessões `aal1` e "uma sessão por utilizador" têm de estar desligados. Com um deles ligado, o PC desliga-se por aí.
 - **Conferir com a app**, no PC de uma conta com 2FA:

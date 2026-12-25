@@ -173,6 +173,8 @@
       "verPcs": "Ver os meus PCs",
       "desligarEste": "Desligar da conta o PC ligado a {data}",
       "erroLista": "Não foi possível mostrar os teus PCs. Tenta outra vez.",
+      "visto": "Visto pela última vez a {data}.",
+      "pedeOutraVez": "A app pede para ligar outra vez, mas o PC aparece aqui como ligado? Desliga-o aqui primeiro e só depois liga outra vez.",
       "semSessao": "Desligado. Para voltar a enviar as tuas voltas, abre a app nesse PC e liga outra vez.",
       "tirar": "Tirar da lista",
       "tirarEste": "Tirar da lista o PC ligado a {data}",

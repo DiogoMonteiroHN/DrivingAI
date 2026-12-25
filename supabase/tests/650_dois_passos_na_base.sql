@@ -140,7 +140,7 @@ reset role;
 -- app deitar fora as voltas por enviar).
 select pg_temp.como('a0', 'a2', 'aal2');
 do $$ begin
-  assert public.desligar_dispositivo((select id from public.app_dispositivos where session_id = '00000000-0000-4000-8000-0000000065a3'));
+  assert public.desligar_dispositivo((select id from public.app_dispositivos));
 end $$;
 reset role;
 select pg_temp.como('a0', 'a3');
