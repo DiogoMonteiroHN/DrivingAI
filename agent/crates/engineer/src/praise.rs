@@ -1,5 +1,5 @@
 //! Elogios: poucos, e só com uma medida por trás. A melhor volta da sessão do piloto (uma volta
-//! que conta, mais rápida do que todas as outras nas mesmas condições) e a entrada em ritmo
+//! que conta, mais rápida do que todas as outras nas mesmas condições) e, uma vez, o ritmo
 //! ([`crate::in_rhythm`]), que também explica porque é que o engenheiro passa a falar menos.
 //! Frases já gravadas nas 4 línguas.
 
@@ -21,19 +21,20 @@ pub const MAX: u8 = 4;
 pub struct Praise {
     said: Option<u8>,
     count: u8,
-    in_rhythm: bool,
+    /// "Estás em ritmo" já se disse nesta sessão.
+    rhythm_said: bool,
 }
 
 impl Praise {
-    /// Fechou a volta `laps.last()`. `laps`: as voltas que contam, nas condições de agora;
+    /// Fechou uma volta. `laps`: as voltas que contam, nas condições de agora (se a que
+    /// fechou não conta, a última é a mesma de antes, e já se decidiu);
     /// `in_rhythm`: se com ela o piloto está em ritmo.
     pub fn on_lap(&mut self, laps: &[&Lap], in_rhythm: bool) -> Option<&'static str> {
-        let entered = in_rhythm && !std::mem::replace(&mut self.in_rhythm, in_rhythm);
         let (last, others) = laps.split_last()?;
         let best = laps.len() >= MIN_LAPS && others.iter().all(|l| last.time_ms < l.time_ms);
         let text = if best {
             GOOD_LAP
-        } else if entered {
+        } else if in_rhythm && !self.rhythm_said {
             IN_RHYTHM
         } else {
             return None;
@@ -49,6 +50,7 @@ impl Praise {
         }
         self.said = Some(last.number);
         self.count += 1;
+        self.rhythm_said |= text == IN_RHYTHM;
         Some(text)
     }
 }
@@ -93,11 +95,12 @@ mod tests {
     }
 
     #[test]
-    fn entering_the_rhythm_is_said_once() {
-        let t = [
-            89_000, 89_050, 89_020, 89_040, 89_030, 89_060, 89_050, 89_040,
-        ];
+    fn the_rhythm_is_said_once() {
+        let mut t = vec![89_050; 14];
         assert_eq!(elogios(&t, 5), [(5, IN_RHYTHM)]);
         assert_eq!(elogios(&t, 99), []);
+        // Se a melhor volta acabou de ser elogiada, fica para depois.
+        t[3] = 89_000;
+        assert_eq!(elogios(&t, 5), [(4, GOOD_LAP), (9, IN_RHYTHM)]);
     }
 }

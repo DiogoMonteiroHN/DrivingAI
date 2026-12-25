@@ -164,8 +164,10 @@ fn only_the_essential_keeps_the_worn_tyres_warning() {
 
 #[test]
 fn outside_a_race_they_stay_quiet() {
-    // Treino livre: os mesmos números, sem corrida.
-    let (_, ditas) = corrida(session(0, 30), DriverPrefs::default(), &voltas());
+    // Treino livre (`m_sessionType` 1) com um número de voltas: os mesmos números, sem corrida.
+    let mut treino = race_session(14, 0, 0);
+    treino[35] = 1;
+    let (_, ditas) = corrida(treino, DriverPrefs::default(), &voltas());
     for (_, t) in &ditas {
         assert!(
             !t.contains("Poupa os pneus")

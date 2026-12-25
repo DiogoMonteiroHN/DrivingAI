@@ -75,6 +75,8 @@ pub const STOPPED_GAP_MS: u64 = 10_000;
 pub const SAME_CAR_MS: u64 = 30_000;
 /// A mesma bandeira amarela no mesmo setor não se repete antes deste tempo (ms).
 pub const YELLOW_REPEAT_MS: u64 = 20_000;
+/// A bandeira azul só se repete depois deste tempo (ms), se ainda (ou outra vez) lá estiver.
+pub const BLUE_REPEAT_MS: u64 = 30_000;
 
 /// Frases (iguais ao catálogo PT-PT, `agent/voice/catalog/pt-PT.yaml`).
 pub const LEFT: &str = "Carro do lado esquerdo.";
@@ -94,9 +96,12 @@ pub const YELLOW: [&str; 3] = [
 pub const TRACK_CLEAR: &str = "Pista livre.";
 pub const RED_FLAG: &str = "Bandeira vermelha, volta às boxes.";
 pub const CHEQUERED: &str = "Bandeira de xadrez.";
+pub const BLUE: &str = "Bandeira azul, deixa passar.";
+pub const SAFETY_CAR_IN: &str = "Safety Car a recolher nesta volta.";
+pub const VSC_ENDING: &str = "Virtual Safety Car a terminar.";
 
 /// Todas as frases do spotter e o pedaço gravado de cada uma.
-pub const PHRASES: [(&str, &str); 15] = [
+pub const PHRASES: [(&str, &str); 18] = [
     (LEFT, "spot.left"),
     (RIGHT, "spot.right"),
     (THREE_WIDE, "spot.three_wide"),
@@ -112,6 +117,9 @@ pub const PHRASES: [(&str, &str); 15] = [
     (TRACK_CLEAR, "flag.track_clear"),
     (RED_FLAG, "flag.red"),
     (CHEQUERED, "flag.chequered"),
+    (BLUE, "flag.blue"),
+    (SAFETY_CAR_IN, "flag.safety_car_in"),
+    (VSC_ENDING, "flag.vsc_ending"),
 ];
 
 /// O que o spotter tem a dizer.
@@ -307,6 +315,8 @@ pub struct Spotter {
     /// Disse-se uma amarela desde o último "Pista livre." (sem ela, não há "Pista livre.").
     yellow_announced: bool,
     last_stopped_ms: Option<u64>,
+    /// Quando se disse a bandeira azul.
+    blue_said_ms: Option<u64>,
     safety_car: bool,
     /// Volta de formação, grelha antes da partida ou contrarrelógio (fantasmas): só as
     /// bandeiras; nada de carros ao lado, parados ou lentos.
@@ -680,6 +690,46 @@ impl Spotter {
             ttl_ms: 10_000,
             yields: false,
         }
+    }
+
+    /// Bandeira que o jogo mostra ao carro do piloto (F1 25: `m_vehicleFiaFlags`; 2 = azul).
+    pub fn own_flag(&mut self, flag: i8, now_ms: u64) -> Option<SpotCall> {
+        self.clock(now_ms);
+        if flag != 2
+            || self.safety_car
+            || self.quiet_cars
+            || self
+                .blue_said_ms
+                .is_some_and(|t| now_ms.saturating_sub(t) < BLUE_REPEAT_MS)
+        {
+            return None;
+        }
+        self.blue_said_ms = Some(now_ms);
+        Some(SpotCall {
+            key: "spotter.azul",
+            text: BLUE,
+            priority: Priority::High,
+            ttl_ms: 5_000,
+            yields: false,
+        })
+    }
+
+    /// Evento do Safety Car. A especificação do F1 25 diz: tipo 1 = Safety Car, 2 = virtual,
+    /// 3 = volta de formação; acontecimento 1 = a recolher. A entrada e a bandeira verde já
+    /// se dizem pelo estado da sessão ([`crate::conditions`]).
+    pub fn safety_car_event(&self, kind: u8, event: u8) -> Option<SpotCall> {
+        let text = match (kind, event) {
+            (1, 1) => SAFETY_CAR_IN,
+            (2, 1) => VSC_ENDING,
+            _ => return None,
+        };
+        Some(SpotCall {
+            key: "spotter.recolhe",
+            text,
+            priority: Priority::High,
+            ttl_ms: 6_000,
+            yields: false,
+        })
     }
 
     /// Bandeira de xadrez (evento do jogo).

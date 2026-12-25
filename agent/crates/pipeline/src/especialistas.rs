@@ -5,7 +5,7 @@
 
 use drivingai_engineer::praise::Praise;
 use drivingai_engineer::{Detail, Gap, LapStart, Message, Priority, Stint, StintCall, Topic};
-use drivingai_telemetry_f1::{LapData, SessionKind};
+use drivingai_telemetry_f1::LapData;
 
 use crate::{HEALTH_TTL_MS, Pipeline, TARGET_TTL_MS};
 
@@ -46,12 +46,10 @@ impl Especialistas {
 }
 
 impl Pipeline {
-    /// Primeiro estado do carro de cada volta de corrida (os outros não fazem nada).
+    /// Primeiro estado do carro de cada volta de corrida (os outros não fazem nada; fora de uma
+    /// corrida não há total de voltas, e [`Stint`] cala-se).
     /// `poupa_combustivel`: acabou de se pedir para poupar combustível.
     pub(crate) fn especialistas_na_volta(&mut self, poupa_combustivel: bool, now_ms: u64) {
-        if self.session_kind != SessionKind::Race {
-            return;
-        }
         let c = self.corrida;
         let agora = LapStart {
             lap: c.lap,
@@ -106,15 +104,11 @@ impl Pipeline {
         ));
     }
 
-    /// Fechou a volta `n` (com o tempo do jogo): um elogio, se o merece. Chama-se antes da
+    /// Fechou uma volta (com o tempo do jogo): um elogio, se o merece. Chama-se antes da
     /// volta-alvo: "Bateste a volta-alvo." fica no lugar dele (mesma chave).
-    pub(crate) fn elogia(&mut self, n: u8, now_ms: u64) {
+    pub(crate) fn elogia(&mut self, now_ms: u64) {
         let mut elogios = std::mem::take(&mut self.especialistas.elogios);
-        let contam = self.laps_que_contam();
-        let texto = contam
-            .last()
-            .filter(|l| l.number == n)
-            .and_then(|_| elogios.on_lap(&contam, self.em_ritmo));
+        let texto = elogios.on_lap(&self.laps_que_contam(), self.em_ritmo);
         self.especialistas.elogios = elogios;
         if let Some(t) = texto {
             self.informa(

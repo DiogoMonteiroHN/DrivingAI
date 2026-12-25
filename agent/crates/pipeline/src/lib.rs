@@ -974,6 +974,8 @@ impl Pipeline {
                     );
                     self.push_health(call.into_iter().collect(), now_ms);
                     self.especialistas_na_volta(call.is_some(), now_ms);
+                    let azul = self.spotter.own_flag(c.cars[i].vehicle_fia_flags, now_ms);
+                    self.push_spot(azul.into_iter().collect(), now_ms);
                 }
             }
             Packet::CarDamage(c) => {
@@ -1144,11 +1146,15 @@ impl Pipeline {
             self.repetir_conversa = None;
             self.cut_plan_if_speaking(now_ms);
         }
-        // Bandeira vermelha e de xadrez (eventos do jogo): o spotter avisa.
+        // Bandeiras e Safety Car a recolher (eventos do jogo): o spotter avisa.
         if let Packet::Event(e) = packet {
             let call = match e.event {
                 Event::RedFlag => Some(self.spotter.red_flag()),
                 Event::ChequeredFlag => Some(self.spotter.chequered()),
+                Event::SafetyCar {
+                    safety_car_type,
+                    event_type,
+                } => self.spotter.safety_car_event(safety_car_type, event_type),
                 _ => None,
             };
             self.push_spot(call.into_iter().collect(), now_ms);
@@ -1774,7 +1780,7 @@ impl Pipeline {
         self.maybe_update_map(&lap);
         self.check_fatigue(now_ms);
         self.check_duel(&lap, now_ms);
-        self.elogia(lap.number, now_ms);
+        self.elogia(now_ms);
         self.check_target_beaten(&lap, now_ms);
     }
 
@@ -1835,7 +1841,7 @@ impl Pipeline {
             self.coach.resume_at(d.map_or(0.0, |s| s.distance_m), calls);
         }
         self.check_duel(&lap, now_ms);
-        self.elogia(lap.number, now_ms);
+        self.elogia(now_ms);
         self.check_target_beaten(&lap, now_ms);
     }
 

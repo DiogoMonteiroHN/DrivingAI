@@ -2416,6 +2416,46 @@ fn red_and_chequered_flags_are_called() {
 }
 
 #[test]
+fn blue_flag_and_safety_car_coming_in_are_called() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut give = |p: &mut Pipeline, bytes: &[u8], t: u64| {
+        for dec in p.on_datagram(bytes, t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    };
+    for (i, (kind, event)) in [(1u8, 0u8), (1, 1), (2, 1)].into_iter().enumerate() {
+        let mut e = header(3);
+        e.extend(b"SCAR");
+        e.extend([kind, event]);
+        e.resize(45, 0);
+        give(&mut p, &e, 10_000 * i as u64);
+    }
+    // A bandeira do carro do piloto, no pacote do estado do carro.
+    for (t, flag) in [(40_000, 0), (41_000, 2), (42_000, 2)] {
+        let Ok(Packet::CarStatus(mut c)) = parse(&car_status_fuel(16, 1, 100.0, 0.0, 50.0)) else {
+            panic!("estado do carro");
+        };
+        c.cars[0].vehicle_fia_flags = flag;
+        for dec in p.on_packet(&Packet::CarStatus(c), t) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
+            said.push(m.text);
+            p.set_speech_duration(t, Duration::from_millis(500));
+        }
+    }
+    assert_eq!(
+        said,
+        [
+            "Safety Car a recolher nesta volta.",
+            "Virtual Safety Car a terminar.",
+            "Bandeira azul, deixa passar."
+        ]
+    );
+}
+
+#[test]
 fn the_steward_calls_track_limits_and_penalties() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     let mut said = Vec::new();

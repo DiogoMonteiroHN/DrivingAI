@@ -116,6 +116,29 @@ fn the_stint_ends_at_the_planned_stop() {
 }
 
 #[test]
+fn worn_tyres_are_not_said_on_the_lap_of_the_stop() {
+    // Paragem na 11, que começa com 50 %: a duas voltas do limite, mas já vai parar.
+    let c = Corrida {
+        janela: (11, 13),
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let d = c.ditas(|_| {});
+    assert_eq!(d[0], (7, StintCall::SaveTyres), "a leitura a meio");
+    // Só se não parar na volta ideal é que se diz.
+    assert_eq!(d[1], (12, StintCall::TyresWorn));
+    // Nem se pede para poupar na volta em que se pára.
+    let c = Corrida {
+        janela: (4, 6),
+        tras: 15.0,
+        frente: 15.0,
+        ..CORRIDA
+    };
+    assert_eq!(c.ditas(|v| v.lap = v.lap.min(4)), []);
+}
+
+#[test]
 fn a_new_set_starts_over() {
     let c = Corrida {
         voltas: 40,
@@ -140,6 +163,44 @@ fn a_new_set_starts_over() {
             (23, StintCall::TyresWorn),
         ]
     );
+}
+
+#[test]
+fn a_used_set_with_more_wear_is_a_new_set_too() {
+    // Pára com 4 % por volta e monta um jogo já com 20 %: o salto não é desgaste, e o que se
+    // disse do jogo anterior não cala o que este precisa.
+    let mut s = Stint::new();
+    for n in 1..=5u8 {
+        let mut v = CORRIDA.volta(n, 1);
+        v.wear = Some([4.0 * f32::from(n - 1); 4]);
+        s.on_lap(&v);
+    }
+    let mut d = Vec::new();
+    for n in 6..=10u8 {
+        let mut v = CORRIDA.volta(n, 1);
+        v.pit_stops = 1;
+        v.wear = Some([20.0 + 4.0 * f32::from(n - 6); 4]);
+        d.extend(s.on_lap(&v).map(|c| (n, c)));
+    }
+    assert_eq!(
+        d,
+        [(9, StintCall::SaveTyres)],
+        "medido com três voltas deste"
+    );
+}
+
+#[test]
+fn a_jump_in_the_wear_is_not_the_pace() {
+    // Um pneu bloqueado leva 25 pontos numa volta: o ritmo continua a ser o das outras.
+    let mut s = Stint::new();
+    for n in 1..=5u8 {
+        let mut v = CORRIDA.volta(n, 1);
+        let salto = if n >= 3 { 25.0 } else { 0.0 };
+        v.wear = Some([1.0 * f32::from(n - 1) + salto; 4]);
+        s.on_lap(&v);
+    }
+    let rate = s.wear_rate().expect("três voltas limpas");
+    assert!((rate - 1.0).abs() < 1e-3, "{rate}");
 }
 
 #[test]
@@ -230,8 +291,12 @@ fn gaps_are_said_when_they_close() {
     });
     assert_eq!(d[0], (3, StintCall::GapAhead(20)), "o de trás ainda a 2 s");
     assert_eq!(d[1], (6, StintCall::GapBehind(14)));
-    // Outro carro no lugar do da frente (alguém parou): não é aproximação, é calma.
-    let d = so_gaps(&|n| (gap(usize::from(n), 2_900 - u32::from(n) * 100), None));
+    // Todas as voltas outro carro à frente (eles é que mudam): não é aproximação, é calma.
+    let d = so_gaps(&|n| {
+        let ms = 3_900 - u32::from(n.min(8)) * 400;
+        (gap(usize::from(n), ms), None)
+    });
+    assert!(d.len() > 2, "{d:?}");
     assert!(d.windows(2).all(|w| w[1].0 - w[0].0 >= GAP_CALM_LAPS));
 }
 
@@ -256,13 +321,27 @@ fn quiet_laps_get_a_gap_now_and_then_with_a_cap() {
         });
         assert_eq!(d, [], "{ms}");
     }
-    // Com Safety Car, calado; e a aproximação dele não conta como nossa.
+    // Com Safety Car, calado.
     let d = CORRIDA.ditas(|v| {
         v.wear = None;
         v.neutral = v.lap <= 9;
         v.ahead = gap(3, if v.lap <= 9 { 4_000 } else { 1_000 });
     });
     assert_eq!(d[0], (10, StintCall::GapAhead(10)));
+    // E o pelotão que se junta atrás dele não é aproximação nossa: na 6 já podia falar, mas
+    // só fala na 8, a leitura calma.
+    let d = CORRIDA.ditas(|v| {
+        v.wear = None;
+        v.neutral = (4..=5).contains(&v.lap);
+        v.ahead = gap(
+            3,
+            [4_000, 2_500, 1_500, 1_000][usize::from(v.lap.clamp(3, 6)) - 3],
+        );
+    });
+    assert_eq!(
+        d[..2],
+        [(3, StintCall::GapAhead(40)), (8, StintCall::GapAhead(10))]
+    );
 }
 
 #[test]

@@ -439,6 +439,42 @@ fn yellow_flags_by_sector_after_learning_the_sectors() {
 }
 
 #[test]
+fn the_blue_flag_is_said_when_it_comes_and_not_again_soon() {
+    let mut s = Spotter::new();
+    let mut blue = |flag, t| s.own_flag(flag, t).map(|c| c.text);
+    assert_eq!(blue(0, 0), None);
+    assert_eq!(blue(2, 1_000), Some(BLUE));
+    assert_eq!(blue(2, 1_500), None, "a mesma");
+    // Apaga-se e volta logo (o mesmo carro): calado. Outra, mais tarde: diz-se.
+    assert_eq!(blue(1, 5_000), None);
+    assert_eq!(blue(2, 8_000), None);
+    assert_eq!(blue(-1, 20_000), None);
+    assert_eq!(blue(2, 60_000), Some(BLUE));
+    // Meio minuto depois ainda lá está: lembra-se (ignorá-la dá penalização).
+    assert_eq!(blue(2, 80_000), None);
+    assert_eq!(blue(2, 90_000), Some(BLUE));
+    // Atrás do Safety Car, ou na grelha e no contrarrelógio, não.
+    for (safety_car, quiet) in [(true, false), (false, true)] {
+        let mut s = Spotter::new();
+        s.set_safety_car(safety_car);
+        s.set_quiet_cars(quiet);
+        assert_eq!(s.own_flag(2, 0), None);
+    }
+}
+
+#[test]
+fn the_safety_car_coming_in_is_announced() {
+    let s = Spotter::new();
+    let said = |kind, event| s.safety_car_event(kind, event).map(|c| c.text);
+    assert_eq!(said(1, 1), Some(SAFETY_CAR_IN));
+    assert_eq!(said(2, 1), Some(VSC_ENDING));
+    // A entrada, o fim e o recomeço dizem-se pelo estado da sessão; a volta de formação não.
+    for (kind, event) in [(1, 0), (1, 2), (1, 3), (2, 0), (2, 2), (3, 1), (0, 1)] {
+        assert_eq!(said(kind, event), None, "{kind} {event}");
+    }
+}
+
+#[test]
 fn every_spotter_phrase_is_in_the_pt_pt_catalog() {
     let cat = include_str!("../../../../voice/catalog/pt-PT.yaml");
     for (text, id) in PHRASES {
