@@ -8,6 +8,50 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## App 0.2.3: extras da volta e diretor de corrida (25/12/2026, ramo `passo/app-0.2.3`): por publicar
+
+Contrato dos extras: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md) (vem com o servidor e o site, no ramo `passo/extras-site`). O trabalho nasceu em `passo/extras-final` e foi trazido à mão para cima da 0.2.2.
+
+- **O que entra** (tudo só do dono; nem os colegas de equipa veem):
+  - por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista;
+  - por volta, os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim;
+  - dos outros jogos só a rotação do motor (o resto não se sabe).
+- **A volta normal não muda:** nem o ficheiro, nem as tabelas, nem o envio. A app nova funciona com o servidor de hoje (os extras esperam no PC) e a 0.2.2 com o servidor novo.
+- **Os outros carros estão desligados até o Diogo decidir.** São duas coisas do F1 25: o traçado de até 4 rivais por volta (o da frente, o de trás, o líder e o da volta mais rápida) e o quadro de todos os carros por sessão (tempos, setores, posição, pneus, paragens e penalizações; de pessoas só "Carro N" e a equipa, nunca nome, número nem conta de jogo).
+  - quem manda é o servidor: a app pergunta (`extras_concorrentes()`) ao arrancar e de 10 em 10 minutos, e só um "sim" liga. **Liga-se e desliga-se no Super Admin, sem publicar outra versão da app;**
+  - desligado, a app nem junta esses dados. O motor, a caixa, os pneus e os travões do piloto seguem iguais;
+  - desligar a meio tira os rivais das voltas que ainda não saíram do PC e apaga o quadro à espera. Ligar a meio conta a partir daí;
+  - sem resposta (sem rede, servidor em baixo) fica a última; se ainda não houve nenhuma, desligado. O servidor também recusa o quadro enquanto estiver desligado.
+- **Os extras acompanham a volta em tudo o que a 0.2.2 mudou no fecho** (um teste por caso, que falha sem o cuidado): a volta que segue estimada e se completa depois sai e volta a seguir uma só vez, com os mesmos extras; a que um flashback desfaz leva os extras com ela; a que recebe o tempo já depois do fim da sessão não os perde; nenhuma leva amostras da volta seguinte nem de uma volta desfeita. O leitor do histórico da sessão (pacote 11) é um só, para os tempos do piloto e para o quadro.
+- **Diretor de corrida** (defeito que vinha de trás): só reagia a subidas de exatamente 5 ou 10 s, a uma passagem pelas boxes e a um ou dois avisos até ao quinto; e um flashback engolia a penalização do pacote seguinte. Agora:
+  - lê também o evento de penalização do F1 25 (`PENA`): qualquer valor em segundos, stop-go, grelha e desclassificação. O evento e o contador da mesma penalização dizem-se uma vez, por qualquer ordem;
+  - o valor em segundos é sempre o do contador do jogo. Se só chegar o evento, diz-se "Penalização de tempo.", sem número;
+  - num flashback esquece-se só o que é de depois do momento para onde se voltou. Uma penalização que já estava à espera de ser dita, e que continua a contar, não se perde;
+  - em pista só se ouve o que está gravado nas 4 línguas: 1.º a 5.º aviso de limites, 5 s, 10 s e passagem pelas boxes. O resto (6.º aviso em diante, outros valores, stop-go, grelha, desclassificação) aparece escrito no painel da equipa, "não dito", nas 4 línguas. **Para se ouvirem, falta gravá-las** (decisão do Diogo: custa créditos de voz);
+  - no iRacing e no ACC fica como estava, só com os contadores: ali o evento é uma tradução nossa para a licença e não diz ao certo que penalização é.
+- **A volta normal anda um pacote atrás e fica assim.** No ficheiro de sempre, a velocidade e os pedais são os do pacote anterior ao da distância (o jogo manda a distância primeiro): até 1,5 m a 60 Hz e 4,4 m a 20 Hz, a perto de 315 km/h, medido em simulação e não no jogo (teste `a_velocidade_da_volta_normal_vem_um_pacote_atras_e_a_dos_rivais_nao`). Nos extras está certo. Acertar a volta normal mudava as voltas novas em relação às já guardadas: a mesma travagem, feita no mesmo sítio, aparecia uns metros ao lado. Por isso o ecrã não mostra como real uma diferença abaixo de 5 m entre a volta do piloto e a de um rival.
+- **Custo** (corrida simulada de 10 voltas com 24 carros a 60 Hz, máquina de testes ocupada, o melhor de 5): 1,10 µs por pacote na 0.2.2, 1,13 com os extras do piloto e 1,49 com os outros carros ligados. O pior caso medido foi 0,07 % de um núcleo (o orçamento é 1 %). Memória: mais 1 MB com os extras do piloto, mais 2,4 MB com os outros carros. Por volta: cerca de 5 KB desligado e 9 KB ligado.
+- **Antes de publicar, por esta ordem:**
+  1. a função `apagar-conta` do ramo `passo/extras-site` (a de hoje recusa o bucket novo e a conta ficava por apagar);
+  2. a migração `20261220058000_telemetria_extras`, que deixa os outros carros desligados;
+  3. o site: o ecrã e o texto de privacidade nas quatro línguas (revisão jurídica);
+  4. no fim, a app 0.2.3: é ela que começa a gravar.
+- **Decisões do Diogo:**
+  - guardar ou não os outros carros (o `PLANO.md` 4.11 dizia que não) e, se sim, gravar ou não o traçado de humanos com a telemetria "Restricted". Até lá fica desligado;
+  - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos; cada piloto fica no máximo com um décimo;
+  - gravar as frases novas do diretor de corrida.
+- **⚠️ Por confirmar no jogo, em passos simples (Diogo).** Nada disto foi visto com o F1 25 ligado. Precisa da app 0.2.3, da conta ligada e do servidor com a migração. No fim de cada teste, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
+  1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Confirmar: o jogo sem quebras de imagem e todas as voltas com motor, pneus e travões.
+  2. **Flashback na volta 1** e outro logo a seguir à meta. Confirmar: nada do que desfizeste aparece.
+  3. **Uma paragem nas boxes** numa pista com o lugar antes da meta e noutra com ele depois. Confirmar: a volta em que entras acaba com os pneus velhos e a seguinte começa com os novos.
+  4. **Penalizações:** corta curvas até à penalização e, noutra corrida, excede a velocidade nas boxes. Confirmar: cada uma dita uma só vez e com o valor certo. Depois faz um flashback para antes de uma delas e volta a cometê-la: tem de a dizer outra vez. Vê também se os avisos e os segundos do jogo descem com o flashback, quando a penalização é cumprida ou quando dá uma: é o que a app assume.
+  5. **Um carro de 2026, um de 2025 e um de F2**, duas voltas cada. Confirmar: asa ativa e ultrapassagem só no de 2026, DRS só nos outros, bateria só nos de F1.
+  6. **Contrarrelógio**, duas voltas. Confirmar: sem desgaste, danos nem combustível.
+  7. **iRacing, ACC ou LMU**, duas voltas. Confirmar: as voltas chegam ao site como sempre; dos extras só a rotação.
+  8. **Só se ligares os outros carros:** corrida contra a IA com uma fotografia ao ecrã de resultados (tempos, posições e paragens de 3 carros iguais aos do jogo); corrida online com um amigo, com a telemetria dele em "Restricted" e em "Public" (não aparece o nome nem o número dele; a velocidade e os pedais dele vêm nos dois casos?); o amigo sai a meio e a IA fica com o carro (o carro continua sem número). No fim, desliga e confirma que a volta seguinte já não traz rivais.
+
+  A lista técnica completa está no contrato, «Por confirmar no jogo». Do diretor de corrida falta ainda confirmar: se um stop-go mexe também nos segundos de penalização e se a desclassificação chega sempre pelo evento.
+
 ## App 0.2.2 (24/12/2026, ramo `passo/app-0.2.2-final`, junto com o modo avançado em `passo/app-0.2.2-junta` e `passo/app-0.2.2-junta-final`): por publicar
 
 - **Já em produção (24/12, pela coordenadora, com o OK do Diogo):** as migrações `20261220056000_categoria_carro` (classificações, página do piloto e comparação por carro) e `20261220057000_onde_foi_anulada` (`laps.anulada_m`), e a função `volta-aberta` (versão 9, que já lê os ficheiros da app: 14 bytes por amostra). **Falta, por esta ordem:** o `main` (site) e o release da app. A função `voz` não muda: a que está no ar (versão 11, publicada a 24/12, com os números por palavras) já é a do `main`. Um tempo por palavras gasta cerca do dobro dos caracteres; os tetos ficaram como estavam (1000 por pedido e 10 000 por dia e piloto). O Diogo ouviu quatro vozes para o português de Portugal e escolheu manter a atual (Chris). A `setup-engenheiro` muda (só dá as regras da F1 a carros de F1), mas não está publicada em produção.
@@ -209,7 +253,7 @@
 ## 3.5 Equipa virtual e spotter (Conta A, 20–21/12)
 - **No `main`:** #254 (papéis e painel "Ver equipa" no ecrã ao vivo, fechado por defeito), #266 (spotter) e #268 (diretor desportivo). Sem frases de voz novas: todas as frases são pedaços já gravados nas 4 línguas (`spot.*`, `flag.*`, `limits.count.1–5`, `penalty.*`), com teste contra `agent/voice/catalog/pt-PT.yaml`. Sem migrações.
 - **Spotter:** carro do lado esquerdo/direito, três lado a lado, livre, ainda lá está (posições e direções de todos os carros no pacote de movimento); carro parado (um aviso por acidente) ou lento face à volta de referência do piloto no mesmo ponto; amarela por setor (setores aprendidos na primeira volta), pista livre, vermelha e xadrez. Calado na grelha, na volta de formação, no contrarrelógio, nas boxes e abaixo de ~40 km/h.
-- **Diretor desportivo:** 1.º a 5.º aviso de limites de pista e penalizações de 5 s, 10 s e passagem pelas boxes (contadores do pacote das voltas); o resto fica calado.
+- **Diretor desportivo:** 1.º a 5.º aviso de limites de pista e penalizações de 5 s, 10 s e passagem pelas boxes (contadores do pacote das voltas). Desde a 0.2.3 lê também o evento de penalização do F1 25 e o resto aparece escrito no painel da equipa, sem ser dito (ver a secção da 0.2.3).
 - **Decisões do Claude (o PLANO não as cobria; a mais conservadora):** o painel mostra a última observação de cada especialista mesmo não dita ("não dito"); amarelo durante 30 s depois de uma observação importante ou crítica; spotter e diretor não se podem silenciar (segurança e limites de pista); "Livre." e os carros ao lado interrompem outras mensagens, "Ainda lá está." não; uma sessão nova apaga o painel, um flashback não.
 - **⚠️ Por confirmar no PC com o F1 25:** sentido de `right_dir`, os 5,6 m e as larguras do "ao lado", carros na garagem com `m_driverStatus` 0, se o jogo zera os avisos de limites depois de uma penalização e se baixa `m_penalties` quando é cumprida.
 - **Leitor dos pacotes 7 e 10 (#299):** o `telemetry-f1` já lê o estado do carro (pneus, combustível, ERS) e os danos do carro do piloto; os especialistas de pneus, dano e energia que os usam são do 3.5 parte 4 (sessão A8, em curso).
