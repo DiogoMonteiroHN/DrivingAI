@@ -86,7 +86,7 @@ const LIMITE: Record<Limite, string> = {
   teto_eur_piloto: "Euros por piloto",
   teto_minutos_mes: "Minutos de todos",
   teto_eur_mes: "Euros de todos",
-  creditos_reserva: "Créditos que ficam para o outro negócio",
+  creditos_reserva: "Créditos que ficam de reserva",
 };
 const GRUPOS: { titulo: string; nota: string; campos: Limite[] }[] = [
   { titulo: "Cada conversa", nota: "Ao chegar ao máximo, o engenheiro despede-se.", campos: ["max_segundos", "max_respostas"] },
@@ -169,7 +169,7 @@ async function Saldo({ supabase }: { supabase: ClienteConfirmado }) {
       <p className="font-titulo text-3xl leading-tight font-bold tabular-nums">{nf.format(creditos)} créditos</p>
       <p className={livres > 0 ? "text-texto-2" : "text-vermelho-dado"}>
         {livres > 0
-          ? `${nf.format(reserva)} ficam para o outro negócio. Sobram ${nf.format(livres)} para as conversas.`
+          ? `${nf.format(reserva)} ficam de reserva. Sobram ${nf.format(livres)} para as conversas.`
           : `Já chegou à reserva de ${nf.format(reserva)}: ninguém começa uma conversa até haver mais créditos.`}
       </p>
     </>
@@ -352,7 +352,7 @@ export default async function ConversaAdmin({ params, searchParams }: PageProps<
 
       <PassoCartao passo="chave" titulo="Guardar a chave da ElevenLabs" estado={feito("chave")} aberto={aberto}>
         <p className={NOTA}>
-          Esta chave é de uma conta partilhada com outro negócio. O LapsMate só toca no agente que ele próprio criou (e no segredo e
+          A conta pode ter outros usos. O LapsMate só toca no agente que ele próprio criou (e no segredo e
           no aviso que o servem), e pára quando o saldo chega à reserva do passo {numeroDoPasso("limites")}.
         </p>
         <p>Cria a chave na ElevenLabs com permissão para agentes, webhooks e leitura da conta, e cola-a aqui.</p>

@@ -345,7 +345,7 @@ Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o a
 **Antes de começar**
 - A **0.2.3 publicada** pelo menos até ao passo 3 dela (a migração `20261220058000` é precisa: sem ela a 059000 dá erro e não muda nada).
 - **A ordem das três migrações é `058000`, `059000`, `060000`** (a dos dois passos da conta vai a seguir a esta). Se a `060000` já estiver aplicada quando esta entrar, não faz mal: aplica-se a `059000` e **repete-se a `060000` no fim** (o mesmo texto; pode repetir-se). Sem isso, a tabela `debrief_chamadas` fica sem a regra dos dois passos. Ensaiado numa base local das duas maneiras.
-- Trazer para este ramo o que o `passo/app-0.2.3-voz` ou o `main` tiverem recebido depois de `8ba24fa5`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, aparecem conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff 8ba24fa5 <esse commit>` dar vazio.
+- A 0.2.3 (#468) e a `20261220061000` (#470) já estão em produção, e este ramo já traz os dois. Se o `main` receber mais alguma coisa, juntá-lo e correr tudo outra vez.
 - Revisão independente deste ramo e o PR aberto e verde. **Juntar o PR ao `main` publica o site:** só no passo 3.
 
 **1. Migração** — só esta, nunca com `supabase db push`: `apply_migration` com o nome `chamada_debrief` e o texto exato de `supabase/migrations/20261220059000_chamada_debrief.sql`.
@@ -383,11 +383,13 @@ Só cria coisas novas, junta três colunas a `debrief_mensagens` e uma a `custos
 
   Tem de dar **30** funções, md5 **ceca1aac**, `anon` **false** e, em `piloto`, só `admin_chamada, definir_chamada_config, estado_chamada, guardar_segredo_chamada`.
 - `select ligada, so_admin, linguas, teto_minutos_mes, public.chamada_falta() from chamada_config;` → `false`, `true`, `{pt-PT}`, `15` e `{treino,segredos,agentes,vozes,ronda}`.
-- As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; `get_advisors` sem avisos novos de segurança.
+- As seis tabelas novas (`chamada_config`, `debrief_chamadas`, `chamada_conversas`, `chamada_turnos`, `uso_chamada`, `uso_chamada_total`) têm RLS e o `anon` não lê nenhuma; no `get_advisors` só aparecem de novo 3 INFO (`rls_enabled_no_policy` em `chamada_conversas`, `chamada_turnos` e `uso_chamada`: só o servidor as usa) e 4 WARN (`authenticated_security_definer_function_executable` nas 4 funções da coluna `piloto`, que confirmam por dentro quem chama).
 - **Se a `060000` já lá estava:** repeti-la agora, também com `apply_migration`. A pergunta de «Aplicar e conferir» do [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md) dá uma linha antes (`debrief_chamadas`, por causa desta migração; mais, se faltava alguma da 0.2.3) e **zero** depois.
 - A ronda está marcada: `select schedule, active from cron.job where jobname = 'rever-chamadas';` → `*/5 * * * *`, `true`. Passados 5 minutos, `cron.job_run_details` diz `succeeded`. Se não houver linha, faltam `pg_cron` ou `pg_net`: parar aqui.
 - O debrief **escrito** de uma sessão responde como antes (as suas duas funções mudaram: contam só as mensagens escritas).
 - **Voltar atrás:** não é preciso. Desligada, esta parte não faz nada, e o site de hoje funciona com ela. Se for o debrief escrito a falhar, repor `pedir_debrief` e `guardar_debrief` com o corpo da `20261220005000_debrief.sql`.
+
+**1b. Os dois passos na base** — logo a seguir, `apply_migration` com o nome `dois_passos_na_base` e o texto exato de `supabase/migrations/20261220060000_dois_passos_na_base.sql`. Conferir como no [`DOIS-PASSOS-NA-BASE.md`](DOIS-PASSOS-NA-BASE.md), «Aplicar e conferir»: a pergunta dá 35 linhas antes e **zero** depois; `registar_desafio_2fa` passa de `f01019d6` a `9e24f14c`; `falta_segundo_passo` fica `9269e30c` (mais 1 WARN no `get_advisors`, por ela). Os PCs continuam ligados e a enviar.
 
 **2. Funções** — primeiro a **`apagar-conta`, outra vez** (muda neste ramo, já depois da 0.2.3), com o `verify_jwt` **ligado** e os três ficheiros (`index.ts`, `handler.ts`, `_shared/stripe.ts`), como no passo 1 da 0.2.3: `supabase functions deploy apagar-conta --project-ref <projeto>`, sem `--no-verify-jwt`.
 Depois as três da conversa, com o `verify_jwt` **desligado** (cada uma confirma quem chama), por esta ordem: `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy <nome> --no-verify-jwt --project-ref <projeto>`.
@@ -432,6 +434,11 @@ Depois as três da conversa, com o `verify_jwt` **desligado** (cada uma confirma
 Depois do sim do Diogo: passar os textos para `web/src/legal/`, com a `VERSAO_LEGAL` nova (todos voltam a aceitar; nunca mais antiga do que a que o servidor pede para os extras da volta) e a frase «O que mudou».
 
 **7. Abrir aos pilotos** — só depois do 5 e do 6, e decide o Diogo. Antes, subir os 15 minutos por mês de todos.
+Antes de abrir, tratar também do que a última revisão achou (tudo de gravidade baixa; nada disto se nota enquanto está desligada ou é só do Diogo):
+- `chamadas_por_acertar`: sair antes de levar o trinco quando não há nada por acertar (a `/ronda` é pública e qualquer pessoa a pode repetir);
+- `chamada-fim`: ver o segredo e a forma e a hora da assinatura antes de ler o corpo do pedido;
+- `turno_chamada`: no ramo que repete uma fala, contar só os turnos feitos, com fala do piloto ou com menos de 20 segundos; e, nos silêncios seguidos, contar uma fala do piloto como interrupção;
+- exportar os dados com uma conversa ainda aberta traz a conversa sem as falas: juntá-las, ou dizê-lo na página.
 
 ### Os passos do Diogo (sem termos técnicos)
 
