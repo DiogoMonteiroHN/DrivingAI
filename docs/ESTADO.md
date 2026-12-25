@@ -41,7 +41,7 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
   - textos: o que o servidor garante com os outros carros desligados, quando saem os ficheiros, a exportação (leva o quadro que houver guardado, mesmo desligado) e o md5 de `custos_por_piloto` em produção;
   - **visto e não mexido:** o resto da app ainda lê os pacotes das voltas com UID 0. Sabe-se que alguns pacotes do F1 25 vêm assim (os botões, antes da corrida), não se sabe se os das voltas também; se vierem com a volta a zero, a volta normal toma-os por um flashback. Já é assim na 0.2.2, e aqui a volta normal não muda.
 - **A volta normal anda um pacote atrás e fica assim.** No ficheiro de sempre, a velocidade e os pedais são os do pacote anterior ao da distância (o jogo manda a distância primeiro): até 1,5 m a 60 Hz e 4,4 m a 20 Hz, a perto de 315 km/h, medido em simulação e não no jogo (teste `a_velocidade_da_volta_normal_vem_um_pacote_atras_e_a_dos_rivais_nao`). Nos extras está certo. Acertar a volta normal mudava as voltas novas em relação às já guardadas: a mesma travagem, feita no mesmo sítio, aparecia uns metros ao lado. Por isso o ecrã não mostra como real uma diferença abaixo de 5 m entre a volta do piloto e a de um rival.
-- **Custo** (corrida simulada de 10 voltas com 24 carros a 60 Hz, máquina de testes ocupada, o melhor de 5): 1,10 µs por pacote na 0.2.2, 1,13 com os extras do piloto e 1,49 com os outros carros ligados. O pior caso medido foi 0,07 % de um núcleo (o orçamento é 1 %). Memória: mais 1 MB com os extras do piloto, mais 2,4 MB com os outros carros. Por volta: cerca de 5 KB desligado e 9 KB ligado.
+- **Custo** (corrida simulada de 10 voltas com 24 carros a 60 Hz, máquina de testes ocupada, o melhor de 5): 1,10 µs por pacote na 0.2.2, 1,13 com os extras do piloto e 1,49 com os outros carros ligados. Medido outra vez depois das correções da revisão: 1,13 e 1,41. O pior caso medido foi 0,07 % de um núcleo (o orçamento é 1 %). Memória: mais 1 MB com os extras do piloto, mais 2,4 MB com os outros carros. Por volta: cerca de 5 KB desligado e 9 KB ligado.
 - **Os dois lados conferidos juntos** (25/12, só com dados simulados e um Supabase local; o Windows e o jogo não entram aqui). A app verdadeira, do UDP do jogo ao envio, fez uma corrida de 22 carros com um flashback que desfaz uma volta já enviada:
 
   | App | Servidor | Voltas | Extras |
@@ -82,7 +82,7 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
        | Função | Antes | Depois |
        |---|---|---|
        | `admin_metricas` | 63c1f4ad | 93a4a4ed |
-       | `custos_por_piloto` | 7cadd599; **em produção 65995c0a** (a mesma, sem os comentários) | 9991431d; **em produção 5248b4b0** |
+       | `custos_por_piloto` | 7cadd599; **em produção 65995c0a** (lido pela revisão; é a mesma sem os comentários, conferido numa base local) | 9991431d; **em produção 5248b4b0** |
        | `exportar_meus_dados` | 06c0753b | 80731678 |
        | `exportar_resumo` | ca2d8bd7 | a0922e72 |
        | `ficheiros_da_conta` | 75f4acc0 | 3f8f021d |
@@ -121,7 +121,7 @@ A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extr
   7. **iRacing, ACC ou LMU**, duas voltas. Confirmar: as voltas chegam ao site como sempre; dos extras só a rotação.
   8. **Só se ligares os outros carros:** corrida contra a IA com uma fotografia ao ecrã de resultados (tempos, posições e paragens de 3 carros iguais aos do jogo); corrida online com um amigo, com a telemetria dele em "Restricted" e em "Public" (não aparece o nome nem o número dele; a velocidade e os pedais dele vêm nos dois casos?); o amigo sai a meio e a IA fica com o carro (o carro continua sem número). No fim, desliga e confirma que a volta seguinte já não traz rivais.
 
-  A lista técnica completa está no contrato, «Por confirmar no jogo». Do diretor de corrida falta ainda confirmar: se um stop-go mexe também nos segundos de penalização; se a desclassificação chega sempre pelo evento; se o jogo repete o evento da mesma penalização; e se o número que o evento traz é o da penalização (a especificação diz "tempo ganho, ou tempo gasto a fazer a ação"). E da passagem pela meta: por que ordem mudam o número da volta, o relógio e a distância (a app aguenta qualquer ordem, em simulação).
+  A lista técnica completa está no contrato, «Por confirmar no jogo». Do diretor de corrida falta ainda confirmar: se um stop-go mexe também nos segundos de penalização; se a desclassificação chega sempre pelo evento; se o jogo repete o evento da mesma penalização; e se o número que o evento traz é o da penalização (a especificação diz "tempo ganho, ou tempo gasto a fazer a ação"). E da passagem pela meta: por que ordem mudam o número da volta, o relógio e a distância (a app aguenta as seis ordens que se simularam).
 
 ## App 0.2.2 (publicada a 25/12/2026, #461)
 
@@ -213,6 +213,7 @@ Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
   o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
+  Com a 0.2.3: numa sessão que tenha os extras da volta, o engenheiro não diz que os pneus e os travões não foram medidos; diz que não os tem ali e que estão no separador Carro.
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
   (`E2E_MIGRACOES_ATE=20261220058000`): o debrief escrito continua, o botão não aparece e a página do Super Admin diz que falta a base de dados.
 - **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato. Só uma conversa verdadeira as responde.
@@ -226,7 +227,7 @@ Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o a
 
 **Antes de começar**
 - A **0.2.3 publicada** pelo menos até ao passo 3 dela (a migração `20261220058000` é precisa: sem ela a 059000 dá erro e não muda nada).
-- Trazer para este ramo o que o `passo/app-0.2.3` tiver recebido depois de `aa1ae8d9`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, há conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff` confirmar que ele e o ramo têm os mesmos ficheiros.
+- Trazer para este ramo o que o `passo/app-0.2.3` tiver recebido depois de `cd5de4a8`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, há conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff` confirmar que ele e o ramo têm os mesmos ficheiros.
 - Revisão independente deste ramo e o PR aberto e verde. **Juntar o PR ao `main` publica o site:** só no passo 3.
 
 **1. Migração** — só esta, nunca com `supabase db push`: `apply_migration` com o nome `chamada_debrief` e o texto exato de `supabase/migrations/20261220059000_chamada_debrief.sql`.

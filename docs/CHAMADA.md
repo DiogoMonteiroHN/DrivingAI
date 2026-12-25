@@ -636,6 +636,7 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - `GET ?chamada=` e `religar` só respondem na página da **sessão dessa conversa**: noutra sessão, ou com o id de outro piloto, 400 `pedido`. `fechar` aceita qualquer conversa do próprio piloto (é assim que se termina a que ficou aberta noutra sessão).
 - Limite por minuto e por piloto: 120 leituras, 10 aberturas e, à parte, 60 fechos (429 `tentativas`). É por processo do site: trava um programa a repetir, não um ataque a sério.
 - `ligar` e `religar` pedem a versão atual dos Termos (`VERSAO_LEGAL`), como as páginas da conta; sem ela, 401 `sessao`. `fechar` e as leituras passam sempre.
+- O que não vem nos valores (temperaturas dos pneus, travões, outros carros) vai escrito nas notas. Se a sessão tem os extras da volta (`lap_extras`, app 0.2.3), o engenheiro diz que não o tem ali e que está no separador Carro; se não se conseguiu ler, só que não o tem; sem extras, que não foi medido.
 - O segundo passo (2FA) vê-se pelos fatores que o servidor de Auth devolve (`getUser`), nunca pelos do cookie, que quem pede pode mudar.
 - Precisa de `SITE_SERVIDOR_TOKEN` (32 caracteres ou mais, o mesmo do Supabase).
 

@@ -834,7 +834,7 @@ Nada disto está provado com o F1 25 ligado. Para cada linha: o que fazer e o qu
 | 13 | Danos desligados nas opções | o desgaste conta e os danos ficam a 0, não ausentes |
 | 14 | Fim da corrida | ordem do pacote 8 e do último 11; se o 8 vem uma ou várias vezes; `final` verdadeiro |
 | 15 | iRacing, ACC e LMU | só `rpm`; as voltas normais continuam a chegar ao site |
-| 16 | Passar a meta, em corrida | por que ordem mudam o número da volta, o relógio e a distância, e em quantos pacotes; a app aguenta qualquer ordem, mas nenhuma foi vista no jogo |
+| 16 | Passar a meta, em corrida | por que ordem mudam o número da volta, o relógio e a distância, e em quantos pacotes; a app aguenta as seis ordens que se simularam, mas nenhuma foi vista no jogo |
 
 Os códigos com que o Storage responde ao teto, a uma recusa da política e a um bucket que não
 existe já se viram num Supabase local (secção 6). A confirmar em produção, que pode ter outra
