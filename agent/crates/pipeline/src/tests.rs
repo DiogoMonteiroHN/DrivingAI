@@ -2413,27 +2413,66 @@ fn red_and_chequered_flags_are_called() {
     );
 }
 
+/// O pacote das voltas do piloto com os contadores do diretor (avisos, segundos, passagens) e o
+/// relógio da sessão.
+fn com_contadores(volta: (u8, f32, u32), relogio_s: f32, (warn, pen, dt): (u8, u8, u8)) -> Packet {
+    let Ok(Packet::LapData(mut l)) = parse(&lap_data(volta.0, volta.1, volta.2, 0)) else {
+        panic!("voltas");
+    };
+    l.header.session_time = relogio_s;
+    l.cars[0].corner_cutting_warnings = warn;
+    l.cars[0].penalties_s = pen;
+    l.cars[0].unserved_drive_through = dt;
+    Packet::LapData(l)
+}
+
+/// O evento `PENA` do jogo, para o carro `carro`.
+fn pena(tipo: u8, segundos: u8, carro: u8, relogio_s: f32) -> Packet {
+    let Ok(Packet::LapData(l)) = parse(&lap_data(1, 500.0, 10_000, 0)) else {
+        panic!("voltas");
+    };
+    let mut header = l.header;
+    header.session_time = relogio_s;
+    Packet::Event(drivingai_telemetry_f1::PacketEvent {
+        header,
+        event: Event::Penalty {
+            penalty_type: tipo,
+            infringement_type: 7,
+            vehicle_idx: carro,
+            other_vehicle_idx: 255,
+            time: segundos,
+            lap_num: 1,
+            places_gained: 255,
+        },
+    })
+}
+
+/// Passa um pacote e devolve o que se disse (a voz acaba logo).
+fn diz(p: &mut Pipeline, pacote: &Packet, t: u64) -> Vec<String> {
+    let ditas = p.on_packet(pacote, t);
+    if !ditas.is_empty() {
+        p.set_speech_duration(t, Duration::from_millis(500));
+    }
+    ditas
+        .into_iter()
+        .map(|d| match d {
+            Decision::Say(m) | Decision::Interrupt(m) => m.text,
+        })
+        .collect()
+}
+
 #[test]
 fn the_steward_calls_track_limits_and_penalties() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     let mut said = Vec::new();
-    for (t, (warn, pen, dt)) in [
+    for (t, conta) in [
         (0u64, (0u8, 0u8, 0u8)),
         (1_000, (1, 0, 0)),
         (5_000, (1, 5, 1)),
         (15_000, (1, 5, 1)),
     ] {
-        let Ok(Packet::LapData(mut l)) = parse(&lap_data(1, 500.0, 10_000, 0)) else {
-            panic!("voltas");
-        };
-        l.cars[0].corner_cutting_warnings = warn;
-        l.cars[0].penalties_s = pen;
-        l.cars[0].unserved_drive_through = dt;
-        for dec in p.on_packet(&Packet::LapData(l), t) {
-            let (Decision::Say(m) | Decision::Interrupt(m)) = dec;
-            said.push(m.text);
-            p.set_speech_duration(t, Duration::from_millis(500));
-        }
+        let l = com_contadores((1, 500.0, 10_000), t as f32 / 1_000.0, conta);
+        said.extend(diz(&mut p, &l, t));
     }
     assert_eq!(
         said,
@@ -2447,6 +2486,189 @@ fn the_steward_calls_track_limits_and_penalties() {
     let team = p.snapshot().team;
     let d = team.iter().find(|l| l.id == "diretor").unwrap();
     assert_eq!(d.text, "Penalização de passagem pelas boxes.");
+}
+
+#[test]
+fn the_penalty_event_and_its_counter_are_said_once_and_only_for_the_driver() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut said = Vec::new();
+    let mut agora = 0u64;
+    let mut passa = |p: &mut Pipeline, eventos: &[(u8, u8, u8)], conta, durante_ms: u64| {
+        let s = agora as f32 / 1_000.0;
+        for &(tipo, seg, carro) in eventos {
+            said.extend(diz(p, &pena(tipo, seg, carro, s), agora));
+        }
+        for _ in 0..durante_ms / 50 {
+            let s = agora as f32 / 1_000.0;
+            said.extend(diz(p, &com_contadores((1, 500.0, 10_000), s, conta), agora));
+            agora += 50;
+        }
+        std::mem::take(&mut said)
+    };
+    let nada = Vec::<String>::new();
+    assert_eq!(passa(&mut p, &[], (0, 0, 0), 1_000), nada);
+    // De outro carro: nada, nem depois.
+    assert_eq!(
+        passa(&mut p, &[(4, 5, 3), (0, 255, 7)], (0, 0, 0), 5_000),
+        nada
+    );
+    // O evento e o contador da mesma.
+    assert_eq!(
+        passa(&mut p, &[(4, 5, 0)], (0, 5, 0), 10_000),
+        ["Penalização de cinco segundos."]
+    );
+    // Só o evento (o contador não mexe).
+    assert_eq!(
+        passa(&mut p, &[(0, 255, 0)], (0, 5, 0), 10_000),
+        ["Penalização de passagem pelas boxes."]
+    );
+}
+
+#[test]
+fn a_penalty_without_a_recording_is_only_shown_to_the_team() {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // A voz de verdade só tem o que se desfaz em pedaços gravados.
+    p.set_recorded(Recorded::new(|t| {
+        drivingai_engineer::speech::pieces(t).is_some()
+    }));
+    p.set_language(
+        drivingai_engineer::Lingua::EnGb,
+        std::sync::Arc::new(|t: &str| {
+            drivingai_engineer::speech::advice_in(
+                t,
+                drivingai_engineer::Lingua::EnGb,
+                false,
+                &|_| None,
+            )
+        }),
+    );
+    let mut agora = 0u64;
+    let mut ve = |p: &mut Pipeline, evento: Option<(u8, u8)>, conta| {
+        let mut ditas = Vec::new();
+        if let Some((tipo, seg)) = evento {
+            ditas.extend(diz(p, &pena(tipo, seg, 0, agora as f32 / 1e3), agora));
+        }
+        for _ in 0..100 {
+            let l = com_contadores((1, 500.0, 10_000), agora as f32 / 1e3, conta);
+            ditas.extend(diz(p, &l, agora));
+            agora += 50;
+        }
+        assert_eq!(ditas, Vec::<String>::new());
+        let equipa = p.snapshot().team;
+        let d = equipa.into_iter().find(|l| l.id == "diretor").unwrap();
+        (d.text, d.said)
+    };
+    ve(&mut p, None, (0, 0, 0));
+    for (evento, conta, texto) in [
+        ((4, 15), (0, 15, 0), "15-second penalty."),
+        ((1, 255), (0, 15, 0), "Stop-go penalty: stop in your box."),
+        ((2, 255), (0, 15, 0), "Grid penalty."),
+        ((6, 255), (0, 15, 0), "You've been disqualified."),
+    ] {
+        assert_eq!(ve(&mut p, Some(evento), conta), (texto.to_string(), false));
+    }
+    assert!(p.transcript().is_empty(), "nada disto se disse");
+}
+
+/// Anda até aos 3300 m e faz um flashback para os 3000 m; devolve o que se disse a partir daí.
+/// `dadas_aos`: onde o piloto apanha 5 s e uma passagem pelas boxes, com a voz a demorar tanto
+/// na primeira que a segunda ainda está à espera de vez no flashback. Os contadores são
+/// `no_flashback` no pacote em que se dá por ele e `depois` nos seguintes.
+fn penalizacao_no_flashback(
+    dadas_aos: Option<f32>,
+    no_flashback: (u8, u8, u8),
+    depois: (u8, u8, u8),
+) -> Vec<String> {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    // Só as frases do diretor contam aqui.
+    p.set_recorded(Recorded::new(|t| {
+        drivingai_engineer::steward::PHRASES
+            .iter()
+            .any(|f| f.0 == t)
+    }));
+    p.on_datagram(&session(0, 30), 0);
+    let (pacotes, _) = lap(1, &TRACK, 0, 0);
+    let passa = |p: &mut Pipeline, b: &[u8], t: u64, salto: u64, conta: (u8, u8, u8)| {
+        let mut pacote = parse(b).expect("pacote");
+        let mut onde = None;
+        if let Packet::LapData(l) = &mut pacote {
+            l.header.session_time = t as f32 / 1e3;
+            l.cars[0].penalties_s = conta.1;
+            l.cars[0].unserved_drive_through = conta.2;
+            onde = Some(l.cars[0].lap_distance_m);
+        }
+        (p.on_packet(&pacote, t + salto), onde)
+    };
+    let (mut fim, mut no_ponto, mut ditas) = (0, 0, 0);
+    let mut conta = (0, 0, 0);
+    for (t, b) in &pacotes {
+        let (d, onde) = passa(&mut p, b, *t, 0, conta);
+        if !d.is_empty() {
+            p.set_speech_duration(*t, Duration::from_secs(60));
+        }
+        ditas += d.len();
+        fim = *t;
+        if let Some(m) = onde {
+            if m <= 3_000.0 {
+                no_ponto = *t;
+            }
+            if dadas_aos.is_some_and(|d| m >= d) {
+                conta = (0, 5, 1);
+            }
+            if m > 3_300.0 {
+                break;
+            }
+        }
+    }
+    assert_eq!(ditas, usize::from(dadas_aos.is_some()));
+    // O menu do flashback demora um pouco.
+    let salto = fim + 1_000 - no_ponto;
+    let mut ditas = Vec::new();
+    let mut conta = no_flashback;
+    for (t, b) in pacotes.iter().filter(|(t, _)| *t >= no_ponto) {
+        let (d, onde) = passa(&mut p, b, *t, salto, conta);
+        for Decision::Say(m) | Decision::Interrupt(m) in d {
+            ditas.push(m.text);
+            p.set_speech_duration(t + salto, Duration::from_millis(500));
+        }
+        if onde.is_some() {
+            conta = depois;
+        }
+    }
+    ditas
+}
+
+#[test]
+fn a_flashback_does_not_swallow_the_next_penalty() {
+    // No pacote a seguir ao flashback, e no próprio pacote em que se dá por ele.
+    for no_flashback in [(0, 0, 0), (0, 5, 0)] {
+        assert_eq!(
+            penalizacao_no_flashback(None, no_flashback, (0, 5, 0)),
+            ["Penalização de cinco segundos."],
+            "{no_flashback:?}"
+        );
+    }
+    assert!(penalizacao_no_flashback(None, (0, 0, 0), (0, 0, 0)).is_empty());
+}
+
+#[test]
+fn a_penalty_waiting_to_be_said_survives_only_a_flashback_that_keeps_it() {
+    // Dadas antes do ponto para onde se voltou: o jogo mantém-nas. A que faltava diz-se, e a já
+    // dita não se repete.
+    assert_eq!(
+        penalizacao_no_flashback(Some(2_800.0), (0, 5, 1), (0, 5, 1)),
+        ["Penalização de passagem pelas boxes."]
+    );
+    // Dadas depois: não aconteceram.
+    assert!(penalizacao_no_flashback(Some(3_100.0), (0, 0, 0), (0, 0, 0)).is_empty());
+    // O piloto volta a fazer o mesmo: são outras.
+    assert_eq!(
+        penalizacao_no_flashback(Some(3_100.0), (0, 0, 0), (0, 5, 1)),
+        [
+            "Penalização de cinco segundos.",
+            "Penalização de passagem pelas boxes."
+        ]
+    );
 }
 
 #[test]

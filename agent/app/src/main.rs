@@ -11,6 +11,7 @@ mod alvo;
 mod atualizacoes;
 mod avaliacao;
 mod clips;
+mod concorrentes;
 mod conta;
 mod desafio_semanal;
 mod desafios;
@@ -480,6 +481,7 @@ fn main() {
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());
     duelo::iniciar(log.clone(), conta.clone(), agent.clone());
     alvo::iniciar(log.clone(), conta.clone(), agent.clone());
+    concorrentes::iniciar(log.clone(), conta.clone(), agent.clone());
     let clips = clips::iniciar(log.clone(), data_dir(), agent.clone(), conta.clone());
     agent.set_clips(clips.clone());
 

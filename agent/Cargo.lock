@@ -303,6 +303,7 @@ dependencies = [
 name = "drivingai-cloud"
 version = "0.1.0"
 dependencies = [
+ "drivingai-extras",
  "keyring",
  "rustls",
  "serde_json",
@@ -327,6 +328,16 @@ version = "0.1.0"
 dependencies = [
  "drivingai-core",
  "serde_json",
+]
+
+[[package]]
+name = "drivingai-extras"
+version = "0.1.0"
+dependencies = [
+ "drivingai-session",
+ "drivingai-telemetry-f1",
+ "serde_json",
+ "zstd",
 ]
 
 [[package]]
@@ -365,6 +376,7 @@ version = "0.1.0"
 dependencies = [
  "drivingai-core",
  "drivingai-engineer",
+ "drivingai-extras",
  "drivingai-live",
  "drivingai-recording",
  "drivingai-session",

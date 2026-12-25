@@ -146,6 +146,7 @@ O perfil vive **na conta da cloud** (Supabase) e aparece no site (página "A min
   - Só utilizadores da app têm licença, e só é **visível a outros se o piloto aceitar** (perfil público). Em ligas e no plano Equipa pode ser obrigatório.
   - Em corrida, o spotter pode avisar: "carro atrás: licença B, estilo agressivo — dá espaço na travagem" (só para quem tem perfil público).
   - Para pilotos que **não** usam a app: apenas o comportamento **nesta corrida** ("o carro 23 já tocou em 2 carros"), sem guardar nem rotular ninguém — evita problemas de RGPD e de difamação.
+    - ⚠️ **Por decidir (Diogo):** a app 0.2.3 sabe guardar, só para o próprio piloto e sem nomes nem números de pessoas, os tempos, pneus e paragens dos outros carros da sessão e o traçado de até 4 deles ([`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md), «Por decidir»). **Sai desligado:** só se guarda se o Diogo o ligar no Super Admin, sem ser preciso outra versão da app. Continua a não haver rótulos nem perfis de quem não usa a app.
 - **Partilhável:** cartão da licença para as redes sociais (com convite).
 - Os sistemas próprios dos jogos (Safety Rating do iRacing, etc.) continuam a existir; a nossa licença é transversal a todos os jogos.
 

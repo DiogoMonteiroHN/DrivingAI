@@ -20,8 +20,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Motor, caixa, pneus e concorrentes (0.2.3) — ramo `passo/extras-final`, migração `20261220058000` (24/12)
-- Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramos `passo/chamada` (servidor) e `passo/conversa-site` (tudo junto, com o site), migração `20261220059000` (24/12)
+- App 0.2.3: motor, caixa, pneus, travões e diretor de corrida, com o servidor e o site juntos e os outros carros desligados até o Diogo decidir — ramo `passo/app-0.2.3`, migração `20261220058000` (25/12). Falta a revisão independente, a privacidade e publicar pela ordem do `ESTADO.md`
+- Debrief como chamada de voz com o engenheiro, desligado até o Diogo o abrir — ramo `passo/conversa-final` (servidor e site, por cima da 0.2.3), migração `20261220059000` (25/12). Falta publicar pela ordem do `ESTADO.md`, depois da 0.2.3
 
 ## Conta B (línguas, vozes, marketing)
 

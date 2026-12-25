@@ -15,7 +15,7 @@ use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
-use drivingai_engineer::steward::{Counters, Steward, StewardCall};
+use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
@@ -23,10 +23,12 @@ use drivingai_engineer::{
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
+use drivingai_telemetry_f1::{Event, Formula, Header, Packet, SessionKind, buttons, parse};
 
+mod extras;
 pub mod licenca;
 mod painel;
+pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
@@ -182,6 +184,8 @@ pub struct Pipeline {
     licenca_fim: Vec<(u32, ResumoLicenca)>,
     /// Resumos da equipa virtual por ler (geração, o que cada especialista fez), um por sessão.
     equipa_fim: Vec<(u32, Vec<drivingai_engineer::TeamSummary>)>,
+    /// Canais do carro, traçado dos rivais e quadro dos concorrentes (0.2.3).
+    extras: extras::Extras,
     /// Plano de corrida (3.13): já dito nesta sessão, ou a partida já começou (semáforos).
     plano_feito: bool,
     /// Desde quando o plano está pronto à espera do estado e dos danos do carro (F1 25).
@@ -352,6 +356,8 @@ pub struct ClosedLap {
     /// Tempos dos setores 1, 2 e 3 (ms), se o jogo deu os dois primeiros e o tempo oficial da
     /// volta; o terceiro é o que falta para o tempo da volta.
     pub setores_ms: Option<[u32; 3]>,
+    /// Os extras da volta (0.2.3), se os há: seguem à parte e a falta deles não muda nada.
+    pub extras: Option<Box<ExtrasVolta>>,
 }
 
 /// Medidas por curva de voltas que saíram antes de haver com que as medir: (volta, curvas).
@@ -423,6 +429,8 @@ struct InicioVolta {
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
 const MAX_CLOSED_LAPS: usize = 64;
+/// Destas, quantas podem ter extras (as mais antigas perdem-nos; a volta fica).
+const MAX_COM_EXTRAS: usize = 4;
 
 /// Eventos do botão guardados por ler (os mais antigos saem primeiro).
 const MAX_TALK_EVENTS: usize = 64;
@@ -560,6 +568,7 @@ impl Pipeline {
             licenca: ContagemLicenca::new(),
             licenca_fim: Vec::new(),
             equipa_fim: Vec::new(),
+            extras: extras::Extras::novo(),
             plano_feito: false,
             plano_espera_desde: None,
             arrancou: false,
@@ -878,35 +887,6 @@ impl Pipeline {
                         // novo. Com o relógio a andar é só a meta, antes do número da volta.
                         self.setores = None;
                     }
-                    for call in self.steward.on_lap_data(Counters {
-                        track_limits: me.corner_cutting_warnings,
-                        penalties_s: me.penalties_s,
-                        drive_throughs: me.unserved_drive_through,
-                    }) {
-                        // Cada penalização com a sua chave: duas seguidas dizem-se as duas;
-                        // os avisos de limites substituem-se ("três" substitui "dois").
-                        let (key, text) = match call {
-                            StewardCall::TrackLimits(t) => ("diretor.limites", t),
-                            StewardCall::Penalty(t) => (
-                                match t {
-                                    drivingai_engineer::steward::PENALTY_5S => "diretor.pen.5s",
-                                    drivingai_engineer::steward::PENALTY_10S => "diretor.pen.10s",
-                                    _ => "diretor.pen.boxes",
-                                },
-                                t,
-                            ),
-                        };
-                        let msg = Message::new(
-                            key,
-                            Topic::TrackLimits,
-                            Priority::High,
-                            text,
-                            now_ms,
-                            STEWARD_TTL_MS,
-                        )
-                        .by(Specialist::Steward);
-                        self.arbiter.push(msg, &self.prefs);
-                    }
                     let len = self.tracker.track_length_m().unwrap_or(0.0);
                     let reference = self.coach.reference();
                     let ref_speed = |d: f32| {
@@ -1176,10 +1156,24 @@ impl Pipeline {
             self.new_session();
         }
         self.licenca.on_packet(packet);
-        if let Some(fb) = self.tracker.take_flashback() {
-            self.undo_emitted(&fb);
-            self.undo_until(fb.lap, fb.distance_m);
+        let flashback = self.tracker.take_flashback();
+        if let Some(fb) = &flashback {
+            self.undo_emitted(fb);
+            let relogio = match packet {
+                Packet::LapData(l) => l.header.session_time,
+                _ => f32::NEG_INFINITY,
+            };
+            self.undo_until(fb.lap, fb.distance_m, relogio);
         }
+        // Depois do flashback: o que este pacote traz de novo já não se perde com ele.
+        self.diretor(packet, now_ms);
+        self.extras.ler(
+            self.source.game == Game::F1_25,
+            packet,
+            flashback.map(|f| (f.lap, f.distance_m)),
+            self.generation,
+            now_ms,
+        );
         if let Some(lap) = closed {
             self.lap_closed(lap, now_ms);
         }
@@ -1737,6 +1731,8 @@ impl Pipeline {
             setup: self.setup,
             consumo,
             setores_ms,
+            // Só quando a volta sai: até lá um flashback ainda a pode mudar.
+            extras: None,
         });
         self.lap_condition.retain(|&(n, _)| n != lap.number);
         self.lap_condition
@@ -1851,12 +1847,38 @@ impl Pipeline {
     fn emit_closed(&mut self, mut c: ClosedLap) {
         c.licenca = self.licenca.resumo();
         self.emitida = (c.game == Game::F1_25).then_some((c.lap.number, c.lap.time_ms));
+        self.juntar_extras(&mut c);
         self.sem_tempo = c.lap.time_estimated.then(|| c.clone());
         if self.closed_laps.len() >= MAX_CLOSED_LAPS {
             self.closed_laps.pop_front();
         }
         self.closed_laps.push_back(c);
         self.measure_waiting(None, false);
+    }
+
+    /// Os extras da volta que sai agora. O gravador entrega cada volta uma vez só: se esta já tinha
+    /// saído sem o tempo oficial (ver `sem_tempo`), leva os dessa saída, agora com o tempo.
+    fn juntar_extras(&mut self, c: &mut ClosedLap) {
+        let oficial = (c.lap.time_ms > 0 && !c.lap.time_estimated).then_some(c.lap.time_ms);
+        match &mut c.extras {
+            Some(x) => {
+                if let Some(f) = &mut x.ficheiro {
+                    f.tempo_ms = oficial;
+                }
+            }
+            None => c.extras = self.extras.volta(c.lap.number, oficial),
+        }
+        self.extras.quadro(c.generation);
+        if c.extras.is_some() {
+            let mut antigas = self
+                .closed_laps
+                .iter_mut()
+                .rev()
+                .filter(|v| v.extras.is_some());
+            if let Some(v) = antigas.nth(MAX_COM_EXTRAS - 1) {
+                v.extras = None;
+            }
+        }
     }
 
     /// Fechou uma volta sem haver referência. Se passou a sê-lo, mede-se a ela própria (sem
@@ -2335,6 +2357,7 @@ impl Pipeline {
                 }
             }
         }
+        self.extras.quadro(self.generation);
         // Os três jogos contam a licença: o iRacing e o ACC traduzem os incidentes, as
         // penalizações e as voltas apagadas para os eventos do F1 (ver os tradutores).
         let r = self.licenca.resumo();
@@ -2359,6 +2382,36 @@ impl Pipeline {
     /// [`Self::take_licence_summaries`].
     pub fn take_team_summaries(&mut self) -> Vec<(u32, Vec<drivingai_engineer::TeamSummary>)> {
         std::mem::take(&mut self.equipa_fim)
+    }
+
+    /// Liga ou desliga os dados dos **outros** carros nos extras: o traçado dos rivais no ficheiro
+    /// da volta e o quadro dos concorrentes ([`Self::take_rivals`]). Desligado por omissão. O
+    /// motor, a caixa, os pneus e os travões do piloto seguem sempre.
+    ///
+    /// Desligar tira-os também das voltas que ainda não saíram daqui.
+    pub fn set_rivals(&mut self, ligado: bool) {
+        self.extras.com_concorrentes(ligado);
+        if !ligado {
+            let a_espera = self.closed_laps.iter_mut().chain(&mut self.sem_tempo);
+            for x in a_espera.filter_map(|c| c.extras.as_deref_mut()) {
+                x.sem_rivais();
+            }
+        }
+    }
+
+    /// Quadros dos concorrentes por ler (geração, quadro), como [`Self::take_team_summaries`].
+    pub fn take_rivals(&mut self) -> Vec<(u32, Box<Quadro>)> {
+        self.extras.tirar_quadros()
+    }
+
+    /// Porque é que os extras pararam nesta sessão, uma vez (para o registo da app).
+    pub fn take_extras_error(&mut self) -> Option<&'static str> {
+        self.extras.tirar_erro()
+    }
+
+    /// Memória reservada para os extras (bytes).
+    pub fn extras_bytes(&self) -> usize {
+        self.extras.bytes()
     }
 
     /// Medidas por curva, por ler, de voltas que já saíram (geração, voltas). Ler depois de
@@ -2410,6 +2463,7 @@ impl Pipeline {
         self.na_meta = None;
         self.setores = None;
         self.licenca = ContagemLicenca::new();
+        self.extras.nova_sessao();
         self.plano_feito = false;
         self.plano_espera_desde = None;
         self.arrancou = false;
@@ -2486,6 +2540,7 @@ impl Pipeline {
             return;
         }
         self.emitida = None;
+        self.extras.desfeita(n);
         self.sem_tempo = None;
         self.take_back(n);
         // As medidas tardias de outras voltas feitas contra ela fazem-se outra vez, quando houver
@@ -2494,8 +2549,61 @@ impl Pipeline {
             .extend(self.por_confirmar.drain(..).map(|(v, c, _)| (v, c)));
     }
 
+    /// O diretor desportivo: os contadores do pacote das voltas e o evento `PENA` do F1 25. No
+    /// iRacing e no ACC o evento é traduzido para a licença e não diz ao certo que penalização
+    /// é (a bandeira preta do iRacing tanto pode ser uma passagem como uma paragem): fica de fora.
+    fn diretor(&mut self, packet: &Packet, now_ms: u64) {
+        let quando = |h: &Header| Quando {
+            sessao_s: h.session_time,
+            pc_ms: now_ms,
+        };
+        let calls: Vec<StewardCall> = match packet {
+            Packet::LapData(l) => {
+                let Some(i) = l.header.player_index() else {
+                    return;
+                };
+                let eu = &l.cars[i];
+                let agora = Counters {
+                    track_limits: eu.corner_cutting_warnings,
+                    penalties_s: eu.penalties_s,
+                    drive_throughs: eu.unserved_drive_through,
+                    stop_gos: eu.unserved_stop_go,
+                };
+                self.steward.on_lap_data(agora, quando(&l.header))
+            }
+            Packet::Event(e) if self.source.game == Game::F1_25 => match e.event {
+                Event::Penalty {
+                    penalty_type,
+                    vehicle_idx,
+                    time,
+                    ..
+                } if e.header.player_index() == Some(usize::from(vehicle_idx)) => {
+                    let c = self
+                        .steward
+                        .on_penalty(penalty_type, time, quando(&e.header));
+                    c.into_iter().collect()
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        for c in calls {
+            // O que não está gravado fica no painel da equipa, sem se dizer (o árbitro trata).
+            let msg = Message::new(
+                c.key,
+                Topic::TrackLimits,
+                Priority::High,
+                c.text,
+                now_ms,
+                STEWARD_TTL_MS,
+            )
+            .by(Specialist::Steward);
+            self.arbiter.push(msg, &self.prefs);
+        }
+    }
+
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
-    fn undo_until(&mut self, lap: u8, distance_m: f32) {
+    fn undo_until(&mut self, lap: u8, distance_m: f32, sessao_s: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
         // As voltas que o flashback apagou já não contam como saídas de pista.
         self.saidas.retain(|&(n, _, _)| lap_before(n, lap));
@@ -2526,12 +2634,16 @@ impl Pipeline {
         if self.said.len() != before {
             self.radio.clear();
         }
-        // Nada do que estava para ser dito se diz.
-        self.arbiter.clear();
+        // Nada do que estava para ser dito se diz, a não ser uma penalização de antes desse
+        // momento, que continua a contar. O diretor não se zera: os contadores do jogo voltam
+        // atrás sozinhos, e zerá-lo engolia a penalização do pacote seguinte.
+        let diretor = &self.steward;
+        self.arbiter.clear_except(|m| {
+            m.from == Specialist::Steward && diretor.ainda_vale(&m.text, sessao_s)
+        });
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
-        self.steward.reset();
         self.tyres.on_flashback();
         self.car_health.on_flashback();
         self.speaking_until_ms = 0;
@@ -2791,3 +2903,6 @@ impl Pipeline {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod extras_tests;

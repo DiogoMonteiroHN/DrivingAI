@@ -1,7 +1,7 @@
 import {
   Award, Bot, ChartColumn, ScrollText, Download, FlaskConical, Building2, CalendarDays, CreditCard, MessageSquare, Star, Dumbbell, Euro, FileText, Globe, Languages, IdCard, Link, type LucideIcon, Mic, Monitor, ShieldCheck,
   Film, Fingerprint, Gift, Headset, Swords, Timer,
-  TrendingUp, Trophy, UserCog, User, UserPlus, UserX, Users, Eye, Settings, ShieldAlert,
+  TrendingUp, Trophy, UserCog, User, UserPlus, UserX, Users, Eye, Gauge, Settings, ShieldAlert,
 } from "lucide-react";
 import type { IdModulo, IdPagina } from "@/lib/modulos";
 
@@ -60,6 +60,7 @@ export const ICONE_PAGINA: Record<IdPagina, LucideIcon> = {
   recompensasAdmin: Gift,
   auditoria: ScrollText,
   metricas: ChartColumn,
+  extrasAdmin: Gauge,
 };
 
 /** Classes de cor de cada módulo (texto e fundo suave). Escritas por extenso para o

@@ -37,6 +37,15 @@ for f in supabase/tests/[1-9b]*.sql; do
   "${PSQL[@]}" -t < "$f"
 done
 
+# Extras da volta: os JSON que a app escreve (exemplos sintéticos dos testes dela) passam nos
+# validadores da base de dados. O outro exemplo, o ficheiro, lê-o o teste do site.
+echo "teste: extras da volta como a app os escreve"
+DADOS=agent/crates/extras/tests/dados
+printf "do \$t\$ begin
+  assert public.extras_carro_ok(\$j\$%s\$j\$::jsonb), 'a linha do carro';
+  assert public.sessao_concorrentes_ok(\$j\$%s\$j\$::jsonb), 'o quadro dos concorrentes';
+end \$t\$;\n" "$(cat $DADOS/carro-sintetico.json)" "$(cat $DADOS/concorrentes-sintetico.json)" | "${PSQL[@]}" -t
+
 # Programa do dia (3.4): a função da base de dados dá o mesmo que o site (sessões ao acaso).
 # Sem node falha (não salta sem aviso: a função podia divergir do site sem se dar por isso).
 command -v node >/dev/null || { echo "Falta o node (para o teste do programa do dia)."; exit 1; }

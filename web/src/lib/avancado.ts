@@ -1,9 +1,10 @@
 /** Modo avançado da sessão: duas voltas lado a lado, por distância na pista. Contas feitas com
  *  as amostras todas do ficheiro (a grelha é só para desenhar); os troços das curvas e as medidas
  *  são os do Duelo (`duelo.ts`). Funções puras, com testes. */
-import type { Canais, CurvaAvancada, LadoCurva, MapaAvancado, NumerosVolta, Pedal, Serie } from "./avancado-grafico.ts";
+import type { Canais, CurvaAvancada, LadoCurva, MapaAvancado, NumerosVolta, Pedal, Referencia, Serie } from "./avancado-grafico.ts";
 import { zonasDasCurvas, zonasDaSessao, type ZonaCurva } from "./anulada.ts";
 import { ACEL_FUNDO, MARGEM_FIM_M, QUEDA_KMH, TRAVAO, trocosDaSessao, trocosDasMedidas, trocosDetetados, type MedidaTroco, type Troco } from "./duelo.ts";
+import { lerRival } from "./extras-rival.ts";
 import { aoLongo, desenho, escolherMapa, pontoPerto, type Mapa } from "./mapa.ts";
 import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-ficheiro.ts";
 
@@ -529,8 +530,9 @@ export function mediasPorComposto(linhas: Consumo[]): { composto: number | null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const idDeVolta = (v: string | null): string | null => (v && UUID.test(v.toLowerCase()) ? v.toLowerCase() : null);
 
-/** "s:<uuid>" do pedido, ou null. */
-export function lerReferencia(v: string | null): { origem: "s" | "m" | "e" | "o"; id: string } | null {
+/** "s:<uuid>" do pedido, "r:<carro>-<volta>" para um rival da mesma volta, ou null. */
+export function lerReferencia(v: string | null): Referencia | null {
+  if (v?.startsWith("r:")) return lerRival(v.slice(2)) ? { origem: "r", id: v.slice(2) } : null;
   const [, origem, id] = /^([smeo]):([0-9a-f-]{36})$/i.exec(v ?? "") ?? [];
   const ok = idDeVolta(id ?? null);
   return ok ? { origem: origem.toLowerCase() as "s" | "m" | "e" | "o", id: ok } : null;

@@ -99,11 +99,13 @@ const contaComoCurva = (c: CurvaAvancada) =>
 const numeros = (c: CurvaAvancada) => [c.curva, ...c.com.map((x) => x.curva)];
 
 /** A volta toda em troços, pela ordem na pista, com o que cada um custou e as provas claras. Entre
- *  duas curvas, o que não é reta parte-se pelas curvas do mapa que lá houver: medem-se na mesma. */
-export function analisar(a: Amostra[], b: Amostra[], todas: CurvaAvancada[], comprimentoM: number): Facto[] {
+ *  duas curvas, o que não é reta parte-se pelas curvas do mapa que lá houver: medem-se na mesma.
+ *  `passoB`: de quantos em quantos metros se mediu a comparação, se for mais do que as amostras dela
+ *  mostram (o traçado de um rival vem de 5 em 5 m). */
+export function analisar(a: Amostra[], b: Amostra[], todas: CurvaAvancada[], comprimentoM: number, passoB = 0): Facto[] {
   const curvas = todas.filter(contaComoCurva);
   const out: Facto[] = [];
-  const ruido = (x: number | null, y: number | null) => (x === null || y === null ? 0 : malha(a, x) + malha(b, y));
+  const ruido = (x: number | null, y: number | null) => (x === null || y === null ? 0 : malha(a, x) + Math.max(malha(b, y), passoB));
   const km = (v: number | null) => (v === null ? null : Math.round(v));
 
   const deCurva = (c: CurvaAvancada) => {

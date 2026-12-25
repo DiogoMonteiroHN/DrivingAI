@@ -1619,7 +1619,7 @@
       "apagaTitulo": "What we delete",
       "apaga": [
         "Your profile: first name, surname, date of birth, public name, address, language and preferences.",
-        "Your sessions and laps, with each lap's telemetry, clips, track outline and setups.",
+        "Your sessions and laps, with each lap's telemetry and extras, the board of the other cars, clips, track outline and setups.",
         "The debrief, radio transcripts, licence, progress, challenges, championships and your review.",
         "Setups you shared in the library, your setup ratings, invitations and language requests.",
         "Linked PCs (the app stops uploading) and your access: your email can no longer sign in."
@@ -1701,10 +1701,11 @@
       "entra": [
         "Your account and profile: email, when you created the account, last sign-in, whether you use two-step verification, first name, surname, date of birth, public name, language, address and billing details.",
         "Your sessions and laps (times, sectors, mini-sectors, track outline, setup and consumption), per-corner measurements and session summaries.",
+        "The extras of each lap: your car's engine, gearbox, tyres, brakes, battery and damage. If data about the other cars is turned on, also the session board, without other people's names or race numbers.",
         "The debrief, radio transcripts, licence and points history, progress, challenges, championships, your review and the beta.",
         "Setups you shared (with the average rating and number of ratings), ratings and copies you made, engineer preferences, linked PCs, notifications and language requests.",
         "Your subscription, your Stripe customer ID and your Multibanco and MB WAY payments. Invoices for card payments can be downloaded from the payment portal, in My plan.",
-        "Each lap's telemetry files and your clips, as links valid for 15 minutes."
+        "Each lap's telemetry and extras files and your clips, as links valid for 15 minutes."
       ],
       "foraTitulo": "What's not included, and why",
       "fora": [
@@ -1824,9 +1825,11 @@
       "nomes": {
         "s": "Lap {n}",
         "m": "You, {data}",
+        "r": "Car {n}",
         "naFrase": {
           "s": "lap {n}",
           "m": "your lap from {data}",
+          "r": "Car {n}'s lap",
           "outro": "{nome}'s lap"
         }
       },
@@ -2008,6 +2011,178 @@
         "sem": "This session has no fuel use or tyre wear per lap.",
         "falhou": "The fuel use and tyre wear of this session could not be read. Try again later."
       },
+      "separadores": {
+        "rotulo": "What you want to see",
+        "pilotagem": "Driving",
+        "carro": "Car",
+        "concorrentes": "Rivals",
+        "aCarregar": "Loading the data…",
+        "falhou": "This data could not be loaded."
+      },
+      "carro": {
+        "volta": "Lap you are viewing",
+        "semDados": "no car data",
+        "semVolta": "This lap has no car data. Pick another one.",
+        "semPista": "This lap only has the numbers from its start and end. There are no charts along the track.",
+        "caixa": {
+          "titulo": "Engine and gearbox",
+          "passagens": "Gear changes",
+          "limitador": "Times on the limiter",
+          "rpmMax": "Highest revs",
+          "motorMax": "Engine, highest",
+          "rpm": "Revs",
+          "potencia": "Engine power",
+          "temperatura": "Engine temperature",
+          "drs": "DRS",
+          "aero": "Wings in straight mode",
+          "ultrapassagem": "Overtake mode",
+          "ligado": "on",
+          "desligado": "off",
+          "subida": "Upshift",
+          "descida": "Downshift",
+          "noLimitador": "On the limiter",
+          "subidas": "The revs you shift up at",
+          "mudanca": "Gear",
+          "vezes": "Times",
+          "media": "Average",
+          "menor": "Lowest",
+          "maior": "Highest",
+          "nota": "On the limiter: the revs stopped at the highest value of this lap while you were flat out. This is our own measure and it does not count in top gear."
+        },
+        "pneus": {
+          "titulo": "Tyres and brakes",
+          "texto": "All four wheels on the same scale, so you can see which one runs hottest.",
+          "medida": "What to show",
+          "interior": "Inner",
+          "superficie": "Surface",
+          "travoes": "Brakes",
+          "pressao": "Pressure",
+          "rodas": {
+            "fe": "Front left",
+            "fd": "Front right",
+            "te": "Rear left",
+            "td": "Rear right"
+          },
+          "curtas": {
+            "fe": "FL",
+            "fd": "FR",
+            "te": "RL",
+            "td": "RR"
+          },
+          "tabela": "Each wheel, from the start to the end of the lap",
+          "coluna": "Measure",
+          "linhas": {
+            "desgIni": "Wear at the start (%)",
+            "desgFim": "Wear at the end (%)",
+            "desgMais": "Used this lap (%)",
+            "intIni": "Inner at the start (°C)",
+            "intFim": "Inner at the end (°C)",
+            "intMax": "Inner, highest (°C)",
+            "supMax": "Surface, highest (°C)",
+            "psiIni": "Pressure at the start (psi)",
+            "psiFim": "Pressure at the end (psi)",
+            "travMax": "Brake, highest (°C)",
+            "travDano": "Brake damage (%)",
+            "bolhas": "Blisters (%)"
+          },
+          "jogo": "{pneu}, {n} laps old.",
+          "jogoUma": "{pneu}, 1 lap old."
+        },
+        "bateria": {
+          "titulo": "Battery",
+          "energia": "Stored energy",
+          "eletrico": "Electric motor (MGU-K)",
+          "gasta": "Used this lap",
+          "recuperada": "Recovered this lap",
+          "inicio": "At the start of the lap",
+          "fim": "At the end of the lap"
+        },
+        "danos": {
+          "titulo": "Damage and engine wear",
+          "danos": "Damage at the end of the lap",
+          "sem": "No damage at the end of the lap.",
+          "pecas": {
+            "asa_fe": "Front wing, left side",
+            "asa_fd": "Front wing, right side",
+            "asa_t": "Rear wing",
+            "fundo": "Floor",
+            "difusor": "Diffuser",
+            "lateral": "Sidepods",
+            "caixa": "Gearbox",
+            "motor": "Engine"
+          },
+          "avarias": {
+            "drs": "DRS fault",
+            "ers": "ERS fault",
+            "partiu": "Engine blown",
+            "gripou": "Engine seized"
+          },
+          "nesta": "+{x} this lap",
+          "componentes": "Engine wear",
+          "partes": {
+            "ice": "Combustion engine",
+            "tc": "Turbo",
+            "mguh": "MGU-H",
+            "mguk": "MGU-K",
+            "es": "Battery",
+            "ce": "Electronics"
+          }
+        }
+      },
+      "concorrentes": {
+        "n": "Car {n}",
+        "tu": "You",
+        "quadro": {
+          "titulo": "Session board",
+          "pos": "Pos.",
+          "carro": "Car",
+          "melhor": "Best lap",
+          "ritmo": "Pace",
+          "setores": "Best sectors",
+          "setor": "Sector {n}",
+          "pneus": "Tyres (laps)",
+          "lider": "leader",
+          "paragens": "Stops",
+          "penalizacoes": "Penalty",
+          "distancia": "To P1",
+          "voltas": "+{n} laps",
+          "umaVolta": "+1 lap",
+          "estados": {
+            "4": "did not finish",
+            "5": "disqualified",
+            "6": "not classified",
+            "7": "retired"
+          },
+          "mais": "More about: {nome}",
+          "provisorio": "This board is from before the end of the session.",
+          "nota": "Pace: the middle time of the valid laps, without the first lap or pit laps (from 3 laps up). Sectors: the best of each, on any lap. We don't store other people's names or race numbers: “Car 3” is just the order in the game's list."
+        },
+        "ritmo": {
+          "titulo": "Lap by lap",
+          "com": "Compare with",
+          "volta": "Lap",
+          "diferenca": "Difference",
+          "pneu": "Tyre",
+          "boxes": "pits",
+          "anulada": "invalid",
+          "grafico": "Time of each lap",
+          "mais": "Lower on the chart is faster. Very slow laps (the first, pits, safety car) can run off the top.",
+          "tabela": "See the times in a table"
+        },
+        "pista": {
+          "titulo": "Against a rival, metre by metre",
+          "rival": "Rival",
+          "papeis": {
+            "frente": "the car ahead",
+            "tras": "the car behind",
+            "lider": "the leader",
+            "rapida": "the fastest lap"
+          },
+          "voltaDele": "their lap {n}",
+          "sem": "This lap has no rival telemetry. Pick another one.",
+          "nota": "Braking and throttle: less than 5 m of difference counts as equal."
+        }
+      },
       "falta": "This session does not have, per lap: tyre temperatures and pressures, engine and gearbox wear."
     }
   },
@@ -2080,6 +2255,7 @@
       "exportar": "Export my data",
       "perfil": "My profile",
       "auditoria": "Audit log",
+      "extrasAdmin": "Lap extras",
       "metricas": "Metrics"
     },
     "planos": {
@@ -2476,6 +2652,7 @@
       "voz_modelo": "Voice: model and key",
       "ia": "Debrief AI",
       "chamada": "Voice conversation",
+      "extras": "Lap extras",
       "custos": "Cost prices",
       "pagamentos": "Payment anomalies",
       "avaliacoes": "Reviews on the site",
@@ -2495,6 +2672,29 @@
       "pesquisar_utilizadores": "Searched accounts",
       "ver_utilizador": "Opened an account"
     }
+  },
+  "adminExtras": {
+    "titulo": "Lap extras",
+    "intro": "Engine, tyres, brakes and battery for each lap and, if you turn it on, data about the other cars. The space is shared by all drivers.",
+    "espaco": "Space used",
+    "valor": "{x} of {y}",
+    "ficheiros": "Laps with a file",
+    "quadros": "Rival boards",
+    "aviso": "Lap extras already take up {p}% of their space ({x} of {y}). When it is full, the app stops uploading new extras. Normal laps keep coming in.",
+    "ver": "See the extras",
+    "folga": "We warn you here and across Super Admin from {p}%.",
+    "concorrentes": "Data about the other cars",
+    "explica": "When on, the app also stores the times, the tyres and some of the telemetry of the other cars in the session. It doesn't store other people's names or race numbers: they show up as “Car 3”, with the team. Open apps learn about the change within 10 minutes.",
+    "ligado": "It is on.",
+    "desligado": "It is off: the app stores nothing about the other cars, and the site shows nothing about them.",
+    "confirmo": "The published privacy policy already covers this data.",
+    "ligar": "Turn on",
+    "desligar": "Turn off",
+    "aoDesligar": "Turning it off hides what was already stored, but does not delete it.",
+    "mudou": "Saved.",
+    "naoMudou": "It could not be changed. Try again.",
+    "falta": "To turn it on, first tick the privacy policy box.",
+    "erro": "The extras could not be read."
   },
   "adminMetricas": {
     "titulo": "Metrics",

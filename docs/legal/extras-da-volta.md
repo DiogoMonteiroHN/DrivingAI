@@ -1,0 +1,131 @@
+# Extras da volta: texto para a Política de Privacidade (PROPOSTA, por aprovar)
+
+> **Nada disto está publicado.** O texto em vigor é o de `web/src/legal/` (pt.ts, br.ts, es.ts, en.ts) e não
+> mudou, nem a `VERSAO_LEGAL`. Aplicar isto pede a todos os pilotos que aceitem outra vez: espera pela
+> decisão do Diogo e pela leitura de um jurista. O que se grava, ao pormenor, está em
+> [`../formatos/EXTRAS-DA-VOLTA.md`](../formatos/EXTRAS-DA-VOLTA.md).
+
+## O que o Diogo tem de decidir
+
+São duas partes, que se podem publicar juntas ou uma de cada vez:
+
+| Parte | O que cobre | Quando tem de estar publicada |
+|---|---|---|
+| **A. O teu carro** | motor, caixa, pneus, travões, bateria, desgaste e danos do carro do piloto | **antes** de sair a app 0.2.3, que grava isto sempre |
+| **B. Os outros carros** | tempos, pneus, paragens e parte do traçado dos outros carros da sessão | **antes** de ligar o interruptor em Super Admin → Extras da volta. Está desligado: sem ele, a app não junta nada dos outros e o servidor recusa |
+
+- **Se ainda não sabes o que fazer com os outros carros:** publica só a A. A 0.2.3 pode sair com o interruptor
+  desligado e o site não mostra concorrentes.
+- **Se já sabes que os queres:** publica A e B juntas, com um só pedido de aceitação. Publicar a B mais tarde
+  é um segundo pedido a toda a gente.
+- **Se decides que não:** fica só a A, para sempre, e apaga-se a parte dos concorrentes.
+
+## Onde entra
+
+1. **Secção 2 (Que dados guardamos):** dois pontos novos, a seguir a «Sessões enviadas pela app».
+2. **Secção 4 (Quem vê os teus dados):** hoje diz que os colegas de equipa veem a «telemetria». Os extras não:
+   juntar a frase do ponto 3 de cada língua ao fim do ponto dos colegas de equipa.
+3. **Secção 5 (Durante quanto tempo):** não muda. Os extras seguem a sessão: ficam enquanto a conta existir e
+   saem com ela. Já está assim no código (função `apagar-conta` e a base de dados).
+4. **Secção 6 (Os teus direitos):** não muda. Já saem em «Exportar os meus dados».
+5. `VERSAO_LEGAL` novo em `web/src/legal/tipos.ts`, com a data da publicação.
+
+## Português (PT)
+
+**1. Parte A**
+
+> Dados do teu carro, se ligares a conta: por volta, as rotações, a potência do motor e do motor elétrico, as temperaturas do motor, dos pneus e dos travões, as pressões, as forças G, a energia da bateria e o modo dela, o uso da asa móvel e do modo de ultrapassagem, os pneus e o desgaste deles, os danos, o desgaste das peças do motor e o combustível. Só o que o jogo publicar.
+
+**2. Parte B (só se o interruptor for ligado)**
+
+> Dados dos outros carros da mesma sessão, no F1 25: a equipa, a posição, os tempos das voltas e dos setores, os pneus, as paragens, as penalizações, os avisos e se acabaram a corrida; e, de até quatro carros por volta (o da frente, o de trás, o líder e o mais rápido), a velocidade, o acelerador, o travão e a mudança ao longo da pista. De outras pessoas nunca guardamos o nome, o número nem a conta de jogo: ficam como "Carro 1", "Carro 2" e a equipa. Serve só para comparares a tua corrida. Se correste com alguém que usa o LapsMate e tens dúvidas, ou não queres que estes dados existam, escreve-nos para {EMAIL_PRIVACIDADE}.
+
+**3. Na secção 4, no fim do ponto dos colegas de equipa**
+
+> Os dados do teu carro (motor, pneus, travões, bateria e danos) e os dos outros carros só tu os vês.
+
+(Só com a parte A: «Os dados do teu carro (motor, pneus, travões, bateria e danos) só tu os vês.»)
+
+## Português (BR)
+
+**1. Parte A**
+
+> Dados do seu carro, se você conectar a conta: por volta, as rotações, a potência do motor e do motor elétrico, as temperaturas do motor, dos pneus e dos freios, as pressões, as forças G, a energia da bateria e o modo dela, o uso da asa móvel e do modo de ultrapassagem, os pneus e o desgaste deles, os danos, o desgaste das peças do motor e o combustível. Só o que o jogo publicar.
+
+**2. Parte B (só se o interruptor for ligado)**
+
+> Dados dos outros carros da mesma sessão, no F1 25: a equipe, a posição, os tempos das voltas e dos setores, os pneus, as paradas, as punições, os avisos e se terminaram a corrida; e, de até quatro carros por volta (o da frente, o de trás, o líder e o mais rápido), a velocidade, o acelerador, o freio e a marcha ao longo da pista. De outras pessoas nunca guardamos o nome, o número nem a conta de jogo: ficam como "Carro 1", "Carro 2" e a equipe. Serve só para você comparar a sua corrida. Se você correu com alguém que usa o LapsMate e tem dúvidas, ou não quer que esses dados existam, escreva para {EMAIL_PRIVACIDADE}.
+
+**3. Na secção 4, no fim do ponto dos colegas de equipe**
+
+> Os dados do seu carro (motor, pneus, freios, bateria e danos) e os dos outros carros, só você vê.
+
+(Só com a parte A: «Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê.»)
+
+## Espanhol (ES)
+
+**1. Parte A**
+
+> Datos de tu coche, si vinculas la cuenta: por vuelta, las revoluciones, la potencia del motor y del motor eléctrico, las temperaturas del motor, de los neumáticos y de los frenos, las presiones, las fuerzas G, la energía de la batería y su modo, el uso del alerón móvil y del modo de adelantamiento, los neumáticos y su desgaste, los daños, el desgaste de las piezas del motor y el combustible. Solo lo que publique el juego.
+
+**2. Parte B (solo si se activa el interruptor)**
+
+> Datos de los demás coches de la misma sesión, en F1 25: el equipo, la posición, los tiempos de vuelta y de sector, los neumáticos, las paradas, las sanciones, los avisos y si terminaron la carrera; y, de hasta cuatro coches por vuelta (el de delante, el de detrás, el líder y el más rápido), la velocidad, el acelerador, el freno y la marcha a lo largo de la pista. De otras personas nunca guardamos el nombre, el número ni la cuenta de juego: quedan como "Coche 1", "Coche 2" y el equipo. Sirve solo para que compares tu carrera. Si has corrido con alguien que usa LapsMate y tienes dudas, o no quieres que estos datos existan, escríbenos a {EMAIL_PRIVACIDADE}.
+
+**3. En la sección 4, al final del punto de los compañeros de equipo**
+
+> Los datos de tu coche (motor, neumáticos, frenos, batería y daños) y los de los demás coches solo los ves tú.
+
+(Solo con la parte A: «Los datos de tu coche (motor, neumáticos, frenos, batería y daños) solo los ves tú.»)
+
+## Inglês (EN)
+
+**1. Parte A**
+
+> Your car's data, if you link your account: for each lap, engine speed, engine and electric motor power, engine, tyre and brake temperatures, tyre pressures, G-forces, battery energy and mode, use of the movable wing and of overtake mode, tyres and their wear, damage, engine component wear and fuel. Only what the game publishes.
+
+**2. Parte B (só se o interruptor for ligado)**
+
+> Data about the other cars in the same session, in F1 25: team, position, lap and sector times, tyres, pit stops, penalties, warnings and whether they finished; and, for up to four cars per lap (the one ahead, the one behind, the leader and the fastest), speed, throttle, brake and gear around the track. For other people we never store the name, the number or the gaming account: they appear as "Car 1", "Car 2" and the team. It is only there so you can compare your race. If you raced with someone who uses LapsMate and have questions, or do not want this data to exist, write to {EMAIL_PRIVACIDADE}.
+
+**3. In section 4, at the end of the team mates point**
+
+> Your car's data (engine, tyres, brakes, battery and damage) and the other cars' data are visible only to you.
+
+(Só com a parte A: «Your car's data (engine, tyres, brakes, battery and damage) is visible only to you.»)
+
+## O que um jurista tem de confirmar
+
+1. **São dados pessoais?** «Carro 7», a equipa e os tempos de uma sessão, sem nome nem número. O piloto que
+   guardou a sessão pode saber quem lá estava. Assumimos que **sim**, por prudência; os textos estão escritos
+   assim.
+2. **Com que fundamento.** Proposta: interesse legítimo (RGPD, art. 6.º, n.º 1, alínea f; LGPD, art. 7.º, IX) para
+   os outros carros, e execução do contrato para o carro do próprio, como hoje. Confirmar se é preciso uma
+   ponderação por escrito, e se a secção 3 da política tem de o dizer.
+3. **Informar quem não é cliente** (RGPD, art. 14.º). Não temos contacto dessas pessoas nem as conseguimos
+   identificar. Confirmar se o texto na política e o e-mail chegam, com o art. 11.º e o art. 14.º, n.º 5, alínea b.
+4. **Pedidos dessas pessoas.** Se alguém escrever a pedir para apagar, só o conseguimos fazer se disser em que
+   sessão e que carro era, e o quadro é um só por sessão. Confirmar o que responder.
+5. **Quem escolheu «Your Telemetry: Restricted» no jogo.** O jogo esconde aos outros algumas coisas desse carro
+   (desgaste, combustível, setup) e nós também não as temos. A velocidade, os pedais e os tempos o jogo
+   publica-os na mesma. «Restricted» é o valor de fábrica, não é sinal de que a pessoa escolheu. Confirmar se
+   chega, ou se o traçado desses carros não se deve guardar.
+6. **Menores.** Um adversário pode ter menos de 16 anos e não temos como saber.
+7. **Pilotos da IA.** Guardamos o número de identificação do piloto no jogo e o número do carro; são nomes de
+   pessoas reais. O site **não** os mostra nem envia para o browser: diz só «Carro N» e a equipa. Confirmar que
+   guardar o número não levanta problema.
+8. **Nomes das equipas.** O site escreve-os como texto («Carro 7 · Ferrari»), sem logótipos nem cores. Confirmar
+   com a regra de `marcas-e-licencas.md`, que para já só admite texto descritivo e não fala deste caso.
+9. **Termos da EA.** Confirmar que a telemetria publicada pelo jogo se pode guardar também para os outros carros.
+10. **Nova aceitação.** Confirmar se a parte A, que só fala do carro do próprio, pede mesmo uma nova aceitação ou
+    se basta avisar (secção 9 da política).
+
+## O que o código já garante
+
+- Os extras são só do dono da sessão: nem os colegas de equipa nem quem vê uma volta aberta os leem.
+- Não vão para a Anthropic, para a ElevenLabs nem para outro prestador além de onde já estão as sessões
+  (Supabase e Vercel).
+- A base de dados recusa qualquer chave que não esteja no contrato, e recusa o piloto e o número de um carro
+  que não seja da IA.
+- Desligado o interruptor: a app não junta, o servidor recusa e o site não mostra o que já lá estivesse. O que
+  já estava guardado fica até se apagar a sessão ou a conta.
