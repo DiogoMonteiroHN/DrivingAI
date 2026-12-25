@@ -10,12 +10,13 @@
 
 ## App 0.2.3: extras da volta e diretor de corrida (25/12/2026, ramo `passo/app-0.2.3`): por publicar
 
-Contrato dos extras: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md) (vem com o servidor e o site, no ramo `passo/extras-site`). O trabalho nasceu em `passo/extras-final` e foi trazido à mão para cima da 0.2.2.
+A app, o servidor e o site estão **juntos neste ramo** (nasceram em `passo/extras-final` e `passo/extras-site`, que já não se usam). Contrato entre os três: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Nada disto está em produção.
 
 - **O que entra** (tudo só do dono; nem os colegas de equipa veem):
-  - por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista;
-  - por volta, os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim;
-  - dos outros jogos só a rotação do motor (o resto não se sabe).
+  - **na app:** por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista; e os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim. Dos outros jogos só a rotação do motor (o resto não se sabe);
+  - **no servidor** (migração `20261220058000_telemetria_extras`): o bucket privado `telemetria` (300 MB para todos, um décimo por piloto), as tabelas `lap_extras` e `sessao_concorrentes`, que recusam qualquer chave fora do contrato, e o interruptor dos outros carros. Os extras entram em «Exportar os meus dados» e saem com a conta;
+  - **no site:** na página da sessão, em Avançado, o separador **Carro** (caixa e motor, pneus e travões, bateria, danos) e o separador **Concorrentes**, que só aparece com o interruptor ligado. No Super Admin, a página **Extras da volta**: o espaço ocupado, com aviso aos 70 %, e o interruptor (pede o 2FA). O que o jogo não disse aparece "—";
+  - **por aprovar:** o texto para a Política de Privacidade nas 4 línguas, em [`legal/extras-da-volta.md`](legal/extras-da-volta.md). O texto em vigor não mudou.
 - **A volta normal não muda:** nem o ficheiro, nem as tabelas, nem o envio. A app nova funciona com o servidor de hoje (os extras esperam no PC) e a 0.2.2 com o servidor novo.
 - **Os outros carros estão desligados até o Diogo decidir.** São duas coisas do F1 25: o traçado de até 4 rivais por volta (o da frente, o de trás, o líder e o da volta mais rápida) e o quadro de todos os carros por sessão (tempos, setores, posição, pneus, paragens e penalizações; de pessoas só "Carro N" e a equipa, nunca nome, número nem conta de jogo).
   - quem manda é o servidor: a app pergunta (`extras_concorrentes()`) ao arrancar e de 10 em 10 minutos, e só um "sim" liga. **Liga-se e desliga-se no Super Admin, sem publicar outra versão da app;**
@@ -31,16 +32,76 @@ Contrato dos extras: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md
   - no iRacing e no ACC fica como estava, só com os contadores: ali o evento é uma tradução nossa para a licença e não diz ao certo que penalização é.
 - **A volta normal anda um pacote atrás e fica assim.** No ficheiro de sempre, a velocidade e os pedais são os do pacote anterior ao da distância (o jogo manda a distância primeiro): até 1,5 m a 60 Hz e 4,4 m a 20 Hz, a perto de 315 km/h, medido em simulação e não no jogo (teste `a_velocidade_da_volta_normal_vem_um_pacote_atras_e_a_dos_rivais_nao`). Nos extras está certo. Acertar a volta normal mudava as voltas novas em relação às já guardadas: a mesma travagem, feita no mesmo sítio, aparecia uns metros ao lado. Por isso o ecrã não mostra como real uma diferença abaixo de 5 m entre a volta do piloto e a de um rival.
 - **Custo** (corrida simulada de 10 voltas com 24 carros a 60 Hz, máquina de testes ocupada, o melhor de 5): 1,10 µs por pacote na 0.2.2, 1,13 com os extras do piloto e 1,49 com os outros carros ligados. O pior caso medido foi 0,07 % de um núcleo (o orçamento é 1 %). Memória: mais 1 MB com os extras do piloto, mais 2,4 MB com os outros carros. Por volta: cerca de 5 KB desligado e 9 KB ligado.
-- **Antes de publicar, por esta ordem:**
-  1. a função `apagar-conta` do ramo `passo/extras-site` (a de hoje recusa o bucket novo e a conta ficava por apagar);
-  2. a migração `20261220058000_telemetria_extras`, que deixa os outros carros desligados;
-  3. o site: o ecrã e o texto de privacidade nas quatro línguas (revisão jurídica);
-  4. no fim, a app 0.2.3: é ela que começa a gravar.
+- **Os dois lados conferidos juntos** (25/12, só com dados simulados e um Supabase local; o Windows e o jogo não entram aqui). A app verdadeira, do UDP do jogo ao envio, fez uma corrida de 22 carros com um flashback que desfaz uma volta já enviada:
+
+  | App | Servidor | Voltas | Extras |
+  |---|---|---|---|
+  | 0.2.2 | novo | as 3 chegam, com os tempos e setores do jogo | não envia nada |
+  | 0.2.3 | de hoje (sem a migração) | as 3 chegam, iguais | esperam no PC; depois da migração, ao reabrir a app, entram todos sem mexer nas voltas |
+  | 0.2.3 | novo, outros carros desligados | as 3 chegam, iguais | 3 linhas e 3 ficheiros, sem rivais e sem quadro |
+  | 0.2.3 | novo, outros carros ligados | as 3 chegam, iguais | 3 linhas, 3 ficheiros e o quadro dos 22 carros; rivais em duas voltas (a refeita depois do flashback fica sem eles, como diz o contrato) |
+
+  - o site leu esses ficheiros e mostrou o separador Carro e o quadro com os tempos do jogo. Cada ficheiro é da volta certa, também a que o flashback refez;
+  - desligar com coisas à espera no PC: os extras do piloto seguem sem rivais e o quadro não segue;
+  - o site novo com o servidor de hoje abre a sessão como sempre, sem separadores a mais;
+  - a função `apagar-conta` nova apagou tudo nos dois servidores: uma conta com voltas, extras e quadro no novo, e uma só com voltas no de hoje;
+  - **corrigido aqui:** com os outros carros ligados, numa corrida de uma volta só o quadro perdia-se, porque saía antes de a app ter a volta guardada. Agora espera por ela (teste `o_quadro_nunca_sai_antes_da_primeira_volta_da_sessao`);
+  - o quadro só segue com a sessão acabada: ao começar outra, cerca de 1 minuto depois do fim da corrida ou ao reabrir a app. Até lá não há separador Concorrentes;
+  - fica guardado nos testes: os ficheiros de exemplo que a app escreve (`agent/crates/extras/tests/dados/`) entram no teste da base de dados e no do site. A corrida de ponta a ponta fez-se à parte e não está no repositório.
+- **Ordem de publicação** (faz a coordenadora, com o OK do Diogo; um passo só começa com o anterior conferido). Está assim porque a `apagar-conta` de hoje recusa um ficheiro do bucket novo e a conta ficava por apagar, e porque a app 0.2.3 começa a gravar assim que se instala.
+  - **Antes de começar:** revisão independente deste ramo; o PR aberto e verde (também o Windows); e a **parte A** da privacidade aprovada e escrita em `web/src/legal/` (com a `VERSAO_LEGAL` nova) no mesmo PR. Juntar o PR ao `main` publica o site: só se junta no passo 3.
+  1. **Função `apagar-conta`**, com o `verify_jwt` **ligado** e os três ficheiros deste ramo (`index.ts`, `handler.ts`, `_shared/stripe.ts`): `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy apagar-conta --project-ref <projeto>` (sem `--no-verify-jwt`).
+     - Conferir: `list_edge_functions` mostra a versão nova com `verify_jwt` ligado; `get_edge_function` dá os três ficheiros com o md5 do ramo; `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<projeto>.supabase.co/functions/v1/apagar-conta` responde 401.
+     - Funciona com a base de dados de hoje: o bucket novo só entra na lista depois do passo 2.
+  2. **Migração**, só esta e nunca com `supabase db push`: `apply_migration` com o nome `telemetria_extras` e o texto exato de `supabase/migrations/20261220058000_telemetria_extras.sql`. Só cria coisas novas e muda cinco funções; não toca em `laps`, `sessions` nem no que lá está, por isso não pede cópia de segurança. Se uma das três funções que mudam por troca de texto não for a esperada, pára e não muda nada.
+     - Antes e depois, correr isto (só lê):
+
+       ```sql
+       select p.proname, left(md5(p.prosrc), 8) as md5, p.prosecdef as definer,
+              has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as piloto
+       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in (
+         'ficheiros_da_conta', 'exportar_resumo', 'exportar_meus_dados', 'custos_por_piloto', 'admin_metricas',
+         'telemetria_teto_global', 'pode_enviar_telemetria', 'extras_campos_ok', 'extras_carro_ok',
+         'sessao_concorrentes_ok', 'extras_concorrentes', 'definir_extras_concorrentes', 'admin_extras')
+       order by 1;
+       ```
+
+     - O que tem de dar (tirado de uma base local com as migrações do ramo). `anon` é sempre falso; `piloto` só é falso em `ficheiros_da_conta` e `telemetria_teto_global`; `definer` só é falso nas três `…_ok` e em `telemetria_teto_global`. Se um md5 de antes for diferente, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles):
+
+       | Função | Antes | Depois |
+       |---|---|---|
+       | `admin_metricas` | 63c1f4ad | 93a4a4ed |
+       | `custos_por_piloto` | 7cadd599 | 9991431d |
+       | `exportar_meus_dados` | 06c0753b | 80731678 |
+       | `exportar_resumo` | ca2d8bd7 | a0922e72 |
+       | `ficheiros_da_conta` | 75f4acc0 | 3f8f021d |
+       | `admin_extras` | não existe | d092d4e6 |
+       | `definir_extras_concorrentes` | não existe | a713255c |
+       | `extras_campos_ok` | não existe | cadc0006 |
+       | `extras_carro_ok` | não existe | b9dcf02f |
+       | `extras_concorrentes` | não existe | ee171d34 |
+       | `pode_enviar_telemetria` | não existe | ee258ed6 |
+       | `sessao_concorrentes_ok` | não existe | ddbd93fc |
+       | `telemetria_teto_global` | não existe | bcbb73c4 |
+
+     - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
+  3. **Site e texto de privacidade:** juntar o PR ao `main`; a Vercel publica.
+     - Conferir: o site pede para aceitar o texto novo; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
+  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
+     - Conferir: `curl -sL https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` diz 0.2.3 e a assinatura é válida com a chave pública da app; o site oferece a 0.2.3; a primeira volta aparece no separador Carro e o espaço ocupado no Super Admin deixa de ser zero.
+  5. **À parte, só se o Diogo decidir que sim:** publicar a **parte B** da privacidade e só depois ligar em Super Admin → Extras da volta. Não há app nem migração nova. As apps abertas sabem em 10 minutos no máximo; o registo da app diz «dados dos outros carros: ligados pelo servidor».
+  - **Se algo correr mal:** com os passos 1 a 3 feitos, a 0.2.2 e o site continuam como estão. O interruptor desliga-se no mesmo sítio e o servidor passa logo a recusar. Uma falha nos extras não prende as voltas: ficam no PC e tentam mais tarde (14 dias ou 100 MB).
+- **O que falta:**
+  - tudo o que está em «Antes de começar» e a publicação;
+  - gravar as frases novas do diretor de corrida e rever os textos novos em pt-BR, es-ES e en-GB;
+  - ver o que os 300 MB aguentam com voltas reais (a conta foi feita com voltas simuladas);
+  - ao juntar os ramos `passo/chamada*` e `passo/conversa-*`: trazem uma **cópia antiga** da `20261220058000`, sem o interruptor. Fica a deste ramo; e somam-se as contagens do teste `520_admin_auditoria_metricas.sql`.
 - **Decisões do Diogo:**
   - guardar ou não os outros carros (o `PLANO.md` 4.11 dizia que não) e, se sim, gravar ou não o traçado de humanos com a telemetria "Restricted". Até lá fica desligado;
   - quando passar para um plano pago do Supabase: com 300 MB cabem perto de 15 000 voltas de todos os pilotos juntos; cada piloto fica no máximo com um décimo;
   - gravar as frases novas do diretor de corrida.
-- **⚠️ Por confirmar no jogo, em passos simples (Diogo).** Nada disto foi visto com o F1 25 ligado. Precisa da app 0.2.3, da conta ligada e do servidor com a migração. No fim de cada teste, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
+- **⚠️ Por confirmar no jogo, em passos simples (Diogo).** Nada disto foi visto com o F1 25 ligado. Precisa da app 0.2.3, da conta ligada e do servidor com a migração. No fim de cada teste abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
   1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Confirmar: o jogo sem quebras de imagem e todas as voltas com motor, pneus e travões.
   2. **Flashback na volta 1** e outro logo a seguir à meta. Confirmar: nada do que desfizeste aparece.
   3. **Uma paragem nas boxes** numa pista com o lugar antes da meta e noutra com ele depois. Confirmar: a volta em que entras acaba com os pneus velhos e a seguinte começa com os novos.
