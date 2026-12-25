@@ -8,6 +8,39 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## O engenheiro fala quando ajuda (versão a seguir à 0.2.2, ramo `passo/voz-equilibrada`, 25/12/2026)
+
+Os primeiros dados reais mostraram um rádio quase só de "Livre." e carros ao lado, com os outros especialistas calados. Só com frases já gravadas nas 4 línguas; nada publicado ainda.
+
+- **Observador.** "Livre." só depois de uma luta de 3 s e com o carro já atrás; o mesmo carro que sai e volta ao mesmo lado em menos de 3 s não se repete; "Ainda lá está." aos 10 s seguidos, uma vez por aviso. "Três lado a lado", carro parado e bandeiras ficam iguais. Um aviso de lado novo corta o anterior e "Livre."; se tiver de esperar por outra frase de segurança, espera enquanto o carro lá estiver e desaparece se ele sair. Muito devagar já não se diz "Livre." com o carro ao lado.
+- **Simulador de pelotão** (sintético, `agent/crates/engineer/src/spotter/tests/pelotao.rs`; corre com `cargo test -p drivingai-engineer pelotao -- --nocapture`), com uma cópia das regras da 0.2.2 para comparar. Frases por volta:
+
+  | Cena | 0.2.2 | Agora |
+  |---|---|---|
+  | Primeira volta | 28,7 | 15,4 |
+  | Meio do pelotão | 22,6 | 11,6 |
+  | Comboio a trocar de lado | 22,2 | 10,1 |
+  | Passagens rápidas | 12,8 | 7,1 |
+  | Luta longa | 6,9 | 1,7 |
+  | **Total de frases** | **1821** | **901 (−50,5 %)** |
+
+  Avisos de carro ao lado perdidos ou atrasados: 0 agora, 15 perdidos com as regras da 0.2.2 (caducavam atrás de outra frase).
+- **Pneus** (`stint.rs`). O ritmo de desgaste mede-se na corrida, com três voltas limpas do mesmo jogo. "Poupa os pneus" assim que se vê que não chegam à paragem; "Pneus gastos" duas voltas antes dos 60 %; uma leitura a meio do stint (a traseira, se se gasta bem mais, ou poupar, se vão acabar com 45 % ou mais). Uma vez cada por jogo de pneus. Se os pneus estão bem, continua calado: não há frase gravada para o dizer.
+- **Energia.** "Tens combustível para mais N voltas" a meio da corrida e, à justa (menos de uma volta de folga), de 4 em 4 voltas; três por corrida.
+- **Estratega.** A distância para o carro da frente (até 3 s) ou de trás (até 1,5 s) quando encurta, e uma leitura calma de 5 em 5 voltas (até 5 s). No máximo um terço das voltas da corrida, até 8.
+- **Elogios.** "Boa volta!" na melhor volta da sessão (a partir da terceira) e, uma vez por sessão, "Estás em ritmo, continua assim."; no máximo quatro elogios, com cinco voltas entre eles.
+- **Bandeiras que já estavam gravadas (F1 25).** "Bandeira azul, deixa passar." (`m_vehicleFiaFlags` do carro do piloto), "Safety Car a recolher nesta volta." e "Virtual Safety Car a terminar." (evento `SCAR`, com os códigos da especificação da EA).
+- **Árbitro.** Continua uma só voz. A informação que pode esperar só se diz 6 s depois do último aviso de segurança; uma frase cortada pela segurança volta a dizer-se uma vez, se ainda valer. Em "só o essencial" fica só "Pneus gastos". Nada disto com Safety Car ou nas boxes.
+- **Chicane mal medida depois da melhor volta.** Reproduzido em simulação, e a 0.2.2 não o resolvia. Com dois pontos quase igualmente lentos, a melhor volta podia dar a zona da segunda travagem: as seguintes ficavam por medir ou medidas mais de 100 m à frente. Agora mede-se onde a referência mede, uma referência nova não apaga as zonas que já havia (`zones.rs`), e uma travagem a mais de 60 m do costume só passa a valer quando outra volta a confirma. É o mesmo padrão dos dados reais, mas a causa nesses dados não está provada.
+- **⚠️ Por confirmar no jogo:**
+  - se "Livre." aos 3 s e "Ainda lá está." aos 10 s sabem bem ao volante, e se se sente falta de algum aviso;
+  - os limites dos pneus (60 %, 45 % e a diferença entre trás e frente) e se o desgaste por volta se mede como na simulação;
+  - de quanto em quanto tempo o jogo atualiza a distância para o carro da frente (`m_deltaToCarInFront`), e com que valor passa a meta;
+  - quando é que o jogo manda o evento do Safety Car a recolher e a bandeira azul (só vistos na especificação e em pacotes simulados);
+  - numa chicane, com um registo real, se a curva 1 fica medida no mesmo sítio antes e depois da melhor volta.
+- **Gravado e ainda por ligar**, por falta de uma medida segura: bateria (a especificação não diz a capacidade) e Overtake (os campos existem no pacote "Car Telemetry 2", mas a app ainda não o lê), furo, dupla amarela e bandeira preta e branca (o jogo não as diz), troca para slicks ou chuva (o jogo diz o céu, não a pista), limites de pista com detalhe (é do diretor de corrida), "Box, box" e atacar/defender. "Melhor volta pessoal!" também não: a app só conhece as voltas da sessão.
+- **Frase que falta gravar:** uma para dizer que os pneus estão bem e chegam ao fim do stint.
+
 ## App 0.2.2 (publicada a 25/12/2026, #461)
 
 - **Publicada a 25/12 às 00:34 UTC** (assinatura aprovada pelo Diogo; workflow `release-app` sobre o `main` 771ad2e5): release `app-v0.2.2` com o instalador, a assinatura e o `latest.json`. Conferido pela coordenadora com o que está publicado: o `latest.json` aponta para o instalador da 0.2.2 e a assinatura dele bate certo com a chave pública da app; o site oferece a 0.2.2. **Falta:** o Diogo confirmar que o aviso aparece na app dele e que a atualização instala.
