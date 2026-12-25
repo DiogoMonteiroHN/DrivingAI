@@ -180,7 +180,7 @@ pub struct Arbiter {
     /// uma (`yields`) ou só pela que a vem substituir (mesma chave).
     current_yields: bool,
     current_key: String,
-    /// O que está a ser dito, se não for crítico: se for cortado, volta à fila.
+    /// O que está a ser dito (se não for crítico e for cortado, volta à fila).
     current_msg: Option<Message>,
     last_critical_ms: Option<u64>,
     dropped: u64,
@@ -328,15 +328,21 @@ impl Arbiter {
     }
 
     /// Como [`Arbiter::clear`], mas o que `fica` aceitar continua à espera da sua vez ou, se se
-    /// está a dizer, continua a ser dito (cortado, volta à fila). Devolve o que saiu da fila: o
-    /// piloto não o ouviu (ou não o ouviu inteiro).
+    /// está a dizer, continua a ser dito (cortado, volta à fila). Uma bandeira que se está a
+    /// dizer acaba sempre de se dizer: não volta à fila, e metade dela não serve. Devolve o que
+    /// saiu da fila: o piloto não o ouviu (ou não o ouviu inteiro).
     pub fn clear_except(&mut self, fica: impl Fn(&Message) -> bool) -> Vec<Message> {
         let (ficam, saem) = std::mem::take(&mut self.queue)
             .into_iter()
             .partition(|m| fica(m));
         self.queue = ficam;
         self.last_critical_ms = None;
-        if !self.current_msg.as_ref().is_some_and(fica) {
+        let acaba = |m: &Message| m.priority == Priority::Critical && !m.only_now;
+        if !self
+            .current_msg
+            .as_ref()
+            .is_some_and(|m| acaba(m) || fica(m))
+        {
             self.last_said_ms = None;
             self.current = None;
             self.current_msg = None;
@@ -399,7 +405,8 @@ impl Arbiter {
             self.last_critical_ms = Some(s.now_ms);
             // A que foi cortada a meio volta à fila (se ainda servir e não houver já outra no
             // lugar dela).
-            if let Some(mut m) = self.current_msg.take()
+            if let Some(mut m) = self.current_msg.replace(msg.clone())
+                && m.priority != Priority::Critical
                 && (!m.cut || m.priority == Priority::High)
                 && !m.only_now
                 && self.queue.len() < MAX_QUEUE

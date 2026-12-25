@@ -551,20 +551,71 @@ fn estava_a_ouvir(falas: &[(u64, &'static str)], e: &Entrada) -> bool {
         .any(|(t, x)| *t < e.de && *t + dura(x) > e.de + SIDE_HOLD_MS && cobre(x, e.lado))
 }
 
-/// O piloto já sabia: o mesmo carro, do mesmo lado, já avisado há pouco e sem "Livre." pelo
-/// meio (o silêncio quer dizer que continua lá).
-fn ja_sabia(m: &Medida, e: &Entrada) -> bool {
-    let ultima = m
-        .agora
-        .iter()
-        .rfind(|(t, x)| *t < e.de && (cobre(x, e.lado) || liberta(x, e.lado)));
-    let visto = m
-        .linha
-        .iter()
-        .rfind(|(t, l)| *t < e.de && l[e.lado].contains(&e.carro))
-        .map(|x| x.0);
-    ultima.is_some_and(|(_, x)| cobre(x, e.lado))
-        && visto.is_some_and(|v| e.de - v <= SAME_CAR_BACK_MS)
+/// De que carros o piloto sabe, em cada momento e de cada lado: só daqueles que lá estavam
+/// (ou chegaram) enquanto ouvia dizer que o lado está ocupado. Esquece-os com "Livre." e depois
+/// de [`SAME_CAR_BACK_MS`] sem os ver: aí, um que volta é um carro novo.
+fn sabidos(m: &Medida) -> Vec<AoLado> {
+    let todas = [&m.agora[..], &m.bandeiras.1].concat();
+    let mut visto = [const { BTreeMap::<usize, u64>::new() }; 2];
+    let mut sabe: AoLado = Default::default();
+    // Até quando se ouve dizer que cada lado está ocupado.
+    let mut no_ar = [0u64; 2];
+    let mut falas = m.agora.iter().peekable();
+    let mut out = Vec::with_capacity(m.linha.len());
+    for (t, l) in &m.linha {
+        for k in 0..2 {
+            visto[k].extend(l[k].iter().map(|&c| (c, *t)));
+            visto[k].retain(|_, v| t - *v <= SAME_CAR_BACK_MS);
+            sabe[k].retain(|c| visto[k].contains_key(c));
+        }
+        while let Some((u, x)) = falas.next_if(|f| f.0 <= *t) {
+            // Cortada por outra que não fala deste lado, não se ouviu.
+            let corta = todas.iter().find(|o| o.0 > *u && o.0 < u + dura(x));
+            for k in 0..2 {
+                if corta.is_some_and(|o| !cobre(o.1, k)) {
+                    continue;
+                }
+                if liberta(x, k) {
+                    sabe[k].clear();
+                } else if cobre(x, k) || *x == STILL_THERE {
+                    let la = visto[k].iter().filter(|v| t - v.1 <= CLEAR_HOLD_MS + 20);
+                    sabe[k].extend(la.map(|v| *v.0));
+                    no_ar[k] = u + dura(x);
+                }
+            }
+        }
+        for k in (0..2).filter(|&k| *t < no_ar[k]) {
+            sabe[k].extend(&l[k]);
+        }
+        out.push(sabe.clone());
+    }
+    out
+}
+
+/// O piloto já sabia deste carro (o silêncio quer dizer que continua lá).
+fn ja_sabia(m: &Medida, sabidos: &[AoLado], e: &Entrada) -> bool {
+    let i = m.linha.partition_point(|x| x.0 < e.de);
+    sabidos[i][e.lado].contains(&e.carro)
+}
+
+/// O tempo máximo (ms) com alguém de um lado sem lá estar nenhum carro de que o piloto saiba:
+/// dá para confirmar que lá está (ou que o anunciado se foi embora) e para uma frase cortada.
+const DESCONHECIDO_MS: u64 = CLEAR_HOLD_MS + 1_000;
+
+/// O pior desses tempos.
+fn calado_com_um_desconhecido(m: &Medida, sabidos: &[AoLado]) -> u64 {
+    let (mut desde, mut pior) = ([None::<u64>; 2], 0);
+    for ((t, l), sabe) in m.linha.iter().zip(sabidos) {
+        for k in 0..2 {
+            if l[k].is_empty() || l[k].iter().any(|c| sabe[k].contains(c)) {
+                desde[k] = None;
+                continue;
+            }
+            let d = t - *desde[k].get_or_insert(*t);
+            pior = pior.max(d);
+        }
+    }
+    pior
 }
 
 /// O que se passou à volta de uma entrada (para perceber uma falha).
@@ -666,7 +717,7 @@ fn mede() -> (BTreeMap<&'static str, Conta>, BTreeMap<&'static str, usize>) {
     for cena in cenas() {
         let c = soma.entry(cena.nome).or_default();
         let m = corre(cena, None);
-        verdade(&m, 0);
+        let sabe = verdade(&m, 0);
         c.voltas += m.voltas;
         c.antes += m.antes.len();
         c.agora += m.agora.len();
@@ -682,7 +733,7 @@ fn mede() -> (BTreeMap<&'static str, Conta>, BTreeMap<&'static str, usize>) {
             c.perdidos_antes += usize::from(antes.is_none());
             if agora.is_some() && (antes.is_none() || agora <= antes) {
                 c.a_tempo += 1;
-            } else if ja_sabia(&m, &e) {
+            } else if ja_sabia(&m, &sabe, &e) {
                 c.ja_sabia += 1;
             } else if agora.is_none() {
                 c.perdidos += 1;
@@ -700,9 +751,16 @@ fn mede() -> (BTreeMap<&'static str, Conta>, BTreeMap<&'static str, usize>) {
 const SILENCIO_MS: u64 = STILL_THERE_MS + 4_000;
 
 /// Tudo o que se disse era verdade quando se disse, e o piloto nunca fica muito tempo sem
-/// ouvir falar de um carro que lá está ([`SILENCIO_MS`]). `espera`: quanto tempo (ms) um aviso
-/// pode ter de esperar por outras frases de segurança.
-fn verdade(m: &Medida, espera: u64) {
+/// ouvir falar de um carro que lá está ([`SILENCIO_MS`]), e menos ainda se nunca se falou dele
+/// ([`DESCONHECIDO_MS`]). `espera`: quanto tempo (ms) um aviso pode ter de esperar por outras
+/// frases de segurança. Devolve os [`sabidos`].
+fn verdade(m: &Medida, espera: u64) -> Vec<AoLado> {
+    let sabidos = sabidos(m);
+    let calado = calado_com_um_desconhecido(m, &sabidos);
+    assert!(
+        calado <= DESCONHECIDO_MS + espera,
+        "{calado} ms calado com um carro que nunca se anunciou"
+    );
     // O que o piloto julga de cada lado, e quando ouviu falar dele pela última vez.
     let (mut julga, mut ouviu) = ([false; 2], [0u64; 2]);
     let mut visto = [0u64; 2];
@@ -779,6 +837,7 @@ fn verdade(m: &Medida, espera: u64) {
             }
         }
     }
+    sabidos
 }
 
 /// Os números do simulador (com `--nocapture`) e o que não pode falhar: bem menos frases,
@@ -814,11 +873,11 @@ fn accidents_do_not_hide_the_car_alongside() {
     let (mut lado, mut bandeiras) = (Vec::new(), Vec::new());
     for cena in cenas() {
         let m = corre(cena, Some(15_000));
-        verdade(&m, ESPERA);
+        let sabe = verdade(&m, ESPERA);
         for e in entradas(&m.linha) {
             lado.extend(
                 ouviu(&m.agora, &e)
-                    .filter(|_| !ja_sabia(&m, &e))
+                    .filter(|_| !ja_sabia(&m, &sabe, &e))
                     .map(|t| t - e.de),
             );
         }

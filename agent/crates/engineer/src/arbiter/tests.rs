@@ -416,6 +416,35 @@ fn what_safety_cut_is_said_again_once_from_the_start() {
     assert_eq!(a.poll(st(9_000), &p), None);
 }
 
+/// Um flashback esvazia a fila, mas a bandeira que se está a dizer acaba de se dizer: um carro
+/// ao lado espera por ela, como sempre. O aviso de lado não: esse carro já lá não está.
+#[test]
+fn a_flag_being_said_when_a_flashback_comes_is_still_said_whole() {
+    let p = DriverPrefs::default();
+    let falar = |now| DrivingState {
+        speaking: true,
+        ..st(now)
+    };
+    let diz = |antes: Message| {
+        let mut a = Arbiter::new();
+        a.push(antes, &p);
+        assert!(a.poll(st(0), &p).is_some());
+        a.push(msg("dica", Topic::Braking, Priority::Normal, 100), &p);
+        assert_eq!(a.clear_except(|_| false).len(), 1);
+        a.push(msg("lado", Topic::Safety, Priority::Critical, 200), &p);
+        let corta = said(a.poll(falar(200), &p));
+        a.finished_speaking(1_500);
+        (corta, said(a.poll(st(1_500), &p)))
+    };
+    let bandeira = msg("bandeira", Topic::Safety, Priority::Critical, 0);
+    let (corta, depois) = diz(bandeira.clone());
+    assert_eq!(corta, None, "a bandeira ouve-se inteira");
+    assert_eq!(depois.as_deref(), Some("lado"));
+    // Dita até ao fim, não volta.
+    let (corta, depois) = diz(bandeira.only_now());
+    assert_eq!((corta.as_deref(), depois), (Some("!lado"), None));
+}
+
 #[test]
 fn information_that_can_wait_stays_out_of_the_traffic() {
     let p = DriverPrefs::default();

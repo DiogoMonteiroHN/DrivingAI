@@ -9,8 +9,11 @@ use drivingai_telemetry_f1::LapData;
 
 use crate::{HEALTH_TTL_MS, Pipeline, TARGET_TTL_MS};
 
-/// Validade de uma distância (ms): dita mais tarde, já não é essa.
-const GAP_TTL_MS: u64 = 12_000;
+/// Validade de uma distância (ms): dita mais tarde, já não é essa. Chega para a calma de 6 s que o
+/// árbitro guarda depois de um aviso de segurança.
+const GAP_TTL_MS: u64 = 8_000;
+/// Quanto (ms) pode mudar uma distância que espera pela vez: mais do que isto e já não é essa.
+const GAP_MUDOU_MS: u32 = 300;
 /// Chave das distâncias. Deixam de valer assim que há um carro ao lado ou alguém troca de
 /// posição ([`Especialistas::distancia_mudou`]), e cortadas a meio não se repetem.
 pub(crate) const DISTANCIA: &str = "estratega.distancia";
@@ -34,15 +37,29 @@ impl Especialistas {
         (self.frente, self.tras) = (None, None);
     }
 
-    /// Desde a meta mudou a posição do piloto, ou quem vai à frente ou atrás dele: as
-    /// distâncias que se mediram já não são "o carro da frente" nem "o carro de trás".
+    /// Desde a meta mudou a posição do piloto, ou quem vai à frente ou atrás dele, ou uma das
+    /// distâncias que se mediram: já não são "o carro da frente" nem "o carro de trás", ou já
+    /// não estão a esse tempo. Quantas vezes por volta é que o jogo atualiza o tempo:
+    /// ⚠️ por confirmar no jogo (se for só de vez em quando, resta o prazo da frase).
     pub(crate) fn distancia_mudou(&self, carros: &[LapData], eu: usize) -> bool {
         let em = |car: usize| carros.get(car).map(|c| c.car_position);
         let p = self.posicao;
-        let mudou = |g: Option<Gap>, lugar: Option<u8>| {
-            g.is_some_and(|g| em(eu) != Some(p) || em(g.car) != lugar)
+        // `quem`: o carro que traz a distância (cada um traz a que tem para o da frente).
+        let mudou = |g: Option<Gap>, lugar: Option<u8>, quem: usize| {
+            g.is_some_and(|g| {
+                em(eu) != Some(p)
+                    || em(g.car) != lugar
+                    || carros
+                        .get(quem)
+                        .is_none_or(|c| c.delta_to_car_in_front_ms.abs_diff(g.ms) > GAP_MUDOU_MS)
+            })
         };
-        mudou(self.frente, p.checked_sub(1)) || mudou(self.tras, p.checked_add(1))
+        mudou(self.frente, p.checked_sub(1), eu)
+            || mudou(
+                self.tras,
+                p.checked_add(1),
+                self.tras.map_or(usize::MAX, |g| g.car),
+            )
     }
 
     /// O carro `eu` passou na meta: a que distância estão os vizinhos na classificação. O

@@ -4,7 +4,7 @@
 use super::*;
 
 /// O que se ouviu: quando (ms), a frase e se cortou a que estava a ser dita.
-type Fala = (u64, String, bool);
+pub(super) type Fala = (u64, String, bool);
 
 /// Duração (ms) das frases gravadas (a mais longa das 4 línguas, dos manifestos da voz).
 pub(super) fn dura(texto: &str) -> u64 {
@@ -24,11 +24,11 @@ pub(super) fn dura(texto: &str) -> u64 {
 
 /// Um carro em relação ao piloto: metros à frente (negativo: atrás), metros para a direita e
 /// velocidade (m/s).
-type Carro = (f32, f32, f32);
+pub(super) type Carro = (f32, f32, f32);
 
 /// Corre de 0 a `ate` ms, a 60 Hz: a velocidade do piloto, os carros à volta e os pacotes
 /// extra (bandeiras) em cada momento.
-fn ouve(
+pub(super) fn ouve(
     ate: u64,
     eu: impl Fn(u64) -> f32,
     carros: impl Fn(u64) -> Vec<Carro>,
@@ -93,7 +93,7 @@ pub(super) fn com_safety_car(mut b: Vec<u8>, estado: u8) -> Vec<u8> {
     b
 }
 
-const LONGE: Carro = (500.0, 0.0, 50.0);
+pub(super) const LONGE: Carro = (500.0, 0.0, 50.0);
 
 /// Um carro à roda de trás do piloto, a entrar e a sair do limite do "ao lado" (a zona cega):
 /// o piloto ouve o aviso e depois ouve que ele ainda lá está, sem parar.
@@ -265,6 +265,15 @@ fn clear_is_never_said_with_a_car_on_the_bumper() {
 /// Corrida já na volta 3, a ouvir as distâncias. `tras(t)`: a que distância está o carro de
 /// trás na pista (m, negativo é atrás) e se já passou para a frente do piloto.
 fn com_carro_atras(tras: impl Fn(u64) -> (f32, bool), extra: &[(u64, Vec<u8>)]) -> Vec<Fala> {
+    com_carro_atras_a(tras, |_| 800, extra)
+}
+
+/// O mesmo, com o tempo (ms) a que o jogo o dá.
+pub(super) fn com_carro_atras_a(
+    tras: impl Fn(u64) -> (f32, bool),
+    tempo: impl Fn(u64) -> u32,
+    extra: &[(u64, Vec<u8>)],
+) -> Vec<Fala> {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&race_session(20, 0, 0), 0);
     p.on_datagram(&lights(b"LGOT"), 0);
@@ -287,7 +296,7 @@ fn com_carro_atras(tras: impl Fn(u64) -> (f32, bool), extra: &[(u64, Vec<u8>)]) 
                 c.current_lap_num = volta;
                 c.current_lap_time_ms = t as u32;
                 c.car_position = if (k == 0) == passou { 6 } else { 5 };
-                c.delta_to_car_in_front_ms = if k == 1 { 800 } else { 0 };
+                c.delta_to_car_in_front_ms = if k == 1 { tempo(t) } else { 0 };
                 c.lap_distance_m = if k == 0 { d } else { d + x };
             }
             let status = car_status_fuel(16, volta, 100.0, 0.0, 0.0);
@@ -313,7 +322,7 @@ fn com_carro_atras(tras: impl Fn(u64) -> (f32, bool), extra: &[(u64, Vec<u8>)]) 
     falas
 }
 
-const OITO: &str = "Estás a oito décimas do carro de trás.";
+pub(super) const OITO: &str = "Estás a oito décimas do carro de trás.";
 
 /// Uma distância só vale no momento: cortada pelo próprio carro de que fala, não volta.
 #[test]

@@ -359,6 +359,69 @@ fn side_calls_are_critical_short_and_replace_each_other() {
     assert!(!calls[0].yields);
 }
 
+/// Um carro que chegou com o lado já ocupado por outro nunca foi anunciado: sai e volta, é novo.
+/// O piloto só ouviu falar do outro, que já viu seguir em frente.
+#[test]
+fn a_car_that_was_never_announced_is_new_when_it_comes_back() {
+    let mut s = Spotter::new();
+    let mut anda = |um: f32, dois: f32, de: u64, ate: u64| {
+        run(
+            &mut s,
+            &[me(), car(um, 2.5, 50.0), car(dois, 2.5, 50.0)],
+            de,
+            ate,
+        )
+    };
+    assert_eq!(anda(-2.0, -8.0, 0, 1_000), [RIGHT]);
+    // O segundo encosta com o primeiro ainda lá, e fica atrás 0,6 s.
+    assert!(anda(4.0, -2.0, 1_020, 1_300).is_empty());
+    assert!(anda(20.0, -8.5, 1_320, 1_900).is_empty());
+    assert_eq!(anda(40.0, -1.0, 1_920, 3_000), [RIGHT]);
+    // Agora já se falou dele: sai e volta sem se repetir.
+    assert!(anda(60.0, -8.5, 3_020, 3_600).is_empty());
+    assert!(anda(80.0, -1.0, 3_620, 6_000).is_empty());
+}
+
+/// O mesmo sem o lado ficar vazio: o anunciado foi-se embora e ficou outro de que não se falou.
+#[test]
+fn a_car_left_alone_that_was_never_announced_is_announced() {
+    let mut s = Spotter::new();
+    let mut anda = |um: f32, dois: f32, de: u64, ate: u64| {
+        run(
+            &mut s,
+            &[me(), car(um, 2.5, 50.0), car(dois, 2.5, 50.0)],
+            de,
+            ate,
+        )
+    };
+    assert_eq!(anda(-2.0, -8.0, 0, 1_000), [RIGHT]);
+    // Com o anunciado ainda lá, cala-se.
+    assert!(anda(4.0, -2.0, 1_020, 3_000).is_empty());
+    assert!(anda(6.0, -2.0, 3_020, 3_020 + CLEAR_HOLD_MS - 20).is_empty());
+    assert_eq!(anda(9.0, -2.0, 3_020 + CLEAR_HOLD_MS, 6_000), [RIGHT]);
+}
+
+/// Um carro de que se falou há muito não conta como sabido só porque voltou com o lado ocupado.
+#[test]
+fn a_car_announced_long_ago_is_new_again() {
+    let mut s = Spotter::new();
+    let mut anda = |um: f32, dois: f32, de: u64, ate: u64| {
+        run(
+            &mut s,
+            &[me(), car(um, 2.5, 50.0), car(dois, 2.5, 50.0)],
+            de,
+            ate,
+        )
+    };
+    assert_eq!(anda(-2.0, 40.0, 0, 1_000), [RIGHT]);
+    assert!(anda(20.0, 40.0, 1_020, 6_000).is_empty());
+    assert_eq!(anda(40.0, -2.0, 6_020, 7_000), [RIGHT]);
+    // O primeiro volta com o segundo lá; sai e volta sozinho.
+    assert!(anda(-1.0, 4.0, 7_020, 7_300).is_empty());
+    assert!(anda(-8.5, 20.0, 7_320, 7_900).is_empty());
+    assert_eq!(anda(-1.0, 40.0, 7_920, 9_000), [RIGHT]);
+}
+
 /// Volta de referência a 80 m/s em todo o lado.
 fn fast(_: f32) -> Option<f32> {
     Some(80.0)
@@ -435,6 +498,65 @@ fn stopped_and_slow_cars_ahead_once_per_car() {
         s.on_lap_data(0, &[lap(1000.0, 0), l], 5_000.0, &fast, 0)
             .is_empty()
     );
+}
+
+/// Um carro que abranda e fica parado: "Carro lento à frente." não cala "Carro parado…", que é
+/// o perigo maior. E só conta como avisado o que o rádio disse.
+#[test]
+fn a_slow_car_that_stops_is_called_again() {
+    let mut s = Spotter::new();
+    let laps = [lap(1000.0, 0), lap(1300.0, 0)];
+    let mut a_andar = |v: f32, t: u64, ouve: bool, corta: bool| {
+        s.on_motion(
+            0,
+            &[me(), car(300.0, 0.0, v)],
+            &on_track(2),
+            Radio::default(),
+            t,
+        );
+        let c = s.on_lap_data(0, &laps, 5_000.0, &fast, t);
+        for c in c.iter().filter(|_| ouve) {
+            s.on_air(&c.message(t), corta, t);
+        }
+        texts(&c)
+    };
+    assert_eq!(a_andar(20.0, 0, true, false), [SLOW_CAR]);
+    assert!(a_andar(10.0, 500, true, false).is_empty());
+    assert_eq!(a_andar(1.0, 1_000, true, false), [CAR_STOPPED]);
+    // Uma vez cada um; nem volta a "lento" se o carro se puser a andar.
+    assert!(a_andar(1.0, 15_000, true, false).is_empty());
+    assert!(a_andar(20.0, 16_000, true, false).is_empty());
+    // Passados 30 s, avisa-se outra vez; mas desta ninguém o ouviu.
+    assert_eq!(a_andar(1.0, 40_000, false, false), [CAR_STOPPED]);
+    assert!(
+        a_andar(1.0, 43_900, false, false).is_empty(),
+        "ainda espera"
+    );
+    assert_eq!(a_andar(1.0, 44_000, true, false), [CAR_STOPPED]);
+    assert!(a_andar(1.0, 60_000, true, false).is_empty());
+}
+
+/// "Carro lento à frente." cortada a meio por outro aviso não foi ouvida.
+#[test]
+fn a_slow_car_call_cut_short_does_not_count() {
+    let mut s = Spotter::new();
+    s.on_motion(
+        0,
+        &[me(), car(300.0, 0.0, 20.0)],
+        &on_track(2),
+        Radio::default(),
+        0,
+    );
+    let laps = [lap(1000.0, 0), lap(1300.0, 0)];
+    let c = s.on_lap_data(0, &laps, 5_000.0, &fast, 0);
+    s.on_air(&c[0].message(0), false, 0);
+    s.on_air(&s.red_flag().message(300), true, 300);
+    let c = s.on_lap_data(0, &laps, 5_000.0, &fast, 320);
+    assert_eq!(texts(&c), [SLOW_CAR]);
+    // Dita até ao fim, a bandeira seguinte não a apaga.
+    s.on_air(&c[0].message(3_000), false, 3_000);
+    s.on_air(&s.red_flag().message(9_000), false, 9_000);
+    assert!(s.on_lap_data(0, &laps, 5_000.0, &fast, 9_020).is_empty());
 }
 
 #[test]
@@ -543,7 +665,10 @@ fn many_stopped_cars_are_one_call_and_the_grid_is_quiet() {
     s.on_motion(0, &poses, &on_track(6), Radio::default(), 0);
     let mut all = Vec::new();
     for t in (0..5_000).step_by(50) {
-        all.extend(texts(&s.on_lap_data(0, &laps, 5_000.0, &fast, t)));
+        for c in s.on_lap_data(0, &laps, 5_000.0, &fast, t) {
+            s.on_air(&c.message(t), false, t);
+            all.push(c.text);
+        }
     }
     assert_eq!(all, [CAR_STOPPED], "um acidente, um aviso");
     // Grelha / volta de formação: nada de carros.
@@ -580,6 +705,108 @@ fn an_oscillating_yellow_says_track_clear_once() {
         s.on_marshal_zones(&[(0.1, 3), (0.5, 3)], 5_000.0, 10)
             .is_empty()
     );
+}
+
+/// Uma amarela que volta pouco depois de se ouvir "Pista livre." cala-se só enquanto oscila: se
+/// fica, o piloto tem de saber dela. E a que ninguém ouviu diz-se outra vez.
+#[test]
+fn a_yellow_that_comes_back_and_stays_is_said() {
+    let com_setores = || {
+        let mut s = Spotter::new();
+        for (t, d) in [(0, 100.0), (1, 1_700.0), (2, 3_400.0)] {
+            s.on_lap_data(0, &[lap(d, t as u8)], 5_000.0, &fast, t);
+        }
+        s
+    };
+    // `ouve`: o que o piloto chega a ouvir.
+    let zonas = |s: &mut Spotter, de: u64, ate: u64, acesa: bool, ouve: bool| {
+        let mut out = Vec::new();
+        for t in (de..ate).step_by(500) {
+            let bandeira = if acesa { 3 } else { 0 };
+            for c in s.on_marshal_zones(&[(0.5, bandeira)], 5_000.0, t) {
+                if ouve {
+                    s.on_air(&c.message(t), false, t);
+                }
+                out.push((t, c.text));
+            }
+        }
+        out
+    };
+    let mut s = com_setores();
+    assert_eq!(
+        zonas(&mut s, 1_000, 15_000, true, true),
+        [(1_000, YELLOW[1])]
+    );
+    assert_eq!(
+        zonas(&mut s, 15_000, 16_000, false, true),
+        [(15_000, TRACK_CLEAR)]
+    );
+    let volta = zonas(&mut s, 16_000, 60_000, true, true);
+    assert_eq!(volta, [(16_000 + YELLOW_STAYS_MS, YELLOW[1])]);
+    // "Pista livre." por ouvir: ele ainda conta com a amarela, e não se repete.
+    let mut s = com_setores();
+    zonas(&mut s, 1_000, 15_000, true, true);
+    zonas(&mut s, 15_000, 16_000, false, false);
+    s.track_clear_unheard();
+    assert_eq!(zonas(&mut s, 16_000, 60_000, true, true), []);
+    // Caducou na fila: diz-se outra vez.
+    let mut s = com_setores();
+    zonas(&mut s, 1_000, 2_000, true, false);
+    let outra = zonas(&mut s, 2_000, 30_000, true, true);
+    assert_eq!(outra, [(1_000 + YELLOW_TTL_MS, YELLOW[1])]);
+    // Depois do Safety Car e da "Bandeira verde.", uma que ficou acesa também.
+    let mut s = com_setores();
+    zonas(&mut s, 1_000, 5_000, true, true);
+    s.set_safety_car(true);
+    assert_eq!(zonas(&mut s, 5_000, 30_000, true, true), []);
+    s.set_safety_car(false);
+    let resto = zonas(&mut s, 30_000, 60_000, true, true);
+    assert_eq!(resto.len(), 1, "{resto:?}");
+    assert!((31_000..=34_000).contains(&resto[0].0), "{resto:?}");
+}
+
+/// "Repete" depois de uma frase de lado: diz-se o que há agora, nunca o texto de há bocado.
+#[test]
+fn asked_again_the_sides_are_told_as_they_are_now() {
+    let ao_lado = |z: f32| vec![me(), car(-2.0, z, 50.0)];
+    let longe = vec![me(), car(-60.0, 2.0, 50.0)];
+    let colado = vec![me(), car(-6.5, 2.0, 50.0)];
+    for (cena, resposta) in [
+        (ao_lado(-2.0), vec![LEFT]),
+        (longe.clone(), vec![CLEAR]),
+        // Quase ao lado: nem uma coisa nem outra.
+        (colado.clone(), vec![]),
+    ] {
+        let mut s = Spotter::new();
+        run(&mut s, &ao_lado(-2.0), 0, 1_000);
+        if cena != ao_lado(-2.0) {
+            run(&mut s, &longe, 1_020, 2_000);
+        }
+        run(&mut s, &cena, 2_020, 2_500);
+        s.ask_again(2_500);
+        assert_eq!(run(&mut s, &cena, 2_520, 9_000), resposta);
+    }
+    // Enquanto espera a vez, a resposta muda com o que se passa; e não corta nada.
+    let mut s = Spotter::new();
+    run(&mut s, &ao_lado(-2.0), 0, 1_000);
+    run(&mut s, &longe, 1_020, 2_000);
+    s.ask_again(2_000);
+    let espera = Radio {
+        waiting: true,
+        saying: false,
+    };
+    let laps = on_track(2);
+    let c = s.on_motion(0, &longe, &laps, Radio::default(), 2_020);
+    assert_eq!((c[0].text, c[0].priority), (CLEAR, Priority::High));
+    let c = s.on_motion(0, &colado, &laps, espera, 2_040);
+    assert_eq!(texts(&c), [""], "já não é verdade");
+    // Um aviso novo responde por si.
+    assert_eq!(run(&mut s, &ao_lado(2.0), 2_060, 9_000), [RIGHT]);
+    // O pedido não fica para sempre.
+    let mut s = Spotter::new();
+    s.ask_again(0);
+    assert!(run(&mut s, &colado, 20, ASKED_MS + 100).is_empty());
+    assert!(run(&mut s, &longe, ASKED_MS + 120, ASKED_MS + 900).is_empty());
 }
 
 #[test]

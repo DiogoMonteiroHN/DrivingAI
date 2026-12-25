@@ -4,64 +4,73 @@
 //!
 //! | Frase | Cortada | Flashback | Botão carregado | Boxes | Safety Car |
 //! |---|---|---|---|---|---|
-//! | Carro ao lado, carro parado, bandeiras | só pela que a substitui | fora; o que ainda for verdade avisa-se de novo | diz-se | não se fala de carros | diz-se |
+//! | Carro ao lado, carro parado, amarelas | só pela que a substitui | fora; o que ainda for verdade avisa-se de novo | diz-se | não se fala de carros | diz-se |
+//! | Vermelha, xadrez | só pela que a substitui | fica a de antes desse momento | diz-se | diz-se | diz-se |
 //! | "Ainda lá está." e carro lento | não volta | fora | espera | não se diz | diz-se / não |
 //! | Safety Car, bandeira verde | não se corta | fora; se ficou por ouvir, avisa-se de novo se ainda for verdade | diz-se | diz-se | diz-se |
 //! | Penalização, aviso de limites | volta até caducar (20 s) | fica a de antes desse momento | espera | diz-se | diz-se |
 //! | Chuva, asa partida | volta até caducar | fora; se ficou por ouvir, avisa-se de novo se ainda for verdade | espera | diz-se | diz-se |
 //! | Bandeira azul, pista livre | volta se ainda for verdade | fora | espera | diz-se | a azul não |
 //! | Pneus gastos, poupar combustível | volta uma vez | como a chuva | espera | diz-se | diz-se |
-//! | Conselho de uma curva | volta uma vez, se ainda for a tempo | fora | espera | diz-se | não se diz |
+//! | Conselho de uma curva | volta uma vez, se ainda for a tempo | fora | espera | não se diz | não se diz, nem sobre essa volta |
 //! | Parar nas boxes (o plano) | volta até caducar | fora | espera | não se diz | só enquanto ele estiver em pista |
 //! | Distância | não volta | fora | espera | não se diz | não se diz |
-//! | Poupar pneus, voltas de combustível, elogio | volta uma vez | fora | espera | os pneus não | diz-se, depois da calma |
-//! | "Repete" pedido | volta até caducar | fora | espera | diz-se | diz-se |
+//! | Poupar pneus, voltas de combustível, elogio | volta uma vez | fora | espera | os pneus não | diz-se, depois da calma; não se elogia essa volta |
+//! | "Repete" pedido | volta até caducar | fora | espera | diz-se se ainda for verdade | diz-se se ainda for verdade |
+//!
+//! Uma bandeira ou Safety Car que se está a dizer quando chega o flashback acaba de se dizer. Um
+//! "repete" sobre os carros ao lado responde com o que há agora. Um pacote fora de ordem não é um
+//! flashback (ver `cenas`).
 
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;
 
-const CINCO: &str = "Penalização de cinco segundos.";
+pub(super) const CINCO: &str = "Penalização de cinco segundos.";
 const DEZ: &str = "Penalização de dez segundos.";
-const ESQUERDA: &str = "Carro do lado esquerdo.";
+pub(super) const ESQUERDA: &str = "Carro do lado esquerdo.";
 const NADA: (u8, u8, u8) = (0, 0, 0);
 
 /// Longe, atrás.
-const LONGE: (f32, f32) = (-60.0, -2.0);
-const AO_LADO: (f32, f32) = (0.0, -2.0);
+pub(super) const LONGE: (f32, f32) = (-60.0, -2.0);
+pub(super) const AO_LADO: (f32, f32) = (0.0, -2.0);
 const MS: f32 = 30.0;
 
 /// O que se começou a dizer.
 #[derive(Debug, Clone, PartialEq)]
-struct Fala {
+pub(super) struct Fala {
     /// Relógio do PC (ms).
-    ms: u64,
-    texto: String,
-    /// Calou a que se estava a dizer.
-    corta: bool,
+    pub ms: u64,
+    pub texto: String,
+    /// Calou a que se estava a dizer (mesmo que a app já a desse por acabada).
+    pub corta: bool,
 }
 
 /// O piloto a 30 m/s com outro carro por perto, a 60 Hz, com as durações das frases gravadas. O
 /// relógio da sessão volta atrás com os flashbacks; o do PC, nunca.
-struct Luta {
-    p: Pipeline,
-    pc_ms: u64,
-    quadro: u32,
-    instante: u32,
+pub(super) struct Luta {
+    pub p: Pipeline,
+    pub pc_ms: u64,
+    pub quadro: u32,
+    pub instante: u32,
     /// Avisos de limites, segundos e passagens por cumprir, como o jogo os mostra agora.
-    conta: (u8, u8, u8),
+    pub conta: (u8, u8, u8),
     /// O outro carro: metros à frente e para a direita.
-    outro: (f32, f32),
-    safety_car: u8,
-    nas_boxes: bool,
+    pub outro: (f32, f32),
+    pub safety_car: u8,
+    pub nas_boxes: bool,
+    /// Velocidade do piloto e do outro carro (m/s).
+    pub v: (f32, f32),
+    /// O pacote das voltas da imagem anterior.
+    pub voltas_antes: Option<Packet>,
     /// Dano da asa da frente (%).
-    asa: u8,
+    pub asa: u8,
     /// Mete pacotes a zeros e sem o id da sessão no meio dos outros.
-    com_vazios: bool,
-    falas: Vec<Fala>,
+    pub com_vazios: bool,
+    pub falas: Vec<Fala>,
 }
 
 impl Luta {
-    fn nova() -> Self {
+    pub fn nova() -> Self {
         let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
         p.on_datagram(&session(0, 30), 0);
         p.set_talk_source(TalkSource::Wheel);
@@ -74,22 +83,26 @@ impl Luta {
             outro: LONGE,
             safety_car: 0,
             nas_boxes: false,
+            v: (MS, MS),
+            voltas_antes: None,
             asa: 0,
             com_vazios: false,
             falas: Vec::new(),
         }
     }
 
-    fn relogio(&self) -> f32 {
+    pub fn relogio(&self) -> f32 {
         self.instante as f32 / 60.0
     }
 
-    fn dar(&mut self, p: &Packet) {
+    pub fn dar(&mut self, p: &Packet) {
         for d in self.p.on_packet(p, self.pc_ms) {
-            let corta = matches!(d, Decision::Interrupt(_));
+            let interrompe = matches!(d, Decision::Interrupt(_));
             let (Decision::Say(m) | Decision::Interrupt(m)) = d;
             let duracao = Duration::from_millis(dura(&m.text));
             self.p.set_speech_duration(self.pc_ms, duracao);
+            let ultima = self.falas.last();
+            let corta = interrompe || ultima.is_some_and(|u| self.pc_ms < u.ms + dura(&u.texto));
             self.falas.push(Fala {
                 ms: self.pc_ms,
                 texto: m.text,
@@ -98,28 +111,29 @@ impl Luta {
         }
     }
 
-    fn passo(&mut self) {
+    pub fn passo(&mut self) {
         self.instante += 1;
         self.quadro += 1;
         self.pc_ms = u64::from(self.quadro) * 1_000 / 60;
         let s = self.relogio();
         let (Packet::Motion(mut m), Packet::LapData(mut l)) = (
             two_cars(self.outro.0, self.outro.1).0,
-            com_contadores((1, s * MS, (s * 1e3) as u32), s, self.conta),
+            com_contadores((1, s * self.v.0, (s * 1e3) as u32), s, self.conta),
         ) else {
             unreachable!()
         };
-        for c in m.cars.iter_mut().take(2) {
-            c.world_velocity = [MS, 0.0, 0.0];
-        }
+        (m.cars[0].world_velocity[0], m.cars[1].world_velocity[0]) = self.v;
         for (k, c) in l.cars.iter_mut().take(2).enumerate() {
             (c.result_status, c.driver_status) = (2, 4);
-            c.lap_distance_m = s * MS + if k == 1 { self.outro.0 } else { 0.0 };
+            c.lap_distance_m = s * self.v.0 + if k == 1 { self.outro.0 } else { 0.0 };
         }
         l.cars[0].pit_status = self.nas_boxes.into();
         l.header.overall_frame_identifier = self.quadro;
-        self.dar(&Packet::LapData(l));
+        m.header.overall_frame_identifier = self.quadro;
+        let voltas = Packet::LapData(l);
+        self.dar(&voltas);
         self.dar(&Packet::Motion(m));
+        self.voltas_antes = Some(voltas);
         if self.quadro.is_multiple_of(6) {
             let mut d = parse(&car_damage(5.0)).unwrap();
             if let Packet::CarDamage(d) = &mut d {
@@ -145,14 +159,14 @@ impl Luta {
         }
     }
 
-    fn ate(&mut self, s: f32) {
+    pub fn ate(&mut self, s: f32) {
         while self.relogio() < s {
             self.passo();
         }
     }
 
     /// Anda até se começar a dizer isto (no máximo 10 s); devolve o segundo da sessão.
-    fn ate_dizer(&mut self, texto: &str) -> f32 {
+    pub fn ate_dizer(&mut self, texto: &str) -> f32 {
         let n = self.falas.len();
         for _ in 0..600 {
             self.passo();
@@ -163,18 +177,37 @@ impl Luta {
         panic!("não se disse {texto:?}: {:?}", self.falas);
     }
 
+    /// Um evento do jogo, com o relógio da sessão.
+    pub fn evento(&mut self, codigo: &[u8; 4]) {
+        let mut b = header(3);
+        b.extend(codigo);
+        b.resize(45, 0);
+        let Ok(Packet::Event(mut e)) = parse(&b) else {
+            unreachable!()
+        };
+        e.header.session_time = self.relogio();
+        self.dar(&Packet::Event(e));
+    }
+
+    /// Mais uma imagem, com o pacote das voltas da anterior a chegar depois do dela.
+    pub fn trocados(&mut self) {
+        let velho = self.voltas_antes.clone().expect("já andou");
+        self.passo();
+        self.dar(&velho);
+    }
+
     /// O menu do flashback demora 2 s, com o jogo parado.
-    fn flashback(&mut self, para_s: f32) {
+    pub fn flashback(&mut self, para_s: f32) {
         self.quadro += 120;
         self.instante = (para_s * 60.0) as u32 - 1;
     }
 
-    fn textos(&self) -> Vec<&str> {
+    pub fn textos(&self) -> Vec<&str> {
         self.falas.iter().map(|f| f.texto.as_str()).collect()
     }
 
     /// Quantas vezes se começou a dizer isto, e quantas se ouviu até ao fim.
-    fn vezes(&self, texto: &str) -> (usize, usize) {
+    pub fn vezes(&self, texto: &str) -> (usize, usize) {
         let comecou = self.falas.iter().filter(|f| f.texto == texto).count();
         let cortadas = self
             .falas
@@ -262,8 +295,7 @@ fn a_flashback_while_the_penalty_is_being_said() {
         b.conta = conta;
         b.outro = AO_LADO;
         b.ate_dizer(ESQUERDA);
-        // Só conta o que cai em cima da frase: a voz da desfeita já ninguém a segue.
-        assert_eq!(b.falas.last().unwrap().corta, vezes.0 == 2, "{para_s}");
+        assert!(b.falas.last().unwrap().corta, "{para_s}");
         b.outro = LONGE;
         b.ate(80.0);
         assert_eq!(b.vezes(CINCO).0, vezes.0, "{para_s}: {:?}", b.falas);

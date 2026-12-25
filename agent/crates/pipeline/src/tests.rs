@@ -4,6 +4,7 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod cenas;
 mod cruzamentos;
 mod diretor;
 mod especialistas;
@@ -681,6 +682,7 @@ fn other_buttons_and_another_action_do_nothing() {
     assert!(p.take_talk_events().is_empty());
     // Com a UDP Action 2 escolhida, passa a contar.
     p.said.push(Said {
+        key: String::new(),
         lap: 1,
         distance_m: 0.0,
         corner: None,
@@ -839,6 +841,7 @@ fn the_newest_button_events_are_kept() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&session(0, 30), 0);
     p.said.push(Said {
+        key: String::new(),
         lap: 1,
         distance_m: 0.0,
         corner: None,
@@ -3819,6 +3822,7 @@ fn the_same_button_on_both_sources_counts_once() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&session(0, 30), 0);
     p.said.push(Said {
+        key: String::new(),
         lap: 1,
         distance_m: 0.0,
         corner: None,

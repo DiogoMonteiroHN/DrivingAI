@@ -94,6 +94,8 @@ pub struct LiveCoach {
     /// Conselhos "antes da curva" já ditos nesta volta (por índice de curva).
     said_before: Vec<bool>,
     calls_this_lap: usize,
+    /// Até onde (m) se andou devagar de propósito nesta volta ([`Self::not_racing`]).
+    slow_until: f32,
     recorded: Recorded,
 }
 
@@ -284,16 +286,34 @@ impl LiveCoach {
         self.pending_before.clear();
     }
 
+    /// A `d` metros da volta não se vai ao ritmo normal (Safety Car, boxes): o que se fizer nas
+    /// curvas que já começaram não se compara com a referência. Chama-se antes de
+    /// [`Self::on_progress`], enquanto durar.
+    pub fn not_racing(&mut self, d: f32) {
+        self.slow_until = d;
+    }
+
+    /// Fechou uma volta feita, em parte, atrás do Safety Car: não ensina nada (nem referência,
+    /// nem onde se trava) e não há nada a dizer sobre ela.
+    pub fn on_slow_lap(&mut self) {
+        self.forget_tips();
+        self.next = 0;
+        self.calls_this_lap = 0;
+        self.said_before.iter_mut().for_each(|s| *s = false);
+    }
+
     /// Briefing antes de sair: placa, mudança e velocidade de cada curva.
     pub fn briefing(&self) -> Vec<String> {
         self.corners.iter().map(corner_brief).collect()
     }
 
     /// Fim de volta: atualiza a referência se for a melhor e devolve o resumo da volta
-    /// (as curvas onde mais se perdeu), já filtrado pelas preferências.
+    /// (as curvas onde mais se perdeu), já filtrado pelas preferências. De uma volta com
+    /// passagem pelas boxes não se diz nada: há limitador.
     pub fn on_lap_closed(&mut self, lap: &Lap, prefs: &DriverPrefs) -> Vec<Call> {
         // Curvas que ficaram por avaliar durante a volta (ex.: a última antes da meta).
         if prefs.timing == CallTiming::BeforeCorner
+            && !lap.pit
             && let Some(r) = &self.reference
         {
             for c in self.corners.iter().skip(self.next) {
@@ -307,7 +327,7 @@ impl LiveCoach {
         self.calls_this_lap = 0;
         self.said_before.iter_mut().for_each(|s| *s = false);
         let summary = match &self.reference {
-            Some(r) if r.number != lap.number || r.time_ms != lap.time_ms => {
+            Some(r) if !lap.pit && (r.number != lap.number || r.time_ms != lap.time_ms) => {
                 compare(lap, r, &self.corners, MIN_LOSS_MS)
             }
             _ => Vec::new(),
@@ -361,6 +381,10 @@ impl LiveCoach {
             return Vec::new();
         };
         let d = now.distance_m;
+        // Volta nova, ou um flashback para antes disso.
+        if d < self.slow_until {
+            self.slow_until = 0.0;
+        }
         // Flashback: volta para trás nas curvas já avaliadas.
         while self.next > 0
             && self
@@ -407,6 +431,9 @@ impl LiveCoach {
                 break;
             }
             self.next += 1;
+            if c.window_m.0 < self.slow_until {
+                continue;
+            }
             let Some(a) = advise(samples, reference, c, MIN_LOSS_MS) else {
                 continue;
             };

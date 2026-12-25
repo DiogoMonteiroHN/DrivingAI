@@ -1,11 +1,13 @@
 //! Spotter (passo 3.5, parte 2): carros ao lado, carro parado ou lento à frente e bandeiras.
 //!
 //! Carros ao lado: avisa sempre, a tempo, quem chega a um lado que estava livre, e cala-se no
-//! resto (o mesmo carro que sai e volta, "Livre." depois de uma passagem rápida). Só conta
-//! como dito o que o rádio disse mesmo ([`Spotter::on_air`]): um aviso espera na fila enquanto
-//! o carro lá estiver, e o que se cortou ou se perdeu volta a dizer-se. Um simulador de
-//! pelotão nos testes (`tests/pelotao.rs`) conta as frases por volta e confirma que nenhum
-//! aviso se perde nem se atrasa.
+//! resto (o mesmo carro que sai e volta, "Livre." depois de uma passagem rápida). "O mesmo
+//! carro" é um de que já se falou: quem chegou com o lado ocupado por outro nunca foi anunciado,
+//! e avisa-se quando volta ou quando fica lá sozinho. Só conta como dito o que o rádio disse
+//! mesmo ([`Spotter::on_air`]): um aviso espera na fila enquanto o carro lá estiver, e o que se
+//! cortou ou se perdeu volta a dizer-se; o mesmo para um carro parado ou lento à frente. Um
+//! simulador de pelotão nos testes (`tests/pelotao.rs`) conta as frases por volta e confirma que
+//! nenhum aviso se perde nem se atrasa.
 //!
 //! Só usa telemetria publicada pelo jogo (no F1 25: posições e direções de todos os carros no
 //! pacote de movimento, distância na volta de cada carro no pacote das voltas, zonas dos
@@ -52,7 +54,7 @@ pub const CLEAR_LENGTH_M: f32 = 7.0;
 /// "Livre." só interessa até este tempo (ms) depois de o carro se afastar.
 pub const CLEAR_LATE_MS: u64 = 5_000;
 /// O mesmo carro que sai e volta ao mesmo lado antes deste tempo (ms) não se repete: o piloto
-/// foi avisado e não ouviu "Livre.". Outro carro diz-se sempre.
+/// foi avisado dele e não ouviu "Livre.". Outro carro, ou um de que nunca se falou, diz-se sempre.
 pub const SAME_CAR_BACK_MS: u64 = 3_000;
 /// "Livre." espera este tempo (ms) depois de um aviso, para nunca ficar no lugar dele.
 pub const CLEAR_GAP_MS: u64 = 1_500;
@@ -68,6 +70,8 @@ pub const SIDE_TTL_MS: u64 = 60_000;
 /// Uma frase de lado que saiu da fila sem se dizer (não está gravada) só se tenta outra vez
 /// passado este tempo (ms).
 const RETRY_MS: u64 = 2_000;
+/// Um "repete" depois de uma frase de lado espera este tempo (ms) por uma altura para se dizer.
+pub const ASKED_MS: u64 = 15_000;
 
 /// Chave das frases de lado (a nova toma o lugar da que espera ou da que está a ser dita).
 pub const SIDE_KEY: &str = "spotter.lado";
@@ -78,6 +82,16 @@ const YELLOW_TTL_MS: u64 = 10_000;
 /// e [`Spotter::own_flag`]).
 pub const TRACK_CLEAR_KEY: &str = "spotter.pista_livre";
 pub const BLUE_KEY: &str = "spotter.azul";
+/// Chaves das amarelas, por setor.
+pub const YELLOW_KEYS: [&str; 3] = [
+    "spotter.amarela.1",
+    "spotter.amarela.2",
+    "spotter.amarela.3",
+];
+/// Chaves do que se diz uma vez só, quando chega o evento do jogo.
+pub const RED_KEY: &str = "spotter.vermelha";
+pub const CHEQUERED_KEY: &str = "spotter.xadrez";
+pub const COMING_IN_KEY: &str = "spotter.recolhe";
 
 /// Carro parado: abaixo desta velocidade (m/s, ~15 km/h).
 pub const STOPPED_MS: f32 = 4.2;
@@ -92,10 +106,20 @@ pub const SLOW_RATIO: f32 = 0.5;
 /// Entre dois avisos de carro parado (ms), mesmo que sejam carros diferentes (acidente
 /// com vários carros: diz-se uma vez).
 pub const STOPPED_GAP_MS: u64 = 10_000;
-/// O mesmo carro parado ou lento não se repete antes deste tempo (ms).
+/// O mesmo carro parado ou lento não se repete antes deste tempo (ms), se o piloto ouviu o
+/// aviso. "Carro lento à frente." não cala "Carro parado na pista, cuidado." do mesmo carro.
 pub const SAME_CAR_MS: u64 = 30_000;
-/// A mesma bandeira amarela no mesmo setor não se repete antes deste tempo (ms).
+/// Validade (ms) e chave de cada um desses avisos. Se caducar sem se ouvir, tenta-se outra vez.
+const STOPPED_TTL_MS: u64 = 4_000;
+const SLOW_TTL_MS: u64 = 3_000;
+const STOPPED_KEY: &str = "spotter.parado";
+const SLOW_KEY: &str = "spotter.lento";
+/// Uma amarela que se apaga e volta no mesmo setor não se repete logo antes deste tempo (ms):
+/// pode estar a oscilar…
 pub const YELLOW_REPEAT_MS: u64 = 20_000;
+/// … mas, se o piloto ouviu "Pista livre." (ou não chegou a ouvir a amarela), basta ela ficar
+/// acesa este tempo (ms) para se dizer.
+pub const YELLOW_STAYS_MS: u64 = 3_000;
 /// A bandeira azul só se repete depois deste tempo (ms), se ainda (ou outra vez) lá estiver.
 pub const BLUE_REPEAT_MS: u64 = 30_000;
 
@@ -230,6 +254,8 @@ struct Phrase {
     text: &'static str,
     /// De que lados fala (esquerda, direita).
     sides: [bool; 2],
+    /// Responde a um "repete" feito neste momento: não é urgente.
+    asked_ms: Option<u64>,
 }
 
 impl Phrase {
@@ -240,12 +266,18 @@ impl Phrase {
             [true, false] => LEFT,
             _ => RIGHT,
         };
-        Phrase { kind, text, sides }
+        Phrase {
+            kind,
+            text,
+            sides,
+            asked_ms: None,
+        }
     }
 
     fn call(&self) -> SpotCall {
         let priority = match self.kind {
             Kind::Still => Priority::High,
+            _ if self.asked_ms.is_some() => Priority::High,
             _ => Priority::Critical,
         };
         SpotCall {
@@ -305,6 +337,17 @@ struct Known {
     heard_ms: Option<u64>,
 }
 
+/// Um carro que esteve há pouco de um lado do piloto.
+#[derive(Debug, Clone, Copy)]
+struct Seen {
+    car: usize,
+    /// Quando se viu lá pela última vez.
+    last_ms: u64,
+    /// Estava lá quando o piloto ouviu dizer que este lado está ocupado: quando foi. Sem isto, o
+    /// silêncio não quer dizer nada sobre este carro.
+    told_ms: Option<u64>,
+}
+
 /// Um dos lados do piloto.
 #[derive(Debug, Default)]
 struct Side {
@@ -318,8 +361,10 @@ struct Side {
     /// Algum dos últimos que lá estiveram ia atrás do piloto.
     was_behind: bool,
     known: Known,
-    /// Quem lá esteve há pouco e quando.
-    cars: Vec<(usize, u64)>,
+    /// Quem lá esteve há pouco.
+    cars: Vec<Seen>,
+    /// Desde quando só lá está quem nunca foi anunciado (o anunciado foi-se embora).
+    untold_ms: Option<u64>,
 }
 
 /// Quem está de um lado neste momento.
@@ -339,9 +384,19 @@ impl SideNow {
 }
 
 impl Side {
+    /// O piloto sabe deste carro: ouviu falar dele e viu-se aqui há pouco.
+    fn told(&self, car: usize, now_ms: u64) -> bool {
+        self.cars.iter().any(|k| {
+            k.car == car
+                && k.told_ms.is_some()
+                && now_ms.saturating_sub(k.last_ms) <= SAME_CAR_BACK_MS
+        })
+    }
+
     /// Lê quem está deste lado; `true` se é preciso avisar o piloto. `may_warn`: pode-se
-    /// avisar já (senão, tenta-se outra vez no pacote seguinte).
-    fn read(&mut self, now: &SideNow, now_ms: u64, may_warn: bool) -> bool {
+    /// avisar já (senão, tenta-se outra vez no pacote seguinte). `coming`: um aviso deste lado
+    /// já espera para se dizer.
+    fn read(&mut self, now: &SideNow, now_ms: u64, may_warn: bool, coming: bool) -> bool {
         let mut warn = false;
         if !now.here() {
             self.since_ms = None;
@@ -352,24 +407,36 @@ impl Side {
             // Ocupado e o piloto sem saber não pode ser: avisa-se.
             self.taken &= self.known.told_ms.is_some();
             let since = *self.since_ms.get_or_insert(now_ms);
-            if !self.taken && now_ms.saturating_sub(since) >= SIDE_HOLD_MS {
-                self.cars
-                    .retain(|&(_, t)| now_ms.saturating_sub(t) <= SAME_CAR_BACK_MS);
-                let same = self.known.told_ms.is_some()
-                    && now.cars.iter().all(|c| self.cars.iter().any(|k| k.0 == *c));
-                warn = !same && may_warn;
-                self.taken = same || may_warn;
-                if warn {
-                    self.known.told_ms = Some(now_ms);
+            if !self.taken {
+                if now_ms.saturating_sub(since) >= SIDE_HOLD_MS {
+                    let same = self.known.told_ms.is_some()
+                        && now.cars.iter().all(|&c| self.told(c, now_ms));
+                    warn = !same && may_warn;
+                    self.taken = same || may_warn;
+                    if warn {
+                        self.known.told_ms = Some(now_ms);
+                    }
                 }
+            } else if coming || now.cars.iter().any(|&c| self.told(c, now_ms)) {
+                self.untold_ms = None;
+            } else {
+                // O piloto viu ir-se embora o carro de que ouviu falar; deste não sabe nada.
+                let alone = *self.untold_ms.get_or_insert(now_ms);
+                warn = may_warn && now_ms.saturating_sub(alone) >= CLEAR_HOLD_MS;
             }
             if self.taken {
                 self.last_ms = now_ms;
                 self.was_behind = now.behind;
-                for &c in &now.cars {
-                    match self.cars.iter_mut().find(|k| k.0 == c) {
-                        Some(k) => k.1 = now_ms,
-                        None => self.cars.push((c, now_ms)),
+                self.cars
+                    .retain(|k| now_ms.saturating_sub(k.last_ms) <= SAME_CAR_BACK_MS);
+                for &car in &now.cars {
+                    match self.cars.iter_mut().find(|k| k.car == car) {
+                        Some(k) => k.last_ms = now_ms,
+                        None => self.cars.push(Seen {
+                            car,
+                            last_ms: now_ms,
+                            told_ms: None,
+                        }),
                     }
                 }
             }
@@ -399,10 +466,31 @@ impl Side {
                 .is_some_and(|t| now_ms.saturating_sub(t) >= STILL_THERE_MS)
     }
 
+    /// O piloto ouviu dizer que este lado está ocupado: fica a saber de quem lá está.
+    fn heard(&mut self, now_ms: u64) {
+        self.known.told_ms.get_or_insert(now_ms);
+        self.known.heard_ms = Some(now_ms);
+        self.untold_ms = None;
+        for k in self.cars.iter_mut().filter(|k| k.last_ms == self.last_ms) {
+            k.told_ms.get_or_insert(now_ms);
+        }
+    }
+
+    /// A última frase cortou-se a meio: o piloto fica com o que sabia antes dela.
+    fn unhear(&mut self, before: Known) {
+        self.known = before;
+        for k in &mut self.cars {
+            k.told_ms = k
+                .told_ms
+                .filter(|&t| before.heard_ms.is_some_and(|h| t <= h));
+        }
+    }
+
     /// O piloto já não conta com este lado ocupado.
     fn forget(&mut self) {
         self.known = Known::default();
         self.cars.clear();
+        self.untold_ms = None;
     }
 
     /// O piloto não chegou a ouvir o aviso deste lado: se o carro ainda lá está (ou voltar), é
@@ -411,6 +499,16 @@ impl Side {
         self.forget();
         self.taken = false;
     }
+}
+
+/// Um aviso de carro parado ou lento à frente.
+#[derive(Debug, Clone, Copy)]
+struct Ahead {
+    car: usize,
+    stopped: bool,
+    /// Quando se entregou ao rádio, e quando se começou a dizer.
+    ms: u64,
+    heard_ms: Option<u64>,
 }
 
 #[derive(Debug, Default)]
@@ -428,21 +526,27 @@ pub struct Spotter {
     saying: Option<(Phrase, [Known; 2], [bool; 2])>,
     /// Antes disto não se tenta outra vez uma frase que o rádio deitou fora.
     retry_ms: u64,
+    /// O piloto pediu para repetir a última frase de lado ([`Self::ask_again`]).
+    asked_ms: Option<u64>,
     /// O piloto vai devagar demais (ver [`MIN_SPEED_MS`] e [`RESUME_SPEED_MS`]).
     slow: bool,
     /// Velocidade (m/s) de cada carro, do último pacote de movimento.
     speeds: Vec<f32>,
-    /// Último aviso de carro parado ou lento por carro.
-    car_said_ms: Vec<(usize, u64)>,
+    /// Os avisos de carro parado ou lento que ainda contam.
+    ahead: Vec<Ahead>,
+    /// Está a dizer-se um deles, desde quando.
+    ahead_on_air_ms: Option<u64>,
     /// Onde começam os setores 2 e 3 (m), aprendido com o carro do piloto.
     sector_start_m: [Option<f32>; 2],
     last_sector: Option<u8>,
-    /// Setores com amarela e quando foi dita cada uma.
+    /// Setores com amarela, desde quando (sem Safety Car), e quando se entregou cada uma.
     yellow: [bool; 3],
+    yellow_since_ms: [u64; 3],
     yellow_said_ms: [Option<u64>; 3],
+    /// O piloto ouviu a amarela deste setor, e não ouviu "Pista livre." depois.
+    yellow_heard: [bool; 3],
     /// Disse-se uma amarela desde o último "Pista livre." (sem ela, não há "Pista livre.").
     yellow_announced: bool,
-    last_stopped_ms: Option<u64>,
     /// Quando se disse a bandeira azul.
     blue_said_ms: Option<u64>,
     safety_car: bool,
@@ -465,6 +569,10 @@ impl Spotter {
     /// Safety Car ou VSC em pista: não há avisos de carro lento (vão todos devagar) nem
     /// de amarelas (o Safety Car já foi dito).
     pub fn set_safety_car(&mut self, on: bool) {
+        if on {
+            // O que lá ficar depois da "Bandeira verde." é novidade.
+            self.yellow_heard = [false; 3];
+        }
         self.safety_car = on;
     }
 
@@ -588,6 +696,24 @@ impl Spotter {
     /// O rádio começou a dizer uma frase, de qualquer especialista. `cut`: calou a que estava a
     /// ser dita. Só aqui é que uma frase de lado conta como ouvida.
     pub fn on_air(&mut self, m: &Message, cut: bool, now_ms: u64) {
+        // Cortado a meio, o aviso de um carro parado ou lento não conta.
+        if let Some(t) = self.ahead_on_air_ms.take().filter(|_| cut) {
+            self.ahead.retain(|a| a.heard_ms != Some(t));
+        }
+        if m.key == STOPPED_KEY || m.key == SLOW_KEY {
+            self.ahead_on_air_ms = Some(now_ms);
+            for a in &mut self.ahead {
+                // A frase não diz que carro é: vale por todos os que esperavam.
+                if a.stopped == (m.key == STOPPED_KEY) {
+                    a.heard_ms.get_or_insert(now_ms);
+                }
+            }
+        }
+        if let Some(s) = YELLOW_KEYS.iter().position(|k| *k == m.key) {
+            self.yellow_heard[s] = true;
+        } else if m.key == TRACK_CLEAR_KEY {
+            self.yellow_heard = [false; 3];
+        }
         let new = self
             .waiting
             .take_if(|p| m.key == SIDE_KEY && p.text == m.text);
@@ -601,30 +727,33 @@ impl Spotter {
             } else {
                 for ((side, known), covered) in self.sides.iter_mut().zip(known).zip(covered) {
                     if !covered {
-                        side.known = known;
+                        side.unhear(known);
                     }
                 }
             }
             self.picture = picture;
+            // A resposta a um "repete" foi cortada: ainda se deve.
+            self.asked_ms = old.asked_ms;
         }
         let Some(p) = new else {
             return;
         };
+        // Qualquer frase de lado, dita agora, responde ao "repete".
+        self.asked_ms = None;
         let before = (
             [self.sides[0].known, self.sides[1].known],
             std::mem::replace(&mut self.picture, p.sides),
         );
         self.saying = Some((p, before.0, before.1));
         for k in 0..2 {
-            let known = &mut self.sides[k].known;
+            let side = &mut self.sides[k];
             match (p.kind, p.sides[k]) {
-                (Kind::Clear, true) => self.sides[k].forget(),
+                (Kind::Clear, true) => side.forget(),
                 // "Livre à esquerda." também diz que à direita não está.
-                (Kind::Clear, false) => known.heard_ms = known.told_ms.map(|_| now_ms),
-                (_, true) => {
-                    known.told_ms.get_or_insert(now_ms);
-                    known.heard_ms = Some(now_ms);
+                (Kind::Clear, false) => {
+                    side.known.heard_ms = side.known.told_ms.map(|_| now_ms);
                 }
+                (_, true) => side.heard(now_ms),
                 _ => {}
             }
             if p.kind == Kind::Clear {
@@ -648,6 +777,7 @@ impl Spotter {
 
     fn forget_sides(&mut self) -> Vec<SpotCall> {
         self.sides = Default::default();
+        self.asked_ms = None;
         self.picture = [false; 2];
         if let Some((_, known, picture)) = &mut self.saying {
             (*known, *picture) = Default::default();
@@ -680,7 +810,7 @@ impl Spotter {
         // Já se está a dizer isto mesmo: não se corta a si própria.
         if self.saying.is_some_and(|(q, ..)| q.text == p.text) {
             for (side, _) in self.sides.iter_mut().zip(sides).filter(|x| x.1) {
-                side.known.heard_ms = Some(now_ms);
+                side.heard(now_ms);
             }
             self.picture = sides;
             return self.take_back();
@@ -703,7 +833,35 @@ impl Spotter {
             kind: Kind::Clear,
             text,
             sides,
+            asked_ms: None,
         })
+    }
+
+    /// O piloto pediu para repetir a última frase de lado. O texto dela já pode ser mentira
+    /// ("Livre." com um carro que entretanto encostou): diz-se o que há agora, quando houver
+    /// vez, e muda ou retira-se como as outras frases de lado.
+    pub fn ask_again(&mut self, now_ms: u64) {
+        self.asked_ms = Some(now_ms);
+    }
+
+    /// A resposta a um "repete". Com um carro quase ao lado não há nada certo para dizer.
+    fn asked_now(&self, now: &[SideNow; 2], here: [bool; 2], now_ms: u64) -> Option<Phrase> {
+        let asked_ms = self.asked_ms;
+        asked_ms.filter(|&t| now_ms.saturating_sub(t) < ASKED_MS)?;
+        let p = if here[0] || here[1] {
+            Phrase::there(Kind::Still, here)
+        } else if (0..2).all(|k| {
+            let s = &self.sides[k];
+            !s.taken && !now[k].near && now_ms.saturating_sub(s.last_near_ms) >= CLEAR_HOLD_MS
+        }) {
+            Phrase {
+                text: CLEAR,
+                ..Phrase::there(Kind::Clear, [true; 2])
+            }
+        } else {
+            return None;
+        };
+        Some(Phrase { asked_ms, ..p })
     }
 
     /// "Ainda lá está.", se é altura de o lembrar; se o piloto conta com outra coisa (dos três
@@ -721,7 +879,11 @@ impl Spotter {
 
     fn update_sides(&mut self, now: &[SideNow; 2], now_ms: u64) -> Vec<SpotCall> {
         let may_speak = now_ms >= self.retry_ms;
-        let warn = [0, 1].map(|k| self.sides[k].read(&now[k], now_ms, may_speak));
+        let coming = self
+            .waiting
+            .filter(|p| p.kind == Kind::Warning)
+            .map_or([false; 2], |p| p.sides);
+        let warn = [0, 1].map(|k| self.sides[k].read(&now[k], now_ms, may_speak, coming[k]));
         let here = [0, 1].map(|k| self.sides[k].taken && now[k].here());
         if warn[0] || warn[1] {
             // Só conta quem está lá agora: "Três lado a lado." com um lado vazio tira ao piloto
@@ -750,6 +912,7 @@ impl Spotter {
         let next = self
             .clear_now(now, now_ms)
             .filter(|_| settled)
+            .or_else(|| self.asked_now(now, here, now_ms))
             .or_else(|| self.still_now(here, now_ms));
         match (next, self.waiting) {
             (Some(p), Some(old)) if p.text == old.text && p.kind == old.kind => Vec::new(),
@@ -803,8 +966,19 @@ impl Spotter {
         {
             return out;
         }
-        self.car_said_ms
-            .retain(|&(_, t)| now_ms.saturating_sub(t) < SAME_CAR_MS);
+        self.ahead.retain(|a| {
+            // O que ninguém ouviu só conta enquanto ainda se pode dizer.
+            let dura = match (a.heard_ms, a.stopped) {
+                (Some(_), _) => SAME_CAR_MS,
+                (None, true) => STOPPED_TTL_MS,
+                (None, false) => SLOW_TTL_MS,
+            };
+            now_ms.saturating_sub(a.ms) < dura
+        });
+        let just_stopped = self
+            .ahead
+            .iter()
+            .any(|a| a.stopped && now_ms.saturating_sub(a.ms) < STOPPED_GAP_MS);
         // O mais perto primeiro; um aviso de cada vez.
         let mut best: Option<(f32, usize, &'static str)> = None;
         for (i, l) in laps.iter().enumerate() {
@@ -819,10 +993,7 @@ impl Spotter {
                 continue;
             }
             let text = if v < STOPPED_MS {
-                if self
-                    .last_stopped_ms
-                    .is_some_and(|t| now_ms.saturating_sub(t) < STOPPED_GAP_MS)
-                {
+                if just_stopped {
                     continue;
                 }
                 CAR_STOPPED
@@ -834,7 +1005,9 @@ impl Spotter {
             } else {
                 continue;
             };
-            if self.car_said_ms.iter().any(|&(c, _)| c == i) {
+            // Ter dito que ia lento não chega, se entretanto parou.
+            let said = |a: &Ahead| a.car == i && (a.stopped || text == SLOW_CAR);
+            if self.ahead.iter().any(said) {
                 continue;
             }
             if best.is_none_or(|(d, _, _)| ahead < d) {
@@ -842,19 +1015,22 @@ impl Spotter {
             }
         }
         if let Some((_, i, text)) = best {
-            self.car_said_ms.push((i, now_ms));
-            if text == CAR_STOPPED {
-                self.last_stopped_ms = Some(now_ms);
-            }
-            out.push(if text == CAR_STOPPED {
+            let stopped = text == CAR_STOPPED;
+            self.ahead.push(Ahead {
+                car: i,
+                stopped,
+                ms: now_ms,
+                heard_ms: None,
+            });
+            out.push(if stopped {
                 SpotCall {
                     urgent: true,
-                    ..SpotCall::new("spotter.parado", text, Priority::Critical, 4_000)
+                    ..SpotCall::new(STOPPED_KEY, text, Priority::Critical, STOPPED_TTL_MS)
                 }
             } else {
                 SpotCall {
                     only_now: true,
-                    ..SpotCall::new("spotter.lento", text, Priority::High, 3_000)
+                    ..SpotCall::new(SLOW_KEY, text, Priority::High, SLOW_TTL_MS)
                 }
             });
         }
@@ -893,21 +1069,23 @@ impl Spotter {
             now[sector] = true;
         }
         for s in 0..3 {
-            if now[s]
-                && !self.safety_car
-                && !self.yellow[s]
-                && self.yellow_said_ms[s]
-                    .is_none_or(|t| now_ms.saturating_sub(t) >= YELLOW_REPEAT_MS)
-            {
+            if !now[s] || !self.yellow[s] || self.safety_car {
+                self.yellow_since_ms[s] = now_ms;
+            }
+            if !now[s] || self.safety_car {
+                continue;
+            }
+            let due = self.yellow_said_ms[s].is_none_or(|t| {
+                let said = now_ms.saturating_sub(t);
+                let stays = now_ms.saturating_sub(self.yellow_since_ms[s]) >= YELLOW_STAYS_MS;
+                !self.yellow[s] && said >= YELLOW_REPEAT_MS
+                    || !self.yellow_heard[s] && stays && said >= YELLOW_TTL_MS
+            });
+            if due {
                 self.yellow_said_ms[s] = Some(now_ms);
                 self.yellow_announced = true;
-                let key = [
-                    "spotter.amarela.1",
-                    "spotter.amarela.2",
-                    "spotter.amarela.3",
-                ][s];
                 out.push(SpotCall::new(
-                    key,
+                    YELLOW_KEYS[s],
                     YELLOW[s],
                     Priority::Critical,
                     YELLOW_TTL_MS,
@@ -946,7 +1124,7 @@ impl Spotter {
 
     /// Bandeira vermelha (evento do jogo).
     pub fn red_flag(&self) -> SpotCall {
-        SpotCall::new("spotter.vermelha", RED_FLAG, Priority::Critical, 10_000)
+        SpotCall::new(RED_KEY, RED_FLAG, Priority::Critical, 10_000)
     }
 
     /// Bandeira que o jogo mostra ao carro do piloto (F1 25: `m_vehicleFiaFlags`; 2 = azul).
@@ -974,17 +1152,12 @@ impl Spotter {
             (2, 1) => VSC_ENDING,
             _ => return None,
         };
-        Some(SpotCall::new(
-            "spotter.recolhe",
-            text,
-            Priority::High,
-            6_000,
-        ))
+        Some(SpotCall::new(COMING_IN_KEY, text, Priority::High, 6_000))
     }
 
     /// Bandeira de xadrez (evento do jogo).
     pub fn chequered(&self) -> SpotCall {
-        SpotCall::new("spotter.xadrez", CHEQUERED, Priority::High, 10_000)
+        SpotCall::new(CHEQUERED_KEY, CHEQUERED, Priority::High, 10_000)
     }
 }
 
