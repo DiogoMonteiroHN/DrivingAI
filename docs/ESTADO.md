@@ -26,7 +26,8 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
   - **na app:** por volta, um ficheiro à parte com motor, forças G, bateria, pneus, travões e pressões ao longo da pista; e os pneus, o desgaste, os danos, o motor, a caixa e o combustível no início e no fim. Dos outros jogos só a rotação do motor (o resto não se sabe);
   - **no servidor** (migração `20261220058000_telemetria_extras`): o bucket privado `telemetria` (300 MB para todos, um décimo por piloto), as tabelas `lap_extras` e `sessao_concorrentes`, que recusam qualquer chave fora do contrato, e o interruptor dos outros carros. Os extras entram em «Exportar os meus dados» e saem com a conta (apagar só uma volta ou uma sessão tira as linhas e o quadro, mas os ficheiros ficam até se apagar a conta, como já acontece com os das voltas);
   - **no site:** na página da sessão, em Avançado, o separador **Carro** (caixa e motor, pneus e travões, bateria, danos) e o separador **Concorrentes**, que só aparece com o interruptor ligado. No Super Admin, a página **Extras da volta**: o espaço ocupado, com aviso aos 70 %, e o interruptor (pede o 2FA). O que o jogo não disse aparece "—";
-  - **por aprovar:** o texto para a Política de Privacidade nas 4 línguas, em [`legal/extras-da-volta.md`](legal/extras-da-volta.md). O texto em vigor não mudou.
+  - **só depois de o piloto aceitar:** o servidor só guarda estes dados quando ele aceita, no site, a Política de Privacidade que os descreve (`VERSAO_LEGAL` 2026-12-26). Até lá a app tenta, o servidor recusa com "mais tarde" sem guardar nada, e tudo fica no PC; depois seguem sozinhos em 2 minutos, no máximo, sem reabrir a app. O ecrã de aceitar diz numa frase o que mudou. Uma sessão recente ainda sem esses dados diz que podem estar a chegar do PC;
+  - **por aprovar pelo Diogo:** o texto dessa política, já escrito neste ramo nas 4 línguas (só o carro do piloto; o dos outros carros não entra). Está em [`legal/extras-da-volta.md`](legal/extras-da-volta.md). O que está publicado ainda não mudou.
 - **O que chega em cada jogo.** Pneus, combustível, distâncias, bandeira azul e carro ao lado só funcionam no **F1 25**. No iRacing, no ACC e no Le Mans Ultimate, desta versão só chegam os elogios, o que muda nas curvas e a rotação do motor: a leitura desses jogos ainda não traz o estado do carro nem os danos, nem a posição dos outros carros em pista (o iRacing não a dá; no ACC e no LMU só lemos a do piloto).
 - **A volta normal não muda:** nem o ficheiro, nem as tabelas, nem o envio. A app nova funciona com o servidor de hoje (os extras esperam no PC) e a 0.2.2 com o servidor novo.
 - **Os outros carros estão desligados até o Diogo decidir.** São duas coisas do F1 25: o traçado de até 4 rivais por volta (o da frente, o de trás, o líder e o da volta mais rápida) e o quadro de todos os carros por sessão (tempos, setores, posição, pneus, paragens e penalizações; de pessoas só "Carro N" e a equipa, nunca nome, número nem conta de jogo).
@@ -95,10 +96,11 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
   | App | Servidor | Voltas | Extras |
   |---|---|---|---|
   | 0.2.2 | novo | as 3 chegam, com os tempos e setores do jogo | não envia nada |
-  | 0.2.3 | de hoje (sem a migração) | as 3 chegam, iguais | esperam no PC; depois da migração, ao reabrir a app, entram todos sem mexer nas voltas |
+  | 0.2.3 | de hoje (sem a migração) | as 3 chegam, iguais | esperam no PC; depois da migração, ao reabrir a app, entram todos sem mexer nas voltas (hoje falta também aceitar o texto novo) |
   | 0.2.3 | novo, outros carros desligados | as 3 chegam, iguais | 3 linhas e 3 ficheiros, sem rivais e sem quadro |
   | 0.2.3 | novo, outros carros ligados | as 3 chegam, iguais | 3 linhas, 3 ficheiros e o quadro dos 22 carros; rivais em duas voltas (a refeita depois do flashback fica sem eles, como diz o contrato) |
 
+  - feito antes de o servidor pedir a aceitação do texto novo: com ele aceite, é o que se vê na tabela. As respostas a quem ainda não aceitou foram conferidas à parte, no Supabase local (passo `aceitar-extras` do e2e) e contra a tabela de respostas da app;
   - o site leu esses ficheiros e mostrou o separador Carro e o quadro com os tempos do jogo. Cada ficheiro é da volta certa, também a que o flashback refez;
   - desligar com coisas à espera no PC: os extras do piloto seguem sem rivais e o quadro não segue;
   - o site novo com o servidor de hoje abre a sessão como sempre, sem separadores a mais;
@@ -110,7 +112,7 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 ### Publicar
 
 - **Ordem de publicação** (faz a coordenadora, com o OK do Diogo; um passo só começa com o anterior conferido). Está assim porque a `apagar-conta` de hoje recusa um ficheiro do bucket novo e a conta ficava por apagar, e porque a app 0.2.3 começa a gravar assim que se instala.
-  - **Antes de começar:** a revisão independente deste ramo feita e as correções dela confirmadas; o PR aberto e verde (também o Windows); e a **parte A** da privacidade aprovada e escrita em `web/src/legal/` (com a `VERSAO_LEGAL` nova) no mesmo PR. Juntar o PR ao `main` publica o site: só se junta no passo 3.
+  - **Antes de começar:** a revisão independente deste ramo feita e as correções dela confirmadas; o PR aberto e verde (também o Windows); e o **sim do Diogo à parte A** da privacidade ([`legal/extras-da-volta.md`](legal/extras-da-volta.md)), que já está neste ramo em `web/src/legal/`, com a `VERSAO_LEGAL` 2026-12-26. Juntar o PR ao `main` publica o site e pede a todos que aceitem outra vez: só se junta no passo 3.
   1. **Função `apagar-conta`**, com o `verify_jwt` **ligado** e os três ficheiros deste ramo (`index.ts`, `handler.ts`, `_shared/stripe.ts`): `deploy_edge_function` do conector ou, na linha de comandos, `supabase functions deploy apagar-conta --project-ref <projeto>` (sem `--no-verify-jwt`).
      - Conferir: `list_edge_functions` mostra a versão nova com `verify_jwt` ligado; `get_edge_function` dá os três ficheiros com o md5 do ramo; `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<projeto>.supabase.co/functions/v1/apagar-conta` responde 401.
      - Funciona com a base de dados de hoje: o bucket novo só entra na lista depois do passo 2.
@@ -124,11 +126,12 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in (
          'ficheiros_da_conta', 'exportar_resumo', 'exportar_meus_dados', 'custos_por_piloto', 'admin_metricas',
          'telemetria_teto_global', 'pode_enviar_telemetria', 'extras_campos_ok', 'extras_carro_ok',
-         'sessao_concorrentes_ok', 'extras_concorrentes', 'definir_extras_concorrentes', 'admin_extras')
+         'sessao_concorrentes_ok', 'extras_concorrentes', 'definir_extras_concorrentes', 'admin_extras',
+         'extras_versao_minima', 'extras_aceites', 'extras_exigir_aceitacao')
        order by 1;
        ```
 
-     - O que tem de dar (tirado de uma base local com as migrações do ramo). `anon` é sempre falso; `piloto` só é falso em `ficheiros_da_conta` e `telemetria_teto_global`; `definer` só é falso nas três `…_ok` e em `telemetria_teto_global`. Se um md5 de antes for diferente, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles):
+     - O que tem de dar (tirado de uma base local com as migrações do ramo). `anon` é sempre falso; `piloto` só é falso em `ficheiros_da_conta`, `telemetria_teto_global`, `extras_versao_minima`, `extras_aceites` e `extras_exigir_aceitacao`; `definer` só é falso nas três `…_ok`, em `telemetria_teto_global` e em `extras_versao_minima`. Se um md5 de antes for diferente, comparar sem comentários antes de avançar (a auditoria de 21/12 encontrou 24 funções que só diferem neles):
 
        | Função | Antes | Depois |
        |---|---|---|
@@ -139,18 +142,21 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
        | `ficheiros_da_conta` | 75f4acc0 | 3f8f021d |
        | `admin_extras` | não existe | d092d4e6 |
        | `definir_extras_concorrentes` | não existe | a713255c |
+       | `extras_aceites` | não existe | 32c9b62e |
        | `extras_campos_ok` | não existe | cadc0006 |
        | `extras_carro_ok` | não existe | b9dcf02f |
        | `extras_concorrentes` | não existe | ee171d34 |
-       | `pode_enviar_telemetria` | não existe | ee258ed6 |
+       | `extras_exigir_aceitacao` | não existe | 5730a13e |
+       | `extras_versao_minima` | não existe | 016705b1 |
+       | `pode_enviar_telemetria` | não existe | 6a44e6a6 |
        | `sessao_concorrentes_ok` | não existe | ddbd93fc |
        | `telemetria_teto_global` | não existe | bcbb73c4 |
 
-     - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
+     - Depois, conferir também: `select concorrentes from extras_config` dá **false**; o bucket `telemetria` existe, não é público e aceita até 524288 bytes por ficheiro; as três tabelas novas têm RLS e o `anon` não lê nenhuma; há 10 políticas novas (3 em `lap_extras`, 4 em `sessao_concorrentes`, 3 em `storage.objects` começadas por «telemetria:»); os triggers `lap_extras_aceitacao` e `sessao_concorrentes_aceitacao` existem (sem eles, os dados entravam sem aceitação); `get_advisors` sem avisos novos de segurança; e uma volta feita com a app 0.2.2 continua a chegar.
   3. **Site e texto de privacidade:** juntar o PR ao `main`; a Vercel publica.
-     - **A app não espera pela aceitação.** Só o site a pede: quem instalar a 0.2.3 e não voltar ao site começa a enviar os dados novos sem ter aceitado o texto novo. Já é assim com as voltas de hoje, e nem a app nem a migração `58000` olham para `termos_versao`. Se a leitura jurídica disser que a aceitação tem de vir antes de gravar (ponto 10 de [`legal/extras-da-volta.md`](legal/extras-da-volta.md)), é preciso mudar a app ou o servidor antes do passo 4.
-     - Conferir: o site pede para aceitar o texto novo; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
-  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): só depois de decidido o ponto da aceitação do passo 3. Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
+     - **Só daqui em diante entram extras.** Entre a migração e o site ninguém pode ainda aceitar a versão nova, e o servidor responde "mais tarde": ficam no PC. A versão que ele pede está numa só função, `extras_versao_minima()`, e nunca pode ser maior do que a `VERSAO_LEGAL` (guarda-o um teste do site): se o texto sair noutro dia, muda-se só a `VERSAO_LEGAL`, para uma data mais nova.
+     - Conferir: o site pede para aceitar o texto novo e diz numa frase o que mudou; depois de aceitar, `select termos_versao from profiles` do próprio dá 2026-12-26; Super Admin → Extras da volta abre e diz desligado, com 0 MB; uma sessão antiga em Avançado está como antes, sem os separadores novos.
+  4. **App 0.2.3** (a versão já está subida no `tauri.conf.json` e no `Cargo.toml`): só com o texto do passo 3 publicado. Antes, não se perdia nada (os extras esperam no PC até 14 dias), mas ninguém os via no site. Actions → **release-app** → Run workflow, no `main`, com «O que mudou»; ou `gh workflow run release-app --ref main -f notas="…" -f seguranca=false`. O Diogo aprova a assinatura.
      - «O que mudou», pronto a colar (cabe no aviso da app, que mostra até 2000 caracteres; uma frase por linha, como na 0.2.2):
 
        ```text
@@ -163,17 +169,18 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
        Depois de um flashback, só voltas a ouvir o que ainda é verdade.
        Corrigimos um erro que, em algumas chicanes, trocava o sítio da travagem.
        No site, abre uma sessão, carrega em Avançado e tens o separador Carro: motor, caixa, pneus, travões, bateria e danos de cada volta do F1 25.
+       Esses dados só ficam guardados no site depois de entrares lá e aceitares o texto de privacidade novo.
        No iRacing, no ACC e no Le Mans Ultimate, nesta versão chegam os elogios, as correções nas curvas e a rotação do motor. Nesses jogos ainda não avisa de carros ao lado.
        ```
 
-     - Conferir: `curl -sL https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` diz 0.2.3 e a assinatura é válida com a chave pública da app; o site oferece a 0.2.3; a primeira volta aparece no separador Carro e o espaço ocupado no Super Admin deixa de ser zero.
-  5. **À parte, só se o Diogo decidir que sim:** publicar a **parte B** da privacidade e só depois ligar em Super Admin → Extras da volta. Não há app nem migração nova. As apps abertas sabem em 10 minutos no máximo; o registo da app diz «dados dos outros carros: ligados pelo servidor».
+     - Conferir: `curl -sL https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` diz 0.2.3 e a assinatura é válida com a chave pública da app; o site oferece a 0.2.3; a primeira volta de quem já aceitou o texto novo aparece no separador Carro (2 minutos, no máximo) e o espaço ocupado no Super Admin deixa de ser zero.
+  5. **À parte, só se o Diogo decidir que sim:** por esta ordem, publicar a **parte B** da privacidade com outra `VERSAO_LEGAL`, aplicar uma migração de uma linha que sobe a `extras_versao_minima()` para a mesma data, e ligar em Super Admin → Extras da volta. Não há app nova. Até cada um aceitar outra vez, todos os extras novos dele esperam no PC. As apps abertas sabem em 10 minutos no máximo; o registo da app diz «dados dos outros carros: ligados pelo servidor».
      - Conferir (precisa de um amigo): uma corrida contra a IA com uma fotografia ao ecrã de resultados (tempos, posições e paragens de três carros iguais aos do jogo); uma corrida online com a telemetria dele em "Restricted" e outra em "Public" (não aparece o nome nem o número dele; ver se a velocidade e os pedais dele vêm nos dois casos); ele sai a meio e a IA fica com o carro (o carro continua sem número). No fim, desligar e ver que a volta seguinte já não traz rivais.
-  - **Se algo correr mal:** com os passos 1 a 3 feitos, a 0.2.2 e o site continuam como estão. O interruptor desliga-se no mesmo sítio: o servidor passa logo a recusar o quadro e a app deixa de mandar o traçado dos rivais em 10 minutos, no máximo. Uma falha nos extras não prende as voltas: ficam no PC e tentam mais tarde (14 dias ou 100 MB).
+  - **Se algo correr mal:** com os passos 1 a 3 feitos, a 0.2.2 e o site continuam como estão. O interruptor desliga-se no mesmo sítio: o servidor passa logo a recusar o quadro e a app deixa de mandar o traçado dos rivais em 10 minutos, no máximo. Uma falha nos extras não prende as voltas: ficam no PC e tentam mais tarde (14 dias ou 100 MB). Se os extras não chegarem a ninguém, ver primeiro se `extras_versao_minima()` não é maior do que a `VERSAO_LEGAL` publicada; se não chegarem a um piloto, se ele já aceitou o texto novo.
 
 ### Testes para o Diogo fazer no jogo
 
-Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Faz por esta ordem. No fim de cada um, abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
+Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de tudo, entra no site e aceita o texto de privacidade novo: sem isso os dados do carro ficam no PC. Faz por esta ordem. No fim de cada um, abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
 
 1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Ver: o jogo sem quebras de imagem; "Carro do lado…" sai a tempo; "Livre." não cansa; "Ainda lá está." ajuda ou chateia; quando outro carro toma o lugar do que ele anunciou, volta a avisar; no fim, todas as voltas têm motor, pneus e travões no site.
 2. **Corrida de 14 voltas ou mais, com uma paragem.** Ver: ele fala dos pneus só se não chegarem à paragem ou se a traseira se gastar bem mais; se estiverem bem, fica calado e isso está certo; o combustível ouve-se uma vez, a meio da corrida (mais vezes se estiver à justa); fala das distâncias, e o que diz bate certo com o ecrã do jogo; não te manda poupar pneus depois da última paragem sem razão; na volta em que entras nas boxes acabas com os pneus velhos e a seguinte começa com os novos (se puderes, repete numa pista em que o teu lugar nas boxes fique do outro lado da meta).
