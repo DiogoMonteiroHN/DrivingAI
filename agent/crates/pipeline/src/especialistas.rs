@@ -14,6 +14,8 @@ const GAP_TTL_MS: u64 = 12_000;
 /// Chave das distâncias. Deixam de valer assim que há um carro ao lado ou alguém troca de
 /// posição ([`Especialistas::distancia_mudou`]), e cortadas a meio não se repetem.
 pub(crate) const DISTANCIA: &str = "estratega.distancia";
+/// Chave da leitura dos pneus a meio do stint.
+pub(crate) const STINT: &str = "pneus.stint";
 
 #[derive(Debug, Default)]
 pub(crate) struct Especialistas {
@@ -96,7 +98,7 @@ impl Pipeline {
                 HEALTH_TTL_MS,
             ),
             StintCall::SaveTyres | StintCall::RearTyres => {
-                ("pneus.stint", Topic::Tyres, Priority::Low, HEALTH_TTL_MS)
+                (STINT, Topic::Tyres, Priority::Low, HEALTH_TTL_MS)
             }
             StintCall::FuelLaps(_) => (
                 "energia.combustivel",

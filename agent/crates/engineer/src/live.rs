@@ -278,6 +278,12 @@ impl LiveCoach {
         true
     }
 
+    /// Esquece os conselhos guardados para a volta seguinte: com Safety Car anda-se devagar, e
+    /// o que se mediu (ou se ia dizer) não é a condução normal do piloto.
+    pub fn forget_tips(&mut self) {
+        self.pending_before.clear();
+    }
+
     /// Briefing antes de sair: placa, mudança e velocidade de cada curva.
     pub fn briefing(&self) -> Vec<String> {
         self.corners.iter().map(corner_brief).collect()

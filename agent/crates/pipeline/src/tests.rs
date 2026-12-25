@@ -4,6 +4,7 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod cruzamentos;
 mod diretor;
 mod especialistas;
 mod meta;
@@ -2650,8 +2651,9 @@ fn penalizacao_no_flashback(
     let mut conta = (0, 0, 0);
     for (t, b) in &pacotes {
         let (d, onde) = passa(&mut p, b, *t, 0, conta);
+        // Ainda se está a dizer no flashback, e acaba antes de a outra caducar.
         if !d.is_empty() {
-            p.set_speech_duration(*t, Duration::from_secs(60));
+            p.set_speech_duration(*t, Duration::from_secs(14));
         }
         ditas += d.len();
         fim = *t;

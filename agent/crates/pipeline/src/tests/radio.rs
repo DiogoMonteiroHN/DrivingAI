@@ -7,7 +7,7 @@ use super::*;
 type Fala = (u64, String, bool);
 
 /// Duração (ms) das frases gravadas (a mais longa das 4 línguas, dos manifestos da voz).
-fn dura(texto: &str) -> u64 {
+pub(super) fn dura(texto: &str) -> u64 {
     match texto {
         "Carro do lado esquerdo." => 1_083,
         "Carro do lado direito." => 1_135,
@@ -78,7 +78,7 @@ fn textos(falas: &[Fala]) -> Vec<&str> {
     falas.iter().map(|f| f.1.as_str()).collect()
 }
 
-fn vermelha() -> Vec<u8> {
+pub(super) fn vermelha() -> Vec<u8> {
     let mut b = header(3);
     b.extend(b"RDFL");
     b.resize(45, 0);
@@ -359,6 +359,19 @@ fn a_gap_that_is_no_longer_true_is_never_said() {
         &extra,
     );
     assert!(!textos(&falas).contains(&OITO), "esteve ao lado: {falas:?}");
+    // O Safety Car saiu enquanto esperava: os carros vão juntar-se.
+    let falas = com_carro_atras(
+        |_| (-40.0, false),
+        &[
+            (500, com_safety_car(race_session(20, 0, 0), 1)),
+            (0, vermelha()),
+        ]
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>(),
+    );
+    assert!(textos(&falas).contains(&"Safety Car."), "{falas:?}");
+    assert!(!textos(&falas).contains(&OITO), "{falas:?}");
 }
 
 /// Volta 1 boa, volta 2 a travar cedo numa curva, volta 3: o que se ouve (metros, frase).
@@ -445,6 +458,9 @@ fn a_tip_for_the_next_corner_is_never_said_after_it() {
     assert_eq!(livre.len(), 1, "{livre:?}");
     let d = livre[0];
     assert!(d < trava, "{d}");
+    // Com Safety Car anda-se devagar: não se diz.
+    let sc = com_safety_car(race_session(20, 0, 0), 1);
+    assert_eq!(dicas(0.0..0.0, Some((d - 200.0, sc))), [0.0; 0]);
     // Cortada por um carro ao lado, e à espera do fim de uma bandeira.
     for v in [
         dicas(d + 30.0..d + 200.0, None),

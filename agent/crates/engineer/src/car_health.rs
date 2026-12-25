@@ -62,6 +62,13 @@ pub enum HealthCall {
 }
 
 impl HealthCall {
+    /// O aviso com este texto.
+    pub fn from_text(text: &str) -> Option<Self> {
+        [Self::TyresWorn, Self::FrontWing, Self::SaveFuel]
+            .into_iter()
+            .find(|c| c.text() == text)
+    }
+
     pub fn text(self) -> &'static str {
         match self {
             HealthCall::TyresWorn => WORN,
@@ -145,6 +152,16 @@ impl CarHealth {
     /// "Pneus gastos" vai ser dito já, antes do limite. `false` se já se disse para este jogo.
     pub fn claim_worn(&mut self) -> bool {
         !std::mem::replace(&mut self.worn_said, true)
+    }
+
+    /// Um flashback tirou da fila este aviso antes de se ouvir: volta a dizer-se se o pacote de
+    /// danos seguinte ainda o mostrar.
+    pub fn unheard(&mut self, call: HealthCall) {
+        match call {
+            HealthCall::TyresWorn => self.worn_said = false,
+            HealthCall::FrontWing => self.wing_said = false,
+            HealthCall::SaveFuel => self.fuel_said_lap = None,
+        }
     }
 
     /// Pacote de danos do carro do piloto.

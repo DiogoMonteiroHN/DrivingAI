@@ -50,11 +50,34 @@ pub struct Condicoes {
     chuva_avisada: bool,
     /// Quando foi dito o último aviso de mudança de chuva (começa, forte, a secar).
     ultimo_chuva_ms: Option<u64>,
+    /// O Safety Car de que o piloto sabe: o do último aviso que se ouviu
+    /// ([`Self::bandeira_ouvida`]).
+    safety_car_ouvido: Option<u8>,
+    /// O tempo, o aviso da previsão e a hora como estavam antes do último aviso de chuva.
+    antes_da_chuva: Option<(Option<u8>, bool, Option<u64>)>,
 }
 
 impl Condicoes {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// O aviso do Safety Car (ou da bandeira verde) começou a ser dito.
+    pub fn bandeira_ouvida(&mut self) {
+        self.safety_car_ouvido = self.safety_car;
+    }
+
+    /// Um flashback tirou da fila o aviso do Safety Car antes de se ouvir: o pacote seguinte
+    /// compara-se com o que o piloto sabe, e avisa outra vez se ainda for verdade.
+    pub fn bandeira_por_ouvir(&mut self) {
+        self.safety_car = self.safety_car_ouvido;
+    }
+
+    /// O mesmo, com o aviso de chuva.
+    pub fn chuva_por_ouvir(&mut self) {
+        if let Some(antes) = self.antes_da_chuva.take() {
+            (self.tempo, self.chuva_avisada, self.ultimo_chuva_ms) = antes;
+        }
     }
 
     /// Um pacote de sessão novo. `previsao`: só as amostras desta sessão.
@@ -78,6 +101,9 @@ impl Condicoes {
             }
         }
         self.safety_car = Some(safety_car);
+        if out.is_empty() && self.safety_car_ouvido.is_none() {
+            self.safety_car_ouvido = self.safety_car;
+        }
 
         // Chuva a começar, a ficar forte ou a parar (o primeiro pacote só guarda o estado).
         let chuva_prevista = previsao.iter().any(|p| p.tempo >= CHUVA);
@@ -85,6 +111,7 @@ impl Condicoes {
             .ultimo_chuva_ms
             .is_none_or(|t| now_ms.saturating_sub(t) >= INTERVALO_CHUVA_MS);
         let antes_n = out.len();
+        let estava = (self.tempo, self.chuva_avisada, self.ultimo_chuva_ms);
         if let Some(antes) = self.tempo
             && antes != tempo
             && pode
@@ -139,6 +166,9 @@ impl Condicoes {
                 }
                 Some(_) => {}
             }
+        }
+        if out.len() > antes_n {
+            self.antes_da_chuva = Some(estava);
         }
         out
     }

@@ -9,7 +9,8 @@
 //! - temas silenciados pelo piloto não passam (exceto segurança e limites de pista);
 //! - fila com tamanho máximo: o que é menos importante sai primeiro;
 //! - o que a segurança cortou a meio volta a dizer-se do princípio, uma vez, se ainda valer (o
-//!   que só valia naquele instante não volta: [`Message::only_now`]);
+//!   que só valia naquele instante não volta: [`Message::only_now`]). O que é importante (uma
+//!   penalização, a chuva, a asa partida) volta as vezes que for preciso, enquanto não caducar;
 //! - a informação que pode esperar não se mete no meio de avisos de segurança.
 
 use crate::corners::Corner;
@@ -56,7 +57,8 @@ pub struct Message {
     urgent: bool,
     /// Conselho para dizer **antes** de uma curva: a distância na volta (m) onde ela se trava.
     pub before_m: Option<f32>,
-    /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez).
+    /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez, a não ser que seja
+    /// [`Priority::High`]).
     cut: bool,
 }
 
@@ -325,11 +327,21 @@ impl Arbiter {
         self.last_critical_ms = None;
     }
 
-    /// Como [`Arbiter::clear`], mas o que `fica` aceitar continua à espera da sua vez.
-    pub fn clear_except(&mut self, fica: impl Fn(&Message) -> bool) {
-        self.queue.retain(|m| fica(m));
-        self.last_said_ms = None;
-        self.current = None;
+    /// Como [`Arbiter::clear`], mas o que `fica` aceitar continua à espera da sua vez ou, se se
+    /// está a dizer, continua a ser dito (cortado, volta à fila). Devolve o que saiu da fila: o
+    /// piloto não o ouviu (ou não o ouviu inteiro).
+    pub fn clear_except(&mut self, fica: impl Fn(&Message) -> bool) -> Vec<Message> {
+        let (ficam, saem) = std::mem::take(&mut self.queue)
+            .into_iter()
+            .partition(|m| fica(m));
+        self.queue = ficam;
+        self.last_critical_ms = None;
+        if !self.current_msg.as_ref().is_some_and(fica) {
+            self.last_said_ms = None;
+            self.current = None;
+            self.current_msg = None;
+        }
+        saem
     }
 
     /// Decide o que dizer agora, se alguma coisa.
@@ -388,7 +400,7 @@ impl Arbiter {
             // A que foi cortada a meio volta à fila (se ainda servir e não houver já outra no
             // lugar dela).
             if let Some(mut m) = self.current_msg.take()
-                && !m.cut
+                && (!m.cut || m.priority == Priority::High)
                 && !m.only_now
                 && self.queue.len() < MAX_QUEUE
                 && !self.queue.iter().any(|q| q.key == m.key)

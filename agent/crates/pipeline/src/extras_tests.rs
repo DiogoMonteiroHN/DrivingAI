@@ -933,3 +933,41 @@ fn a_velocidade_da_volta_normal_vem_um_pacote_atras_e_a_dos_rivais_nao() {
         assert!(pontos > 390);
     }
 }
+
+/// O combustível e o desgaste medem-se em três sítios: a voz (`car_health`), o cartão «A tua
+/// equipa» (o `consumo` de cada volta) e o separador Carro (o princípio e o fim da volta). Dizem o
+/// mesmo, e nenhum toma a volta da paragem por uma volta normal.
+#[test]
+fn a_voz_o_cartao_da_equipa_e_o_separador_carro_medem_o_mesmo() {
+    let mut b = Banco::por_omissao(Opcoes {
+        pista_m: 2_000,
+        voltas: 9,
+        paragens: vec![(0, 4)],
+        ..Opcoes::default()
+    });
+    b.ate(9, 100.0);
+    let voz = b.p.car_health.fuel_laps(9).expect("a voz mediu");
+    b.acabar();
+    let pior = |d: [Option<f32>; 4]| d.into_iter().flatten().fold(0.0_f32, f32::max);
+    // (volta, combustível no fim, combustível por volta) das voltas normais.
+    let mut normais = Vec::new();
+    for v in &b.voltas {
+        let (n, c) = (v.lap.number, v.consumo);
+        let carro = &v.extras.as_ref().expect("com extras").carro;
+        let (ini, fim) = (carro.ini, carro.fim);
+        // A volta 1 vem da grelha; na 4 entra-se nas boxes e na 5 sai-se.
+        assert_eq!(c.combustivel_kg.is_none(), [1, 4, 5].contains(&n), "{n}");
+        assert_eq!(c.desgaste_pct.is_none(), [1, 4, 5].contains(&n), "{n}");
+        assert_eq!(carro.boxes, [4, 5].contains(&n), "{n}");
+        if let (Some(kg), Some(pct)) = (c.combustivel_kg, c.desgaste_pct) {
+            let no_fim = fim.estado.combustivel_kg.unwrap();
+            assert!((kg - (ini.estado.combustivel_kg.unwrap() - no_fim)).abs() < 0.02);
+            assert!((pct - (pior(fim.danos.desgaste) - pior(ini.danos.desgaste))).abs() < 0.05);
+            normais.push((n, no_fim, kg));
+        }
+    }
+    // As voltas que a voz diz que o combustível dá, ao começar a 9, são o depósito no fim da 8 a
+    // dividir por esse consumo.
+    let &(_, no_fim, kg) = normais.iter().find(|x| x.0 == 8).expect("a volta 8");
+    assert!((voz - no_fim / kg).abs() < 0.5, "{voz} {normais:?}");
+}

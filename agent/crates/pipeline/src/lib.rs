@@ -26,7 +26,9 @@ use drivingai_engineer::{
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Formula, Header, Packet, SessionKind, buttons, parse};
+use drivingai_telemetry_f1::{
+    Event, Formula, Header, Packet, PacketId, SessionKind, buttons, parse,
+};
 
 mod especialistas;
 mod extras;
@@ -242,6 +244,8 @@ pub struct Pipeline {
     /// Id da sessão do jogo do último pacote das voltas (o estado do carro só vale se for
     /// da mesma).
     uid_voltas: Option<u64>,
+    /// Quando chegou o último pacote com o id da sessão (ver [`Self::sem_sessao`]).
+    com_id_ms: Option<u64>,
     /// O piloto está em ritmo (PLANO §4.19): não se interrompe com conselhos pequenos.
     em_ritmo: bool,
     /// Plano de corrida pronto para a voz da conversa.
@@ -470,8 +474,17 @@ pub const DEFAULT_TALK_ACTION: u8 = 1;
 const REPEAT_TTL_MS: u64 = 15_000;
 /// Quanto tempo um aviso de Safety Car ou bandeira pode esperar (ms): depois já não serve.
 const FLAG_TTL_MS: u64 = 10_000;
+/// Chave dos avisos de Safety Car e bandeira verde, e a dos avisos de chuva.
+const BANDEIRA: &str = "condicoes-bandeira";
+const CHUVA: &str = "condicoes-chuva";
+/// Os pacotes sem o id da sessão não contam até este tempo (ms) depois de um que o traga.
+const SEM_ID_MS: u64 = 5_000;
 /// Quanto tempo um aviso de chuva espera por uma reta (ms).
 const RAIN_TTL_MS: u64 = 45_000;
+/// Chaves das chamadas do plano para parar nas boxes.
+const PLANO_JANELA: &str = "plano-janela";
+const PLANO_ULTIMA: &str = "plano-ultima-volta";
+const PLANO_SC: &str = "plano-safety-car";
 /// Uma chamada do plano em pista ("para nesta volta") só serve nesta volta (cerca de 1 min).
 const PLAN_TTL_MS: u64 = 30_000;
 /// A frase do duelo vale pouco tempo (é sobre a volta que acabou).
@@ -603,6 +616,7 @@ impl Pipeline {
             car_status: None,
             car_damage: None,
             uid_voltas: None,
+            com_id_ms: None,
             em_ritmo: false,
             briefing: Vec::new(),
             repetir_conversa: None,
@@ -852,6 +866,8 @@ impl Pipeline {
     /// jogo para os mesmos tipos (iRacing, ACC). Devolve o que o rádio deve dizer agora.
     pub fn on_packet(&mut self, packet: &Packet, now_ms: u64) -> Vec<Decision> {
         self.clock_ms = now_ms;
+        let vazio = self.sem_sessao(packet, now_ms);
+        let packet = vazio.as_ref().unwrap_or(packet);
         match packet {
             Packet::Motion(m) => {
                 if let Some(i) = m.header.player_index() {
@@ -942,12 +958,10 @@ impl Pipeline {
                         self.viu_a_meta = antes.is_some_and(|n| volta == n.wrapping_add(1));
                         self.especialistas.na_meta(&l.cars, i);
                     }
-                    if self.especialistas.distancia_mudou(&l.cars, i) {
-                        self.arbiter.withdraw(|m| m.key == especialistas::DISTANCIA);
-                    }
                     self.corrida.lap = l.cars[i].current_lap_num;
                     self.corrida.pit_stops = l.cars[i].num_pit_stops;
                     self.corrida.in_pits = l.cars[i].pit_status != 0;
+                    self.o_que_ja_nao_serve(self.especialistas.distancia_mudou(&l.cars, i));
                 }
             }
             Packet::CarSetups(c) => {
@@ -1079,22 +1093,17 @@ impl Pipeline {
             {
                 let msg = match aviso {
                     Aviso::Critico(t) => Message::new(
-                        "condicoes-bandeira",
+                        BANDEIRA,
                         Topic::Safety,
                         Priority::Critical,
                         t,
                         now_ms,
                         FLAG_TTL_MS,
                     ),
-                    Aviso::Importante(t) => Message::new(
-                        "condicoes-chuva",
-                        Topic::Safety,
-                        Priority::High,
-                        t,
-                        now_ms,
-                        RAIN_TTL_MS,
-                    )
-                    .by(Specialist::Weather),
+                    Aviso::Importante(t) => {
+                        Message::new(CHUVA, Topic::Safety, Priority::High, t, now_ms, RAIN_TTL_MS)
+                            .by(Specialist::Weather)
+                    }
                     Aviso::Conselho(t) => Message::new(
                         "condicoes-conselho",
                         Topic::Safety,
@@ -1252,7 +1261,11 @@ impl Pipeline {
             let calls = self
                 .coach
                 .on_progress(self.tracker.current_samples(), &self.prefs);
-            for call in calls {
+            let neutra = self.pista_neutra();
+            if neutra {
+                self.coach.forget_tips();
+            }
+            for call in calls.into_iter().filter(|_| !neutra) {
                 if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
                     continue;
                 }
@@ -1310,8 +1323,11 @@ impl Pipeline {
             if let Some(i) = repetida {
                 // Foi cortada e diz-se do princípio: é a mesma, não conta duas vezes.
                 self.said.remove(i);
-            } else if let Some(t) = learn_topic {
+            } else if let Some(t) = learn_topic.filter(|_| !m.is_repeat()) {
                 self.usage.said(t);
+            }
+            if m.key == BANDEIRA {
+                self.conditions.bandeira_ouvida();
             }
             self.speaking_topic = learn_topic;
             let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
@@ -1350,6 +1366,29 @@ impl Pipeline {
             self.plano_a_falar = false;
         }
         out
+    }
+
+    /// Um pacote sem o id da sessão (UID 0) no meio de uma: pode trazer os campos a zero (bug
+    /// visto no F1 25). Lido como os outros, parecia um flashback para a volta 0 e apagava as
+    /// voltas, a fila do rádio e o carro que está ao lado. Fica sem conteúdo, e o resto (a
+    /// voz, o botão) segue. Os eventos leem-se: os botões vêm muitas vezes assim. Sem nenhum
+    /// pacote com id há [`SEM_ID_MS`], é o jogo que não o dá, e lê-se tudo.
+    fn sem_sessao(&mut self, packet: &Packet, now_ms: u64) -> Option<Packet> {
+        let header = match packet {
+            Packet::Event(_) => return None,
+            p => p.header()?,
+        };
+        if header.session_uid != 0 {
+            self.com_id_ms = Some(now_ms);
+            return None;
+        }
+        self.com_id_ms
+            .filter(|&t| now_ms.saturating_sub(t) < SEM_ID_MS)
+            .map(|_| Packet::Other {
+                header: *header,
+                // Um tipo que aqui ninguém lê.
+                id: PacketId::LobbyInfo,
+            })
     }
 
     /// O que o engenheiro aprendeu com o uso (para guardar no PC).
@@ -1426,6 +1465,27 @@ impl Pipeline {
             }
             self.arbiter.push(c.message(now_ms), &self.prefs);
         }
+    }
+
+    /// Safety Car em pista (ou virtual), numa corrida.
+    fn pista_neutra(&self) -> bool {
+        matches!(self.corrida.safety_car, 1 | 2)
+    }
+
+    /// Tira da fila a informação que deixou de servir enquanto esperava: uma distância que já
+    /// não é essa (alguém trocou de lugar, há Safety Car ou o piloto entrou nas boxes), poupar
+    /// uns pneus que vão mudar, os conselhos das curvas com Safety Car, e parar quando o Safety
+    /// Car já recolheu ou o piloto já está a parar.
+    fn o_que_ja_nao_serve(&mut self, distancia_mudou: bool) {
+        let (neutra, boxes) = (self.pista_neutra(), self.corrida.in_pits);
+        let sem_sc = self.corrida.safety_car != 1;
+        self.arbiter.withdraw(|m| match m.key.as_str() {
+            especialistas::DISTANCIA => distancia_mudou || neutra || boxes,
+            especialistas::STINT => boxes,
+            PLANO_SC => boxes || sem_sc,
+            k if k.starts_with("corner.") => neutra,
+            k => boxes && (k == PLANO_ULTIMA || k == PLANO_JANELA),
+        });
     }
 
     /// Diz o plano de corrida se o carro está mesmo parado na grelha antes da partida:
@@ -2395,10 +2455,10 @@ impl Pipeline {
                 continue;
             }
             let (id, priority) = match text {
-                rf::WINDOW_LAST => ("plano-ultima-volta", Priority::High),
-                rf::SC_PIT => ("plano-safety-car", Priority::High),
+                rf::WINDOW_LAST => (PLANO_ULTIMA, Priority::High),
+                rf::SC_PIT => (PLANO_SC, Priority::High),
                 rf::RAIN_INTERS => ("plano-chuva", Priority::High),
-                _ => ("plano-janela", Priority::Normal),
+                _ => (PLANO_JANELA, Priority::Normal),
             };
             self.arbiter.push(
                 Message::new(id, Topic::Tyres, priority, text, now_ms, PLAN_TTL_MS)
@@ -2720,17 +2780,32 @@ impl Pipeline {
         // momento, que continua a contar. O diretor não se zera: ele sabe o que valia nesse
         // momento, e zerá-lo engolia a penalização do pacote seguinte.
         let diretor = &self.steward;
-        self.arbiter.clear_except(|m| {
+        let por_ouvir = self.arbiter.clear_except(|m| {
             m.from == Specialist::Steward && diretor.ainda_vale(m.created_ms, &m.text, sessao_s)
         });
+        // O resto volta a medir-se. O que se avisa uma só vez e ficou por ouvir tem de poder
+        // avisar-se outra vez, se ainda for verdade.
+        for m in por_ouvir {
+            match m.key.as_str() {
+                BANDEIRA => self.conditions.bandeira_por_ouvir(),
+                CHUVA => self.conditions.chuva_por_ouvir(),
+                _ => {
+                    if let Some(c) = HealthCall::from_text(&m.text) {
+                        self.car_health.unheard(c);
+                    }
+                }
+            }
+        }
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
         self.tyres.on_flashback();
         self.car_health.on_flashback(lap);
         self.especialistas.on_flashback(lap);
-        self.speaking_until_ms = 0;
-        self.speaking_topic = None;
+        if self.arbiter.current_priority().is_none() {
+            self.speaking_until_ms = 0;
+            self.speaking_topic = None;
+        }
         // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a
         // melhor que sobra nessa condição; sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
