@@ -2,7 +2,8 @@
 -- só o dono lê e escreve (nem colegas, nem o dono da equipa, nem com a volta aberta ou o duelo
 -- ligado, nem o Super Admin); o ficheiro só para uma volta que existe, com tetos; JSON fechado e
 -- dentro dos limites; apagar a volta, a sessão e a conta; exportação e custos. Os concorrentes nascem
--- desligados: aí a base de dados recusa o quadro e o resto dos extras entra na mesma.
+-- desligados: aí a base de dados recusa o quadro e o resto dos extras entra na mesma. Nada entra
+-- antes de o piloto aceitar a Política de Privacidade que fala disto: a resposta é "mais tarde".
 \set ON_ERROR_STOP on
 
 create function pg_temp.como(u uuid, aal text default 'aal1') returns void language plpgsql as $$
@@ -213,6 +214,11 @@ begin
   assert not has_function_privilege('authenticated', 'public.ficheiros_da_conta(uuid, int)', 'execute');
   assert has_function_privilege('service_role', 'public.ficheiros_da_conta(uuid, int)', 'execute');
   assert public.telemetria_teto_global() = 300 * 1024 * 1024;
+  -- A versão mínima e quem a aceitou: só por dentro (diriam a um piloto o que outro aceitou).
+  foreach f in array array['public.extras_versao_minima()', 'public.extras_aceites(uuid)', 'public.extras_exigir_aceitacao()'] loop
+    assert not has_function_privilege('anon', f, 'execute') and not has_function_privilege('authenticated', f, 'execute'), 'aberta: ' || f;
+  end loop;
+  assert public.extras_versao_minima() ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and to_char(public.extras_versao_minima()::date, 'YYYY-MM-DD') = public.extras_versao_minima(), 'a versão mínima tem de ser uma data';
   -- O piloto não escreve o dono nem a data, e não muda uma linha de extras.
   foreach f in array array['lap_extras', 'sessao_concorrentes'] loop
     assert not has_table_privilege('anon', 'public.' || f, 'select, insert, update, delete, truncate'), 'anon em ' || f;
@@ -259,6 +265,57 @@ insert into public.laps (session_id, user_id, numero, tempo_ms, valida) values
   ('00000000-0000-4000-8000-0000000630b1', '00000000-0000-4000-8000-0000000630b0', 2, 90500, true),
   ('00000000-0000-4000-8000-0000000630b1', '00000000-0000-4000-8000-0000000630b0', 3, 90600, true),
   ('00000000-0000-4000-8000-0000000630b2', '00000000-0000-4000-8000-0000000630b0', 1, 92000, true);
+
+-- Sem a Política de Privacidade que fala dos extras (nunca aceitou nenhuma, ou só uma antiga): o
+-- ficheiro, a linha e o quadro levam 'limite_envio' (PT429: a app guarda e volta a tentar), nunca uma
+-- recusa definitiva, e nem o interruptor desligado a dá. As voltas normais entram na mesma.
+create function pg_temp.extras_do_bruno() returns text[] language plpgsql as $$
+declare
+  p text := '00000000-0000-4000-8000-0000000630b0/00000000-0000-4000-8000-0000000630b1/';
+begin
+  return array[pg_temp.envia(p || '1.zst'),
+    pg_temp.codigo($q$do $x$ begin insert into public.lap_extras (session_id, numero, carro) values ('00000000-0000-4000-8000-0000000630b1', 1, '{"v":1,"boxes":false}')
+      on conflict (session_id, numero) do nothing; raise exception 'entrou'; end $x$ $q$),
+    pg_temp.codigo($q$do $x$ begin insert into public.sessao_concorrentes (session_id, dados) values ('00000000-0000-4000-8000-0000000630b1', '{"v":1,"final":false,"carros":[{"carro":0,"ia":false}]}')
+      on conflict (session_id) do update set session_id = excluded.session_id, dados = excluded.dados; raise exception 'entrou'; end $x$ $q$)];
+end $$;
+grant execute on function pg_temp.extras_do_bruno() to public;
+do $$
+declare
+  v text;
+  mais_tarde text[] := array['PT429 limite_envio', 'PT429 limite_envio', 'PT429 limite_envio'];
+  bruno uuid := '00000000-0000-4000-8000-0000000630b0';
+begin
+  -- A última não existe no calendário, mas passa na coluna: também tem de dar "mais tarde", nunca outro erro.
+  foreach v in array array[null, '2026-12-22', to_char(public.extras_versao_minima()::date - 1, 'YYYY-MM-DD'), '2026-11-99'] loop
+    update public.profiles set termos_versao = v where id = bruno;
+    perform pg_temp.como(bruno);
+    assert pg_temp.extras_do_bruno() = mais_tarde, format('com a versão %s: %s', v, pg_temp.extras_do_bruno());
+    -- Um ficheiro que nunca vai poder entrar continua a ser recusado de vez.
+    assert pg_temp.envia('00000000-0000-4000-8000-0000000630b0/00000000-0000-4000-8000-0000000630b1/9.zst') like '42501%', 'volta que não existe';
+    assert pg_temp.codigo($q$do $x$ begin insert into public.laps (session_id, numero, tempo_ms) values ('00000000-0000-4000-8000-0000000630b1', 7, 90000);
+      insert into storage.objects (bucket_id, name, metadata) values ('laps', '00000000-0000-4000-8000-0000000630b0/00000000-0000-4000-8000-0000000630b1/7.zst', '{"size": 50000}');
+      raise exception 'entrou'; end $x$ $q$) = 'P0001 entrou', 'as voltas normais não dependem disto';
+    reset role;
+  end loop;
+  -- O que o piloto não consegue enviar não gasta os limites do dia.
+  assert not exists (select 1 from public.limites_pedidos where chave like any (array['extras:%0630b0', 'concorrentes:%0630b0', 'concorrentes-mudar:%0630b0'])), 'gastou o limite do dia';
+  -- Aceita no site, com a app aberta: o pedido seguinte já entra (o quadro continua desligado: 403).
+  perform pg_temp.como(bruno);
+  perform public.aceitar_termos('2026-12-26');
+  assert (pg_temp.extras_do_bruno())[1:2] = array['ok', 'P0001 entrou'] and (pg_temp.extras_do_bruno())[3] like '42501%', 'depois de aceitar: ' || pg_temp.extras_do_bruno()::text;
+  reset role;
+  -- O que a Ana aceita não vale para o Bruno; uma versão mais nova também serve.
+  update public.profiles set termos_versao = case when id = bruno then null else public.extras_versao_minima() end where nome_publico like '%\_extras';
+  perform pg_temp.como(bruno);
+  assert pg_temp.extras_do_bruno() = mais_tarde, 'aceitou a Ana, entrou o Bruno';
+  reset role;
+  update public.profiles set termos_versao = '2099-01-01' where id = bruno;
+  perform pg_temp.como(bruno);
+  assert (pg_temp.extras_do_bruno())[1:2] = array['ok', 'P0001 entrou'], 'com uma versão mais nova';
+  reset role;
+  update public.profiles set termos_versao = public.extras_versao_minima() where nome_publico like '%\_extras';
+end $$;
 
 -- Desligado (como nasce): o quadro é recusado (403 para a app, que o deita fora); a linha do carro e o
 -- ficheiro entram. Só o Super Admin com 2FA muda o interruptor, e fica na auditoria.
@@ -360,6 +417,30 @@ end $$;
 reset role;
 update public.extras_config set concorrentes = true;
 select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
+-- Quando o texto muda e o piloto ainda não aceitou o novo (aqui: volta ao antigo), o que já lá está
+-- continua a ser dele: lê, exporta e apaga. Só não escreve, nem por um PATCH.
+reset role;
+update public.profiles set termos_versao = '2026-12-22' where id = '00000000-0000-4000-8000-0000000630b0';
+select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
+do $$
+declare j jsonb;
+begin
+  assert pg_temp.extras_do_bruno() = array['PT429 limite_envio', 'PT429 limite_envio', 'PT429 limite_envio'], pg_temp.extras_do_bruno()::text;
+  assert pg_temp.codigo($q$update public.sessao_concorrentes set dados = '{"v":1,"final":false,"carros":[{"carro":0,"ia":false}]}'$q$) = 'PT429 limite_envio', 'mudou o quadro por PATCH';
+  assert (select count(*) from storage.objects where bucket_id = 'telemetria') = 2 and (select count(*) from public.lap_extras) = 2
+     and (select count(*) from public.sessao_concorrentes) = 1, 'deixou de ler o seu';
+  j := public.exportar_meus_dados('voltas', 0);
+  assert jsonb_array_length(j -> 'lap_extras') = 2, 'deixou de exportar o seu: ' || left(j::text, 200);
+  assert pg_temp.codigo($q$do $x$ declare l int; c int; f int; begin
+    delete from public.lap_extras; get diagnostics l = row_count;
+    delete from public.sessao_concorrentes; get diagnostics c = row_count;
+    delete from storage.objects where bucket_id = 'telemetria'; get diagnostics f = row_count;
+    raise exception 'apagou % % %', l, c, f; end $x$ $q$) = 'P0001 apagou 2 1 2', 'deixou de poder apagar o seu';
+end $$;
+reset role;
+update public.profiles set termos_versao = public.extras_versao_minima() where id = '00000000-0000-4000-8000-0000000630b0';
+select pg_temp.como('00000000-0000-4000-8000-0000000630b0');
+
 -- Nomes estranhos: recusados (42501), nunca outro erro.
 do $$
 declare

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { br } from "./br.ts";
 import { en } from "./en.ts";
 import { es } from "./es.ts";
 import { pt } from "./pt.ts";
-import { camposEmFalta, CAMPOS_EMPRESA, preencher, type TextosLegais } from "./tipos.ts";
+import { camposEmFalta, CAMPOS_EMPRESA, preencher, type TextosLegais, VERSAO_LEGAL } from "./tipos.ts";
 
 const TODAS: Record<string, TextosLegais> = { pt, br, es, en };
 
@@ -38,5 +38,38 @@ test("as 4 línguas têm as mesmas secções, sem campos desconhecidos", () => {
     assert.doesNotMatch(tudo.replace(JSON.stringify(t.marcadores), ""), /\[[A-ZÁÉÍÓÚÇÃÕ]{2,}|[Rr]ascunho|[Bb]orrador|\b[Dd]raft\b/, `por resolver em ${l}`);
     // Nada do que não existe: palavra-passe/password só para dizer que não há.
     assert.doesNotMatch(tudo, /Google Analytics|Meta Pixel|DrivingAI/, `promessas antigas em ${l}`);
+  }
+});
+
+test("a versão que o servidor pede para os extras da volta nunca é maior do que a que o site dá a aceitar", () => {
+  // Se fosse, ninguém a conseguia aceitar e os extras ficavam para sempre no PC. Vale a última
+  // definição, pela ordem das migrações.
+  const pasta = new URL("../../../supabase/migrations/", import.meta.url);
+  const sql = readdirSync(pasta).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(new URL(f, pasta), "utf8")).join("\n");
+  const criadas = sql.match(/create (or replace )?function public\.extras_versao_minima\(/g) ?? [];
+  const versoes = [...sql.matchAll(/function public\.extras_versao_minima\(\) returns text\s+language sql[^$]*\$\$ select '(\d{4}-\d{2}-\d{2})' \$\$;/g)].map((m) => m[1]);
+  assert.ok(versoes.length > 0 && versoes.length === criadas.length, `definições que este teste não sabe ler: ${criadas.length} criadas, ${versoes.length} lidas`);
+  const minima = versoes.at(-1) as string;
+  for (const v of [minima, VERSAO_LEGAL]) assert.equal(new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10), v, "não é uma data");
+  assert.ok(minima <= VERSAO_LEGAL, `o servidor pede ${minima} e o site dá a aceitar ${VERSAO_LEGAL}`);
+});
+
+test("os dados do carro estão na Política de Privacidade das 4 línguas, como no texto que o Diogo aprova; os dos outros carros não", () => {
+  const doc = readFileSync(new URL("../../../docs/legal/extras-da-volta.md", import.meta.url), "utf8");
+  const titulos: Record<string, string> = { pt: "## Português (PT)", br: "## Português (BR)", es: "## Espanhol (ES)", en: "## Inglês (EN)" };
+  for (const [l, t] of Object.entries(TODAS)) {
+    const parte = doc.split(`${titulos[l]}\n`)[1]?.split("\n## ")[0] ?? "";
+    const ponto = /\*\*1\. Parte A\*\*\n\n> (.+)/.exec(parte)?.[1];
+    const frase = /parte A: «(.+?)»\)/.exec(parte)?.[1];
+    assert.ok(ponto && frase, `texto da parte A em ${l}`);
+    const [guardamos, quemVe] = [t.privacidade.secoes[1].p[0], t.privacidade.secoes[3].p[0]] as string[][];
+    assert.equal(guardamos.filter((x) => x === ponto).length, 1, `secção 2 em ${l}`);
+    // A seguir às sessões, e no ponto dos colegas de equipa (o segundo, depois de "Tu.").
+    assert.match(guardamos[guardamos.indexOf(ponto) - 1], /^(Sessões enviadas pel[ao] app|Sesiones enviadas por la app|Sessions sent by the app)/, l);
+    assert.ok(quemVe[1].endsWith(` ${frase}`), `secção 4 em ${l}: ${quemVe[1]}`);
+    // A parte B só se publica se o Diogo ligar esses dados: até lá, prometer isto seria mentira.
+    assert.doesNotMatch(JSON.stringify(t.privacidade) + t.mudou, /outros carros|demás coches|other cars/i, `parte B em ${l}`);
+    // Quem volta a aceitar lê uma frase a dizer o que mudou.
+    assert.match(t.mudou, /^[^.]{40,170}\.$/, `o que mudou em ${l}: ${t.mudou.length}`);
   }
 });
