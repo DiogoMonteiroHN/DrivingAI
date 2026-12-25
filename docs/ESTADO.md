@@ -115,11 +115,12 @@
   end $$;
   ```
 
-- **Entrar no site com o código do 2FA desliga os PCs já ligados:** já é assim sem este passo, e resolve-se com a migração `20261220061000` (secção seguinte).
+- **Entrar no site com o código do 2FA desligava os PCs já ligados:** resolvido com a migração `20261220061000`, já aplicada (secção seguinte).
 - **Depois da migração:** tirar `semPerfilPorRegistar` do site (só serve enquanto ela não está aplicada).
 
-## PC ligado com 2FA (por publicar, 25/12/2026, ramo `passo/pc-ligado-site`)
+## PC ligado com 2FA (base e site em produção desde 25/12/2026, #470)
 
+- **Aplicado a 25/12/2026, 11:08 UTC:** migração `20261220061000` com o texto exato do ficheiro. Conferido logo a seguir: os md5 das sete funções iguais aos da tabela, permissões certas, gatilho em **O**, as quatro colunas, e os PCs que já estavam ligados continuam a poder renovar. **Falta:** a conferência com a app (mais abaixo), o painel de sessões do Supabase, as duas linhas do `CHANGELOG.md` depois do PR 468, e a parte da app.
 - **O que muda:** um PC confirmado com os dois passos continua ligado quando o piloto entra outra vez no site com o código, sem fazer nada. "Os meus PCs" diz quais ainda estão ligados e quando foram vistos pela última vez. Serve já para a 0.2.2: não é preciso app nova nem publicar funções. Como funciona e o que protege: [`PC-LIGADO-COM-2FA.md`](PC-LIGADO-COM-2FA.md).
 - **Ordem de publicação** (um passo só começa com o anterior conferido):
   1. **Migração `20261220061000_pc_ligado_com_2fa`**, sozinha, com `apply_migration`. Pode ir antes ou depois da `058000`, da `059000` e da `060000`. Corre-se uma só vez: a segunda pára na primeira linha, sem mudar nada. Se faltar uma permissão nas tabelas do Auth, falha inteira e não fica nada a meio.
