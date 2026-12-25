@@ -237,6 +237,13 @@ impl Arbiter {
         self.current = None;
     }
 
+    /// Como [`Arbiter::clear`], mas o que `fica` aceitar continua à espera da sua vez.
+    pub fn clear_except(&mut self, fica: impl Fn(&Message) -> bool) {
+        self.queue.retain(|m| fica(m));
+        self.last_said_ms = None;
+        self.current = None;
+    }
+
     /// Decide o que dizer agora, se alguma coisa.
     pub fn poll(&mut self, s: DrivingState, prefs: &DriverPrefs) -> Option<Decision> {
         // O tempo voltou atrás (flashback, sessão nova): começa uma linha do tempo nova.

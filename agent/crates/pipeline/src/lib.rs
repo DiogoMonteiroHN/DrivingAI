@@ -15,7 +15,7 @@ use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::spotter::{CarLap, CarPose, SpotCall, Spotter};
-use drivingai_engineer::steward::{Counters, Steward, StewardCall};
+use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
@@ -23,7 +23,7 @@ use drivingai_engineer::{
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
-use drivingai_telemetry_f1::{Event, Formula, Packet, SessionKind, buttons, parse};
+use drivingai_telemetry_f1::{Event, Formula, Header, Packet, SessionKind, buttons, parse};
 
 mod extras;
 pub mod licenca;
@@ -887,35 +887,6 @@ impl Pipeline {
                         // novo. Com o relógio a andar é só a meta, antes do número da volta.
                         self.setores = None;
                     }
-                    for call in self.steward.on_lap_data(Counters {
-                        track_limits: me.corner_cutting_warnings,
-                        penalties_s: me.penalties_s,
-                        drive_throughs: me.unserved_drive_through,
-                    }) {
-                        // Cada penalização com a sua chave: duas seguidas dizem-se as duas;
-                        // os avisos de limites substituem-se ("três" substitui "dois").
-                        let (key, text) = match call {
-                            StewardCall::TrackLimits(t) => ("diretor.limites", t),
-                            StewardCall::Penalty(t) => (
-                                match t {
-                                    drivingai_engineer::steward::PENALTY_5S => "diretor.pen.5s",
-                                    drivingai_engineer::steward::PENALTY_10S => "diretor.pen.10s",
-                                    _ => "diretor.pen.boxes",
-                                },
-                                t,
-                            ),
-                        };
-                        let msg = Message::new(
-                            key,
-                            Topic::TrackLimits,
-                            Priority::High,
-                            text,
-                            now_ms,
-                            STEWARD_TTL_MS,
-                        )
-                        .by(Specialist::Steward);
-                        self.arbiter.push(msg, &self.prefs);
-                    }
                     let len = self.tracker.track_length_m().unwrap_or(0.0);
                     let reference = self.coach.reference();
                     let ref_speed = |d: f32| {
@@ -1188,8 +1159,14 @@ impl Pipeline {
         let flashback = self.tracker.take_flashback();
         if let Some(fb) = &flashback {
             self.undo_emitted(fb);
-            self.undo_until(fb.lap, fb.distance_m);
+            let relogio = match packet {
+                Packet::LapData(l) => l.header.session_time,
+                _ => f32::NEG_INFINITY,
+            };
+            self.undo_until(fb.lap, fb.distance_m, relogio);
         }
+        // Depois do flashback: o que este pacote traz de novo já não se perde com ele.
+        self.diretor(packet, now_ms);
         self.extras.ler(
             self.source.game == Game::F1_25,
             packet,
@@ -2557,8 +2534,61 @@ impl Pipeline {
             .extend(self.por_confirmar.drain(..).map(|(v, c, _)| (v, c)));
     }
 
+    /// O diretor desportivo: os contadores do pacote das voltas e o evento `PENA` do F1 25. No
+    /// iRacing e no ACC o evento é traduzido para a licença e não diz ao certo que penalização
+    /// é (a bandeira preta do iRacing tanto pode ser uma passagem como uma paragem): fica de fora.
+    fn diretor(&mut self, packet: &Packet, now_ms: u64) {
+        let quando = |h: &Header| Quando {
+            sessao_s: h.session_time,
+            pc_ms: now_ms,
+        };
+        let calls: Vec<StewardCall> = match packet {
+            Packet::LapData(l) => {
+                let Some(i) = l.header.player_index() else {
+                    return;
+                };
+                let eu = &l.cars[i];
+                let agora = Counters {
+                    track_limits: eu.corner_cutting_warnings,
+                    penalties_s: eu.penalties_s,
+                    drive_throughs: eu.unserved_drive_through,
+                    stop_gos: eu.unserved_stop_go,
+                };
+                self.steward.on_lap_data(agora, quando(&l.header))
+            }
+            Packet::Event(e) if self.source.game == Game::F1_25 => match e.event {
+                Event::Penalty {
+                    penalty_type,
+                    vehicle_idx,
+                    time,
+                    ..
+                } if e.header.player_index() == Some(usize::from(vehicle_idx)) => {
+                    let c = self
+                        .steward
+                        .on_penalty(penalty_type, time, quando(&e.header));
+                    c.into_iter().collect()
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        for c in calls {
+            // O que não está gravado fica no painel da equipa, sem se dizer (o árbitro trata).
+            let msg = Message::new(
+                c.key,
+                Topic::TrackLimits,
+                Priority::High,
+                c.text,
+                now_ms,
+                STEWARD_TTL_MS,
+            )
+            .by(Specialist::Steward);
+            self.arbiter.push(msg, &self.prefs);
+        }
+    }
+
     /// Flashback para (`lap`, `distance_m`): tudo o que aconteceu depois deixa de existir.
-    fn undo_until(&mut self, lap: u8, distance_m: f32) {
+    fn undo_until(&mut self, lap: u8, distance_m: f32, sessao_s: f32) {
         let after = |l: u8, d: f32| lap_before(lap, l) || (l == lap && d > distance_m);
         // As voltas que o flashback apagou já não contam como saídas de pista.
         self.saidas.retain(|&(n, _, _)| lap_before(n, lap));
@@ -2589,12 +2619,16 @@ impl Pipeline {
         if self.said.len() != before {
             self.radio.clear();
         }
-        // Nada do que estava para ser dito se diz.
-        self.arbiter.clear();
+        // Nada do que estava para ser dito se diz, a não ser uma penalização de antes desse
+        // momento, que continua a contar. O diretor não se zera: os contadores do jogo voltam
+        // atrás sozinhos, e zerá-lo engolia a penalização do pacote seguinte.
+        let diretor = &self.steward;
+        self.arbiter.clear_except(|m| {
+            m.from == Specialist::Steward && diretor.ainda_vale(&m.text, sessao_s)
+        });
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
-        self.steward.reset();
         self.tyres.on_flashback();
         self.car_health.on_flashback();
         self.speaking_until_ms = 0;

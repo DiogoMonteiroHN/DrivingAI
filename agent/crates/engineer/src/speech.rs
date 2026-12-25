@@ -53,6 +53,8 @@ pub fn translated(text: &str, texto_de: &dyn Fn(&str) -> Option<String>) -> Opti
 /// algum): uma voz que lê português (`voz_le_pt`, PT-BR) diz o texto original; ES e EN não
 /// dizem nada (nunca uma voz estrangeira a ler português). Um tempo de volta fica com as
 /// milésimas, como em PT-PT ("Target lap for today: 1:23.456."): os pedaços só dizem a décima.
+/// As observações do diretor desportivo que não têm gravação trazem a tradução escrita: são só
+/// para o ecrã ([`Recorded`] não as deixa dizer).
 pub fn advice_in(
     text: &str,
     lingua: crate::Lingua,
@@ -62,7 +64,8 @@ pub fn advice_in(
     if lingua == crate::Lingua::PtPt {
         return Some(text.to_string());
     }
-    com_tempo(text, lingua, texto_de)
+    crate::steward::noutra_lingua(text, lingua)
+        .or_else(|| com_tempo(text, lingua, texto_de))
         .or_else(|| translated(text, texto_de))
         .or_else(|| voz_le_pt.then(|| text.to_string()))
 }
