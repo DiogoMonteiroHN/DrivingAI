@@ -5,8 +5,8 @@ que a app grava além da volta normal, como o envia, o que o servidor aceita e c
 Quem faz a app e quem faz o servidor seguem só este documento; se algo aqui estiver errado,
 muda-se **primeiro aqui**.
 
-Quem mexe onde: a **app** só em `agent/`; o **servidor** em `supabase/` e, no site, só na exportação
-dos dados (secção 7); o resto do **site** vem depois e só lê.
+Quem mexe onde: a **app** só em `agent/`; o **servidor** em `supabase/`; o **site** em `web/`, e só lê
+(secção 9), menos a exportação dos dados e o interruptor dos outros carros (secção 7).
 
 > **Nada disto toca na volta normal.** O ficheiro da volta (`LMLAP`, bucket `laps`), a tabela
 > `laps` e o envio que já existe não mudam. Uma falha nos extras perde só os extras.
@@ -21,6 +21,20 @@ dos dados (secção 7); o resto do **site** vem depois e só lê.
 
 As três são **só do dono**: nem os colegas de equipa as veem, mesmo com a volta partilhada.
 São independentes: qualquer uma pode faltar e o site mostra as outras.
+
+### Os outros carros podem estar desligados
+
+A app só junta e envia dados dos outros carros (blocos de rivais no ficheiro e `sessao_concorrentes`) se
+`extras_concorrentes()` responder `true`. **Por omissão está desligado.** Desligado: `n_rivais = 0` em todos
+os ficheiros e nenhum quadro; os canais do piloto e a linha do carro seguem na mesma. A resposta lê-se ao
+arrancar e de 10 em 10 minutos; sem resposta nenhuma ainda, conta como desligado; 404 conta como desligado.
+Desligar apaga o quadro à espera no PC e tira os rivais dos ficheiros à espera. O servidor também recusa o
+quadro (403) enquanto estiver desligado.
+
+O valor muda-se em **Super Admin → Extras da volta** (com 2FA, fica na auditoria), sem migração nem app nova.
+O site segue a mesma regra: desligado, não mostra o separador dos concorrentes e tira os rivais dos ficheiros
+antigos antes de os entregar ao browser. O que já estava guardado **não** se apaga: fica fora de vista até se
+ligar outra vez, e sai com a sessão, com a conta ou com uma migração, se se decidir não guardar.
 
 Palavras usadas aqui:
 
@@ -414,6 +428,11 @@ desconhecida faz recusar. Com só `v` e `boxes`, a app não envia a linha.
 | **Mudou o índice do piloto, ou passou a assistir** | deita-se fora a volta em curso dos extras. A assistir, o quadro continua a atualizar-se; canais e traçado não |
 | **Contrarrelógio ou tipo de sessão desconhecido** | sem rivais e sem quadro |
 
+### Volta que recebe o tempo oficial mais tarde
+
+Uma volta pode seguir sem tempo (`laps.tempo_ms` null, `tempo` = 0 no ficheiro) e recebê-lo depois. A app
+desfá-la e envia-a outra vez, uma só vez, com os mesmos canais e rivais e o tempo oficial.
+
 ### Flashback
 
 Vale a mesma ordem das voltas normais: o que o jogo desfez deixa de existir. Usa-se o mesmo
@@ -619,7 +638,7 @@ create table public.sessao_concorrentes (
 | Concedido a `authenticated` | `select`, `delete`, `insert (session_id, numero, carro)` | `select`, `delete`, `insert` e `update (session_id, dados)` |
 | `anon` | nada | nada |
 | RLS para ler e apagar | `user_id = auth.uid()` | `user_id = auth.uid()` |
-| RLS para escrever | o mesmo, e a volta existe e é dele | o mesmo, e a sessão existe e é dele |
+| RLS para escrever | o mesmo, e a volta existe e é dele | o mesmo, a sessão existe e é dele, **e `extras_concorrentes()` é verdadeiro** (senão 403) |
 | Teto por dia (`limite_diario`) | `'extras', '3000'` | `'concorrentes', '400'`; mudar conta à parte: `'concorrentes-mudar', '400'` (um quadro por sessão, há no máximo 200 sessões por dia, e o dobro para os que voltam a ir) |
 | Tamanho máximo do JSON como texto | 4096 | 262 144 |
 
@@ -637,6 +656,20 @@ Para as listas grandes usa-se `jsonb_path_exists` em modo **`strict`**: em `lax`
 as listas de dentro e aceita `[1,[2]]`. Medido no Postgres local com 22 carros e 57 voltas: 16 a
 46 ms, contra 205 ms elemento a elemento.
 
+### O interruptor dos outros carros
+
+`extras_config` tem uma só linha, com `concorrentes` a **falso**. Ninguém lhe chega diretamente (RLS sem
+políticas); usa-se por três funções, todas `security definer`:
+
+| Função | Quem | O que faz |
+|---|---|---|
+| `extras_concorrentes() returns boolean` | `authenticated` (a app e o site) | `POST {url}/rest/v1/rpc/extras_concorrentes`, corpo `{}` → `true` ou `false` |
+| `definir_extras_concorrentes(p_ligado boolean)` | Super Admin com 2FA | liga ou desliga; a mudança fica na auditoria, área `extras` |
+| `admin_extras() returns jsonb` | Super Admin com 2FA | `{bytes, teto, ficheiros, quadros, concorrentes}`: só contagens, nada de um piloto em particular |
+
+O site avisa em **todas** as páginas do Super Admin quando os ficheiros passam dos **70 %** do teto (210 de
+300 MB). A conta é a mesma do teto: um ficheiro sem tamanho conta 512 KB.
+
 ### O que mais tem de saber do bucket e das tabelas
 
 | Onde | O que muda |
@@ -647,8 +680,9 @@ as listas de dentro e aceita `[1,[2]]`. Medido no Postgres local com 22 carros e
 | `exportar_resumo`, `web/src/lib/exportar.ts` e a rota de exportar | o bucket novo; as páginas de `ficheiros` são as da lista maior. Com um número por linha, 20 corridas de 78 voltas davam 5,2 MB e a Vercel só responde até 4,5 MB: acima de 4 MB o JSON vai sem espaços (1,7 MB) |
 | `custos_por_piloto`, `admin_metricas` | somar os bytes de `telemetria` aos de `laps` |
 
-Ordem de lançamento: função `apagar-conta` → migração → site (texto de privacidade com `VERSAO_LEGAL`
-novo, e o ecrã) → app 0.2.3. A app é a última: é ela que começa a gravar.
+Ordem de lançamento: função `apagar-conta` → migração → site (o ecrã e, quando estiver aprovado, o texto de
+privacidade com `VERSAO_LEGAL` novo) → app 0.2.3. A app é a última: é ela que começa a gravar. Ligar o
+interruptor dos outros carros é um passo à parte, depois de a política publicada falar deles.
 
 ## 8. Limites e o que se corta primeiro
 
@@ -679,19 +713,33 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 
 ## 9. Como o site lê
 
-- **Só no servidor do site**, com a sessão de quem pede: a RLS decide, sem chave de serviço.
-- Quem lê o ficheiro é `web/src/lib/extras-ficheiro.ts` (`lerExtras`). Confere o tamanho comprimido
-  (≤ 512 KB) e o que o cabeçalho do zstd declara, e só depois descomprime com `zstdDecompressSync` e
-  `maxOutputLength` de 349 627. Um ficheiro recusado conta como «sem telemetria completa». Bytes que
+- Só quando o piloto abre o separador **Carro** ou **Concorrentes** do modo avançado. A página da sessão só
+  pergunta se há extras: não traz nenhum.
+- **O servidor do site** (`…/avancado/extras`) vai buscar o ficheiro com a sessão de quem pede: a RLS decide,
+  sem chave de serviço. O browser não tem zstd, por isso é no servidor que `web/src/lib/extras-ficheiro.ts`
+  confere o tamanho comprimido (≤ 512 KB) e o que o cabeçalho do zstd declara, e só depois descomprime, com
+  `zstdDecompressSync` e `maxOutputLength` de 349 627. Um ficheiro recusado conta como não haver. Bytes que
   venham **depois** do zstd não se leem e não o recusam.
+- **O browser** recebe o mesmo conteúdo em gzip (sem os rivais, se estiverem desligados) e lê-o com o mesmo
+  leitor do servidor, `web/src/lib/extras-formato.ts`, com os mesmos limites.
 - Usa o ficheiro só se `volta` = `laps.numero` **e** `tempo` = `laps.tempo_ms` (0 para `null`):
   é o `saoDaVolta`.
   Assim, um ficheiro que ficou de uma volta desfeita nunca aparece na que a substituiu.
 - Ausente mostra-se como falta de dado (linha interrompida, «—»), nunca como 0.
 - Ao comparar com um rival onde se trava ou se acelera, menos de **5 m** de diferença não é
-  diferença: pode ser só o desvio de um pacote do `LMLAP` (secção 2).
-- A tabela de nomes das equipas (id → nome) é do site; um id desconhecido mostra só «Carro 7».
-- Sem extras (voltas antigas, outra app, fila por enviar), a página fica como é hoje.
+  diferença: pode ser só o desvio de um pacote do `LMLAP` (secção 2). O site escreve «igual»: nem número,
+  nem cor, nem frase do engenheiro.
+- A tabela de nomes das equipas (id → nome) é do site (`web/src/lib/equipas-f1.ts`, feita pela lista de ids da
+  especificação da EA para o F1 25 e o pacote de 2026); um id desconhecido mostra só «Carro 7». O id do
+  piloto e o número de um carro da IA **não** saem do servidor.
+- Sem extras (voltas antigas, outra app, fila por enviar, servidor sem a migração), a página fica como é hoje,
+  sem separadores nem avisos.
+- **Vezes no limitador** é uma conta do site, não do jogo: a rotação a 98,5 % ou mais do máximo **desta
+  volta**, parada durante pelo menos 25 m, a fundo e fora da mudança mais alta. O jogo tem o valor certo
+  (`m_maxRPM`, CarStatus), mas esta versão não o grava. O ecrã diz que é uma medida nossa.
+- **Bateria:** o gráfico do MGU-K mostra o sinal tal como vem. «Recuperada na volta» só aparece no carro com o
+  total que o jogo publica; se `mguk_kw` fica negativo a recuperar está por confirmar.
+- Gravam-se mas **não se mostram**: as forças G, o modo do ERS e os avisos dos comissários.
 
 ## Onde as duas propostas discordavam
 
@@ -706,7 +754,7 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 | Bytes por dia: 150 MB | 60 MB | já chega para as 3000 voltas por dia que `laps` aceita |
 | Substituir um ficheiro | apagar e voltar a enviar, com marca própria | não abre a porta a mudar ficheiros; e a falha não prende a volta normal |
 | Tempo da volta no cabeçalho | entrou, não estava em nenhuma | é o que deixa o site ignorar um ficheiro de uma volta desfeita |
-| Interruptor para desligar os extras | não há na versão 1 | o mais simples; ver «Por decidir» |
+| Interruptor para desligar os extras | só para os **outros carros**, no servidor, desligado por omissão | a decisão do Diogo está em aberto e não pode prender o motor, a caixa e os pneus do próprio |
 
 ## Versões
 
@@ -719,44 +767,28 @@ ficheiros de 24 a 32 KB e 3,2 MB de memória.
 
 1. **O plano dizia para não guardar concorrentes.** O `docs/PLANO.md` (4.11) diz que de quem não usa
    a app se vê só o comportamento nesta corrida, «sem guardar nem rotular ninguém». Aqui guarda-se,
-   sem nomes, só para o dono. É preciso confirmar e mudar o plano.
+   sem nomes, só para o dono, e **só se o interruptor for ligado**. É preciso decidir e, se for sim, mudar o
+   plano, publicar o texto e ligar em Super Admin → Extras da volta. Se for não, uma migração apaga
+   `sessao_concorrentes`.
 2. **Humanos com «Restricted».** O jogo não esconde velocidade, pedais nem tempos deles, e aqui
    gravam-se. Se preferires respeitar a intenção, não se grava o **traçado** desses humanos (o quadro
    fica): perde-se quase todo o traçado em corridas online, porque «Restricted» é o valor de fábrica.
 3. **Textos legais.** A política de privacidade tem de falar destes dados antes de sair a app 0.2.3,
-   com revisão jurídica. A proposta está escrita em baixo; nada disto está no site.
+   com revisão jurídica. A proposta, em duas partes (o teu carro; os outros carros), está em
+   [`docs/legal/extras-da-volta.md`](../legal/extras-da-volta.md); nada disto está no site.
 4. **Plano do Supabase.** Com o travão de 300 MB cabem perto de 15 000 voltas de 20 KB, de **todos**
    os pilotos juntos.
 5. **Nomes dos pilotos da IA no site.** São pessoas reais e marcas: guardar o id não obriga a
    mostrar o nome.
 
-## Texto para a política de privacidade (proposta, por aplicar)
+## Texto para a política de privacidade
 
 **Condição para publicar a app 0.2.3.** A frase de hoje só fala do carro do piloto e do «número de
-adversários». Ao aplicar:
+adversários». A proposta nas quatro línguas, onde entra, o que o Diogo decide e o que um jurista confirma estão
+em [`docs/legal/extras-da-volta.md`](../legal/extras-da-volta.md). Está em duas partes:
 
-- um ponto novo na secção 2, a seguir a «Sessões enviadas pela app», nas quatro línguas
-  (`web/src/legal/pt.ts`, `br.ts`, `es.ts` e `en.ts`), e `VERSAO_LEGAL` novo (pede nova aceitação);
-- publicar com a função, nem antes nem depois, e listar só o que a versão final gravar mesmo;
-- **falta na proposta** o que também se grava do carro do piloto: a potência do motor e do motor
-  elétrico (MGU-K) e o uso da asa móvel e do modo de ultrapassagem. Juntar à lista antes de aplicar;
-- acertar o `docs/PLANO.md` (4.11) com a decisão do Diogo («Por decidir», 1).
-
-**Português (PT):**
-
-> Telemetria avançada, se ligares a conta: por volta, as rotações, as temperaturas do motor, dos pneus e dos travões, as pressões, as forças G, a bateria, o desgaste, os danos, o combustível e os pneus do teu carro. No F1 25, também o que o jogo publica sobre os outros carros da mesma sessão: a equipa, a posição, os tempos, as diferenças, os pneus, as paragens, as penalizações e, de alguns, a velocidade, o acelerador, o travão e a mudança. De pilotos humanos nunca guardamos o nome, o número nem a conta de jogo: ficam só como "Carro 1", "Carro 2" e a equipa. Nenhum outro piloto vê estes dados, nem os colegas de equipa. Se correste com alguém que usa a app e tens dúvidas, escreve-nos para {EMAIL_PRIVACIDADE}.
-
-**Português (BR):**
-
-> Telemetria avançada, se você conectar a conta: por volta, as rotações, as temperaturas do motor, dos pneus e dos freios, as pressões, as forças G, a bateria, o desgaste, os danos, o combustível e os pneus do seu carro. No F1 25, também o que o jogo publica sobre os outros carros da mesma sessão: a equipe, a posição, os tempos, as diferenças, os pneus, as paradas, as punições e, de alguns, a velocidade, o acelerador, o freio e a marcha. De pilotos humanos nunca guardamos o nome, o número nem a conta de jogo: ficam só como "Carro 1", "Carro 2" e a equipe. Nenhum outro piloto vê esses dados, nem os colegas de equipe. Se você correu com alguém que usa o app e tem dúvidas, escreva para {EMAIL_PRIVACIDADE}.
-
-**Espanhol (ES):**
-
-> Telemetría avanzada, si vinculas la cuenta: por vuelta, las revoluciones, las temperaturas del motor, de los neumáticos y de los frenos, las presiones, las fuerzas G, la batería, el desgaste, los daños, el combustible y los neumáticos de tu coche. En F1 25, también lo que el juego publica sobre los demás coches de la misma sesión: el equipo, la posición, los tiempos, las diferencias, los neumáticos, las paradas, las sanciones y, de algunos, la velocidad, el acelerador, el freno y la marcha. De los pilotos humanos nunca guardamos el nombre, el número ni la cuenta de juego: quedan solo como "Coche 1", "Coche 2" y el equipo. Ningún otro piloto ve estos datos, ni tus compañeros de equipo. Si has corrido con alguien que usa la app y tienes dudas, escríbenos a {EMAIL_PRIVACIDADE}.
-
-**Inglês (EN):**
-
-> Advanced telemetry, if you link your account: for each lap, your car's engine speed, engine, tyre and brake temperatures, pressures, G-forces, battery, wear, damage, fuel and tyres. In F1 25, also what the game publishes about the other cars in the same session: team, position, times, gaps, tyres, pit stops, penalties and, for some of them, speed, throttle, brake and gear. For human drivers we never store the name, the number or the gaming account: they appear only as "Car 1", "Car 2" and the team. No other driver sees this data, not even your team mates. If you raced with someone who uses the app and have questions, write to {EMAIL_PRIVACIDADE}.
+- **A, o teu carro:** antes de sair a app 0.2.3;
+- **B, os outros carros:** antes de ligar o interruptor.
 
 ## Por confirmar no jogo
 
