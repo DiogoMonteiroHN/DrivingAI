@@ -205,6 +205,17 @@ async function preencherRegisto(page, p, pais = "PT") {
   await page.check("input[name=aceito]");
 }
 
+/** Uma página aberta antes de o texto legal mudar: o formulário traz a versão de então, ou nenhuma
+ *  (sem `versao`; as páginas de antes de o campo existir). */
+async function comPaginaAntiga(page, versao = null) {
+  await page.evaluate((v) => {
+    const campo = document.querySelector("main form input[name=versao_legal]");
+    if (!campo) return;
+    if (v === null) campo.disabled = true;
+    else campo.value = v;
+  }, versao);
+}
+
 // =======================================================================================
 const browser = await chromium.launch();
 const novoContexto = () =>
@@ -323,10 +334,19 @@ const ctxB = await novoContexto();
 await ctxB.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
 const pb = await ctxB.newPage();
 vigiar(pb);
-await passo("registo-b", "Criar conta (piloto B)", async () => {
+await passo("registo-b", "Criar conta (piloto B) numa página aberta antes de o texto legal mudar: a conta fica feita e o painel pede para aceitar o novo", async () => {
   await entrarComLink(pb, "pt", PILOTO_B.email, "registo");
   await preencherRegisto(pb, PILOTO_B);
-  await Promise.all([pb.waitForURL(/\/conta\//, { timeout: 30_000 }), pb.click("form button[type=submit]")]);
+  await comPaginaAntiga(pb);
+  await Promise.all([pb.waitForURL((u) => !u.pathname.endsWith("/registo"), { timeout: 30_000 }), pb.click("form button[type=submit]")]);
+  await pb.waitForLoadState("networkidle");
+  const { token, user } = await tokenDaSessao(ctxB);
+  const [perfil] = await rest(token, "GET", `profiles?id=eq.${user.id}&select=termos_versao`);
+  verifica(perfil.termos_versao === null, `ficou aceite uma versão que não viu: ${perfil.termos_versao}`);
+  await abrir(pb, "/pt/conta/sessoes");
+  verifica(new URL(pb.url()).pathname === "/pt/aceitar-termos", `não pediu para aceitar: ${pb.url()}`);
+  await pb.check("input[name=aceito]");
+  await Promise.all([pb.waitForURL((u) => u.pathname === "/pt/conta/sessoes", { timeout: 30_000 }), pb.click("main form button[type=submit]")]);
 });
 
 /** A lista da biblioteca com estes filtros mostra (ou não) o setup? Recusa a página de erro. */
@@ -861,6 +881,21 @@ await passo("aceitar-extras", "Texto de privacidade novo: até o piloto o aceita
   await pa.setViewportSize({ width: 390, height: 844 });
   await captura(pa, "aceitar-o-que-mudou-390");
   await pa.setViewportSize({ width: 1280, height: 800 });
+  // Numa página aberta antes de o texto mudar, aceitar não conta: mostra-se o novo.
+  for (const versao of [null, "2026-12-22"]) {
+    await abrir(pa, `/pt/conta/sessoes/${s.id}`);
+    await comPaginaAntiga(pa, versao);
+    await pa.check("input[name=aceito]");
+    const resposta = pa.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/pt/aceitar-termos");
+    await pa.click("main form button[type=submit]");
+    await resposta;
+    await pa.waitForLoadState("networkidle");
+    const [perfil] = await rest(s.token, "GET", `profiles?id=eq.${user.id}&select=termos_versao`);
+    verifica(perfil.termos_versao === "2026-12-22", `página com a versão ${versao}: ficou aceite ${perfil.termos_versao}`);
+    verifica(new URL(pa.url()).pathname === "/pt/aceitar-termos" && (await pa.locator("main").innerText()).includes("O que mudou: "),
+      `página com a versão ${versao}: não voltou ao texto novo: ${pa.url()}`);
+  }
+  await abrir(pa, `/pt/conta/sessoes/${s.id}`);
   await pa.check("input[name=aceito]");
   await pa.click("main form button[type=submit]");
   await pa.waitForURL((u) => u.pathname === `/pt/conta/sessoes/${s.id}`);

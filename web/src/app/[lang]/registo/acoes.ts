@@ -5,7 +5,7 @@ import { HTML_LANG, hasLocale } from "@/i18n/config";
 import { enviarLink, type EstadoLink } from "@/lib/link-entrada";
 import { linguasDisponiveis } from "@/lib/linguas";
 import { supabaseServidor } from "@/lib/supabase";
-import { VERSAO_LEGAL } from "@/legal/tipos";
+import { VERSAO_LEGAL, viuVersaoAtual } from "@/legal/tipos";
 import { codigoConvite } from "@/lib/convites";
 import { seguinteOpcional } from "@/lib/seguinte";
 
@@ -89,9 +89,12 @@ export async function registar(_antes: EstadoRegisto, dados: FormData): Promise<
     return falha({ erro: "erro" });
   }
   if (r.ok && j?.ok) {
-    // Guardar a versão e a data aceites. Se falhar, o painel pede a aceitação na entrada.
-    const { error: eTermos } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
-    if (eTermos) console.error("registo: aceitação dos termos não guardada", eTermos.code);
+    // Guardar a versão e a data aceites. Se falhar, ou se o texto mudou com a página aberta, o
+    // painel pede a aceitação na entrada.
+    if (viuVersaoAtual(dados)) {
+      const { error: eTermos } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });
+      if (eTermos) console.error("registo: aceitação dos termos não guardada", eTermos.code);
+    }
     // Quem convidou (se veio por um convite). Falhar aqui não impede a conta.
     const convite = codigoConvite(dados.get("convite"));
     if (convite) {

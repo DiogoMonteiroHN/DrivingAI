@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { TEXTOS_LEGAIS } from "@/legal";
+import { CAMPO_VERSAO, VERSAO_LEGAL } from "@/legal/tipos";
 import { caminhoSeguinte } from "@/lib/seguinte";
 import { supabaseServidor } from "@/lib/supabase";
 import { Cabecalho } from "../cabecalho";
@@ -44,6 +45,7 @@ export default async function AceitarTermos({ params, searchParams }: PageProps<
         <form action={aceitarTermos} className="flex flex-col gap-4">
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="seguinte" value={seguinte} />
+          <input type="hidden" name={CAMPO_VERSAO} value={VERSAO_LEGAL} />
           <label className="flex items-start gap-3">
             <input type="checkbox" name="aceito" value="1" required className="mt-1 size-5 shrink-0" />
             <span>{antes}{ligacao("termos", f.termos)}{meio}{ligacao("privacidade", f.privacidade)}{depois}</span>

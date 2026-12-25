@@ -5,7 +5,7 @@ import { br } from "./br.ts";
 import { en } from "./en.ts";
 import { es } from "./es.ts";
 import { pt } from "./pt.ts";
-import { camposEmFalta, CAMPOS_EMPRESA, preencher, type TextosLegais, VERSAO_LEGAL } from "./tipos.ts";
+import { CAMPO_VERSAO, camposEmFalta, CAMPOS_EMPRESA, preencher, type TextosLegais, VERSAO_LEGAL, viuVersaoAtual } from "./tipos.ts";
 
 const TODAS: Record<string, TextosLegais> = { pt, br, es, en };
 
@@ -39,6 +39,18 @@ test("as 4 línguas têm as mesmas secções, sem campos desconhecidos", () => {
     // Nada do que não existe: palavra-passe/password só para dizer que não há.
     assert.doesNotMatch(tudo, /Google Analytics|Meta Pixel|DrivingAI/, `promessas antigas em ${l}`);
   }
+});
+
+test("só conta como aceite a versão que a página mostrou, se ainda for a atual", () => {
+  const formulario = (versao?: string) => {
+    const d = new FormData();
+    d.set("aceito", "1");
+    if (versao !== undefined) d.set(CAMPO_VERSAO, versao);
+    return d;
+  };
+  assert.ok(viuVersaoAtual(formulario(VERSAO_LEGAL)));
+  // Uma página aberta antes de o campo existir, e outra aberta com o texto anterior.
+  for (const v of [undefined, "", "2026-12-22", "2099-01-01", `${VERSAO_LEGAL} `]) assert.ok(!viuVersaoAtual(formulario(v)), String(v));
 });
 
 test("a versão que o servidor pede para os extras da volta nunca é maior do que a que o site dá a aceitar", () => {

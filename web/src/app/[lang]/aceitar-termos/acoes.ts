@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { hasLocale } from "@/i18n/config";
-import { VERSAO_LEGAL } from "@/legal/tipos";
+import { VERSAO_LEGAL, viuVersaoAtual } from "@/legal/tipos";
 import { caminhoSeguinte } from "@/lib/seguinte";
 import { supabaseServidor } from "@/lib/supabase";
 
@@ -13,6 +13,8 @@ export async function aceitarTermos(dados: FormData): Promise<void> {
   const seguinte = caminhoSeguinte(lang, String(dados.get("seguinte") ?? ""));
   const volta = `/${lang}/aceitar-termos?seguinte=${encodeURIComponent(seguinte)}`;
   if (dados.get("aceito") !== "1") redirect(`${volta}&erro=falta`);
+  // O texto mudou com a página aberta: volta a ela, que já mostra o novo.
+  if (!viuVersaoAtual(dados)) redirect(volta);
   const supabase = await supabaseServidor();
   if (!supabase) redirect(`${volta}&erro=guardar`);
   const { error } = await supabase.rpc("aceitar_termos", { p_versao: VERSAO_LEGAL });

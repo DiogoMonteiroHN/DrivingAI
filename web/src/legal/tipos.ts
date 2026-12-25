@@ -30,6 +30,15 @@ export type DadosEmpresa = Partial<Record<CampoEmpresa, string>>;
  *  quem aceitou a versão de `extras_versao_minima()` (supabase/migrations) ou uma mais nova. */
 export const VERSAO_LEGAL = "2026-12-26";
 
+/** O campo escondido dos formulários em que se aceita, com a versão que a página mostrou. */
+export const CAMPO_VERSAO = "versao_legal";
+
+/** Quem aceitou viu mesmo a versão atual? Numa página aberta antes de o texto mudar, não: o campo
+ *  traz a versão anterior, ou falta (nas páginas de antes de ele existir). */
+export function viuVersaoAtual(dados: FormData): boolean {
+  return dados.get(CAMPO_VERSAO) === VERSAO_LEGAL;
+}
+
 /** Troca os campos {X} pelos dados da empresa, ou pelo marcador visível se faltarem. */
 export function preencher(texto: string, dados: DadosEmpresa, marcadores: Record<CampoEmpresa, string>): string {
   return texto.replace(/\{(EMPRESA|NIF|MORADA|TELEFONE|EMAIL_PRIVACIDADE|EMAIL|RAL)\}/g, (_, k: CampoEmpresa) => {
