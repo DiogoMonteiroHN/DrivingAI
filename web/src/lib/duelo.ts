@@ -10,6 +10,10 @@ import { primeiroIndice, tempoEm, velocidadeEm, type Amostra } from "./volta-fic
 /** Conta como travar e como acelerador a fundo (também no modo avançado da sessão). */
 export const TRAVAO = 0.1;
 export const ACEL_FUNDO = 0.9;
+/** Dois toques no travão até esta distância (m) um do outro, sem o carro ganhar mais do que esta
+ *  velocidade (km/h) entre eles, são a mesma travagem (`SAME_BRAKING_*` na app). */
+const MESMA_TRAVAGEM_M = 60;
+const MESMA_TRAVAGEM_KMH = 1;
 /** Uma curva é uma queda de velocidade destas. */
 export const QUEDA_KMH = 20;
 const MAX_CURVAS = 40;
@@ -108,18 +112,34 @@ export function trocosDetetados(s: Amostra[], comprimentoM: number): Troco[] {
   return out.filter((t) => t.w1 > t.w0);
 }
 
-/** Mede uma curva a partir do índice do ponto mais lento (como `measure` na app). */
+/** Mede uma curva a partir do índice do ponto mais lento (como `measure` na app 0.2.2: quem larga o
+ *  travão um instante e volta a travar começou no primeiro toque). */
 export function medir(seg: Amostra[], apice: number): { travagemM: number; vminKmh: number; aceleracaoM: number } {
   let trav = apice;
   const travou = seg.slice(0, apice + 1).some((x) => x.trav >= TRAVAO);
-  while (trav > 0) {
-    const p = seg[trav - 1];
-    const ainda = travou ? p.trav >= TRAVAO || seg[trav].trav < TRAVAO : p.acel < ACEL_FUNDO;
-    if (!ainda) break;
-    trav--;
+  for (;;) {
+    while (trav > 0) {
+      const p = seg[trav - 1];
+      const ainda = travou ? p.trav >= TRAVAO || seg[trav].trav < TRAVAO : p.acel < ACEL_FUNDO;
+      if (!ainda) break;
+      trav--;
+    }
+    const antes = travou ? toqueAntes(seg, trav) : null;
+    if (antes === null) break;
+    trav = antes;
   }
   const acel = seg.slice(apice).find((x) => x.acel >= ACEL_FUNDO) ?? seg[seg.length - 1];
   return { travagemM: seg[trav].d, vminKmh: seg[apice].kmh, aceleracaoM: acel.d };
+}
+
+/** O fim do toque no travão antes do que começa em `i`, se for a mesma travagem (como `earlier_tap`
+ *  na app); senão `null`. */
+function toqueAntes(seg: Amostra[], i: number): number | null {
+  for (let k = i - 1; k >= 0; k--) {
+    if (!(seg[i].d - seg[k].d <= MESMA_TRAVAGEM_M && seg[k].kmh >= seg[i].kmh - MESMA_TRAVAGEM_KMH)) return null;
+    if (seg[k].trav >= TRAVAO) return k;
+  }
+  return null;
 }
 
 /** Mede um piloto num troço (como `lap_metrics` na app): só se a volta cobrir o troço inteiro

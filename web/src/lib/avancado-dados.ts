@@ -25,7 +25,7 @@ import { ficheiroDaVoltaAberta, type VoltaAberta } from "./voltas-abertas-dados"
 type Volta = {
   id: string; numero: number; tempo_ms: number | null; valida: boolean; ficheiro_storage: string | null;
   s1_ms: number | null; s2_ms: number | null; s3_ms: number | null; mapa: unknown;
-  corner_metrics: { curva: number; travagem_m: number | null; aceleracao_m: number | null }[];
+  corner_metrics: { curva: number; travagem_m: number | null; vmin_kmh: number | null; aceleracao_m: number | null }[];
 };
 export type Contexto = {
   supabase: SupabaseClient; userId: string; lang: Locale; d: Dictionary;
@@ -56,7 +56,7 @@ const CAMPOS_VOLTA = "id, numero, tempo_ms, valida, ficheiro_storage, s1_ms, s2_
 export async function lerContexto(supabase: SupabaseClient, userId: string, id: string, lang: Locale, d: Dictionary): Promise<Contexto | "erro" | null> {
   const { data, error } = await supabase
     .from("sessions")
-    .select(`id, jogo, pista, carro, condicoes, laps(${CAMPOS_VOLTA}, mapa, corner_metrics(curva, travagem_m, aceleracao_m))`)
+    .select(`id, jogo, pista, carro, condicoes, laps(${CAMPOS_VOLTA}, mapa, corner_metrics(curva, travagem_m, vmin_kmh, aceleracao_m))`)
     .eq("id", id)
     .eq("user_id", userId)
     .maybeSingle();

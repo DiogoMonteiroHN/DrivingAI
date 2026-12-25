@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { zstdCompressSync } from "node:zlib";
 import { lerVolta, lerVoltaDescomprimida, tempoEm, type Amostra } from "./volta-ficheiro.ts";
 import {
-  caminho, compararCurvas, maisVelocidade, medirNoTroco, ondeMaisPerco, tracos, travaMaisTarde,
+  caminho, compararCurvas, maisVelocidade, medir, medirNoTroco, ondeMaisPerco, tracos, travaMaisTarde,
   trocosDaSessao, trocosDasMedidas, trocosDetetados,
 } from "./duelo.ts";
 
@@ -152,6 +152,23 @@ test("uma travagem mal medida não encolhe o troço da curva (dados sintéticos)
   // Se o resto da curva também mudou, ou sem voltas que cheguem, ficam as medidas da volta.
   assert.equal(trocosDaSessao([medida(640, 130)], outras, 5000)[0].w0, 590);
   assert.equal(trocosDaSessao([medida(640)], outras.slice(1), 5000)[0].w0, 590);
+});
+
+test("largar o travão um instante não muda o ponto de travagem (como na app 0.2.2)", () => {
+  const onde = (s: Amostra[]) => medir(s, 450).travagemM;
+  /** A volta com o travão largado de `de` a `ate`; `ganha`: quanto o carro acelera aí (km/h por metro). */
+  const larga = (de: number, ate: number, ganha = 0) => volta(300).map((x) => (x.d < de ? x
+    : { ...x, trav: x.d < ate ? 0 : x.trav, kmh: x.kmh + (Math.min(x.d, ate) - de) * ganha }));
+  assert.equal(onde(volta(300)), 300);
+  assert.equal(onde(larga(345, 350)), 300, "um instante");
+  assert.equal(onde(larga(320, 379)), 300, "60 m do fim do primeiro toque ao segundo");
+  assert.equal(onde(larga(320, 380)), 380, "mais do que isso já são duas travagens");
+  assert.equal(onde(larga(345, 375, 2)), 375, "o carro ganhou velocidade: são duas travagens");
+  // O mesmo com mais do que um toque pelo meio.
+  assert.equal(onde(larga(345, 350).map((x) => (x.d >= 400 && x.d < 405 ? { ...x, trav: 0 } : x))), 300);
+  // E no Duelo já não aparece como travar mais tarde do que o colega.
+  const [c] = compararCurvas(volta(300), larga(345, 350), [{ curva: 1, w0: 250, w1: 600 }]);
+  assert.equal(travaMaisTarde(c), 0);
 });
 
 test("duelo: com 100 m ou mais entre as travagens não se diz quem trava mais tarde", () => {

@@ -1,10 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type CategoriaCerta, categoriaCertaPor, categoriaConfirmada } from "./carros";
-import { trocosDasMedidas, trocosDetetados } from "./duelo";
-import { lerFicheiro } from "./duelo-dados";
+import { lerFicheiro, medidasDaSessao } from "./duelo-dados";
 import {
-  alvos, lerParecidos, medirEstilo, perfilEstilo, pneusEstilo, sessoesDoPerfil, temposConsistencia, type Alvo, type ConsumoVolta, type Estilo,
+  alvos, lerParecidos, medidasEstilo, perfilEstilo, pneusEstilo, sessoesDoPerfil, temposConsistencia, type Alvo, type ConsumoVolta, type Estilo,
   type LinhaParecidos, type LinhaPneus,
   type MedidaEstilo, type SessaoAlvo,
 } from "./estilo";
@@ -67,27 +66,22 @@ export async function carregarEstilo(supabase: SupabaseClient, userId: string): 
   const jogo = sessoes[0]?.jogo ?? null;
   const comVolta = sessoes
     .filter((s) => s.jogo === jogo)
-    .map((s) => ({ carro: s.carro, volta: s.laps
+    .map((s) => ({ id: s.id, carro: s.carro, volta: s.laps
       .filter((l) => l.valida && l.tempo_ms && l.tempo_ms > 0 && l.ficheiro_storage)
       .sort((a, b) => (a.tempo_ms as number) - (b.tempo_ms as number))[0] as VoltaE | undefined }))
-    .filter((s): s is { carro: string; volta: VoltaE } => !!s.volta);
-  const escolhidas = sessoesDoPerfil(jogo, comVolta).map((s) => s.volta).slice(0, MAX_VOLTAS_ESTILO);
+    .filter((s): s is { id: string; carro: string; volta: VoltaE } => !!s.volta);
+  const escolhidas = sessoesDoPerfil(jogo, comVolta).slice(0, MAX_VOLTAS_ESTILO);
   const medidas: MedidaEstilo[] = [];
   let voltasLidas = 0;
-  await Promise.all(escolhidas.map(async (l) => {
+  await Promise.all(escolhidas.map(async ({ id, volta }) => {
     // Uma volta que falha não deita a página abaixo: só não conta.
-    const [v, cm] = await Promise.all([
-      lerFicheiro(supabase, l.ficheiro_storage).catch(() => null),
-      supabase.from("corner_metrics").select("curva, travagem_m, aceleracao_m").eq("lap_id", l.id),
+    const [v, daSessao] = await Promise.all([
+      lerFicheiro(supabase, volta.ficheiro_storage).catch(() => null),
+      medidasDaSessao(supabase, { id: volta.id, session_id: id }),
     ]);
     if (!v || v.amostras.length < 3) return;
     voltasLidas++;
-    const doMapa = cm.error ? [] : trocosDasMedidas((cm.data ?? []) as never[], v.comprimentoM);
-    const trocos = doMapa.length ? doMapa : trocosDetetados(v.amostras, v.comprimentoM);
-    for (const t of trocos) {
-      const m = medirEstilo(v.amostras, t);
-      if (m) medidas.push(m);
-    }
+    medidas.push(...medidasEstilo(v.amostras, v.comprimentoM, daSessao));
   }));
   const carro = comVolta[0]?.carro ?? null;
   if (escolhidas.length > 0 && voltasLidas === 0) console.error("estilo: não foi possível ler nenhuma volta");
