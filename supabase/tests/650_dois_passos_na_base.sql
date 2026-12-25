@@ -150,6 +150,16 @@ do $$ begin
 end $$;
 reset role;
 
+-- Ligado antes de a conta ter 2FA: ao ligar o 2FA o Auth apaga essa sessão, e a linha do PC fica. O
+-- token que sobra (até 1 hora) já não lê, mesmo com o PC na lista.
+insert into public.app_dispositivos (user_id, session_id) values ('00000000-0000-4000-8000-0000000065a0', '00000000-0000-4000-8000-0000000065a4');
+select pg_temp.como('a0', 'a4');
+do $$ begin
+  assert pg_temp.codigo('select 1 from public.profiles') = 'PT401', 'PC sem sessão: ' || pg_temp.codigo('select 1 from public.profiles');
+  assert pg_temp.codigo($q$insert into public.laps (session_id, numero, tempo_ms, valida) values ('00000000-0000-4000-8000-0000000065d1', 4, 90500, true)$q$) = 'PT401';
+end $$;
+reset role;
+
 -- 5. Quem não tem 2FA (ou só o começou a ligar) não nota nada, nem deixa de ver o colega.
 select pg_temp.como('b0', 'b1');
 do $$ begin
@@ -158,4 +168,20 @@ do $$ begin
   assert pg_temp.codigo($q$insert into public.sessions (jogo, ano_regras, pista, carro, tipo_sessao) values ('f1-25', 2026, 'pista:5', 'f1', 'treino')$q$) = 'ok';
 end $$;
 reset role;
+
+-- 6. Conta com 2FA e o registo por acabar (sem perfil): o segundo passo faz-se na mesma, senão ficava
+-- presa entre o registo, que o pede, e um código certo que nunca servia.
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000065f0', 'sem.perfil@exemplo.pt');
+insert into auth.mfa_factors (id, user_id, status) values ('00000000-0000-4000-8000-0000000065f1', '00000000-0000-4000-8000-0000000065f0', 'verified');
+insert into auth.sessions (id, user_id, aal) values ('00000000-0000-4000-8000-0000000065f2', '00000000-0000-4000-8000-0000000065f0', 'aal2');
+insert into auth.mfa_challenges (id, factor_id, verified_at) values ('00000000-0000-4000-8000-0000000065f3', '00000000-0000-4000-8000-0000000065f1', now());
+do $$
+declare u uuid := '00000000-0000-4000-8000-0000000065f0'; d uuid := '00000000-0000-4000-8000-0000000065f3';
+begin
+  assert public.registar_2fa(u, d), 'sem perfil, o desafio não ficou registado';
+  assert public.marcar_2fa(u, '00000000-0000-4000-8000-0000000065f2', d), 'sem perfil, a sessão não ficou marcada';
+  -- Apagada a conta, não fica nada dela.
+  delete from auth.users where id = u;
+  assert not exists (select 1 from public.desafios_2fa where user_id = u) and not exists (select 1 from public.sessoes_2fa where user_id = u);
+end $$;
 rollback;

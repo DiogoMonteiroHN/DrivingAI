@@ -6,8 +6,9 @@
 --
 -- Agora, a quem tem 2FA, uma sessão que ainda não o passou não lê nem escreve nada seu (nem da
 -- equipa), nas tabelas e no Storage. Quem não tem 2FA não nota nada. A app do Windows também não:
--- a sessão de um PC ligado nasce só com o primeiro passo, mas para a criar o piloto já teve de
--- fazer os dois no site (piloto_pode_ligar) e pode desligá-la quando quiser.
+-- a sessão de um PC ligado nasce só com o primeiro passo, mas, com o 2FA já ativo, para a criar o
+-- piloto teve de fazer os dois no site (piloto_pode_ligar), e pode desligá-la quando quiser. As dos
+-- PCs ligados antes de haver 2FA, o Auth apaga-as quando o piloto o ativa: sem sessão, não contam.
 --
 -- Tem de ser aplicada depois das migrações que criem tabelas com dados do piloto (ver o fim).
 
@@ -17,17 +18,18 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   sessao uuid := public.sessao_do_jwt();
 begin
-  if not public.falta_2fa()
-     or exists (select 1 from public.app_dispositivos d where d.session_id = sessao and d.user_id = auth.uid()) then
+  if not public.falta_2fa() then
     return false;
   end if;
-  -- A sessão já acabou (ex.: o PC que o piloto acabou de desligar, cujo token ainda dura até 1 h).
+  -- Antes de olhar para os PCs: a linha de um PC pode ficar depois de a sessão dele acabar.
+  -- A sessão já acabou (ex.: o PC que o piloto acabou de desligar, ou que ligou antes de ativar o
+  -- 2FA; o token ainda dura até 1 h).
   -- A API responde 401, como a um token fora de prazo: a app tenta renovar, percebe que foi
   -- desligada e guarda as voltas que tem por enviar. Com uma recusa (403) deitava-as fora.
   if sessao is not null and not exists (select 1 from auth.sessions s where s.id = sessao) then
     raise exception 'a sessão deste jwt já acabou' using errcode = 'PT401';
   end if;
-  return true;
+  return not exists (select 1 from public.app_dispositivos d where d.session_id = sessao and d.user_id = auth.uid());
 end $$;
 revoke execute on function public.falta_segundo_passo() from public, anon;
 grant execute on function public.falta_segundo_passo() to authenticated;
@@ -68,6 +70,26 @@ end $$;
 drop policy if exists "dois passos: all" on storage.objects;
 create policy "dois passos: all" on storage.objects as restrictive for all to authenticated
   using (not (select public.falta_segundo_passo()));
+
+-- O segundo passo também para quem ainda não acabou o registo (conta sem perfil). O site pede-lhe o
+-- código antes de mostrar o registo, mas só contava os desafios de quem já tem perfil: um código certo
+-- dava sempre erro e a conta ficava presa. Passam a ser da conta (auth.users), como os fatores do Auth.
+alter table public.sessoes_2fa drop constraint if exists sessoes_2fa_user_id_fkey,
+  add constraint sessoes_2fa_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade;
+alter table public.desafios_2fa drop constraint if exists desafios_2fa_user_id_fkey,
+  add constraint desafios_2fa_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade;
+-- Como a de 20261220049000, sem pedir o perfil.
+create or replace function public.registar_desafio_2fa() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.desafios_2fa (desafio, user_id)
+    select new.id, f.user_id from auth.mfa_factors f where f.id = new.factor_id
+    on conflict do nothing;
+  return null;
+exception when others then
+  raise warning '2fa: desafio por registar (%)', sqlstate;
+  return null;
+end $$;
 
 -- Tabela nova com dados do piloto numa migração depois desta: juntar-lhe
 --   create policy "dois passos: all" on public.a_tabela as restrictive for all to authenticated
