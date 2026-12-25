@@ -34,6 +34,11 @@ test("a última fala do piloto ainda por guardar vê-se no seu lugar, e uma só 
   assert.deepEqual(textos(juntarFio(lidas, [...falas, fim], 1).fio), esperado, "antes do que já se escreveu depois");
   const guardada = [...lidas.slice(0, 3), m(8, "piloto", "sim"), lidas[3]];
   assert.deepEqual(textos(juntarFio(guardada, [...falas, fim], 1).fio), esperado);
+  // Da mesma vez falou duas vezes: a primeira já lá está, e a segunda vem a seguir a ela.
+  const calma: FalaConversa = { papel: "piloto", especialista: null, texto: "Calma." };
+  const uma = [m(5, "engenheiro", "Boas."), m(7, "engenheiro", "Médios: 2,1% por volta."), m(8, "piloto", "sim"), m(9, "piloto", "Agora por escrito.")];
+  assert.deepEqual(textos(juntarFio(uma, [...falas, fim, calma], 1).fio), ["Boas.", "Médios: 2,1% por volta.", "sim", "Calma.", "Agora por escrito."]);
+  assert.deepEqual(textos(juntarFio([m(8, "piloto", "sim")], [fim, calma], 1).fio), ["sim", "Calma."]);
   // Só falou o piloto.
   assert.deepEqual(juntarFio([m(8, "piloto", "sim")], [fim], 1), { guardadas: true, fio: [{ ...m(8, "piloto", "sim"), especialista: null }] });
   assert.deepEqual(textos(juntarFio([m(1, "piloto", "sim")], [fim], 1).fio), ["sim", "sim"]);

@@ -19,9 +19,14 @@ export function juntarFio(mensagens: readonly NoFio[], falas: readonly FalaConve
   const resposta = falas.findLastIndex((f) => f.papel === "engenheiro");
   const i = mensagens.findLastIndex((m) => nova(m) && (resposta < 0 || m.papel === "engenheiro") && igual(m));
   if (i < 0) return { guardadas: false, fio: [...mensagens.filter((m) => !nova(m)), ...falas, ...mensagens.filter(nova)] };
-  // O que o piloto disse no fim pode ainda estar a ser guardado: até lá, vê-se no seu lugar.
-  const depois = mensagens.slice(resposta < 0 ? 0 : i + 1).filter(nova);
-  const falta = falas.slice(resposta + 1).filter((f) => !depois.some((m) => m.papel === f.papel && m.texto === f.texto));
+  // O que o piloto disse no fim pode ainda estar a ser guardado: até lá, vê-se no seu lugar, a seguir ao
+  // que dele já lá está e antes do que se escreveu depois.
+  const cauda = falas.slice(resposta + 1);
+  const dita = (m: NoFio) => cauda.some((f) => f.papel === m.papel && f.texto === m.texto);
+  let lugar = resposta < 0 ? mensagens.findIndex(nova) : i + 1;
+  const depois = mensagens.slice(lugar);
+  const falta = cauda.filter((f) => !depois.some((m) => m.papel === f.papel && m.texto === f.texto));
+  while (lugar < mensagens.length && dita(mensagens[lugar])) lugar++;
   const fio = mensagens.map((m) => (nova(m) ? { ...m, especialista: m.especialista ?? igual(m)?.especialista } : m));
-  return { guardadas: true, fio: [...fio.slice(0, i + 1), ...falta, ...fio.slice(i + 1)] };
+  return { guardadas: true, fio: [...fio.slice(0, lugar), ...falta, ...fio.slice(lugar)] };
 }
