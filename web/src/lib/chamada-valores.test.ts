@@ -108,6 +108,17 @@ for (const l of LINGUAS) {
   });
 }
 
+test("o tempo perdido e ganho nas curvas diz sempre face a quê", () => {
+  const REFERENCIA: Record<string, string> = { "pt-PT": "tua referência", "pt-BR": "sua referência", "es-ES": "tu referencia", "en-GB": "your reference" };
+  const curvas = [200, 100, 0, -150].map((delta_ms, i) => ({ curva: i + 1, travagem_m: null, vmin_kmh: null, aceleracao_m: null, delta_ms }));
+  const s = com([1, 2, 3, 4].map((n) => volta(n, 80_000 + n, { corner_metrics: curvas })));
+  for (const l of LINGUAS) {
+    const v = valoresChamada(dados(s, VAZIAS, {}, l[1]), textos(l)).filter((x) => /^curva_(\d+|pior|melhor)$|^curvas_/.test(x.ref));
+    for (const r of ["curva_1", "curva_3", "curva_4", "curva_pior", "curva_melhor", "curvas_piores_somadas"]) assert.ok(v.some((x) => x.ref === r), `${l[1]}: falta ${r}`);
+    for (const x of v) assert.ok(x.texto.includes(REFERENCIA[l[1]]), `${l[1]}: ${x.texto}`);
+  }
+});
+
 test("Monza: os valores são os medidos e as contas batem certo", () => {
   const d = dados(monza, leiturasMonza);
   const v = de(valoresChamada(d, PT));
@@ -119,7 +130,7 @@ test("Monza: os valores são os medidos e as contas batem certo", () => {
   assert.equal(v.desgaste_medios, "médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas");
   assert.equal(v.desgaste_macios_face_medios, "macios face a médios: mais 2,25 pontos percentuais de desgaste por volta, com poucas voltas medidas");
   assert.equal(v.curva_8, "curva 8: perda de 0,120 s por volta face à tua referência");
-  assert.equal(v.curvas_piores_somadas, "curvas 4, 8 e 11 somadas: perda de 0,250 s por volta");
+  assert.equal(v.curvas_piores_somadas, "curvas 4, 8 e 11 somadas: perda de 0,250 s por volta face à tua referência");
   assert.equal(v.paragem, "paragem entre as voltas 10 e 11, de médios para macios");
   assert.equal(v.setup_asa_frente_mudou, "asa da frente: de 4 para 5 na volta 11");
   assert.equal(v.setup_asa_frente, "asa da frente, no último setup da sessão: 5");
