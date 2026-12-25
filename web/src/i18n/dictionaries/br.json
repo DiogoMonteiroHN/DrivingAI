@@ -446,7 +446,7 @@
           "voltas_anuladas_1": "1\u00a0volta não contou para o jogo.",
           "desgaste": "{composto}: {pct}% de desgaste por volta no pneu mais gasto ({medidas}).",
           "desgaste_sem_composto": "{pct}% de desgaste por volta no pneu mais gasto ({medidas}).",
-          "ritmo_stint": "Com os {pneu}, da volta {de} à {ate}, cada volta foi em geral {s}\u00a0s mais lenta que a anterior ({medidas}). Não é só do pneu: o combustível também baixou e o trânsito não aparece aqui.",
+          "ritmo_stint": "Com os {pneu}, da volta {de} à {ate}, cada volta foi em geral {s}\u00a0s mais lenta que a anterior ({medidas}). Com menos combustível o carro fica mais rápido, então os pneus podem ter perdido mais do que isso. O trânsito não aparece aqui.",
           "combustivel": "{kg}\u00a0kg de combustível por volta ({medidas}).",
           "paragem": "Parada entre as voltas {de} e {ate}: de {a} para {b}.",
           "mudou_pneus": "Você trocou de {a} para {b} entre as voltas {de} e {ate}.",

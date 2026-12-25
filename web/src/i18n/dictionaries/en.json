@@ -446,7 +446,7 @@
           "voltas_anuladas_1": "1\u00a0lap did not count.",
           "desgaste": "{composto}: {pct}% wear per lap on the most worn tyre ({medidas}).",
           "desgaste_sem_composto": "{pct}% wear per lap on the most worn tyre ({medidas}).",
-          "ritmo_stint": "On {pneu}, laps {de} to {ate}, each lap was usually {s}\u00a0s slower than the one before ({medidas}). It isn't only the tyres: fuel was coming down too, and traffic isn't shown here.",
+          "ritmo_stint": "On {pneu}, laps {de} to {ate}, each lap was usually {s}\u00a0s slower than the one before ({medidas}). With less fuel the car gets faster, so the tyres may have lost more than this. Traffic isn't shown here.",
           "combustivel": "{kg}\u00a0kg of fuel per lap ({medidas}).",
           "paragem": "Pit stop between laps {de} and {ate}: from {a} to {b}.",
           "mudou_pneus": "You switched from {a} to {b} between laps {de} and {ate}.",

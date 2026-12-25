@@ -1,7 +1,8 @@
 /** Pontos de travagem mal medidos. Numa chicane com duas travagens, a app pode medir a segunda
  *  numa volta e a primeira em todas as outras: essa volta parece travar muito mais tarde. É aqui que
  *  se decide o que não se dá como certo, para todos os sítios do site que comparam travagens: o
- *  mapa, os factos da equipa, o debrief, o Duelo e os troços onde se medem as curvas.
+ *  mapa, os factos da equipa, o debrief, o Duelo e os troços onde se medem as curvas (também nos
+ *  pedais, no modo avançado e no estilo).
  *  Funções puras, sem mais nada do site atrás (também vão para o browser). */
 
 /** A partir daqui (m), a diferença já não é o piloto: é má medida ou outra maneira de fazer a
@@ -57,12 +58,12 @@ export function comTravagemHabitual<M extends MedidaTravagem>(volta: M[], outras
   });
 }
 
-/** As medidas da mesma curva, em várias voltas, sem as que travam a 100 m ou mais do sítio do
- *  costume: para saber quanto o piloto varia, um salto desses não conta, faça o que fizer o resto
+/** As medidas da mesma curva, em várias voltas, sem as que travam a `salto` metros ou mais do sítio
+ *  do costume: para saber quanto o piloto varia, um salto desses não conta, faça o que fizer o resto
  *  da curva. O costume é a travagem do meio, uma que se mediu mesmo: com metade das voltas em cada
  *  travagem de uma chicane, a média das duas não era sítio nenhum. */
-export function semSaltos<M extends Omit<MedidaTravagem, "curva">>(medidas: M[]): M[] {
+export function semSaltos<M extends Omit<MedidaTravagem, "curva">>(medidas: M[], salto: number): M[] {
   const xs = medidas.map((m) => m.travagem_m).filter(numero).sort((a, b) => a - b);
   const meio = xs[(xs.length - 1) >> 1];
-  return medidas.filter((m) => !numero(m.travagem_m) || Math.abs(m.travagem_m - meio) < SALTO_M);
+  return medidas.filter((m) => !numero(m.travagem_m) || Math.abs(m.travagem_m - meio) < salto);
 }
