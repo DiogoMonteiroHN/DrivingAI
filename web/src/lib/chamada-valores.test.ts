@@ -42,6 +42,24 @@ const LONGA = com(Array.from({ length: 70 }, (_, i) => volta(i + 1, 90_000 + ((i
   corner_metrics: Array.from({ length: 27 }, (_, c) => ({ curva: c + 1, travagem_m: 100 * c + 40, vmin_kmh: 90 + c + (i % 7), aceleracao_m: 100 * c + 90 + (i % 23), delta_ms: ((i * 13 + c * 29) % 300) - 120 })),
 })));
 
+/** Corrida sintética, seca e com os números oficiais: na curva 3 o piloto varia a travagem (ou, com
+ *  `minima`, a velocidade mínima) e perde ritmo de volta para volta no mesmo jogo de pneus. */
+const variada = (minima = false): [SessaoDebrief, LeiturasEquipa] => {
+  const trava = [540, 500, 520, 504, 528, 508, 530, 510];
+  const tempos = [95_000, 90_000, 90_070, 90_090, 90_180, 90_230, 90_300, 90_350];
+  const laps = tempos.map((tempo_ms, i) => volta(i + 1, tempo_ms, {
+    corner_metrics: [1, 2, 3, 4].map((curva) => ({
+      curva, delta_ms: null, aceleracao_m: null, travagem_m: curva === 3 && !minima ? trava[i] : curva * 1000 + (i % 2) * 2,
+      vmin_kmh: (curva === 3 && minima ? 120 + (i % 2) * 20 : 100) + (i % 2),
+    })),
+  }));
+  return [
+    com(laps, { jogo: "f1-25", condicoes: { inicio: "seco", curvas: "oficiais" } }),
+    // Com a equipa gravada e a meteorologia calada, sabe-se que não choveu.
+    { ...VAZIAS, equipa: [{ id: "performance", observacoes: 1, ditas: 0, ultima: [], importante: [] }], consumo: laps.map((v) => ({ numero: v.numero, combustivel_kg: 1.5, desgaste_pct: 3, composto: 17 })) },
+  ];
+};
+
 test("as listas e os limites são os do servidor", () => {
   assert.deepEqual([...ESPECIALISTAS].sort(), [...DO_SERVIDOR].sort());
   assert.deepEqual(GRUPO_VOZ, GRUPO_SERVIDOR);
@@ -57,7 +75,8 @@ for (const l of LINGUAS) {
   const t = textos(l);
   test(`${lingua}: cada valor passa pelas regras do servidor, diz o assunto e lê-se sem algarismos`, () => {
     const cheia = dados(LONGA, { ...leiturasMonza, resumo: { contactos: 1, penalizacoes: 1, saidas_pista: 3, voltas_apagadas: 0 } }, {}, lingua);
-    for (const d of [dados(monza, leiturasMonza, {}, lingua), cheia, dados(com([volta(1, 80_000)]), VAZIAS, {}, lingua)]) {
+    for (const d of [dados(monza, leiturasMonza, {}, lingua), cheia, dados(com([volta(1, 80_000)]), VAZIAS, {}, lingua),
+      dados(...variada(), {}, lingua), dados(...variada(true), {}, lingua)]) {
       const vs = valoresChamada(d, t);
       assert.ok(vs.length > 2 && vs.length <= LIMITES.valores);
       // Se dois textos fossem iguais, algum não dizia de que é o número.
@@ -117,6 +136,17 @@ test("o tempo perdido e ganho nas curvas diz sempre face a quê", () => {
     for (const r of ["curva_1", "curva_3", "curva_4", "curva_pior", "curva_melhor", "curvas_piores_somadas"]) assert.ok(v.some((x) => x.ref === r), `${l[1]}: falta ${r}`);
     for (const x of v) assert.ok(x.texto.includes(REFERENCIA[l[1]]), `${l[1]}: ${x.texto}`);
   }
+});
+
+test("a curva onde mais variou e o ritmo no jogo de pneus: os números do cartão da equipa, e o que não se sabe", () => {
+  const d = dados(...variada());
+  const v = de(valoresChamada(d, PT));
+  assert.equal(v.curva_varia, "curva 3, onde mais variaste: o ponto onde travaste ou levantaste o pé mudou uns 20 m de uma volta para a outra");
+  assert.equal(v.ritmo_jogo_pneus, "ritmo com médios, da volta 2 à 8: em geral, cada volta 0,058 s mais lenta do que a anterior");
+  assert.match(notasChamada(d, []), /burning fuel makes the car faster, so they may have lost more, and traffic is not known/);
+  assert.deepEqual(montarConversa(d, PT)?.participantes, ["performance", "pneus"]);
+  assert.match(de(valoresChamada(dados(...variada(true)), PT)).curva_varia, /^curva 3, onde mais variaste: a velocidade mínima mudou uns 21 km\/h /);
+  assert.doesNotMatch(notasChamada(dados(monza, leiturasMonza), []), /burning fuel/);
 });
 
 test("Monza: os valores são os medidos e as contas batem certo", () => {

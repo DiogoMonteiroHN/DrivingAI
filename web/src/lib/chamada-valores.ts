@@ -244,6 +244,10 @@ function facto(f: Facto, t: TextosConversa, poucas: (n: number) => string, por: 
       return dizer(f.chave === "desgaste" ? `desgaste_${COMPOSTO_REF[String(v.composto)]}` : "desgaste", {
         composto: composto(v.composto), pct: Number(v.pct).toFixed(2).replace(".", t.sep), poucas: medidas,
       });
+    case "curva_varia_travagem": return dizer("curva_varia", { curva: Number(v.curva), m: Number(v.m), poucas: medidas });
+    case "curva_varia_vmin": return dizer("curva_varia", { curva: Number(v.curva), v: Number(v.kmh), poucas: medidas });
+    case "ritmo_stint":
+      return dizer("ritmo_jogo_pneus", { composto: composto(v.composto), de: Number(v.de), ate: Number(v.ate), s: segundosSemSinal(Number(v.ms), t.sep), poucas: medidas });
     case "combustivel": return dizer("combustivel", { kg: Number(v.kg).toFixed(3).replace(".", t.sep), poucas: medidas });
     case "paragem": case "mudou_pneus": return dizer(f.chave, { de: Number(v.de), ate: Number(v.ate), a: composto(v.a), b: composto(v.b) });
     case "temp_pista": return dizer("temp_pista", { c: Number(v.c) });
@@ -255,6 +259,8 @@ function facto(f: Facto, t: TextosConversa, poucas: (n: number) => string, por: 
       });
     case "dano_asa_frente": return dizer("dano_asa_frente");
     case "assinalou": return dizer(`assinalou_${f.especialista}`, { frase: String(v.frase) });
+    // Um facto novo da equipa não compila sem se decidir aqui o que o engenheiro diz dele.
+    default: f.chave satisfies never;
   }
 }
 
@@ -350,6 +356,8 @@ export function notasChamada(d: DadosConversa, valores: ValorConversa[]): string
         ? "- Turn numbers are the circuit's official ones. A turn that is not in the sheet was not measured."
         : "- Turn numbers count the corners the app found, in order: they may differ from the circuit's official ones.",
       ...(c.voltas.some((v) => !v.valida) ? ["- The game does not say why a lap did not count. It can be an out lap or a flashback, so it is not always a mistake."] : []),
+      ...(c.equipa.factos.some((f) => f.chave === "ritmo_stint")
+        ? ["- Pace lost on one set of tyres is what was seen, not the tyres' share: burning fuel makes the car faster, so they may have lost more, and traffic is not known."] : []),
       ...(deFora ? ["- Not every lap fits in the sheet: for one that is missing, the driver can see it on the session page."] : []),
     ].join("\n"),
     [

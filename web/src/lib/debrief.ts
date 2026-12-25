@@ -6,6 +6,9 @@ import { carroConhecido, categoriaConfirmada, rotuloCarro } from "./carros.ts";
 import type { IdEspecialista } from "./equipa-sessao.ts";
 import { numerosOficiais } from "./mapa.ts";
 import type { Grelha } from "./microsetores.ts";
+import { mediana, travagemDuvidosa } from "./travagens.ts";
+
+export { mediana, travagemDuvidosa };
 
 /** As línguas do debrief são as do site (registo em `i18n/linguas.ts`). */
 export type Lingua = CodigoLingua;
@@ -91,29 +94,6 @@ function volta(ms: number | null | undefined): string {
   return m > 0 ? `${m}:${resto}` : `${(ms / 1000).toFixed(3)}`;
 }
 const num = (x: number | null | undefined, casas = 0) => (typeof x === "number" && Number.isFinite(x) ? x.toFixed(casas) : "—");
-
-export function mediana(xs: number[]): number | null {
-  if (xs.length === 0) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
-}
-
-/** Uma travagem é duvidosa se estiver a mais de 100 m das outras voltas nessa curva (ou 6 vezes o
- *  desvio mediano, se o piloto variar muito) e o resto da curva for igual: quem trava mesmo 100 m
- *  mais tarde não chega à mesma velocidade mínima nem ao fundo no mesmo sítio. Não prova que a
- *  medida está errada; só não se dá como certa. Com menos de três outras voltas não há com que
- *  comparar, e fica como está. */
-export function travagemDuvidosa(m: MedidaCurva, outras: MedidaCurva[]): boolean {
-  const longe = (campo: "travagem_m" | "vmin_kmh" | "aceleracao_m", limite: number): boolean | null => {
-    const xs = outras.map((o) => o[campo]).filter((x): x is number => typeof x === "number" && Number.isFinite(x));
-    const x = m[campo];
-    if (typeof x !== "number" || xs.length < 3) return null;
-    const meio = mediana(xs)!;
-    return Math.abs(x - meio) > Math.max(limite, 6 * mediana(xs.map((o) => Math.abs(o - meio)))!);
-  };
-  return longe("travagem_m", 100) === true && longe("vmin_kmh", 10) !== true && longe("aceleracao_m", 30) !== true;
-}
 
 type Comparada = MedidaCurva & { delta_ms: number };
 /** Curvas de uma volta comparadas com a volta de referência (com delta medido). */

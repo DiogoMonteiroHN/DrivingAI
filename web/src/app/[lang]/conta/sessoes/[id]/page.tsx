@@ -17,6 +17,7 @@ import { grelhaMicrosetores } from "@/lib/microsetores";
 import { nomeCarroDaSessao } from "@/lib/carros";
 import { rotuloPista } from "@/lib/pistas";
 import { diferenca, idPista, melhorVolta, tempoVolta } from "@/lib/tempos";
+import { separarTravagens } from "@/lib/travagens";
 import { PedaisVolante } from "./pedais";
 import { AbrirVoltas } from "./abrir-voltas";
 import { EquipaSessao } from "./equipa";
@@ -70,7 +71,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   if (!conta) notFound();
   const { data, error } = await conta.supabase
     .from("sessions")
-    .select("id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, s1_ms, s3_ms, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m, aceleracao_m))")
+    .select("id, created_at, jogo, pista, carro, tipo_sessao, condicoes, laps(id, numero, tempo_ms, valida, s1_ms, s3_ms, microsetores_ms, mapa, ficheiro_storage, partilhada, corner_metrics(curva, delta_ms, travagem_m, vmin_kmh, aceleracao_m))")
     .eq("id", id)
     .eq("user_id", conta.user.id)
     .maybeSingle();
@@ -110,6 +111,9 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
   const comSetup = await voltasComSetup(conta.supabase, voltas);
   const mapa = escolherMapa(voltas);
+  // As travagens da volta do mapa: uma muito longe das outras voltas não se desenha.
+  const medidas = (daVolta: boolean) => voltas.filter((v) => (v.numero === mapa?.volta) === daVolta).map((v) => v.corner_metrics ?? []);
+  const travagens = separarTravagens(medidas(true).flat(), medidas(false));
   const oficiais = numerosOficiais(s.jogo, s.condicoes);
   // Onde cada volta foi anulada, com a mesma numeração das curvas do mapa e das medidas.
   const zonas = zonasDaSessao(voltas);
@@ -190,7 +194,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         )}
         <SoNoSimples o="mapa">
         <MapaPista escolhido={mapa} real={tracadoDaPista(pistasOsm, s.jogo, pid)} preparar={emPreparacao(pistasOsm, s.jogo, pid)}
-          travagens={voltas.find((v) => v.numero === mapa?.volta)?.corner_metrics ?? []}
+          travagens={travagens.certas} duvidosas={travagens.duvidosas}
           oficiais={oficiais ? new Set(voltas.flatMap((v) => (v.corner_metrics ?? []).map((m) => m.curva))) : null} t={t.mapa} />
         </SoNoSimples>
         <GrelhaMicrosetores g={grelhaMicrosetores(voltas)} t={t.microsetores} sep={sep} />

@@ -209,11 +209,12 @@ Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). 
 Nasce desligada, só para o Super Admin e com 15 minutos por mês para todos.
 
 - **O ramo tem tudo junto:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
-  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o `main` com a 0.2.2 e o ramo `passo/app-0.2.3`. A app não muda: a pasta `agent/` é igual à da 0.2.3.
+  Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o `main` (`41ca85ac`, com a 0.2.2 e a #467) e o ramo `passo/app-0.2.3`. A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
 - **Fechado nesta passagem:** a última frase do piloto, dita antes de terminar e já sem resposta, fica guardada no debrief, uma só vez e no seu lugar (do pedido que estava em curso ou, se não houve, da transcrição);
   o ecrã só avisa que uma frase se perdeu quando se perdeu mesmo; `terminar_chamada` vê se a conversa é do piloto antes de fazer esperar os outros; e o tempo perdido ou ganho nas curvas diz sempre que é face à referência do piloto.
   Com a 0.2.3: numa sessão que tenha os extras da volta, o engenheiro não diz que os pneus e os travões não foram medidos; diz que não os tem ali e que estão no separador Carro.
+  Com a #467: também sabe a curva onde o piloto mais variou e o ritmo que perdeu no mesmo jogo de pneus.
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
   (`E2E_MIGRACOES_ATE=20261220058000`): o debrief escrito continua, o botão não aparece e a página do Super Admin diz que falta a base de dados.
 - **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato. Só uma conversa verdadeira as responde.
@@ -227,7 +228,7 @@ Faz a coordenadora, com o OK do Diogo a cada passo; um passo só começa com o a
 
 **Antes de começar**
 - A **0.2.3 publicada** pelo menos até ao passo 3 dela (a migração `20261220058000` é precisa: sem ela a 059000 dá erro e não muda nada).
-- Trazer para este ramo o que o `passo/app-0.2.3` tiver recebido depois de `cd5de4a8`, e correr tudo outra vez. Se a 0.2.3 entrar no `main` num só commit, há conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff` confirmar que ele e o ramo têm os mesmos ficheiros.
+- Trazer para este ramo o que o `passo/app-0.2.3` tiver recebido depois de `cd5de4a8`, e correr tudo outra vez. A 0.2.3 ainda não tem a #467: os conflitos entre as duas já estão resolvidos aqui. Se a 0.2.3 entrar no `main` num só commit, há conflitos que não existem: `git merge -s ours <esse commit>`, só depois de `git diff` confirmar que esse commit e o `passo/app-0.2.3` (já junto aqui) têm os mesmos ficheiros.
 - Revisão independente deste ramo e o PR aberto e verde. **Juntar o PR ao `main` publica o site:** só no passo 3.
 
 **1. Migração** — só esta, nunca com `supabase db push`: `apply_migration` com o nome `chamada_debrief` e o texto exato de `supabase/migrations/20261220059000_chamada_debrief.sql`.
