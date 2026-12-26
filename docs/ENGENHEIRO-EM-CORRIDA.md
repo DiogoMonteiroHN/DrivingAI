@@ -899,7 +899,7 @@ São 6 frases em 4 línguas, 24 gravações: 1 a 7 cêntimos de dólar no total,
 
 **Junção sugerida na vaga 3:** P2, P1, P4, P3, P5. Cada um junta o `main` antes do PR e volta a correr a corrida inteira. O P5 pode entrar em qualquer altura, porque não fala.
 
-**Versões:** 0.2.4 com a queixa e P0 a P5. 0.2.5 com o P6 e com as regras que a gravação e 3 corridas tiverem confirmado.
+**Versões** (mudado a 26/12, para o piloto ter mais cedo o que já está pronto): 0.2.4 com a queixa, a travagem sem placas e os clips. 0.2.5 com P0 e P1, e com o que dos passos P2 a P5 estiver pronto. Depois, o P6 e as regras que a gravação e 3 corridas tiverem confirmado. O P0 não sai numa versão sem o P1.
 
 ---
 
