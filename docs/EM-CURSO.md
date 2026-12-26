@@ -20,6 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- Clips: gravar as ultrapassagens e a chegada à meta em corrida, a pedido do Diogo (app, função `clips`, migração `20261220063000` e site) — ramo `passo/clips-ultrapassagens`, para a versão a seguir à 0.2.3 (26/12)
 - "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)
