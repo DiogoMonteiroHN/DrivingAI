@@ -3,7 +3,7 @@ import type { TextosLegais } from "./tipos";
 // PT-BR (a partir do texto base PT-PT). As mesmas regras: ver pt.ts.
 export const br: TextosLegais = {
   versao: "Versão de {VERSAO}",
-  mudou: "O que mudou: o app guarda os dados do seu carro em cada volta (só você os vê) e o engenheiro de IA do debrief recebe alguns números calculados a partir deles.",
+  mudou: "O que mudou: o app guarda os dados do seu carro em cada volta (só você os vê) e o engenheiro de IA do debrief recebe alguns dados calculados a partir deles.",
   marcadores: {
     EMPRESA: "[NOME DA EMPRESA]",
     NIF: "[NÚMERO FISCAL]",
@@ -172,7 +172,7 @@ export const br: TextosLegais = {
         p: [
           [
             "Você.",
-            "Colegas de equipe: enquanto estiverem na mesma equipe, veem o seu nome público, as suas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca. Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê; para o debrief, alguns números já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.",
+            "Colegas de equipe: enquanto estiverem na mesma equipe, veem o seu nome público, as suas sessões, voltas, telemetria, curvas e progresso feitos desde que estão juntos. O nome real nunca. Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê; para o debrief, alguns dados já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.",
             "Quem está conectado: as voltas que você abrir para estudo (a pista, o carro, a condição, o tempo e a telemetria dessa volta: velocidade, pedais, volante e marchas), com o seu nome público; nunca o setup, o combustível, os flashbacks nem as suas outras voltas. Você pode fechá-las a qualquer momento.",
             "Qualquer pessoa, mesmo sem conta: os setups que você compartilhar na biblioteca (os valores do setup, o jogo, o carro, a pista, a condição, a temperatura, o tipo, o tempo da volta, as avaliações e as cópias, com o seu nome público) e, se você tornar a licença pública, o seu nome público, o nível, os pontos e os indicadores. Na sua página pública e nos rankings, só o que você ligar em \"Página pública\" (tudo desligado por padrão): a melhor e/ou a última volta em cada pista, com a condição, as datas, a licença e o país. Na página de avaliações, só se você autorizar à parte e depois de nossa equipe a ler: seu nome público, as estrelas, a frase, os números da sua melhora (pista, condição e os dois tempos) e o mês da autorização. Os mecanismos de busca podem guardar cópias por algum tempo depois de a avaliação sair do site.",
             "A nossa equipe de administração, só no que for necessário para o serviço, com verificação em duas etapas obrigatória.",
@@ -184,7 +184,7 @@ export const br: TextosLegais = {
             "Cloudflare (Turnstile): verificação antirrobô nas páginas de entrar e de cadastro; recebe dados técnicos do seu navegador.",
             "komoot (Photon): recebe só o código postal e a cidade, para validar o endereço na União Europeia.",
             "ViaCEP: recebe só o CEP, para validar o endereço no Brasil.",
-            "Anthropic: gera as respostas do debrief; recebe os dados da sessão (também números já calculados do seu carro: combustível, bateria, pneus, freios e setup; nunca os arquivos das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa, sem o seu nome nem o seu e-mail.",
+            "Anthropic: gera as respostas do debrief; recebe os dados da sessão (também dados já calculados do seu carro: combustível, bateria, pneus, freios, danos e setup; nunca os arquivos das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa, sem o seu nome nem o seu e-mail.",
             "ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe só o texto a ser dito, que pode ter números da sessão e do seu carro.",
             "Stripe: cuida dos pagamentos das assinaturas; recebe o seu e-mail, o país e o que você escrever no pagamento (nome, endereço de cobrança, cartão e o número de contribuinte, se você informar). Nós não vemos o número do cartão: guardamos só o plano, o status, as datas e os identificadores do Stripe.",
             "ifthenpay e Eupago (Multibanco e MB WAY; só o que estiver ativo no seu país): recebem o número da compra, o valor e, no MB WAY, o número de celular que você informar. Como instituições de pagamento, também respondem pelos dados que tratam.",

@@ -47,11 +47,12 @@ export async function EquipaSessao({ supabase, userId, sessao, voltas, codigo, s
       {primeiro.length > 0 && (
         <section aria-labelledby="equipa-prioridades" className="space-y-2">
           <h3 id="equipa-prioridades" className="font-semibold">{t.prioridades}</h3>
-          <ol className="max-w-prose list-decimal space-y-1 pl-5 tabular-nums">
+          {/* Sem números: o debrief, que também lê as retas, pode dar outra ordem. */}
+          <ul className="max-w-prose list-disc space-y-1 pl-5 tabular-nums">
             {primeiro.map(({ facto, ms }) => (
               <li key={facto.chave}>{fraseFacto(facto, textos, sep)}{ms === null && <span className="text-texto-2"> {t.semTempo}</span>}</li>
             ))}
-          </ol>
+          </ul>
         </section>
       )}
       <ul className="grid gap-x-8 sm:grid-cols-2">

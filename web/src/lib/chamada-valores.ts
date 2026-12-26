@@ -10,12 +10,12 @@
 import { ondeAnulada, quilometros, zonasDaSessao } from "./anulada.ts";
 import { type ChaveCarro, doCarro } from "./carro-factos.ts";
 import {
-  ajuda, comDelta, comTempo, type ComTempo, curvaMelhor, curvasMedidas, ganhosPorCurva, MIN_FUNDO_M, MIN_PERDA_MS, MIN_VMIN_KMH, setorAGanhar, voltaMaisRapida,
+  ajuda, comDelta, comTempo, type ComTempo, curvaMelhor, curvasMedidas, eCostume, ganhosPorCurva, limiteDeRitmo, MIN_FUNDO_M, MIN_PERDA_MS, MIN_VMIN_KMH, setorAGanhar, voltaMaisRapida,
 } from "./curva-ganhar.ts";
 import { carroDaSessao, condicoesTexto, type Decisao, mediana, type Mensagem, type SessaoDebrief, type VoltaDebrief } from "./debrief.ts";
 import type { ContextoDebrief } from "./debrief-contexto.ts";
 import {
-  aplanar, type ChaveFacto, comConsumo, compostoConhecido, curto, type Facto, type FactosEquipa, fraseFacto, limiteDeRitmo, naParagem, NOME_EN, nomeCampo,
+  aplanar, type ChaveFacto, comConsumo, compostoConhecido, curto, type Facto, type FactosEquipa, fraseFacto, naParagem, NOME_EN, nomeCampo,
   POUCAS_VOLTAS, setupsDoPiloto, voltasLimpas,
 } from "./equipa-factos.ts";
 import { ESPECIALISTAS, type IdEspecialista } from "./equipa-sessao.ts";
@@ -153,7 +153,7 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
   const talvezParagem = (v: VoltaDebrief) => parou(v.numero) || (!medidas.has(v.numero) && !(comTempo(v) && v.tempo_ms <= limite));
 
   const curvas = curvasMedidas(voltas, limpas, parou).slice(0, MAX_CURVAS);
-  const bemMedidas = curvas.filter((c) => c.n >= POUCAS_VOLTAS).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
+  const bemMedidas = curvas.filter(eCostume).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
   const perdem = bemMedidas.filter((c) => c.ms >= MIN_PERDA_MS);
   const oficiais = numerosOficiais(d.sessao.jogo, d.sessao.condicoes);
   const ganhos = ganhosPorCurva(voltas, limpas, parou, oficiais);

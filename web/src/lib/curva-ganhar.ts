@@ -13,6 +13,9 @@ const MAX_TRAVAGEM_M = 60;
 /** Passagens por uma curva em cada grupo, e quanto têm de diferir em tempo, para as comparar. */
 const MIN_PASSAGENS = 3;
 const MIN_ENTRE_GRUPOS_MS = 30;
+/** Mais lenta do que isto face à melhor (107 %, como na consistência do estilo), uma volta tem
+ *  trânsito, boxes ou um Safety Car: não mostra como o piloto conduz. */
+const RITMO_LIMPO = 1.07;
 /** Com menos de 20 ms a página já mostra a curva como "igual" (tabela curva a curva). */
 export const MIN_PERDA_MS = 20;
 
@@ -34,26 +37,36 @@ export const comTempo = <V extends { tempo_ms: number | null }>(v: V): v is V & 
 export const voltaMaisRapida = <V extends { tempo_ms: number | null; valida: boolean }>(voltas: V[]) =>
   voltas.filter((v) => v.valida).filter(comTempo).reduce<(V & { tempo_ms: number }) | null>((a, v) => (a && a.tempo_ms <= v.tempo_ms ? a : v), null);
 
-/** Quanto o piloto costuma perder numa curva (mediana, + = perdido) e em quantas voltas se mediu. `ateAli`: não
- *  se sabe contra a melhor volta da sessão, só contra a melhor até cada uma. */
-export type CurvaMedida = { curva: number; ms: number; n: number; ateAli: boolean };
+/** Até este tempo, uma volta é a ritmo normal. */
+export const limiteDeRitmo = (voltas: { tempo_ms: number | null; valida: boolean }[]) => (voltaMaisRapida(voltas)?.tempo_ms ?? Infinity) * RITMO_LIMPO;
+
+/** Quanto o piloto costuma perder numa curva (mediana, + = perdido) e em quantas voltas se mediu, das `de` que
+ *  entram nessa conta. `ateAli`: não se sabe contra a melhor volta da sessão, só contra a melhor até cada uma. */
+export type CurvaMedida = { curva: number; ms: number; n: number; de: number; ateAli: boolean };
+/** Dá para dizer "costumas": três voltas ou mais, e pelo menos metade das que se podiam medir. Uma curva que se faz
+ *  a fundo só fica medida quando o piloto levanta o pé: o que perde aí não é o costume. */
+export const eCostume = (c: CurvaMedida) => c.n >= MIN_PASSAGENS && c.n * 2 >= c.de;
 
 /** Curva a curva, quanto costuma custar ao piloto: as voltas limpas contra a melhor volta dele. A perda que a
  *  app mede é contra a melhor até ali, que vai mudando: quem melhorou uma curva a meio da corrida tinha nela uma
  *  mediana perto de zero, e a que mais custa ficava escondida. Onde não se sabe quanto a melhor volta fez nessa
- *  curva, ou há poucas voltas assim, fica a perda que a app mediu em cada volta válida.
+ *  curva, ou há poucas voltas assim, fica a perda que a app mediu em cada volta válida a ritmo normal: nas de
+ *  arrefecer os pneus ou carregar a bateria, segundos por curva não são tempo perdido.
  *  `voltas` por ordem; é a única conta destas: o cartão, o debrief escrito e a conversa usam-na todos. */
 export function curvasMedidas<M extends Medida>(voltas: Volta<M>[], limpas: Volta<M>[], parou: (n: number) => boolean): CurvaMedida[] {
   const comparaveis = passagensComparaveis(voltas, parou);
   const melhor = voltaMaisRapida(voltas)?.numero;
   const naMelhor = new Map((melhor === undefined ? [] : comparaveis.get(melhor) ?? []).map((m) => [m.curva, m.delta_ms]));
-  const contraMelhor = juntarPorCurva(limpas.filter((v) => v.numero !== melhor).flatMap((v) => comparaveis.get(v.numero) ?? []));
-  const cruas = juntarPorCurva(voltas.filter((v) => v.valida).flatMap((v) => (v.corner_metrics ?? []).filter(comDelta)));
+  const limite = limiteDeRitmo(voltas);
+  const comMedidas = (vs: Passagem<M>[][]) => vs.filter((ms) => ms.length > 0);
+  const dasLimpas = comMedidas(limpas.filter((v) => v.numero !== melhor).map((v) => comparaveis.get(v.numero) ?? []));
+  const dasValidas = comMedidas(voltas.filter((v) => v.valida && !(comTempo(v) && v.tempo_ms > limite)).map((v) => (v.corner_metrics ?? []).filter(comDelta)));
+  const [contraMelhor, cruas] = [juntarPorCurva(dasLimpas.flat()), juntarPorCurva(dasValidas.flat())];
   return [...cruas].map(([curva, ps]) => {
     const [base, outras] = [naMelhor.get(curva), contraMelhor.get(curva) ?? []];
     const ateAli = base === undefined || outras.length < MIN_PASSAGENS;
     const perdas = ateAli ? ps.map((p) => p.delta_ms) : outras.map((p) => p.delta_ms - base);
-    return { curva, ms: mediana(perdas)!, n: perdas.length, ateAli };
+    return { curva, ms: mediana(perdas)!, n: perdas.length, de: (ateAli ? dasValidas : dasLimpas).length, ateAli };
   }).sort((a, b) => a.curva - b.curva);
 }
 

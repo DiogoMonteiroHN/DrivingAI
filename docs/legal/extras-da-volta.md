@@ -40,7 +40,7 @@
    guarda isso.
 6. **O ecrã de aceitar** diz numa frase o que mudou (`mudou`, em cada ficheiro de língua). Junta esta mudança e a da IA,
    porque quem aceitou uma versão anterior à 2026-12-26 ainda não leu nenhuma das duas: «O que mudou: a app guarda os dados do
-   teu carro em cada volta (só tu os vês) e o engenheiro de IA do debrief recebe alguns números calculados a partir deles.»
+   teu carro em cada volta (só tu os vês) e o engenheiro de IA do debrief recebe alguns dados calculados a partir deles.»
 
 ## Português (PT)
 
@@ -56,7 +56,7 @@
 
 > Os dados do teu carro (motor, pneus, travões, bateria e danos) e os dos outros carros só tu os vês.
 
-(Só com a parte A: «Os dados do teu carro (motor, pneus, travões, bateria e danos) só tu os vês; para o debrief, alguns números já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.»)
+(Só com a parte A: «Os dados do teu carro (motor, pneus, travões, bateria e danos) só tu os vês; para o debrief, alguns dados já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.»)
 
 ## Português (BR)
 
@@ -72,7 +72,7 @@
 
 > Os dados do seu carro (motor, pneus, freios, bateria e danos) e os dos outros carros, só você vê.
 
-(Só com a parte A: «Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê; para o debrief, alguns números já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.»)
+(Só com a parte A: «Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê; para o debrief, alguns dados já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.»)
 
 ## Espanhol (ES)
 
@@ -88,7 +88,7 @@
 
 > Los datos de tu coche (motor, neumáticos, frenos, batería y daños) y los de los demás coches solo los ves tú.
 
-(Solo con la parte A: «Los datos de tu coche (motor, neumáticos, frenos, batería y daños) solo los ves tú; para el debrief, algunos números ya calculados a partir de ellos van a Anthropic y, en la voz, a ElevenLabs.»)
+(Solo con la parte A: «Los datos de tu coche (motor, neumáticos, frenos, batería y daños) solo los ves tú; para el debrief, algunos datos ya calculados a partir de ellos van a Anthropic y, en la voz, a ElevenLabs.»)
 
 ## Inglês (EN)
 
@@ -104,7 +104,7 @@
 
 > Your car's data (engine, tyres, brakes, battery and damage) and the other cars' data are visible only to you.
 
-(Só com a parte A: «Your car's data (engine, tyres, brakes, battery and damage) is visible only to you; for the debrief, some figures worked out from it go to Anthropic and, for the voice, to ElevenLabs.»)
+(Só com a parte A: «Your car's data (engine, tyres, brakes, battery and damage) is visible only to you; for the debrief, some data worked out from it goes to Anthropic and, for the voice, to ElevenLabs.»)
 
 ## O que um jurista tem de confirmar
 
@@ -143,7 +143,7 @@
 - Os extras são só do dono da sessão: nem os colegas de equipa nem quem vê uma volta aberta os leem.
 - Os ficheiros das voltas não vão para a Anthropic, para a ElevenLabs nem para outro prestador além de onde já estão as
   sessões (Supabase e Vercel). Desde a versão 2026-12-27 (sim do Diogo a 26/12/2026; nenhum jurista a leu ainda), alguns
-  **números já calculados** do carro do piloto (combustível, bateria, pneus, travões e setup) vão para a Anthropic, para o
+  **dados já calculados** do carro do piloto (combustível, bateria, pneus, travões, danos e setup) vão para a Anthropic, para o
   debrief, e, na voz, para a ElevenLabs. Só os de quem aceitou essa versão (`carroPodeIr` em `web/src/legal/tipos.ts`), e
   nunca os dos outros carros.
 - A base de dados recusa qualquer chave que não esteja no contrato, e recusa o piloto e o número de um carro

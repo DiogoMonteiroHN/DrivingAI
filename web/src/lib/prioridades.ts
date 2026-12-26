@@ -4,7 +4,7 @@
  *  Funções puras (node --test). */
 import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
 import { jogosDePneus, type LinhaCarro } from "./carro-factos.ts";
-import { ajuda, comTempo, curvaMelhor, curvasMedidas, type DiferencaCurva, ganhosPorCurva, setorAGanhar, voltaMaisRapida } from "./curva-ganhar.ts";
+import { ajuda, comTempo, curvaMelhor, curvasMedidas, type DiferencaCurva, eCostume, ganhosPorCurva, setorAGanhar, voltaMaisRapida } from "./curva-ganhar.ts";
 import { mediana, type VoltaDebrief } from "./debrief.ts";
 import {
   aplanar, comConsumo, curto, eCorrida, type Facto, factoEmIngles, type LeiturasEquipa, naParagem, podeTerChovido, POUCAS_VOLTAS,
@@ -244,7 +244,7 @@ export function planoSessao(d: DadosPlano): Plano | null {
     ...(melhor && tipica !== null && tipica > melhor.tempo_ms ? [{ ref: "melhor_face_tipica", en: `best lap ${segundos(tipica - melhor.tempo_ms)} quicker than the typical one` }] : []),
   ];
 
-  const melhorCurva = curvaMelhor(curvasMedidas(voltas, limpas, parou).filter((c) => c.n >= POUCAS_VOLTAS));
+  const melhorCurva = curvaMelhor(curvasMedidas(voltas, limpas, parou).filter(eCostume));
   const melhorSetor = melhor && ([1, 2, 3] as const).find((k) => {
     const xs = contam.map((v) => v[`s${k}_ms`] ?? 0).filter((x) => x > 0);
     return xs.length >= 2 && melhor[`s${k}_ms`] === Math.min(...xs);

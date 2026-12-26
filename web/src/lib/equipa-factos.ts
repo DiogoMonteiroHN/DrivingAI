@@ -5,7 +5,7 @@
 import { mediana } from "./debrief.ts";
 import { temperaturaDaSessao } from "./biblioteca.ts";
 import { type ChaveCarro, factosCarro, type LinhaCarro } from "./carro-factos.ts";
-import { curvasMedidas, voltaMaisRapida, MIN_PERDA_MS } from "./curva-ganhar.ts";
+import { curvasMedidas, eCostume, limiteDeRitmo, voltaMaisRapida, MIN_PERDA_MS } from "./curva-ganhar.ts";
 import { ESPECIALISTAS, frase, type IdEspecialista, type LinhaEquipa } from "./equipa-sessao.ts";
 import { type CarroDaVolta, gastoNaVolta, porRoda } from "./extras-ecra.ts";
 import { numerosOficiais } from "./mapa.ts";
@@ -71,9 +71,6 @@ const PERDA_PARAGEM_MS = 12_000;
 /** E o que uma paragem perde de cada lado da meta (entrada e saída das boxes): um despiste perde-o
  *  só de um. */
 const PERDA_DE_CADA_LADO_MS = 3_000;
-/** Mais lenta do que isto face à melhor (107 %, como na consistência do estilo), uma volta tem
- *  trânsito, boxes ou um Safety Car: não mostra como o piloto conduz. */
-const RITMO_LIMPO = 1.07;
 /** O que tem de mudar de uma volta para a outra para se dizer que o piloto varia (`minimo`). A 20
  *  leituras por segundo, uma travagem a 300 km/h já se lê com uns 4 m de erro. `salto` (m): a partir
  *  daqui a travagem dessa volta não conta. Para a própria travagem é curto: a app só junta dois
@@ -256,7 +253,7 @@ function performance(voltas: VoltaFactos[], junta: Junta) {
 
 /** A curva que mais lhe custa (a mesma conta do debrief escrito e da conversa). */
 function curvaQuePerde(voltas: VoltaFactos[], limpas: VoltaFactos[], parou: (n: number) => boolean, junta: Junta) {
-  const [pior] = curvasMedidas(voltas, limpas, parou).filter((c) => c.n >= POUCAS_VOLTAS).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
+  const [pior] = curvasMedidas(voltas, limpas, parou).filter(eCostume).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
   if (pior && pior.ms >= MIN_PERDA_MS) junta("performance", "curva_perde", { curva: pior.curva, ms: pior.ms, ...(pior.ateAli ? { ateAli: 1 } : {}) }, pior.n, 3);
 }
 
@@ -265,9 +262,6 @@ export const naParagem = (factos: Facto[]) => (n: number) => factos.some(({ chav
   chave === "paragem" ? n === de || n === ate : chave === "mudou_pneus" && n > Number(de) && n < Number(ate));
 
 const temTempo = (v: VoltaFactos) => numero(v.tempo_ms) && v.tempo_ms > 0;
-/** Até este tempo, uma volta é a ritmo normal. */
-export const limiteDeRitmo = (voltas: VoltaFactos[]) =>
-  Math.min(...voltas.filter((v) => v.valida && temTempo(v)).map((v) => v.tempo_ms!)) * RITMO_LIMPO;
 /** As voltas com consumo medido: a app só o guarda nas que não têm boxes nem flashbacks. */
 export const comConsumo = (consumo: ConsumoFactos[] | undefined) =>
   new Set((consumo ?? []).filter((c) => c.combustivel_kg !== null || c.desgaste_pct !== null).map((c) => c.numero));

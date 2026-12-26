@@ -1,7 +1,7 @@
 // Todos os números são inventados.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { curvaMelhor, curvasMedidas, setorAGanhar, voltaMaisRapida } from "./curva-ganhar.ts";
+import { curvaMelhor, curvasMedidas, eCostume, setorAGanhar, voltaMaisRapida } from "./curva-ganhar.ts";
 import type { VoltaDebrief } from "./debrief.ts";
 import { factosEquipa } from "./equipa-factos.ts";
 
@@ -59,8 +59,38 @@ test("onde não se sabe quanto a melhor volta fez, ou há poucas voltas limpas, 
   assert.deepEqual(curvasMedidas([volta(1, null)], [], semParagem), []);
 });
 
+/** O facto da equipa, que é a primeira prioridade; `limpas` e o resto saem dele, como na página. */
+const quePerde = (laps: VoltaDebrief[]) =>
+  factosEquipa({ jogo: "acc", tipo_sessao: "treino", condicoes: null, voltas: laps, frases: {}, equipa: [], resumo: null, consumo: [], setups: [], extras: false }).factos.find((f) => f.chave === "curva_perde")?.valores;
+
+test("as voltas devagar pelo meio (arrefecer pneus, carregar a bateria) não são tempo perdido", () => {
+  const [rapida, devagar] = [(x: number) => ({ 2: 9000 + x, 3: 10_900 }), (x: number) => ({ 2: 18_000 + x, 3: 24_900 })];
+  // Quatro a fundo: além da melhor só há duas limpas, e fica a conta de sempre. Só perde na curva 2.
+  const quatro = corrida([rapida(150), devagar(0), rapida(0), devagar(100), rapida(140), rapida(160), devagar(200)]);
+  assert.deepEqual(quePerde(quatro), { curva: 2, ms: 140, ateAli: 1 });
+  // Seis a fundo, com a curva 3 por medir na melhor volta: eram as outras seis que mandavam nela.
+  const doze = Array.from({ length: 12 }, (_, i) => (i % 2 ? devagar(i * 10) : rapida(i === 4 ? 0 : 130 + i)));
+  assert.deepEqual(quePerde(corrida(doze)), { curva: 2, ms: 137 });
+  assert.deepEqual(quePerde(corrida(doze, (n, curva) => n === 5 && curva === 3)), { curva: 2, ms: 137 });
+});
+
+test("uma curva que só se mediu em poucas das voltas não é onde ele 'costuma' perder", () => {
+  // A 3 faz-se a fundo: só fica medida nas três voltas em que levantou o pé.
+  const levantou = [4, 9, 12];
+  const catorze = Array.from({ length: 14 }, (_, i) => ({ 2: 9000 + (i === 5 ? 0 : 130 + i), 3: 10_000 + (levantou.includes(i + 1) ? 350 : 0) }));
+  const laps = corrida(catorze, (n, curva) => curva === 3 && !levantou.includes(n));
+  assert.deepEqual(quePerde(laps), { curva: 2, ms: 138 });
+  // Continua na lista curva a curva, com as voltas em que se mediu.
+  assert.deepEqual(curvasMedidas(laps, laps.slice(1), semParagem).map((c) => [c.curva, c.n, c.de, eCostume(c)]), [[2, 12, 12, true], [3, 3, 13, false]]);
+  // Contam as voltas que se podiam medir, e não todas as limpas: a pista mudou de condição na 11 e daí em diante
+  // não se sabe contra que volta a app mediu.
+  const muda = corrida(Array.from({ length: 30 }, (_, i) => ({ 2: 9000 + (i === 3 ? 0 : 130 + i), 3: 10_000 })));
+  muda[10] = { ...muda[10], corner_metrics: muda[10].corner_metrics!.map((m) => ({ ...m, delta_ms: null })) };
+  assert.deepEqual(quePerde(muda), { curva: 2, ms: 136 });
+});
+
 test("a melhor curva: as que só se sabem contra a melhor volta até ali não tapam as outras", () => {
-  const c = (curva: number, ms: number, ateAli = false) => ({ curva, ms, n: 9, ateAli });
+  const c = (curva: number, ms: number, ateAli = false) => ({ curva, ms, n: 9, de: 9, ateAli });
   assert.equal(curvaMelhor([c(1, -40), c(2, 60), c(3, -300, true)])!.curva, 1);
   assert.equal(curvaMelhor([c(1, 10), c(3, -300, true)]), null, "a que ganha só ganha a uma volta mais lenta");
   assert.equal(curvaMelhor([c(1, -40, true), c(3, -300, true)])!.curva, 3, "sem nenhuma certa, é o que há, e a frase di-lo");

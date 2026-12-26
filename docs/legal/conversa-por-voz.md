@@ -21,7 +21,7 @@
 | Quem | O que recebe | Para quê | Quanto tempo fica |
 |---|---|---|---|
 | **ElevenLabs** | a voz do piloto enquanto o microfone está aberto e o que ele escrever a meio da conversa; o texto que o engenheiro diz. O browser liga-se diretamente a ela, por isso vê também o endereço IP | passar a voz a texto e dizer as respostas | o som: pedimos que não o grave. A conversa escrita: pedimos que a apague quando acertamos os minutos, normalmente em poucos minutos, e em todo o caso ao fim de 1 dia **[confirmar 2]** |
-| **Anthropic** | a conversa, já em texto; os números da sessão, também os do carro do piloto (combustível, bateria, pneus, travões e setup); o que se combinou em debriefs anteriores na mesma pista com o mesmo carro; os programas de treino | escrever as respostas do engenheiro | não se sabe: não está no nosso código **[confirmar 3]** |
+| **Anthropic** | a conversa, já em texto; os números da sessão, também os do carro do piloto (combustível, bateria, pneus, travões, danos e setup); o que se combinou em debriefs anteriores na mesma pista com o mesmo carro; os programas de treino | escrever as respostas do engenheiro | não se sabe: não está no nosso código **[confirmar 3]** |
 | **Nós (Supabase, em Paris)** | a conversa escrita, como as outras mensagens do debrief, e as decisões; de cada conversa, a data, a duração, a língua, como acabou, que especialistas podiam falar, quantas respostas houve, quanto texto a IA tratou, quanto custou e que versão do aviso se leu | mostrar o debrief e controlar os minutos e os custos | enquanto a conta existir. O som nunca cá chega |
 
 - Não mandamos à ElevenLabs nem à Anthropic o nome, o e-mail nem o id da conta. Se o piloto os disser, vão na conversa:
@@ -64,7 +64,7 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **4. Anthropic (substitui o ponto de hoje)**
 
-> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão (também números já calculados do teu carro: combustível, bateria, pneus, travões e setup; nunca os ficheiros das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos teus programas de treino (com datas) e a conversa em texto, sem o teu nome nem o teu e-mail, a não ser que os digas. O som não.
+> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão (também dados já calculados do teu carro: combustível, bateria, pneus, travões, danos e setup; nunca os ficheiros das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos teus programas de treino (com datas) e a conversa em texto, sem o teu nome nem o teu e-mail, a não ser que os digas. O som não.
 
 **5. O fornecedor do teu browser (substitui o ponto de hoje)**
 
@@ -106,7 +106,7 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **4. Anthropic (substitui o ponto de hoje)**
 
-> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão (também números já calculados do seu carro: combustível, bateria, pneus, freios e setup; nunca os arquivos das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa em texto, sem o seu nome nem o seu e-mail, a não ser que você os diga. O áudio não.
+> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão (também dados já calculados do seu carro: combustível, bateria, pneus, freios, danos e setup; nunca os arquivos das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa em texto, sem o seu nome nem o seu e-mail, a não ser que você os diga. O áudio não.
 
 **5. O fornecedor do seu navegador (substitui o ponto de hoje)**
 
@@ -148,7 +148,7 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **4. Anthropic (sustituye el punto de hoy)**
 
-> Anthropic: genera las respuestas del debrief, escrito y por voz; recibe los datos de la sesión (también números ya calculados de tu coche: combustible, batería, neumáticos, frenos y reglaje; nunca los archivos de las vueltas), las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación en texto, sin tu nombre ni tu correo, salvo que los digas. El audio no.
+> Anthropic: genera las respuestas del debrief, escrito y por voz; recibe los datos de la sesión (también datos ya calculados de tu coche: combustible, batería, neumáticos, frenos, daños y reglaje; nunca los archivos de las vueltas), las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación en texto, sin tu nombre ni tu correo, salvo que los digas. El audio no.
 
 **5. El proveedor de tu navegador (sustituye el punto de hoy)**
 
@@ -190,7 +190,7 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **4. Anthropic (replaces today's point)**
 
-> Anthropic: generates the debrief replies, written and spoken; it receives the session data (including figures already worked out from your car: fuel, battery, tyres, brakes and setup; never the lap files), decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation as text, without your name or email unless you say them. Not the audio.
+> Anthropic: generates the debrief replies, written and spoken; it receives the session data (including data already worked out from your car: fuel, battery, tyres, brakes, damage and setup; never the lap files), decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation as text, without your name or email unless you say them. Not the audio.
 
 **5. Your browser's provider (replaces today's point)**
 

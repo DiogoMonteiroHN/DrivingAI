@@ -663,6 +663,22 @@ test("uma curva que a melhor volta não mediu: a comparação é com a melhor at
   assert.equal(v.curva_1, "Na curva 1 costumas fazer quase o mesmo tempo que na tua melhor volta.");
 });
 
+test("uma curva medida em três de treze voltas não abre a conversa nem é a melhor dele, mas continua na lista", () => {
+  // A 3 faz-se a fundo: só se mede quando ele levanta o pé. A 2 custa-lhe em todas.
+  const com3 = (ms: number) => com(Array.from({ length: 14 }, (_, i) => volta(i + 1, 90_000 + (i && 130 + i), {
+    corner_metrics: [2, 3].filter((curva) => curva === 2 || [0, 3, 8, 11].includes(i))
+      .map((curva) => ({ curva, delta_ms: i === 0 ? null : curva === 2 ? 130 + i : ms, travagem_m: null, vmin_kmh: null, aceleracao_m: null })),
+  })));
+  const perde = dados(com3(350));
+  const v = de(valoresChamada(perde, PT));
+  assert.equal(v.onde_ganhar, "Onde costumas perder mais é na curva 2, 0,1 s por volta.");
+  assert.match(v.curva_3, /0,4 s/);
+  assert.equal(v.curvas_piores_somadas, undefined);
+  const ganha = dados(com3(-350));
+  assert.equal(de(valoresChamada(ganha, PT)).curva_melhor, undefined);
+  assert.deepEqual(ganha.contexto.plano!.correuBem, []);
+});
+
 test("notas cheias: as últimas falas têm lugar, e o que sai primeiro são as decisões antigas", () => {
   const anteriores = Array.from({ length: 10 }, (_, i) => ({ tipo: "nota", texto: `decisão ${i} ${"y".repeat(300)}`, created_at: "2026-01-01T00:00:00Z", condicoes: null }));
   const programas = Array.from({ length: 28 }, (_, i) => `- programa ${i} ${"z".repeat(85)}`).join("\n");

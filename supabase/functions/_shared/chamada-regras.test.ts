@@ -339,6 +339,16 @@ test("verificarDecisao: referências trocadas; número só se o piloto o disse",
   }
 });
 
+test("verificarDecisao: em espanhol, 'en mitad de la curva' guarda-se", () => {
+  const es = { ...R, lingua: "es-ES" as const };
+  const setup = (texto: string, ...falas: string[]) => verificarDecisao({ tipo: "setup", texto }, es, falas)?.texto;
+  assert.equal(setup("Subir un poco el alerón delantero para girar mejor en mitad de la curva"), "Subir un poco el alerón delantero para girar mejor en mitad de la curva");
+  // Com um número pelo meio, é esse que o piloto tem de ter dito.
+  assert.match(setup("Alerón delantero a 9 para girar mejor a mitad de curva", "Pongo el alerón a nueve.") ?? "", /^Alerón delantero a 9 para girar mejor a mitad de curva \(/);
+  assert.equal(setup("Alerón delantero a 9 para girar mejor a mitad de curva", "Vale."), undefined);
+  assert.equal(setup("Bajar el alerón a la mitad"), undefined);
+});
+
 test("verificarDecisao: o combustível que a app calculou fica escrito na decisão, e não só dito", () => {
   // O facto inteiro não cabe a meio; o nome dele, com o número, sim. O piloto não disse número nenhum.
   for (const [lingua, texto, nome, fica] of [
