@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 3.02481,
+ "custo_total_usd": 3.03209,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -3108,6 +3108,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00139,
    "request_id": "5d678bd0-e46d-46f6-9cfc-1aafa3dc1207"
+  },
+  "energy.battery_half": {
+   "texto": "Bateria pela metade.",
+   "tipo": "fim",
+   "hash": "7f4fbbf9c7cbadc9",
+   "ficheiro": "energy.battery_half.ogg",
+   "duracao_s": 1.198,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00106,
+   "request_id": "a5cfb4a2-4489-48ea-8680-081031209612"
   },
   "energy.battery_low": {
    "texto": "Bateria baixa, recupera energia.",
@@ -8530,6 +8543,19 @@
    "custo_usd": 0.00133,
    "request_id": "a16d4145-5072-4d64-abbf-6b6577b8cb6b"
   },
+  "pit.ask_in_game": {
+   "texto": "Entendido. Peça a parada no jogo.",
+   "tipo": "fim",
+   "hash": "3283c508c521f459",
+   "ficheiro": "pit.ask_in_game.ogg",
+   "duracao_s": 2.469,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00174,
+   "request_id": "a5cfb4a2-4489-48ea-8680-081031209612"
+  },
   "pit.box": {
    "texto": "Box, box.",
    "tipo": "fim",
@@ -11922,6 +11948,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00077,
    "request_id": "64762866-2ccf-4880-baea-13529accc1a7"
+  },
+  "speed.more": {
+   "texto": "leva mais velocidade.",
+   "tipo": "fim",
+   "hash": "e408c3d851f8ab53",
+   "ficheiro": "speed.more.ogg",
+   "duracao_s": 1.223,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00111,
+   "request_id": "a5cfb4a2-4489-48ea-8680-081031209612"
   },
   "spot.both": {
    "texto": "Carros dos dois lados.",
@@ -19515,6 +19554,19 @@
    "custo_usd": 0.00193,
    "request_id": "20beb30e-049c-44f3-ac7b-2d8e44037d1a"
   },
+  "tyres.ok": {
+   "texto": "Os pneus estão bem.",
+   "tipo": "fim",
+   "hash": "fcd13b0b772dc320",
+   "ficheiro": "tyres.ok.ogg",
+   "duracao_s": 0.863,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.001,
+   "request_id": "a5cfb4a2-4489-48ea-8680-081031209612"
+  },
   "tyres.puncture": {
    "texto": "Pneu furado. Volta para os boxes com calma.",
    "tipo": "fim",
@@ -19618,6 +19670,32 @@
    "data": "2026-12-21",
    "custo_usd": 0.00186,
    "request_id": "190e64e6-8104-4c68-a976-0fc38845f35e"
+  },
+  "wing.front_less": {
+   "texto": "Asa dianteira menos um.",
+   "tipo": "fim",
+   "hash": "d03142b1267a8dfc",
+   "ficheiro": "wing.front_less.ogg",
+   "duracao_s": 1.308,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00121,
+   "request_id": "a5cfb4a2-4489-48ea-8680-081031209612"
+  },
+  "wing.front_more": {
+   "texto": "Asa dianteira mais um.",
+   "tipo": "fim",
+   "hash": "2d0fb29f9879a919",
+   "ficheiro": "wing.front_more.ogg",
+   "duracao_s": 1.305,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00116,
+   "request_id": "a5cfb4a2-4489-48ea-8680-081031209612"
   }
  },
  "modelo": "gemini-3-1-flash-tts",

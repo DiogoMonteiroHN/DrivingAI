@@ -23,7 +23,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Aprender sozinho = propor ao piloto, nunca mudar às escondidas.
 
 ## Condições (chuva, sol, temperatura)
-- Referências (volta, travagem, mudança, velocidade por curva) guardadas **por condição**: seco quente / seco fresco / chuva fraca / chuva forte. Nunca comparar chuva com seco.
+- Referências (volta, travagem, mudança, velocidade por curva) guardadas **por condição**: seco quente / seco fresco / chuva fraca / chuva forte. Nunca comparar a condução à chuva com a do seco (só "Carro lento à frente." usa a volta mais rápida da sessão, enquanto não há referência para o tempo de agora). À chuva, a primeira volta limpa com pneus de chuva substitui uma feita ainda com pneus de seco, mesmo mais lenta.
 - Pacote Session do F1 25: `weather` (0 limpo … 3 chuva fraca, 4 chuva forte, 5 tempestade), temperaturas da pista e do ar, previsão. Mudança de condição a meio da sessão → avisar antes e trocar de referência.
 - Chuva: travar mais cedo, evitar zebras/linhas pintadas, aceleração suave; pista a secar → linha seca e momento de trocar de pneus. Calor: patinagem e temperatura dos pneus/travões. Frio: pneus a aquecer na primeira volta.
 
@@ -33,7 +33,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Frases curtas, concretas, com número. **Travagem: só a diferença para a volta de referência do próprio piloto**, em metros: "Curva 1: trava 20 metros mais cedo." — nunca "trava mais tarde" sem metros.
 - **Placas de distância (200, 150, 100, 50 m): não se dizem** enquanto a pista não tiver as posições delas medidas e confirmadas (hoje nenhuma tem). Também não se diz a distância até à curva. Contá-la a partir de onde o piloto vira o volante mandava travar "nos 50" onde a placa era a dos 100 (`corners::message`).
 - **"Trava mais tarde" é o conselho perigoso:** no máximo 15 metros de cada vez. Não se diz se o carro trava pior do que na volta de referência (dano, travões, chuva, pista ainda a secar), nem com um carro logo à frente ou ao lado (na travagem ou na hora de falar), nem mais de duas vezes sem a diferença baixar; passa-se ao problema seguinte (`LiveCoach::fair`). Com outro composto ou pneus bem mais gastos só se diz quando a diferença é de 30 metros ou mais. Nunca se manda travar depois do sítio onde a própria volta de referência travou.
-- **Sem conselhos de curva** na volta de saída das boxes (pneus frios), com Safety Car ou bandeira vermelha, e nas curvas do setor com amarela. Depois de começar ou parar de chover, cala-se o que depende da referência durante umas voltas. Só se compara travagem com travagem, nunca com levantar o pé.
+- **Sem conselhos de curva** na volta de saída das boxes (pneus frios), com Safety Car ou bandeira vermelha, e nas curvas do setor com amarela. Depois de começar ou parar de chover, ou de trocar pneus de chuva por pneus de seco, cala-se o que depende da referência durante umas voltas. Só se compara travagem com travagem, nunca com levantar o pé.
 - Quando houver posições de placas confirmadas para uma pista (a distância na volta de cada placa antes de cada curva), as frases das placas já estão gravadas nas 4 línguas; onde não houver placa, uma referência visível e confirmada (início do corretor, ponte, marca no chão).
 
 ## Modos

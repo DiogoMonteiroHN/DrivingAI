@@ -243,3 +243,11 @@ fixas:
   voice.no_valid_lap: "Você ainda não tem nenhuma volta válida."
   voice.last_lap: "Sua última volta foi de"
   gap.start: "Você está"
+  # Engenheiro em corrida (docs/ENGENHEIRO-EM-CORRIDA.md): resposta a "box", fim de conselho de
+  # curva (junta-se a corner.N / corner.next.N), pneus, bateria e asa da frente na paragem.
+  pit.ask_in_game: "Entendido. Peça a parada no jogo."
+  speed.more: "leva mais velocidade."
+  tyres.ok: "Os pneus estão bem."
+  energy.battery_half: "Bateria pela metade."
+  wing.front_more: "Asa dianteira mais um."
+  wing.front_less: "Asa dianteira menos um."

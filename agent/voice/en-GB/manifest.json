@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.86651,
+ "custo_total_usd": 2.87355,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -3108,6 +3108,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00163,
    "request_id": "6a935b3a-eeb8-4b80-8e96-6ca64c969580"
+  },
+  "energy.battery_half": {
+   "texto": "Battery's at half.",
+   "tipo": "fim",
+   "hash": "cd8033a42633b019",
+   "ficheiro": "energy.battery_half.ogg",
+   "duracao_s": 1.1,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00097,
+   "request_id": "2e48eacf-9095-4a03-9c78-62f74a270ace"
   },
   "energy.battery_low": {
    "texto": "Battery's low, harvest some energy.",
@@ -8530,6 +8543,19 @@
    "custo_usd": 0.00125,
    "request_id": "4d7ca898-4030-407a-93d5-f4b20b25aad2"
   },
+  "pit.ask_in_game": {
+   "texto": "Copy. Request the stop in the game.",
+   "tipo": "fim",
+   "hash": "414f8cfd5d2fc500",
+   "ficheiro": "pit.ask_in_game.ogg",
+   "duracao_s": 2.341,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00188,
+   "request_id": "2e48eacf-9095-4a03-9c78-62f74a270ace"
+  },
   "pit.box": {
    "texto": "Box, box.",
    "tipo": "fim",
@@ -11922,6 +11948,19 @@
    "data": "2026-12-20",
    "custo_usd": 0.00106,
    "request_id": "156db26a-414a-4727-af37-e0c4d1ec1367"
+  },
+  "speed.more": {
+   "texto": "carry more speed.",
+   "tipo": "fim",
+   "hash": "73f1cc63c9d741f7",
+   "ficheiro": "speed.more.ogg",
+   "duracao_s": 0.97,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00091,
+   "request_id": "2e48eacf-9095-4a03-9c78-62f74a270ace"
   },
   "spot.both": {
    "texto": "Cars both sides.",
@@ -19515,6 +19554,19 @@
    "custo_usd": 0.00173,
    "request_id": "85f934cd-5f52-4c3c-b947-50b23012e13f"
   },
+  "tyres.ok": {
+   "texto": "Tyres are looking good.",
+   "tipo": "fim",
+   "hash": "82f45e83703a7688",
+   "ficheiro": "tyres.ok.ogg",
+   "duracao_s": 1.083,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00124,
+   "request_id": "2e48eacf-9095-4a03-9c78-62f74a270ace"
+  },
   "tyres.puncture": {
    "texto": "Puncture. Bring it back to the pits, nice and easy.",
    "tipo": "fim",
@@ -19618,6 +19670,32 @@
    "data": "2026-12-21",
    "custo_usd": 0.00151,
    "request_id": "53215523-4caf-4ce9-ae16-91d19d18be00"
+  },
+  "wing.front_less": {
+   "texto": "Front wing down one.",
+   "tipo": "fim",
+   "hash": "88505694e16eb340",
+   "ficheiro": "wing.front_less.ogg",
+   "duracao_s": 1.285,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00107,
+   "request_id": "2e48eacf-9095-4a03-9c78-62f74a270ace"
+  },
+  "wing.front_more": {
+   "texto": "Front wing up one.",
+   "tipo": "fim",
+   "hash": "b15549a943c5edf9",
+   "ficheiro": "wing.front_more.ogg",
+   "duracao_s": 1.268,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00097,
+   "request_id": "2e48eacf-9095-4a03-9c78-62f74a270ace"
   }
  },
  "modelo": "gemini-3-1-flash-tts",

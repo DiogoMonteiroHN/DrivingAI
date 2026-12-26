@@ -736,7 +736,7 @@ fn a_reopened_lap_remembers_the_corners_behind_another_car() {
 }
 
 /// Atrás de outro carro, primeiro a saída da curva (é onde se passa); a velocidade no meio só se
-/// for muito diferente, porque é o da frente que a dita.
+/// for bem diferente, porque é o da frente que a dita.
 #[test]
 fn behind_another_car_the_exit_comes_first() {
     let temas = |vmin: f32, saida: bool, atras: bool| {
@@ -760,8 +760,10 @@ fn behind_another_car_the_exit_comes_first() {
     assert_eq!(temas(100.0, true, false), [Topic::CornerSpeed]);
     assert_eq!(temas(100.0, true, true), [Topic::Throttle]);
     assert_eq!(temas(100.0, false, true), [Topic::CornerSpeed]);
-    assert_eq!(temas(112.0, false, false), [Topic::CornerSpeed]);
-    assert_eq!(temas(112.0, false, true), []);
+    // Faltam 8 km/h, e só 6.
+    assert_eq!(temas(112.0, false, true), [Topic::CornerSpeed]);
+    assert_eq!(temas(113.7, false, false), [Topic::CornerSpeed]);
+    assert_eq!(temas(113.7, false, true), []);
 }
 
 /// "Perdes tempo aqui" não diz o que fazer. Em corrida só se diz na meta, se mais nada saiu nessa

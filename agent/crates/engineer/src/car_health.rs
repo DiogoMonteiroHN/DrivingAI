@@ -140,10 +140,18 @@ pub enum CarChange {
 }
 
 impl CarForm {
+    /// Intermédios ou pneus de chuva; nos clássicos (10) e na F2 (15), os de chuva.
+    pub fn wet_tyres(&self) -> bool {
+        matches!(self.compound, 7 | 8 | 10 | 15)
+    }
+
+    /// Pneus de seco (`false` também quando não se sabe).
+    pub fn dry_tyres(&self) -> bool {
+        self.compound != 0 && !self.wet_tyres()
+    }
+
     /// O que não se sabe da volta de referência conta como um carro novo.
     pub fn change_since(&self, then: &Self) -> CarChange {
-        // Intermédios e chuva; nos clássicos (10) e na F2 (15), os de chuva.
-        let wet = |c: u8| matches!(c, 7 | 8 | 10 | 15);
         let other = self.compound != 0 && then.compound != 0 && self.compound != then.compound;
         let wear = self
             .wear_pct
@@ -153,7 +161,7 @@ impl CarForm {
         let hit = hit.unwrap_or(0);
         if hit >= WING_PCT
             || self.puncture_pct >= then.puncture_pct.saturating_add(WING_PCT)
-            || other && wet(self.compound) != wet(then.compound)
+            || other && self.wet_tyres() != then.wet_tyres()
             || wear.is_some_and(|w| w >= WORN_PCT)
         {
             CarChange::Broken
