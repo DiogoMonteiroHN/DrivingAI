@@ -467,6 +467,39 @@ test("o debrief fica com o que o piloto disse e ouviu, mesmo quando fala por cim
     [abertura, ["piloto", null, "E os travões?"], ["piloto", null, "Espera."], ["engenheiro", null, "Diz."]]);
 });
 
+test("a ElevenLabs corrige a fala a meio e diz a primeira resposta: é essa que fica, para a IA e no debrief", async () => {
+  await passar("61 minutes");
+  const abertura = ["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"];
+  const nota = (texto: string): [string, Record<string, unknown>][] => [["registar_decisao", { tipo: "nota", texto }]];
+  for (const ultima of [false, true]) {
+    const { r, c } = await ligar(9);
+    await c.falar();
+    const p = porta();
+    nuvem.guiao.push(
+      { texto: "Os médios aguentaram bem. Notaste isso?", pausa: [27, p.promise], ferramentas: nota("Poupar os médios.") },
+      { texto: "Vou já ver.", ferramentas: nota("Rever a asa.") },
+    );
+    const { dita, calada } = await c.corrigir("Os remédios aguentaram?", "Os médios aguentaram?", p.resolve);
+    assert.deepEqual([dita.pedacos, calada.pedacos], [["Os médios aguentaram bem. ", "Notaste isso? "], ["Vou já ver. "]]);
+    if (!ultima) {
+      nuvem.guiao.push({ texto: "Então passamos aos travões." });
+      await c.falar("Certo.");
+      assert.deepEqual(nuvem.pedidosIA.at(-1).messages.slice(2, 4).map((m: { content: string }) => m.content),
+        ["Os médios aguentaram?", "Os médios aguentaram bem. Notaste isso?"], "a fala corrigida e a resposta que ele ouviu");
+    }
+    assert.deepEqual((await site(9, { acao: "fechar", chamada: r.chamada })).corpo, { ok: true });
+    c.acabar(20, 0.0266);
+    assert.equal(await c.avisar(), 200);
+    assert.deepEqual(await mensagens(r.chamada), [
+      abertura, ["piloto", null, "Os médios aguentaram?"], ["engenheiro", null, "Os médios aguentaram bem. Notaste isso?"],
+      ...(ultima ? [] : [["piloto", null, "Certo."], ["engenheiro", null, "Então passamos aos travões."]]),
+    ]);
+    assert.deepEqual(await ler(`select jsonb_agg(texto) from public.debrief_decisoes where session_id = '${sessao(9)}'`), ["Poupar os médios."]);
+    await sql(`delete from public.debrief_decisoes where session_id = '${sessao(9)}'`);
+    await nadaPorFazer();
+  }
+});
+
 test("nem o aviso nem a ronda têm resposta em 24 h: ao piloto conta o tempo falado, ao total a reserva", async () => {
   const antes = await total();
   const { r, c } = await ligar(6);

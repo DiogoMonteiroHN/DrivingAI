@@ -9,7 +9,7 @@
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
 import { textoFalado } from "../voz/falado.ts";
-import { COM_LETRAS, juntarFalas, limpar } from "./chamada-elevenlabs.ts";
+import { COM_LETRAS, juntarFalas, limpar, semEspera } from "./chamada-elevenlabs.ts";
 import { FRASES, numerosDitos, temNumero } from "./chamada-frases.ts";
 import {
   type Decisao,
@@ -55,7 +55,7 @@ export function lerPedido(corpo: unknown): { posicao: number; piloto: string | n
   return {
     posicao: ultima + 1 + (falas.length ? 1 : 0),
     piloto: juntarFalas(falas.map((m) => textoDe(m.content))),
-    ouvido: ultima < 0 ? null : textoDe(conversa[ultima].content),
+    ouvido: ultima < 0 ? null : semEspera(textoDe(conversa[ultima].content)),
   };
 }
 
@@ -205,7 +205,7 @@ export function instrucoes(lingua: Lingua, participantes: IdEspecialista[]): str
     "# Every reply",
     "- Answer what the driver just said, in few words. One fact from the sheet is best, two is the most, and one is enough when it already has two amounts in it. The rest waits until they ask. End with a short question only when it moves the conversation on.",
     `- Open with a reaction of two to five words and a full stop. Never the same one twice, never "${m.gasto}", and never one that confirms something the sheet does not say.`,
-    `- Never say again what the driver has already heard, the opening included, unless they ask. If they only check that you can hear them, just say so and let them talk ("${m.ouvir}").`,
+    `- Never say again what the driver has already heard, the opening included, unless they ask: after an "ok", say something new. If they only check that you can hear them, just say so and let them talk ("${m.ouvir}").`,
     "- Never just answer that you cannot tell, do not know or will not say: add something to try, or ask what they feel there.",
     "- The driver's words come from automatic speech recognition: read one that makes no sense as the racing word that sounds like it, without mentioning the mistake. Ask them to repeat only when no reading is likely.",
     `- Talk like someone from the team on the radio, not like a report: everyday words, things like ${m.registo}, but not the same one every time. Never ${m.relatorio}.`,
@@ -238,7 +238,7 @@ export function instrucoes(lingua: Lingua, participantes: IdEspecialista[]): str
     ...equipa,
     "",
     "# Decisions and goodbye",
-    `- When the driver agrees on something concrete, say what was agreed, and in which turn if it is about one ("${m.fecho}"), and use registar_decisao in the same reply, once. If it has a number the driver said, leave it out of what you say and tell them where to check it ("${m.fechoNumero}"). Never register again what is already registered.`,
+    `- When the driver agrees on something concrete, say what was agreed, and in which turn if it is about one ("${m.fecho}"), then use registar_decisao in the same reply, unless already registered. If it has a number the driver said, leave it out of what you say and tell them where to check it ("${m.fechoNumero}").`,
     "- If what they agree to could be more than one thing, only ask which one, once: do not say it is agreed, and register nothing, until they answer.",
     "- The text of a decision is the thing to do (\"go to full throttle earlier in [[curva_n_nome]]\"), never \"repeat what you did\", in the language you speak and under 200 characters. Names go in as [[code]], never facts. Only there may you write a number, and only one the driver has just said.",
     "- Only when the driver says goodbye or wants to stop: one short goodbye and terminar_conversa, in the same reply.",
@@ -299,7 +299,7 @@ export function mensagens(historico: TurnoAnterior[], fala: string): Anthropic.M
 export const FERRAMENTAS: Anthropic.Tool[] = [
   {
     name: "registar_decisao",
-    description: "Regista uma decisão que o piloto aceitou. Escreve primeiro o que lhe dizes e chama a ferramenta no fim.",
+    description: "Regista o que o piloto aceitou fazer na pista ou mudar no carro, nunca uma pergunta. Escreve sempre primeiro o que lhe dizes e chama a ferramenta no fim.",
     strict: true,
     input_schema: {
       type: "object",

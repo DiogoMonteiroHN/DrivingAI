@@ -88,7 +88,27 @@ export class Conversa {
     if (this.estado === "done") throw new Error("a ElevenLabs já cortou a conversa");
     this.estado = "in-progress";
     if (piloto !== null) this.calado = 0;
-    const r = await this.perguntar(piloto);
+    const { pedacos, fim } = await this.ler(await this.perguntar(piloto));
+    if (piloto !== null) this.mensagens.push({ role: "user", content: piloto });
+    const dito = [...pedacos, fim?.message ?? ""].join("").trim();
+    if (dito) this.mensagens.push({ role: "assistant", content: dito });
+    return { pedacos, fim };
+  }
+
+  /** Percebe `mal`, pede a resposta, corrige para `bem` e pede outra sem largar a primeira. Diz a primeira, e é a fala dela
+   *  que fica na transcrição (visto a 26/12/2026). A primeira só acaba de se escrever quando se chama `acaba`. */
+  async corrigir(mal: string, bem: string, acaba: () => void): Promise<{ dita: Dito; calada: Dito }> {
+    const antes = this.nuvem.pedidosIA.length;
+    const primeira = this.perguntar(mal);
+    while (this.nuvem.pedidosIA.length === antes) await new Promise((r) => setTimeout(r, 5));
+    const calada = await this.ler(await this.perguntar(bem));
+    acaba();
+    const dita = await this.ler(await primeira);
+    this.mensagens.push({ role: "user", content: mal }, { role: "assistant", content: dita.pedacos.join("").trim() });
+    return { dita, calada };
+  }
+
+  private async ler(r: Response): Promise<Dito> {
     if (r.status !== 200 || r.headers.get("Content-Type") !== "text/event-stream") throw new Error(`chamada-modelo ${r.status}`);
     const linhas = (await r.text()).split("\n\n");
     if (linhas.pop() !== "" || linhas.pop() !== "data: [DONE]") throw new Error("resposta sem fim");
@@ -97,9 +117,6 @@ export class Conversa {
     if (escolhas.at(-1).finish_reason !== (chamada ? "tool_calls" : "stop")) throw new Error("finish_reason errado");
     const pedacos = escolhas.flatMap((e) => e.delta.content ?? []);
     const fim = chamada ? JSON.parse(chamada.function.arguments) : null;
-    if (piloto !== null) this.mensagens.push({ role: "user", content: piloto });
-    const dito = [...pedacos, fim?.message ?? ""].join("").trim();
-    if (dito) this.mensagens.push({ role: "assistant", content: dito });
     return { pedacos, fim };
   }
 

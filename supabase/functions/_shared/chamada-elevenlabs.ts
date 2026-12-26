@@ -6,7 +6,7 @@
 // - Os erros levam só um código. Nada do que a ElevenLabs escreveu, nem endereços, nem ids.
 
 import { iguais } from "../site-servidor/handler.ts";
-import { ID_CONVERSA, type LeituraConversa, LIMITES } from "./chamada-tipos.ts";
+import { ESPERA, ID_CONVERSA, type LeituraConversa, LIMITES } from "./chamada-tipos.ts";
 
 const API = "https://api.elevenlabs.io";
 const TEMPO_MS = 8_000;
@@ -58,6 +58,17 @@ export function juntarFalas(falas: string[]): string | null {
   return [...fala].slice(-LIMITES.falaPiloto).join("").trim() || null;
 }
 
+/** O que o piloto ouviu de uma resposta, sem a frase de espera da ElevenLabs no princípio (nem o começo dela, se foi
+ *  interrompida aí). */
+export function semEspera(ouvido: string): string {
+  const t = ouvido.trim();
+  for (const e of Object.values(ESPERA)) {
+    if (t.startsWith(e)) return t.slice(e.length).trimStart();
+    if (t && e.startsWith(t)) return "";
+  }
+  return ouvido;
+}
+
 /** Uma conversa da ElevenLabs: a resposta do GET ou o `data` do aviso (null = não serve). */
 export function lerConversa(dados: unknown): LeituraConversa | null {
   const d = objeto(dados);
@@ -68,8 +79,10 @@ export function lerConversa(dados: unknown): LeituraConversa | null {
   if (!ESTADOS.includes(d.status)) return null;
   if (!inteiro(segundos) || segundos < 0 || segundos > 3600) return null;
   if (custo !== null && (typeof custo !== "number" || !(custo >= 0 && custo <= 50))) return null;
-  // A última resposta. As entradas que só chamam uma ferramenta não têm texto; vazia e interrompida, o piloto não a ouviu.
-  const falas = (Array.isArray(d.transcript) ? d.transcript : []).map(objeto);
+  // A última resposta. As entradas que só chamam uma ferramenta não têm texto, e as que só têm a frase de espera ficaram por
+  // responder; vazia e interrompida, o piloto não a ouviu.
+  const falas = (Array.isArray(d.transcript) ? d.transcript : []).map(objeto)
+    .map((f) => f.role === "agent" && typeof f.message === "string" ? { ...f, message: semEspera(f.message) } : f);
   const ultima = falas.findLastIndex((f) => f.role === "agent" && typeof f.message === "string" && (f.interrupted === true || COM_LETRAS.test(f.message)));
   // O Postgres não aceita o carácter nulo.
   const dito = ultima < 0 ? "" : (falas[ultima].message as string).replaceAll("\0", "").slice(0, 12_000).toWellFormed();

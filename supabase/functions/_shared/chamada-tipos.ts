@@ -61,6 +61,9 @@ export const ID_CONVERSA = /^[A-Za-z0-9_-]{8,80}$/;
 /** Cabeçalhos que o agente envia a `chamada-modelo` (além do Authorization). */
 export const CABECALHO_CONVERSA = "x-lapsmate-conversa";
 export const CABECALHO_LINGUA = "x-lapsmate-lingua";
+/** Dita pela ElevenLabs quando a resposta tarda. Só as línguas com agente. Vem no princípio do que ela conta que o
+ *  piloto ouviu dessa resposta, e não é nossa: tira-se antes de comparar (`semEspera`). */
+export const ESPERA = { "pt-PT": "Deixa-me ver." } as const satisfies Partial<Record<Lingua, string>>;
 /** Conversa reservada do ensaio de texto do Super Admin: não toca na base de dados. */
 export const CONVERSA_ENSAIO = "ensaio";
 
