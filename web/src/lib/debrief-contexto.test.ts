@@ -56,6 +56,10 @@ test("os extras da sessão: há, não há, ou não se conseguiu ler (servidor se
   const com = (r: Resposta) => falso((p) => (p.tabela === "lap_extras" ? r : respostas(p))).supabase;
   assert.equal((await lerLeiturasEquipa(com({ data: [{ numero: 1 }] }), "eu", "s1")).extras, true);
   assert.equal((await lerLeiturasEquipa(com({ data: [] }), "eu", "s1")).extras, false);
+  // O maior dano da asa da frente, dos dois lados, no início e no fim das voltas.
+  const comAsa = await lerLeiturasEquipa(com({ data: [{ numero: 1, a: 0, b: 0, c: 3, d: null }, { numero: 2, a: 3, b: 0, c: 3, d: 25 }] }), "eu", "s1");
+  assert.deepEqual([comAsa.extras, comAsa.asaFrente], [true, { danoPct: 25, ate: 2 }]);
+  assert.equal((await lerLeiturasEquipa(com({ data: [{ numero: 1, a: null }] }), "eu", "s1")).asaFrente, null);
   assert.equal((await lerLeiturasEquipa(com({ error: { code: "PGRST205" } }), "eu", "s1")).extras, undefined);
 });
 

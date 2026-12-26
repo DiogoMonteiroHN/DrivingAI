@@ -643,7 +643,7 @@
           "setup_mais": "Teve mais {n} mudanças de setup.",
           "setup_mais_1": "Teve mais 1 mudança de setup.",
           "setup_valor": "O último setup da sessão tinha {campo} em {x}.",
-          "dano_asa_frente": "O carro ficou com a asa dianteira danificada.",
+          "dano_asa_frente": "Houve dano na asa dianteira.",
           "assinalou": "Durante a sessão notamos isto, {frase}.",
           "assinalou_so": "{frase}.",
           "combinado": "Neste debrief já combinamos isto, {texto}.",

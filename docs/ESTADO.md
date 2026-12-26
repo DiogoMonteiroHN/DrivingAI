@@ -10,7 +10,7 @@
 
 ## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (publicada a 25/12/2026, #468)
 
-Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Está tudo em produção; nada disto foi ainda visto com o jogo ligado.
+Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Está tudo em produção.
 
 ### O que muda para o piloto
 
@@ -197,6 +197,14 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 
 Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de tudo, entra no site e aceita o texto de privacidade novo: sem isso os dados do carro ficam no PC. Faz por esta ordem. No fim de cada um, abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
 
+**Primeira corrida com a 0.2.3 (26/12/2026, F1 25, contra a IA, com flashbacks e uma paragem).** Conferido na base de dados, sem os números do piloto aqui:
+- todas as voltas chegaram com tempo oficial, setores, ficheiro e medidas das curvas: o problema das voltas sem tempo não voltou (uma corrida só não prova que acabou);
+- os dados do carro chegaram em todas as voltas (pneus, travões, motor, caixa, bateria, combustível, danos e a paragem com a troca de composto); o consumo por volta só falta onde houve flashback ou boxes, como está pensado;
+- os clips gravaram e chegaram ao site depois de o jogo parar: só voltas recorde (esta versão ainda não grava ultrapassagens nem a chegada);
+- **corrigido no site (#481):** na volta da paragem o jogo mandou um setup que não era o do piloto, e o engenheiro diria que ele o mudou; e o dano da asa desfeito por um flashback ficava como verdadeiro;
+- **por fazer na app:** a mesma curva de uma chicane recebeu um número nas primeiras voltas e outro nas seguintes, e o debrief conta-a como duas;
+- **por ouvir do Diogo:** se o jogo teve quebras, se os avisos de carro ao lado saem a tempo e se "Livre." cansa.
+
 1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Ver: o jogo sem quebras de imagem; "Carro do lado…" sai a tempo; na partida não diz "Carro parado" dos que só arrancam tarde; "Livre." não cansa e nunca se ouve com um carro ainda a teu lado, também numa pista larga; "Ainda lá está." ajuda ou chateia; quando outro carro toma o lugar do que ele anunciou, volta a avisar; no fim, todas as voltas têm motor, pneus e travões no site.
 2. **Corrida de 14 voltas ou mais, com uma paragem.** Ver: ele fala dos pneus só se não chegarem à paragem ou se a traseira se gastar bem mais; se estiverem bem, fica calado e isso está certo; o combustível ouve-se uma vez, a meio da corrida (mais vezes se estiver à justa); fala das distâncias, e o que diz bate certo com o ecrã do jogo; não te manda poupar pneus depois da última paragem sem razão; na volta em que entras nas boxes acabas com os pneus velhos e a seguinte começa com os novos (se puderes, repete numa pista em que o teu lugar nas boxes fique do outro lado da meta).
 3. **Penalizações.** Corta curvas até à penalização e, noutra corrida, passa a velocidade nas boxes. Ver: as de 5 e 10 segundos e a passagem pelas boxes ditas uma só vez e com o valor certo; se for outro valor, stop-go ou grelha, não se ouve: confirma que aparece escrito no painel da equipa.
@@ -326,9 +334,12 @@ Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). 
   - Funções publicadas entre as 12:43 e as 12:56 (UTC), com todos os ficheiros iguais aos do `main` e `verify_jwt` desligado: `chamada-fim` (versão 3), `chamada-modelo` (3) e `chamada` (4). Sem o segredo, recusam (401, 401 e 403).
   - Migração `20261220062000_chamada_resposta_ouvida` aplicada às 13:42 (UTC) **pelo Diogo, no SQL Editor**, porque a confirmação do conector do Supabase expirou três vezes sem resposta. As 6 funções têm o texto do ficheiro, as permissões certas e `search_path` vazio. Só mudam os fins de linha (CRLF, de a cópia passar pelo Windows): sem efeito, porque nenhum texto entre plicas tem mudanças de linha. **Não consta no histórico de migrações de produção**, como as outras coladas no SQL Editor.
   - Não é preciso carregar outra vez em "Aplicar o agente". Falta ouvi-la numa conversa a sério.
-- **Falta:** uma conversa com esta versão, os textos legais (6) e abrir aos pilotos (7).
+- **Terceira conversa (26/12/2026, 14:50 UTC), já com a correção #479:** 106 segundos, 7 respostas sem repetições, 0,154 €, bem fechada pelo botão; o que ficou guardado é o que se ouviu, e a conversa já não está na ElevenLabs. Ficou por ver uma decisão registada e um fecho com despedida.
+  - **O sotaque fugiu para o português do Brasil.** Causa muito provável: a voz do engenheiro é americana e só tem o português confirmado como do Brasil. As frases gravadas da app são de outra casa (Google, voz "Charon", português de Portugal).
+  - **A comparar:** fazer a conversa com a voz da Google, a mesma das frases gravadas. Pelos preços oficiais de 26/12 sai mais barata; falta experimentar o sotaque, a demora e a qualidade das respostas. Decide o Diogo.
+- **Falta:** acertar o sotaque, os textos legais (6) e abrir aos pilotos (7).
 - **Limites aceites do conselho por curva:** o site não sabe que volta foi atrás do Safety Car, e quando a pista muda de seco para molhado só contam as voltas até aí (a base guarda a condição do começo da sessão, não a de cada volta).
-- **Créditos da ElevenLabs:** o saldo vê-se em Super Admin → Conversa por voz. Abaixo da reserva (6 000) ninguém começa outra conversa. Um minuto gastou cerca de 436 créditos na primeira conversa e 441 na segunda. A 26/12/2026 o saldo é 6 432: dá para começar mais uma conversa antes de ficar abaixo da reserva.
+- **Créditos da ElevenLabs:** o saldo vê-se em Super Admin → Conversa por voz. Abaixo da reserva (6 000) ninguém começa outra conversa. Um minuto gastou cerca de 436 créditos na primeira conversa e 441 na segunda. Depois da terceira conversa (26/12/2026) o saldo é 5 490, abaixo da reserva: não começa outra até o saldo voltar a encher, a 18/01, ou até o Diogo mudar a reserva.
 - **O que entrou no `main` com a #473:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
   Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o ramo da 0.2.3 (`passo/app-0.2.3-voz`, `8ba24fa5`, PR 468), que já traz o `main` (`14e9c13b`, com os dois passos da conta). A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
