@@ -171,6 +171,21 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-26 · [#495](https://github.com/DiogoMonteiroHN/DrivingAI/pull/495) — App 0.2.4: números das curvas certos, esquecer a conta e versão
+- 2026-12-26 · [#494](https://github.com/DiogoMonteiroHN/DrivingAI/pull/494) — Documentos: a 0.2.4 sai já com o que está pronto; a base em corrida fica para a 0.2.5
+- 2026-12-26 · [#491](https://github.com/DiogoMonteiroHN/DrivingAI/pull/491) — Engenheiro: uma queixa do piloto deixa de calar o tema
+- 2026-12-26 · [#492](https://github.com/DiogoMonteiroHN/DrivingAI/pull/492) — Documentos: agente do debrief no ar e travagem no main
+- 2026-12-26 · [#489](https://github.com/DiogoMonteiroHN/DrivingAI/pull/489) — Engenheiro: travagem sem placas inventadas, só a diferença para a melhor volta
+- 2026-12-26 · [#490](https://github.com/DiogoMonteiroHN/DrivingAI/pull/490) — Debrief: o agente passa a saber do carro e diz por onde começar
+- 2026-12-26 · [#488](https://github.com/DiogoMonteiroHN/DrivingAI/pull/488) — Voz: seis frases para o engenheiro em corrida, nas 4 línguas
+- 2026-12-26 · [#487](https://github.com/DiogoMonteiroHN/DrivingAI/pull/487) — Desenho do engenheiro útil em corrida, por passos pequenos
+- 2026-12-26 · [#486](https://github.com/DiogoMonteiroHN/DrivingAI/pull/486) — Estado: clips das ultrapassagens e da chegada no main e no servidor
+- 2026-12-26 · [#485](https://github.com/DiogoMonteiroHN/DrivingAI/pull/485) — Clips: gravar as ultrapassagens e a chegada à meta em corrida
+- 2026-12-26 · [#484](https://github.com/DiogoMonteiroHN/DrivingAI/pull/484) — Em curso: agente do debrief mais útil
+- 2026-12-26 · [#483](https://github.com/DiogoMonteiroHN/DrivingAI/pull/483) — Engenheiro em corrida: decisão da voz na hora, passos em curso e terceira conversa
+- 2026-12-26 · [#482](https://github.com/DiogoMonteiroHN/DrivingAI/pull/482) — Estado: primeira corrida com a 0.2.3 e clips de ultrapassagens em curso
+- 2026-12-26 · [#481](https://github.com/DiogoMonteiroHN/DrivingAI/pull/481) — Debrief: não dar por mudança do piloto o setup trocado pelo jogo na paragem
+- 2026-12-26 · [#480](https://github.com/DiogoMonteiroHN/DrivingAI/pull/480) — Estado: correção da conversa por voz no ar e migração aplicada
 - 2026-12-26 · [#479](https://github.com/DiogoMonteiroHN/DrivingAI/pull/479) — Conversa por voz: fica no histórico a resposta que o piloto ouviu
 - 2026-12-26 · [#478](https://github.com/DiogoMonteiroHN/DrivingAI/pull/478) — Estado: "Aplicar o agente" corrigido e função publicada
 - 2026-12-26 · [#477](https://github.com/DiogoMonteiroHN/DrivingAI/pull/477) — Conversa por voz: espera inicial que a ElevenLabs aceita
@@ -196,18 +211,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-22 · [#457](https://github.com/DiogoMonteiroHN/DrivingAI/pull/457) — Setup com IA: dizer que ainda não está disponível
 - 2026-12-22 · [#456](https://github.com/DiogoMonteiroHN/DrivingAI/pull/456) — Página do plano pergunta sozinha pelo pagamento; página inicial sem transbordar
 - 2026-12-22 · [#455](https://github.com/DiogoMonteiroHN/DrivingAI/pull/455) — branch passo/estado-referencia-v6
-- 2026-12-22 · [#454](https://github.com/DiogoMonteiroHN/DrivingAI/pull/454) — Multibanco e MB WAY: o plano fica ativo sozinho depois de pagar
-- 2026-12-22 · [#453](https://github.com/DiogoMonteiroHN/DrivingAI/pull/453) — Multibanco: confirma também pela lista de pagamentos do ifthenpay
-- 2026-12-22 · [#452](https://github.com/DiogoMonteiroHN/DrivingAI/pull/452) — branch pagamentos/faturacao-vendus-moloni
-- 2026-12-22 · [#451](https://github.com/DiogoMonteiroHN/DrivingAI/pull/451) — ESTADO: pagamentos em modo real publicados
-- 2026-12-22 · [#450](https://github.com/DiogoMonteiroHN/DrivingAI/pull/450) — Termos dos planos pagos, devolução em 14 dias, faturas e cartão em modo real
-- 2026-12-22 · [#449](https://github.com/DiogoMonteiroHN/DrivingAI/pull/449) — Progresso: app publicada e atualizada, pagamentos e página pública
-- 2026-12-22 · [#448](https://github.com/DiogoMonteiroHN/DrivingAI/pull/448) — App: botão "Procurar atualizações" e estado honesto da procura
-- 2026-12-22 · [#447](https://github.com/DiogoMonteiroHN/DrivingAI/pull/447) — Multibanco e MB WAY pelo ifthenpay e Eupago, configurados no Super Admin
-- 2026-12-22 · [#446](https://github.com/DiogoMonteiroHN/DrivingAI/pull/446) — Página pública: preços, descarregar a app e pista em 3D
-- 2026-12-22 · [#445](https://github.com/DiogoMonteiroHN/DrivingAI/pull/445) — Preços dos planos e métodos de pagamento por país no Super Admin
-- 2026-12-22 · [#444](https://github.com/DiogoMonteiroHN/DrivingAI/pull/444) — App: versão 0.2.1, para testar a atualização
-- 2026-12-22 · [#443](https://github.com/DiogoMonteiroHN/DrivingAI/pull/443) — release-app: corrige a mensagem que impedia o PowerShell de arrancar
-- 2026-12-22 · [#442](https://github.com/DiogoMonteiroHN/DrivingAI/pull/442) — App: chave pública das atualizações
-- 2026-12-22 · [#441](https://github.com/DiogoMonteiroHN/DrivingAI/pull/441) — Progresso: segurança e versão 0.2.0
-- 2026-12-22 · [#440](https://github.com/DiogoMonteiroHN/DrivingAI/pull/440) — App: versão 0.2.0
