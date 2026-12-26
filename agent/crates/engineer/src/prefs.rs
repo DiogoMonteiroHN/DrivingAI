@@ -6,6 +6,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::Lingua;
+
+pub(crate) mod temas;
+
 /// Quando dizer o conselho de uma curva.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CallTiming {
@@ -334,10 +338,50 @@ impl DriverPrefs {
     /// Os pedidos mais livres vão para a IA na cloud, que devolve uma destas alterações.
     /// Perguntas ("porque estou mais lento na curva 3?") não mudam nada: vão para o
     /// engenheiro responder.
+    ///
+    /// **Uma queixa nunca muda nada:** "os pneus não têm aderência" não cala os pneus (ver
+    /// [`temas`]). Se vier com um pedido ("…, fala mais devagar"), só o pedido conta.
     pub fn apply_command(&mut self, text: &str) -> PrefChange {
         if text.trim_end().ends_with('?') {
             return PrefChange::NotUnderstood;
         }
+        // "Não me fales dos pneus nem das bandeiras": cala os pneus e explica que as bandeiras
+        // ficam.
+        let calar = temas::calar(text, Lingua::PtPt);
+        if !calar.is_empty() {
+            for t in temas::ligar(text, Lingua::PtPt) {
+                self.unmute(t);
+            }
+            return self.mute_all(&calar);
+        }
+        match temas::sem_queixas(text, Lingua::PtPt) {
+            None => self.apply_request(text),
+            Some(partes) => partes
+                .iter()
+                .map(|p| self.apply_request(p))
+                .find(|r| *r != PrefChange::NotUnderstood)
+                .unwrap_or(PrefChange::NotUnderstood),
+        }
+    }
+
+    /// Cala os temas que se podem calar e diz o que fez.
+    fn mute_all(&mut self, temas: &[Topic]) -> PrefChange {
+        let calados = temas.iter().filter(|t| self.mute(**t)).count();
+        if calados == 0 {
+            PrefChange::Refused(
+                "Isso não posso desligar: é segurança e regras. Digo só o essencial.".into(),
+            )
+        } else if calados < temas.len() {
+            PrefChange::Applied(
+                "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.".into(),
+            )
+        } else {
+            PrefChange::Applied("Combinado, deixo de falar disso.".into())
+        }
+    }
+
+    /// Um pedido, já sem queixas nem temas para calar.
+    fn apply_request(&mut self, text: &str) -> PrefChange {
         let t = normalize(text);
         let words: Vec<&str> = t
             .split(|c: char| !c.is_alphanumeric())
@@ -369,43 +413,11 @@ impl DriverPrefs {
             return PrefChange::Applied(format!("Modo {}.", m.label().to_lowercase()));
         }
 
-        // Temas: "não me fales dos pneus nem das bandeiras" → silencia os pneus e explica
-        // que as bandeiras ficam.
-        let topics = if worry { Vec::new() } else { topics_in(&words) };
-        if !topics.is_empty() {
-            let positive = has(&["volta a falar", "voltar a falar", "outra vez", "de novo"])
-                || (!negated
-                    && has(&[
-                        "podes falar",
-                        "pode falar",
-                        "quero saber",
-                        "fala-me",
-                        "avisa-me",
-                    ]));
-            if negated && !positive {
-                let mut muted = 0;
-                let mut refused = false;
-                for t in &topics {
-                    if self.mute(*t) {
-                        muted += 1;
-                    } else {
-                        refused = true;
-                    }
-                }
-                return match (muted, refused) {
-                    (0, _) => PrefChange::Refused(
-                        "Isso não posso desligar: é segurança e regras. Digo só o essencial.".into(),
-                    ),
-                    (_, true) => PrefChange::Applied(
-                        "Combinado, deixo de falar disso. Bandeiras, segurança e limites de pista continuo a avisar.".into(),
-                    ),
-                    _ => PrefChange::Applied("Combinado, deixo de falar disso.".into()),
-                };
-            }
-            if positive {
-                topics.iter().for_each(|t| self.unmute(*t));
-                return PrefChange::Applied("Combinado, volto a falar disso.".into());
-            }
+        // "Volta a falar dos pneus", "podes falar dos pneus outra vez".
+        let ligar = temas::ligar(text, Lingua::PtPt);
+        if !ligar.is_empty() {
+            ligar.iter().for_each(|t| self.unmute(*t));
+            return PrefChange::Applied("Combinado, volto a falar disso.".into());
         }
 
         if request && has(&["antes da curva", "antes de chegar", "antes da travagem"]) {
@@ -467,7 +479,8 @@ impl DriverPrefs {
             "menos conversa",
             "so o essencial",
             "menos avisos",
-        ]) || (negated && has(&["fala mais", "fales mais", "falar mais"]))
+        ]) || (temas::pede_silencio(text, Lingua::PtPt)
+            && has(&["fala mais", "fales mais", "falar mais"]))
         {
             self.detail = Detail::Minimal;
             return PrefChange::Applied("Só o essencial a partir de agora.".into());
@@ -650,52 +663,12 @@ fn speak_where(words: &[&str], places: &[&str]) -> Option<bool> {
     None
 }
 
-/// Temas mencionados, por palavras inteiras ou começos de palavra.
-fn topics_in(words: &[&str]) -> Vec<Topic> {
-    let table: [(&[&str], &[&str], Topic); 11] = [
-        (&["travag", "travar", "placa"], &[], Topic::Braking),
-        (&["velocidade"], &["kmh"], Topic::CornerSpeed),
-        (&["acelera"], &[], Topic::Throttle),
-        (&["mudanc", "caixa"], &[], Topic::Gears),
-        (&["energia", "bateria", "overtake"], &["ers"], Topic::Energy),
-        (&["pneu"], &[], Topic::Tyres),
-        (&["combustivel", "gasolina"], &[], Topic::Fuel),
-        (&["diferenc"], &["gap", "gaps"], Topic::Gaps),
-        // "cansaço" e "pausa(s)"; nunca "cansado" (é o piloto a descrever-se, não um tema).
-        (&["cansac"], &["pausa", "pausas"], Topic::Fatigue),
-        (&["limite"], &[], Topic::TrackLimits),
-        (
-            &["bandeira", "seguranca", "acidente", "penaliza"],
-            &[],
-            Topic::Safety,
-        ),
-    ];
-    let mut out = Vec::new();
-    for (stems, exact, topic) in table {
-        let hit = words
-            .iter()
-            .any(|w| exact.contains(w) || stems.iter().any(|s| w.starts_with(s)));
-        if hit {
-            out.push(topic);
-        }
-    }
-    out
-}
-
 /// Minúsculas e sem acentos, para comparar frases ditas de formas diferentes.
 fn normalize(s: &str) -> String {
     s.chars()
         .take(500)
         .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'á' | 'à' | 'â' | 'ã' => 'a',
-            'é' | 'ê' => 'e',
-            'í' => 'i',
-            'ó' | 'ô' | 'õ' => 'o',
-            'ú' => 'u',
-            'ç' => 'c',
-            _ => c,
-        })
+        .map(crate::voice_request::sem_acento)
         .collect()
 }
 

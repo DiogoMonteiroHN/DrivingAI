@@ -19,6 +19,10 @@ O que já está no `main` e só chega aos pilotos com a versão nova:
   - **"Mais tarde" não se diz** com danos ou travões estragados, com chuva ou a pista a secar, nem com um carro logo à frente ou ao lado. Com outro composto ou pneus bem mais gastos, só com 30 m ou mais de diferença. Colado a outro carro, "leva mais velocidade" só a partir de 7 km/h. Nada sobre curvas com bandeira vermelha, no setor com amarela nem na volta de saída das boxes.
   - **Referência:** a melhor volta válida na mesma condição. Exceção: à chuva, a primeira volta com pneus de chuva passa a ser a referência; e "Carro lento à frente." usa a volta válida mais rápida quando ainda não há referência para o tempo que está.
   - **Limites:** os números que fazem calar (10 e 20 % de danos, 20 pontos de desgaste, 30 m, 1 s, 7 km/h, 3 voltas a assentar) são estimativas nossas, por acertar em pista. Com 20 % de danos ou mais, ou pneus acima de 60 % de desgaste, fica quase calado nas curvas até reparar: falta uma referência só para a voz, com o carro como está. Falta gravar as frases de danos no fundo, no difusor e na asa traseira. Nos outros jogos, em corrida, nunca diz "trava mais tarde".
+- **Uma queixa deixa de calar o tema (#491).** "Os pneus não têm aderência" desligava os avisos de pneus e ficava guardado. Agora só cala quem pede para deixar de falar de um tema, nas 4 línguas; na dúvida, "Não percebi, podes repetir?". A janela da app mostra os "Temas calados", cada um com "Voltar a ligar".
+  - **Pedir ao Diogo**, quando instalar a 0.2.4, para ver se tem algum tema calado sem querer.
+  - **Falta (passo dos pedidos por voz, P2):** com um conselho aberto sobre o tema da queixa, largá-lo e responder "Entendido." (`complaint`, em `voice_request.rs`, ainda não é chamada).
+  - **Limites:** "não me fales na travagem" e, em inglês, o pedido em forma de pergunta dão "Não percebi"; "não quero que fales nas curvas" liga a fala nas curvas (defeito antigo). Textos em pt-BR, es e en por rever por um nativo; por testar com microfone.
 
 ## Agente do debrief mais útil (no ar desde 26/12/2026, #490)
 

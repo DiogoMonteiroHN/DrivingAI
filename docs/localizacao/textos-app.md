@@ -85,6 +85,10 @@
 | `aprender.esquecido` | Esquecido. O engenheiro começa a aprender de novo. | Esquecido. O engenheiro começa a aprender de novo. | Olvidado. El ingeniero empieza a aprender de nuevo. | Forgotten. The engineer starts learning again. |
 | `aprender.jaNaoVale` | Essa proposta já não vale. | Essa proposta não vale mais. | Esa propuesta ya no es válida. | That suggestion no longer applies. |
 | `aprender.nota` | Bandeiras, segurança e limites de pista nunca se desligam. Fica guardado só neste PC. | Bandeiras, segurança e limites de pista nunca são desligados. Fica salvo só neste PC. | Las banderas, la seguridad y los límites de pista nunca se desactivan. Se guarda solo en este PC. | Flags, safety and track limits are never switched off. This is stored only on this PC. |
+| `calados.titulo` | Temas calados | Temas silenciados | Temas silenciados | Muted topics |
+| `calados.ajuda` | O engenheiro não fala destes temas até os voltares a ligar. | O engenheiro não fala destes temas até você ligar de novo. | El ingeniero no habla de estos temas hasta que los vuelvas a activar. | The engineer won't mention these topics until you turn them back on. |
+| `calados.ligar` | Voltar a ligar | Ligar de novo | Volver a activar | Turn back on |
+| `calados.ligarTema` | Voltar a ligar: {tema} | Ligar de novo: {tema} | Volver a activar: {tema} | Turn back on: {tema} |
 | `tema.travagem` | travagem | frenagem | frenada | braking |
 | `tema.velocidadeCurva` | velocidade em curva | velocidade em curva | velocidad en curva | cornering speed |
 | `tema.acelerador` | acelerador | acelerador | acelerador | throttle |

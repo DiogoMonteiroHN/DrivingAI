@@ -21,7 +21,6 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta A (produto: agente, cloud, site)
 
 - Engenheiro útil em corrida, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): base comum (P0: voz a tempo, 3 frases por volta, ganchos) — ramo `passo/corrida-base`; a seguir, prioridades, pedidos por voz, bateria, pneus e combustível, um ramo cada (Conta A, 26/12)
-- Uma queixa do piloto ("os pneus não têm aderência") deixa de calar o tema, e a janela mostra os temas calados com um botão para os voltar a ligar (Conta A) — ramo `passo/queixa-nao-cala`, para a 0.2.4 (26/12)
 - "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)

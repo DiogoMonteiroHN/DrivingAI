@@ -159,6 +159,17 @@ fn esquecer_aprendizagem(agent: State<'_, Arc<Agent>>) {
     agent.forget_usage();
 }
 
+/// O engenheiro volta a falar de um tema calado (botão "Voltar a ligar"). O `id` vem da janela:
+/// só vale se for um dos temas da lista fechada.
+#[tauri::command]
+fn ligar_tema(agent: State<'_, Arc<Agent>>, id: String) -> Result<Status, String> {
+    if agent.unmute_topic(&id) {
+        Ok(agent.status())
+    } else {
+        Err("Tema desconhecido.".into())
+    }
+}
+
 #[tauri::command]
 fn estado(agent: State<'_, Arc<Agent>>) -> Status {
     agent.status()
@@ -516,6 +527,7 @@ fn main() {
             definir_lingua,
             aprendizagem,
             responder_proposta,
+            ligar_tema,
             esquecer_aprendizagem,
             clips_estado,
             definir_clips,

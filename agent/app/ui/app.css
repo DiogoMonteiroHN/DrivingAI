@@ -31,6 +31,10 @@ ol li{border-top:0;padding:3px 0}
 .aviso:empty{margin:0}
 li .fix{display:block;color:var(--t3);font-size:12px}
 
+/* Temas calados: o nome à esquerda, o botão à direita. */
+#calados li{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#calados li button{flex:none}
+
 .codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.5rem 0; }
 #atualizacao-notas{white-space:pre-line}
 

@@ -206,6 +206,7 @@
     var atual = s.modo_atual_id ? (t("modo." + s.modo_atual_id) || s.modo_atual) : s.modo_atual;
     $("modo-ajuda").textContent = ajuda +
       (s.modo === "auto" && atual ? " " + t("modo.agora", { modo: atual }) : "");
+    calados(s.calados);
     volanteMostrar();
   }
   var modes = [];
@@ -232,6 +233,42 @@
     "mudancas": "mudancas", "energia": "energia", "pneus": "pneus", "combustivel": "combustivel",
     "diferencas": "diferencas", "cansaco": "cansaco"
   };
+  // ---- Temas calados: o piloto volta a ligá-los aqui -------------------------------
+  // O que está desenhado (língua e temas): a lista só se refaz quando muda, para o estado
+  // de cada segundo não tirar o foco nem o clique aos botões.
+  var caladosFeitos = "";
+  function calados(ids) {
+    var lista = (ids || []).filter(function (id) {
+      return Object.prototype.hasOwnProperty.call(TEMAS, id);
+    });
+    var agora = lang + ":" + lista.join(",");
+    if (agora === caladosFeitos) return;
+    caladosFeitos = agora;
+    var ul = $("calados-lista");
+    var foco = Array.prototype.indexOf.call(ul.querySelectorAll("button"), document.activeElement);
+    ul.replaceChildren();
+    lista.forEach(function (id) {
+      var nome = tPt("tema." + TEMAS[id]);
+      var li = document.createElement("li");
+      var s = document.createElement("span");
+      s.textContent = nome.charAt(0).toLocaleUpperCase(lang) + nome.slice(1);
+      var bt = document.createElement("button");
+      bt.type = "button";
+      bt.textContent = tPt("calados.ligar");
+      // Com vários temas, um leitor de ecrã tem de dizer qual é o de cada botão.
+      bt.setAttribute("aria-label", tPt("calados.ligarTema", { tema: nome }));
+      bt.addEventListener("click", function () {
+        invoke("ligar_tema", { id: id }).then(show).catch(function () {});
+      });
+      li.append(s, bt);
+      ul.appendChild(li);
+    });
+    $("calados").hidden = lista.length === 0;
+    // O botão carregado saiu da lista: o foco passa para o que ficou no lugar dele.
+    var botoes = ul.querySelectorAll("button");
+    if (foco >= 0 && botoes.length) botoes[Math.min(foco, botoes.length - 1)].focus();
+  }
+
   function textoProposta(id) {
     if (id === "devagar") return tPt("aprender.devagar");
     var tema = id.indexOf("calar:") === 0 && TEMAS[id.slice(6)];
