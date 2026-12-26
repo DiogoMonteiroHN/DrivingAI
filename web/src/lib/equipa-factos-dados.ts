@@ -29,9 +29,13 @@ export async function lerLeiturasEquipa(supabase: SupabaseClient, userId: string
     ler(supabase.from("laps").select("numero, lap_setups!inner(setup)").eq("session_id", sessao).eq("user_id", userId), (d) =>
       ((d ?? []) as { numero: number; lap_setups: { setup: unknown } | { setup: unknown }[] }[])
         .flatMap((v): SetupFactos[] => { const s = uma(v.lap_setups); return s ? [{ numero: v.numero, setup: s.setup }] : []; })),
-    // Só se há; um servidor ainda sem a tabela responde erro, que é "não se sabe".
-    ler(supabase.from("lap_extras").select("numero").eq("session_id", sessao).eq("user_id", userId).limit(1),
-      (d) => ((d ?? []) as unknown[]).length > 0),
+    // Se há, e o dano da asa da frente; um servidor ainda sem a tabela responde erro, que é "não se sabe".
+    ler(supabase.from("lap_extras").select("numero, a:carro->ini->asa_fe, b:carro->ini->asa_fd, c:carro->fim->asa_fe, d:carro->fim->asa_fd")
+      .eq("session_id", sessao).eq("user_id", userId), (d) => {
+      const voltas = (d ?? []) as { a?: unknown; b?: unknown; c?: unknown; d?: unknown }[];
+      const danos = voltas.flatMap((v) => [v.a, v.b, v.c, v.d]).filter((x): x is number => typeof x === "number");
+      return { ha: voltas.length > 0, dano: danos.length > 0 ? Math.max(...danos) : null };
+    }),
   ]);
-  return { equipa, resumo, consumo, setups, extras };
+  return { equipa, resumo, consumo, setups, extras: extras?.ha, danoAsaPct: extras?.dano ?? null };
 }

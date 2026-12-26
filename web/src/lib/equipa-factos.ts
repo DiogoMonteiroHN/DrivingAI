@@ -43,6 +43,8 @@ export type LeiturasEquipa = {
   /** A sessão tem os extras da volta (`lap_extras`, app 0.2.3): pneus, bateria, combustível e danos
    *  estão no separador Carro do modo avançado, mesmo quando daqui não sai facto nenhum. */
   extras: boolean | undefined;
+  /** O maior dano da asa da frente no início ou no fim de uma volta (%), dos extras. `null`: não se sabe. */
+  danoAsaPct?: number | null;
 };
 export type DadosEquipa = LeiturasEquipa & {
   jogo: string; tipo_sessao: string; condicoes: unknown; voltas: VoltaFactos[];
@@ -97,6 +99,10 @@ const DE_CHUVA = new Set([7, 8, 15]);
  *  são um elogio. */
 const RUIDO = /^(spot\.(?!car_stopped$|slow_car$)|flag\.(green|track_clear|chequered|blue|safety_car_in|vsc_ending)$|gap\.|fuel\.laps\.|praise\.|fatigue\.in_rhythm$)/;
 
+/** O que se diz da asa da frente, e a partir de quanto a app o diz (`WING_PCT`, car_health.rs). */
+const DANO_ASA = "damage.front_wing";
+const DANO_ASA_PCT = 20;
+
 const numero = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 /** O 0 não é uma medida da condução: é o desgaste ou o combustível desligados no jogo. */
 const medida = (x: unknown, max: number): x is number => numero(x) && x > 0 && x <= max;
@@ -111,7 +117,8 @@ const VE: Record<string, readonly IdEspecialista[]> = {
 };
 const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-export function factosEquipa(d: DadosEquipa): FactosEquipa {
+export function factosEquipa(dados: DadosEquipa): FactosEquipa {
+  const d = { ...dados, setups: dados.setups && setupsDoPiloto(dados.setups, dados) };
   const voltas = [...d.voltas].sort((a, b) => a.numero - b.numero);
   const factos: Facto[] = [];
   const junta = (especialista: IdEspecialista, chave: ChaveFacto, valores: Facto["valores"], medidas: number | null, importancia: Facto["importancia"]) =>
@@ -143,6 +150,9 @@ export function factosEquipa(d: DadosEquipa): FactosEquipa {
   for (const m of mexidas.slice(0, MAX_SETUP)) junta("setup", m.volta - m.antes > 1 ? "setup_mudou_entre" : "setup_mudou", m, null, 2);
   if (mexidas.length > MAX_SETUP) junta("setup", "setup_mais", { n: mexidas.length - MAX_SETUP }, null, 1);
 
+  // A asa partida que nenhuma volta tem no início nem no fim foi desfeita por um flashback ou
+  // reparada logo: já não é verdade que o carro ficou assim.
+  const calada = (p: string) => RUIDO.test(p) || (p === DANO_ASA && numero(d.danoAsaPct) && d.danoAsaPct < DANO_ASA_PCT);
   // O que a app guardou de cada um: a frase mais importante, ou a última se não há mais nada.
   for (const l of d.equipa ?? []) {
     const chuva = l.id === "meteorologia" ? minutosDeChuva(l) : null;
@@ -151,9 +161,9 @@ export function factosEquipa(d: DadosEquipa): FactosEquipa {
       continue;
     }
     const temFactos = factos.some((f) => f.especialista === l.id);
-    const ids = [l.importante, temFactos ? [] : l.ultima].find((x) => x.length > 0 && !x.every((p) => RUIDO.test(p)));
+    const ids = [l.importante, temFactos ? [] : l.ultima].find((x) => x.length > 0 && !x.every(calada));
     if (!ids) continue;
-    if (ids.length === 1 && ids[0] === "damage.front_wing") {
+    if (ids.length === 1 && ids[0] === DANO_ASA) {
       junta(l.id, "dano_asa_frente", {}, null, 3);
       continue;
     }
@@ -396,6 +406,26 @@ const choveu = (d: DadosEquipa, l: LinhaEquipa | undefined) =>
  *  uma frase ou duas: com qualquer uma, mesmo só uma previsão (que pode ter tapado um "Começa a
  *  chover."), já não se dá a pista por seca. Sem a equipa gravada também não. */
 const podeTerChovido = (d: DadosEquipa) => !d.equipa || d.equipa.some((l) => l.id === "meteorologia") || choveu(d, undefined);
+
+/** O que nenhum F1 muda durante a corrida, nem na paragem (a asa da frente, os pneus, a repartição da
+ *  travagem e o diferencial mudam). */
+const FIXO_EM_CORRIDA = /^(asa_tras|lastro|camber_|convergencia_|suspensao_|barra_|altura_)/;
+/** Os setups sem as voltas em que o jogo mandou outro que não o do piloto (visto numa corrida do F1 25,
+ *  na volta da paragem: tudo diferente, e na volta seguinte outra vez o certo). Em corrida as peças
+ *  fixas são sempre as mesmas: valem as que aparecem em mais voltas (em empate, as últimas). */
+export function setupsDoPiloto<T extends SetupFactos>(setups: T[], s: { jogo: string; tipo_sessao: string }): T[] {
+  if (s.jogo !== "f1-25" || !(s.tipo_sessao === "corrida" || s.tipo_sessao === "sprint")) return setups;
+  const fixas = (x: SetupFactos) => JSON.stringify(Object.entries(aplanar(x.setup)).filter(([k]) => FIXO_EM_CORRIDA.test(k)).sort());
+  const vezes = new Map<string, number>();
+  for (const x of [...setups].sort((a, b) => a.numero - b.numero)) {
+    const [f, n] = [fixas(x), vezes.get(fixas(x)) ?? 0];
+    // Volta a entrar no fim: no empate ganha a que apareceu por último.
+    vezes.delete(f);
+    vezes.set(f, n + 1);
+  }
+  const certas = [...vezes].reduce<[string, number]>((a, b) => (b[1] >= a[1] ? b : a), ["", 0])[0];
+  return setups.filter((x) => fixas(x) === certas);
+}
 
 /** Os setups com valores que se leem, por volta. */
 const setupsLidos = (setups: SetupFactos[]) =>

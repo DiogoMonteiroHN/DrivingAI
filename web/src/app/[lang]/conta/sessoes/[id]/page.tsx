@@ -27,6 +27,7 @@ import { GrelhaMicrosetores } from "./microsetores";
 import { PartilharSetup, type VoltaComSetup } from "./partilhar";
 import { ExportarSetup } from "./exportar";
 import { importavel } from "@/lib/setup-ficheiro";
+import { setupsDoPiloto } from "@/lib/equipa-factos";
 import { Debrief } from "./debrief";
 import { PARAMETRO_FALAR } from "@/lib/conversa-pagina";
 import { lerDebrief } from "@/lib/debrief-dados";
@@ -109,7 +110,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
   const fmtData = new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeStyle: "short", timeZone: FUSO[lang] });
   const tipos = t.tipos as Record<string, string>;
   // Pedais e volante (3.14): se a leitura falhar, a sessão mostra-se sem o cartão.
-  const comSetup = await voltasComSetup(conta.supabase, voltas);
+  const comSetup = await voltasComSetup(conta.supabase, voltas, s);
   const mapa = escolherMapa(voltas);
   // As travagens da volta do mapa: uma muito longe das outras voltas não se desenha.
   const medidas = (daVolta: boolean) => voltas.filter((v) => (v.numero === mapa?.volta) === daVolta).map((v) => v.corner_metrics ?? []);
@@ -274,7 +275,7 @@ type Supabase = NonNullable<Awaited<ReturnType<typeof exigirConta>>>["supabase"]
 /** Voltas válidas com tempo que têm o setup guardado (só o dono o lê), e se já foram
  *  partilhadas. Consultas à parte: se falharem (por exemplo, a tabela ainda não existe),
  *  a sessão mostra-se sem a secção de partilhar. */
-async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<VoltaComSetup[]> {
+async function voltasComSetup(supabase: Supabase, voltas: Volta[], s: { jogo: string; tipo_sessao: string }): Promise<VoltaComSetup[]> {
   const boas = voltas.filter((v) => v.valida && v.tempo_ms);
   if (boas.length === 0) return [];
   const ids = boas.map((v) => v.id);
@@ -286,9 +287,10 @@ async function voltasComSetup(supabase: Supabase, voltas: Volta[]): Promise<Volt
   const temSetup = new Map(setups.map((x) => [x.lap_id as string, x.setup as unknown]));
   const meus = (publicos ?? []) as { lap_id: string; id: string }[];
   const partilhado = new Map(meus.map((x) => [x.lap_id, x.id]));
-  return boas
+  const lidas = boas
     .filter((v) => temSetup.has(v.id))
     .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null, setup: temSetup.get(v.id) }));
+  return setupsDoPiloto(lidas, s);
 }
 
 /** A condição da sessão em texto (para saber se choveu), ou "". */
