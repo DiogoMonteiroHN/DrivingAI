@@ -48,7 +48,7 @@ pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
 pub use stint::{Gap, LapStart, Stint, StintCall};
 pub use summary::{
-    RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
+    LapFacts, RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,
 };
 pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus, TeamSummary};

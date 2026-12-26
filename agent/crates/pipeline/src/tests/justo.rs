@@ -142,21 +142,18 @@ fn a_worse_car_than_the_reference_is_never_told_to_brake_later() {
         composto: 7,
         ..mau
     };
+    // 65 m é mais do que uns duros explicam (até 30 m, cala-se: ver `mudancas`).
+    assert_eq!(depois_de_uma_boa(duros)[..], mais_tarde(&[2, 3]), "duros");
     for (nome, v) in [
         ("asa", asa),
         ("gastos", gastos),
-        ("duros", duros),
         ("intermédios", intermedios),
     ] {
         assert_eq!(depois_de_uma_boa(v), [], "{nome}");
-        // Também a passar mais devagar: com outro composto pede-se a velocidade; com o carro
-        // partido, nem isso.
+        // Também a passar mais devagar: a este carro nem a velocidade se pede.
         let mut devagar = v;
         devagar.curvas[0].1 = 70.0;
-        let c = corre(&[BOA, devagar]);
-        let pede: Vec<bool> = c.iter().map(|c| c.1.contains("leva mais veloc")).collect();
-        let esperado: &[bool] = if nome == "duros" { &[true] } else { &[] };
-        assert_eq!(pede, esperado, "{nome}: {c:?}");
+        assert_eq!(corre(&[BOA, devagar]), [], "{nome}");
     }
     // Uma volta de referência já com a asa assim serve.
     let boa_com_asa = Volta {
@@ -253,7 +250,7 @@ fn braking_later_is_never_said_with_a_car_close_ahead() {
 }
 
 /// Quem não pode, ou não quer, travar mais tarde ouve-o duas vezes; depois a vez é de outra curva.
-/// Depois das boxes, volta a poder ouvir.
+/// Depois das boxes, volta a poder ouvir (não na volta de saída, com os pneus frios).
 #[test]
 fn braking_later_is_said_twice_and_then_gives_its_turn_away() {
     let mut curvas = cedo();
@@ -277,5 +274,5 @@ fn braking_later_is_said_twice_and_then_gives_its_turn_away() {
     let c = corre_em(15, &voltas, |_, n, d, _, eu| {
         eu.pit_status = u8::from(n == 4 && d > 3_600.0 || n == 5 && d < 200.0);
     });
-    assert_eq!(voltas_de(&c)[0], [2, 3, 5, 6], "{c:?}");
+    assert_eq!(voltas_de(&c), [vec![2, 3, 6, 7], vec![4]], "{c:?}");
 }

@@ -11,6 +11,7 @@ mod especialistas;
 mod justo;
 mod meta;
 mod momentos;
+mod mudancas;
 mod radio;
 
 const LEN: f32 = 4000.0;
@@ -688,6 +689,7 @@ fn other_buttons_and_another_action_do_nothing() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        passou: false,
         topic: None,
     });
     assert!(p.set_talk_action(2));
@@ -847,6 +849,7 @@ fn the_newest_button_events_are_kept() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        passou: false,
         topic: None,
     });
     let mut t = 0;
@@ -3828,6 +3831,7 @@ fn the_same_button_on_both_sources_counts_once() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        passou: false,
         topic: None,
     });
     p.set_talk_source(TalkSource::Wheel);

@@ -494,10 +494,18 @@ fn a_repeated_phrase_counts_once() {
         for (n, c) in [(1u8, TRACK), (2, cedo)] {
             let (pacotes, t) = lap(n, &c, last, now);
             for (ts, b) in pacotes {
-                let mut dec = p.on_datagram(&b, ts);
+                let dec = p.on_datagram(&b, ts);
                 if corta.is_some_and(|q| ts >= q) && !lado.is_empty() {
                     corta = None;
-                    dec.extend(p.on_datagram(&vermelha(), ts));
+                    let m = Message::new(
+                        "spotter.teste",
+                        Topic::Safety,
+                        Priority::Critical,
+                        "Carro parado na pista, cuidado.",
+                        ts,
+                        3_000,
+                    );
+                    p.arbiter.push(m, &DriverPrefs::default());
                 }
                 for x in dec {
                     let (Decision::Say(m) | Decision::Interrupt(m)) = x;

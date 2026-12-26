@@ -88,6 +88,11 @@ impl DrivingMode {
         Self::ALL.into_iter().find(|m| m.id() == id)
     }
 
+    /// Corrida, defesa e a poupar: o piloto tem mais em que pensar do que a volta perfeita.
+    pub fn is_busy(self) -> bool {
+        !matches!(self, DrivingMode::Qualifying | DrivingMode::Attack)
+    }
+
     /// Este problema vale um conselho neste modo?
     pub fn wants(self, f: &crate::corners::Finding) -> bool {
         use crate::corners::Finding as F;
@@ -302,10 +307,10 @@ impl DriverPrefs {
             Detail::Normal => 2,
             Detail::Full => 4,
         };
-        // Em corrida, defesa e a poupar, o piloto tem mais em que pensar: um a menos.
-        match self.mode {
-            DrivingMode::Qualifying | DrivingMode::Attack => n,
-            _ => n.saturating_sub(1).max(1),
+        if self.mode.is_busy() {
+            n.saturating_sub(1).max(1)
+        } else {
+            n
         }
     }
 

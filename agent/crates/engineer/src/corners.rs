@@ -21,6 +21,8 @@ pub(crate) const SAME_APEX_M: f32 = 50.0;
 const SAME_BRAKING_KMH: f32 = 1.0;
 /// Distância (m) para cada lado do ponto mais lento onde a velocidade já tem de ser maior.
 const DIP_SIDE_M: f32 = 15.0;
+/// Diferença (m) de travagem a partir da qual há alguma coisa a dizer.
+const MIN_BRAKE_GAP_M: f32 = 15.0;
 /// Diferença (m) de travagem ou de acelerador a partir da qual não se diz o conselho: é má medição
 /// ou outra maneira de fazer a curva. É também o maior número de metros que a voz tem gravado.
 const MAX_GAP_ADVICE_M: f32 = 100.0;
@@ -437,6 +439,17 @@ pub fn advise(
     }
     let m = measure_like_samples(mine, corner)?;
     let mut findings = findings(&m, corner);
+    if let Some(Finding::BrakesEarly { by_m }) = findings.first_mut() {
+        // Uma curva à espera de que outra volta confirme uma travagem nova (ver [`crate::zones`])
+        // ainda tem a de antes: nunca se manda travar depois do que a própria referência fez.
+        let there = measure_like(reference, corner).filter(|r| r.braked);
+        let gap = there.map_or(0.0, |r| r.brake_m.min(corner.brake_m) - m.brake_m);
+        if gap > MIN_BRAKE_GAP_M {
+            *by_m = gap;
+        } else {
+            findings.remove(0);
+        }
+    }
     let found = !findings.is_empty();
     findings.retain(can_be_told);
     if found && findings.is_empty() {
@@ -487,9 +500,9 @@ fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
     } else {
         0.0
     };
-    if brake < -15.0 {
+    if brake < -MIN_BRAKE_GAP_M {
         f.push(Finding::BrakesEarly { by_m: -brake });
-    } else if brake > 15.0 && mine.min_speed_kmh < target.min_speed_kmh - 5.0 {
+    } else if brake > MIN_BRAKE_GAP_M && mine.min_speed_kmh < target.min_speed_kmh - 5.0 {
         f.push(Finding::BrakesLate { by_m: brake });
     }
     let apex = target.min_speed_kmh - mine.min_speed_kmh;

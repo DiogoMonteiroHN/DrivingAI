@@ -23,8 +23,8 @@ use drivingai_engineer::spotter::{
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
-    Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LiveCoach, Message,
-    PrefChange, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
+    Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LapFacts, LiveCoach,
+    Message, PrefChange, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
@@ -100,10 +100,16 @@ pub struct Pipeline {
     /// Condição (seco, chuva…) de cada volta fechada, para escolher outra referência
     /// quando um flashback apaga a atual.
     lap_condition: Vec<(u8, Condition)>,
-    /// O carro ao passar a meta em cada volta (F1 25), para o comparar com o de agora.
-    carro_nas_voltas: Vec<(u8, CarForm)>,
+    /// O carro ao começar cada volta e ao passar a meta no fim dela (F1 25), para o comparar com o
+    /// de agora.
+    carro_no_inicio: Vec<(u8, CarForm)>,
+    carro_no_fim: Vec<(u8, CarForm)>,
     /// Há um carro logo à frente do piloto.
     logo_atras: bool,
+    /// A volta em que se saiu das boxes: pneus frios.
+    volta_de_saida: Option<u8>,
+    /// Já se leu o tempo (seco, chuva…) nesta sessão, ou depois do último flashback.
+    tempo_lido: bool,
     /// Trajetória da volta em curso: (distância, x, z).
     path: Vec<PathPoint>,
     path_lap: Option<u8>,
@@ -271,6 +277,8 @@ pub struct Pipeline {
     vermelha: Option<(f32, u8)>,
     /// Voltas com Safety Car (ou virtual) em parte delas: (volta, onde se viu primeiro).
     neutras: Vec<(u8, f32)>,
+    /// Voltas em que a pista passou de seca a molhada, ou ao contrário: (volta, onde).
+    mistas: Vec<(u8, f32)>,
     /// O que espera pela vez para se repetir: a chave da frase que se repete.
     a_repetir: String,
     /// Há uma frase nova sobre o estado da pista ([`e_da_pista`]) que ainda não se ouviu.
@@ -484,6 +492,7 @@ fn forma_do_carro(
     st: &drivingai_telemetry_f1::CarStatus,
     d: Option<&drivingai_telemetry_f1::CarDamage>,
 ) -> CarForm {
+    let maior = |v: [u8; 4]| v.into_iter().filter(|p| *p <= 100).max().unwrap_or(0);
     CarForm {
         compound: st.visual_tyre_compound,
         wear_pct: d.and_then(pneu_mais_gasto),
@@ -495,6 +504,14 @@ fn forma_do_carro(
                 d.floor_damage,
                 d.diffuser_damage,
             ]
+        }),
+        brakes_pct: d.map_or(0, |d| maior(d.brakes_damage)),
+        // ⚠️ Não está confirmado o que `m_tyresDamage` tem a mais do que o desgaste: só conta o que
+        // passa dele.
+        puncture_pct: d.map_or(0, |d| {
+            maior(std::array::from_fn(|i| {
+                d.tyres_damage[i].saturating_sub(d.tyres_wear[i].ceil() as u8)
+            }))
         }),
     }
 }
@@ -589,6 +606,8 @@ struct Said {
     conversa: bool,
     /// Tema da frase, para aprender com o uso (não há nas respostas do próprio engenheiro).
     topic: Option<Topic>,
+    /// Um conselho de curva para outro carro ou outra pista ([`Pipeline::larga_conselhos`]).
+    passou: bool,
 }
 
 /// Um pacote com um número de imagem até tantas (meio segundo a 60 Hz) abaixo do último do mesmo
@@ -617,7 +636,7 @@ fn e_da_pista(chave: &str) -> bool {
 /// O que há agora, para saber se uma frase que espera (ou que se pede outra vez) ainda serve.
 #[derive(Debug, Clone, Copy)]
 struct Agora {
-    /// Safety Car em pista (ou virtual), numa corrida.
+    /// Safety Car em pista (ou virtual), ou bandeira vermelha.
     neutra: bool,
     /// O Safety Car (não o virtual) em pista.
     safety_car: bool,
@@ -642,7 +661,7 @@ impl Agora {
     }
 
     /// O mesmo para uma frase já dita que se pede outra vez. Um conselho de curva não é sobre
-    /// agora: repete-se sempre.
+    /// agora: repete-se, a não ser que o carro ou a pista tenham mudado ([`Said::passou`]).
     fn repetida_mentia(self, chave: &str) -> bool {
         match chave {
             BLUE_KEY => !self.azul,
@@ -695,8 +714,11 @@ impl Pipeline {
             said: Vec::new(),
             generation: 0,
             lap_condition: Vec::new(),
-            carro_nas_voltas: Vec::new(),
+            carro_no_inicio: Vec::new(),
+            carro_no_fim: Vec::new(),
             logo_atras: false,
+            volta_de_saida: None,
+            tempo_lido: false,
             path: Vec::new(),
             path_lap: None,
             summary_key: None,
@@ -770,6 +792,7 @@ impl Pipeline {
             luzes_s: None,
             vermelha: None,
             neutras: Vec::new(),
+            mistas: Vec::new(),
             a_repetir: String::new(),
             pista_por_dizer: false,
             distancia_mudou: false,
@@ -1114,6 +1137,7 @@ impl Pipeline {
                     if self.estava_nas_boxes && !nas_boxes {
                         self.say_target(now_ms);
                         self.coach.out_of_pits();
+                        self.volta_de_saida = Some(l.cars[i].current_lap_num);
                     }
                     self.estava_nas_boxes = nas_boxes;
                     let volta = l.cars[i].current_lap_num;
@@ -1125,6 +1149,13 @@ impl Pipeline {
                             .map(|st| (n, *st, self.car_damage().copied()));
                     }
                     self.distancia_volta = l.cars[i].lap_distance_m;
+                    if self.distancia_volta <= INICIO_VOLTA_M
+                        && !self.carro_no_inicio.iter().any(|(n, _)| *n == volta)
+                        && let (Some(st), Some(d)) = (self.car_status(), self.car_damage())
+                    {
+                        let carro = forma_do_carro(st, Some(d));
+                        self.carro_no_inicio.push((volta, carro));
+                    }
                     let antes = self.volta_jogo.replace(volta);
                     if antes != Some(volta) {
                         self.viu_a_meta = antes.is_some_and(|n| volta == n.wrapping_add(1));
@@ -1243,6 +1274,11 @@ impl Pipeline {
             if self.coach.condition() != antes {
                 // Outra condição (ex.: começou a chover): o ritmo é o das voltas desta.
                 self.update_rhythm();
+            }
+            if std::mem::replace(&mut self.tempo_lido, true)
+                && !self.coach.condition().same_grip(antes)
+            {
+                self.pista_mudou();
             }
             // Só o F1 25 diz a pista neste campo; os outros jogos dizem-na na fonte.
             if self.source.game == Game::F1_25 {
@@ -1453,23 +1489,34 @@ impl Pipeline {
             self.emit_closed(h);
         }
         if matches!(packet, Packet::LapData(_)) {
-            let (neutra, boxes) = (self.pista_neutra(), self.corrida.in_pits);
+            let neutra = self.pista_neutra();
+            let saida = self.volta_jogo.is_some_and(|n| self.volta_das_boxes(n));
+            let devagar = neutra || saida || self.corrida.in_pits;
             if self.coach.set_car(self.carro_mudou()) {
-                // Os que esperavam pela vez eram para o carro de há pouco.
-                self.arbiter.withdraw(|m| m.key.starts_with(CORNER_KEY));
+                self.larga_conselhos();
+            }
+            let amarelas = self.curvas_com_amarela();
+            if !amarelas.is_empty() {
+                self.arbiter.withdraw(|m| {
+                    let n = m.key.strip_prefix(CORNER_KEY).and_then(|n| n.parse().ok());
+                    n.is_some_and(|n| amarelas.contains(&n))
+                });
             }
             let amostras = self.tracker.current_samples();
-            if let Some(s) = amostras.last().filter(|_| neutra || boxes) {
-                self.coach.not_racing(s.distance_m);
-            }
-            if let Some(s) = amostras.last().filter(|_| self.logo_atras) {
-                self.coach.close_behind(s.distance_m);
+            if let Some(d) = amostras.last().map(|s| s.distance_m) {
+                if devagar || self.spotter.yellow_at(d) {
+                    self.coach.not_racing(d);
+                }
+                if self.logo_atras || self.spotter.alongside() {
+                    self.coach.close_behind(d);
+                }
             }
             let calls = self.coach.on_progress(amostras, &self.prefs);
-            if neutra {
+            if neutra || saida {
                 self.coach.forget_tips();
             }
-            for call in calls.into_iter().filter(|_| !neutra && !boxes) {
+            let calls = calls.into_iter().filter(|c| !amarelas.contains(&c.corner));
+            for call in calls.filter(|_| !devagar) {
                 if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
                     continue;
                 }
@@ -1551,6 +1598,14 @@ impl Pipeline {
             if let (Some(n), Some(gap), false) = (corner, m.later_m, m.is_repeat()) {
                 self.coach.later_said(n, gap);
             }
+            if text == drivingai_engineer::stint::SAVE_TYRES {
+                self.coach.save_tyres();
+                // O que esperava pela vez gastava-os.
+                self.arbiter.withdraw(|m| {
+                    m.later_m.is_some()
+                        || m.key.starts_with(CORNER_KEY) && m.topic == Topic::Throttle
+                });
+            }
             self.speaking_until_ms = now_ms + MS_PER_CHAR * text.chars().count() as u64;
             if self.said.len() >= MAX_SAID {
                 self.said.drain(..MAX_SAID / 10);
@@ -1563,6 +1618,7 @@ impl Pipeline {
                 text: text.clone(),
                 conversa: false,
                 topic: learn_topic,
+                passou: false,
             });
             // O ecrã mostra o que se disse na língua da voz (o texto dos pedaços gravados
             // nessa língua). Sem texto nessa língua a voz ES/EN não a diz: o ecrã também não
@@ -1763,14 +1819,61 @@ impl Pipeline {
         self.avisos.push((chave, self.sessao_s));
     }
 
-    /// Safety Car em pista (ou virtual), numa corrida.
+    /// Safety Car em pista (ou virtual), ou bandeira vermelha: anda-se devagar por obrigação.
     fn pista_neutra(&self) -> bool {
-        matches!(self.corrida.safety_car, 1 | 2)
+        matches!(self.corrida.safety_car, 1 | 2) || self.corrida_parada()
     }
 
-    /// Houve Safety Car (ou virtual) em parte desta volta?
+    /// Houve Safety Car (ou virtual) ou bandeira vermelha em parte desta volta?
     fn volta_neutra(&self, n: u8) -> bool {
         self.neutras.iter().any(|&(v, _)| v == n)
+    }
+
+    /// Esta volta não serve de medida às outras nem se compara com elas: andou-se devagar por
+    /// obrigação, ou foi parte a seco e parte à chuva.
+    fn volta_a_parte(&self, n: u8) -> bool {
+        self.volta_neutra(n) || self.mistas.iter().any(|&(v, _)| v == n)
+    }
+
+    /// É a volta em que se saiu das boxes, com os pneus frios? (No contrarrelógio, recomeçar a volta
+    /// pode parecer uma saída.)
+    fn volta_das_boxes(&self, n: u8) -> bool {
+        self.volta_de_saida == Some(n) && self.session_kind != SessionKind::TimeTrial
+    }
+
+    /// As curvas que ficam num setor com amarela.
+    fn curvas_com_amarela(&self) -> Vec<u8> {
+        let curvas = self.coach.corners().iter();
+        curvas
+            .filter(|c| self.spotter.yellow_at(c.apex_m))
+            .map(|c| c.number)
+            .collect()
+    }
+
+    /// Começou ou parou de chover: o que se mediu era de outra pista.
+    fn pista_mudou(&mut self) {
+        self.larga_conselhos();
+        self.coach.track_changed();
+        if let Some(n) = self.volta_jogo {
+            self.mistas.push((n, self.distancia_volta));
+            // A anterior ainda espera pelo tempo oficial, e fechava já com o tempo de agora.
+            let antes = n.wrapping_sub(1);
+            if !self.lap_condition.iter().any(|&(v, _)| v == antes) {
+                self.mistas.push((antes, f32::INFINITY));
+            }
+        }
+    }
+
+    /// Os conselhos de curva que já se mediram eram para outro carro ou outra pista: os que esperam
+    /// pela vez não se dizem, o que se está a dizer não volta à fila se o cortarem, e nenhum se
+    /// repete a pedido.
+    fn larga_conselhos(&mut self) {
+        let repete = self.a_repetir.starts_with(CORNER_KEY);
+        self.arbiter
+            .forget(|m| m.key.starts_with(CORNER_KEY) || repete && m.key == REPETE);
+        for s in &mut self.said {
+            s.passou |= s.corner.is_some();
+        }
     }
 
     fn agora(&self) -> Agora {
@@ -1903,25 +2006,29 @@ impl Pipeline {
             .map(|(_, st, d)| (st, d))
     }
 
-    /// O carro de agora comparado com o da volta de referência. Sem o estado do carro (os outros
-    /// jogos não o dão) não se sabe, e conta como o mesmo.
+    /// O carro de agora comparado com o da volta de referência.
     fn carro_mudou(&self) -> CarChange {
-        let na_volta = |n: u8| {
-            let carro = self.carro_nas_voltas.iter().find(|(v, _)| *v == n);
-            carro.map(|(_, c)| *c)
-        };
-        let referencia = self.coach.reference().and_then(|r| {
-            let fim = na_volta(r.number)?;
-            // Acabar a volta anterior é começar esta.
-            let inicio = na_volta(r.number.wrapping_sub(1)).unwrap_or(fim);
-            Some(fim.over_a_lap(&inicio))
-        });
         let agora = self
             .car_status()
             .map(|st| forma_do_carro(st, self.car_damage()));
-        agora
-            .zip(referencia)
-            .map_or(CarChange::Same, |(a, r)| a.change_since(&r))
+        self.coach
+            .reference()
+            .map_or(CarChange::Same, |r| self.muda_desde(agora, r.number))
+    }
+
+    /// Este carro comparado com o da volta `n`. Os outros jogos não dão o estado do carro, nem onde
+    /// andam os outros carros: sem se saber, em corrida conta como pior (não se manda travar mais
+    /// tarde), e sozinho em pista como o mesmo.
+    fn muda_desde(&self, carro: Option<CarForm>, n: u8) -> CarChange {
+        let da_volta = |v: &[(u8, CarForm)]| v.iter().find(|(v, _)| *v == n).map(|(_, c)| *c);
+        // Sem se ter visto a volta começar, o dano pode ter sido a meio dela: conta como inteiro.
+        let inicio = da_volta(&self.carro_no_inicio).unwrap_or_default();
+        let referencia = da_volta(&self.carro_no_fim).unwrap_or_default();
+        match carro {
+            Some(c) => c.change_since(&referencia.over_a_lap(&inicio)),
+            None if self.is_race() => CarChange::Worse,
+            None => CarChange::Same,
+        }
     }
 
     /// Consumo da volta que fechou (combustível e desgaste entre as duas passagens pela meta) e
@@ -2037,7 +2144,8 @@ impl Pipeline {
             self.repetir_conversa = Some(last.text.clone());
         } else if last.key == SIDE_KEY {
             self.spotter.ask_again(now_ms);
-        } else if !(self.agora().repetida_mentia(&last.key)
+        } else if !(last.passou
+            || self.agora().repetida_mentia(&last.key)
             || self.pista_por_dizer && e_da_pista(&last.key))
         {
             self.a_repetir.clone_from(&last.key);
@@ -2156,9 +2264,9 @@ impl Pipeline {
     /// O tracker fechou uma volta: fica à espera (ver `held_lap`) e o engenheiro comenta-a.
     fn lap_closed(&mut self, lap: Lap, now_ms: u64) {
         if let Some((st, d)) = self.car_at_the_line(lap.number) {
-            self.carro_nas_voltas.retain(|(n, _)| *n != lap.number);
+            self.carro_no_fim.retain(|(n, _)| *n != lap.number);
             let carro = forma_do_carro(&st, d.as_ref());
-            self.carro_nas_voltas.push((lap.number, carro));
+            self.carro_no_fim.push((lap.number, carro));
         }
         self.note_off_track(&lap);
         self.learn_wear(&lap);
@@ -2212,19 +2320,21 @@ impl Pipeline {
         // com o estado novo.
         self.update_rhythm();
         // Atrás do Safety Car anda-se devagar de propósito: não se diz como fazer essas curvas,
-        // nem a volta serve de medida às outras. Se ele saiu já depois dela, a volta conta, mas
-        // não é altura de falar de curvas.
-        let calls = if self.volta_neutra(lap.number) {
+        // nem a volta serve de medida às outras (nem a que foi meia a seco e meia à chuva). Se ele
+        // saiu já depois dela, a volta conta, mas não é altura de falar de curvas.
+        let calls = if self.volta_a_parte(lap.number) {
             self.coach.on_slow_lap();
             Vec::new()
         } else {
             self.coach.on_lap_closed(&lap, &self.prefs)
         };
-        let calar = self.pista_neutra() || self.corrida.in_pits;
+        let calar = self.pista_neutra() || self.corrida.in_pits || self.volta_das_boxes(lap.number);
+        let amarelas = self.curvas_com_amarela();
+        let calls = calls.into_iter().filter(|c| !amarelas.contains(&c.corner));
         if self.pista_neutra() {
             self.coach.forget_tips();
         }
-        for call in calls.into_iter().filter(|_| !calar) {
+        for call in calls.filter(|_| !calar) {
             if self.em_ritmo && call.loss_ms < drivingai_engineer::fatigue::SMALL_TIP_MS {
                 continue;
             }
@@ -2293,7 +2403,7 @@ impl Pipeline {
             .lap_condition
             .iter()
             .any(|&(v, c)| v == n && c == self.coach.condition());
-        if mesma_condicao && !self.volta_neutra(n) && self.coach.on_lap_completed(&lap) {
+        if mesma_condicao && !self.volta_a_parte(n) && self.coach.on_lap_completed(&lap) {
             // A referência mudou a meio da volta: nada sobre curvas já passadas.
             let agora = self.tracker.current_lap();
             let calls = self
@@ -2502,9 +2612,27 @@ impl Pipeline {
             // Números oficiais também nas zonas que só a referência mais recente tem.
             curvas_da_sessao(&self.coach, &mut self.session_corners);
         }
+        // As voltas meias a seco e meias à chuva não se comparam com nenhuma.
+        let condicoes: Vec<_> = self
+            .lap_condition
+            .iter()
+            .filter(|(n, _)| !self.mistas.iter().any(|(v, _)| v == n))
+            .copied()
+            .collect();
+        // O carro com que cada volta acabou, face ao da melhor.
+        let carro_da = |n: u8| self.carro_no_fim.iter().find(|(v, _)| *v == n).map(|c| c.1);
         let r = drivingai_engineer::session_summary(
             laps,
-            &self.lap_condition,
+            &LapFacts {
+                conditions: &condicoes,
+                fair: &|l, melhor, c, a| {
+                    if self.volta_a_parte(l.number) {
+                        return None;
+                    }
+                    let carro = self.muda_desde(carro_da(l.number), melhor.number);
+                    self.coach.fair_in_lap(l.number, c, carro, a)
+                },
+            },
             &self.session_corners,
             ended,
             matches!(self.session_kind, SessionKind::Race),
@@ -2523,6 +2651,7 @@ impl Pipeline {
                 text: r.join(" "),
                 conversa: true,
                 topic: None,
+                passou: false,
             });
         }
         r
@@ -2536,7 +2665,7 @@ impl Pipeline {
             .laps()
             .laps()
             .iter()
-            .filter(|l| l.usable() && !l.time_estimated && !self.volta_neutra(l.number))
+            .filter(|l| l.usable() && !l.time_estimated && !self.volta_a_parte(l.number))
             .filter(|l| {
                 self.lap_condition
                     .iter()
@@ -2556,7 +2685,7 @@ impl Pipeline {
         let seguidas = todas.len() >= n
             && todas[todas.len() - n..]
                 .iter()
-                .all(|l| l.usable() && !l.time_estimated && !self.volta_neutra(l.number));
+                .all(|l| l.usable() && !l.time_estimated && !self.volta_a_parte(l.number));
         self.em_ritmo = seguidas && drivingai_engineer::in_rhythm(&self.laps_que_contam());
     }
 
@@ -2955,6 +3084,9 @@ impl Pipeline {
         self.luzes_s = None;
         self.vermelha = None;
         self.neutras.clear();
+        self.mistas.clear();
+        self.tempo_lido = false;
+        self.volta_de_saida = None;
         self.pista_por_dizer = false;
         self.licenca = ContagemLicenca::new();
         self.extras.nova_sessao();
@@ -2999,7 +3131,8 @@ impl Pipeline {
         self.speaking_topic = None;
         self.said.clear();
         self.lap_condition.clear();
-        self.carro_nas_voltas.clear();
+        self.carro_no_inicio.clear();
+        self.carro_no_fim.clear();
         self.logo_atras = false;
         self.corrida = drivingai_engineer::RaceNow::default();
         self.seguir_plano = drivingai_engineer::RaceFollow::new();
@@ -3184,6 +3317,13 @@ impl Pipeline {
             self.radio.clear();
         }
         self.neutras.retain(|&(n, d)| !after(n, d));
+        let mudancas = self.mistas.len();
+        self.mistas.retain(|&(n, d)| !after(n, d));
+        if self.mistas.len() < mudancas {
+            self.coach.track_settled();
+        }
+        // O tempo volta a ser o desse momento: lê-lo não é a pista a mudar.
+        self.tempo_lido = false;
         // Nada do que estava para ser dito se diz, a não ser uma penalização ou uma bandeira de
         // antes desse momento, que continuam a contar e o jogo não volta a dar. O diretor não se
         // zera: ele sabe o que valia nesse momento, e zerá-lo engolia a penalização do pacote
@@ -3237,7 +3377,8 @@ impl Pipeline {
         // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a
         // melhor que sobra nessa condição; sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
-        self.carro_nas_voltas.retain(|&(n, _)| lap_before(n, lap));
+        self.carro_no_fim.retain(|&(n, _)| lap_before(n, lap));
+        self.carro_no_inicio.retain(|&(n, _)| !lap_before(lap, n));
         self.sem_medidas.retain(|&(n, _)| lap_before(n, lap));
         for condition in self.coach.forget_laps_from(lap) {
             let best = self
@@ -3247,7 +3388,7 @@ impl Pipeline {
                 .iter()
                 .filter(|l| {
                     l.usable()
-                        && !self.volta_neutra(l.number)
+                        && !self.volta_a_parte(l.number)
                         && self
                             .lap_condition
                             .iter()

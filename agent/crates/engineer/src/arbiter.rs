@@ -240,6 +240,15 @@ impl Arbiter {
         gone > 0
     }
 
+    /// Como [`Arbiter::withdraw`], e a que se está a dizer, se for uma delas, já não volta à fila
+    /// se a cortarem a meio.
+    pub fn forget(&mut self, stale: impl Fn(&Message) -> bool) {
+        if let Some(m) = self.current_msg.as_mut().filter(|m| stale(m)) {
+            m.only_now = true;
+        }
+        self.withdraw(stale);
+    }
+
     /// Mensagens descartadas (caducadas, silenciadas, por gravar ou por falta de espaço).
     pub fn dropped(&self) -> u64 {
         self.dropped
