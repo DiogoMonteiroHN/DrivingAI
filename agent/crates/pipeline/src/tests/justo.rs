@@ -269,10 +269,20 @@ fn braking_later_is_said_twice_and_then_gives_its_turn_away() {
             n
         })
     };
-    let c = corre(&voltas);
+    // Num treino em modo corrida há um por volta: a curva 3 só fala quando a 1 lhe dá a vez.
+    let c = corre_em(1, &voltas, |p, _, _, _, _| {
+        p.set_driving_mode(Some(DrivingMode::Race));
+    });
     assert_eq!(voltas_de(&c), [vec![2, 3], vec![4, 5, 6, 7]], "{c:?}");
+    // Em corrida cabem dois.
+    let c = corre(&voltas);
+    assert_eq!(voltas_de(&c), [vec![2, 3], vec![2, 3, 4, 5, 6, 7]], "{c:?}");
     let c = corre_em(15, &voltas, |_, n, d, _, eu| {
         eu.pit_status = u8::from(n == 4 && d > 3_600.0 || n == 5 && d < 200.0);
     });
-    assert_eq!(voltas_de(&c), [vec![2, 3, 6, 7], vec![4]], "{c:?}");
+    assert_eq!(
+        voltas_de(&c),
+        [vec![2, 3, 6, 7], vec![2, 3, 4, 6, 7]],
+        "{c:?}"
+    );
 }

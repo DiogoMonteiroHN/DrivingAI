@@ -54,6 +54,18 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - **Energia e bateria (híbridos, regras de 2026):** o especialista de energia acompanha a carga da bateria, onde se recupera e onde se gasta energia por microsetor, e o modo de utilização. Dicas como "guarda energia na reta da meta para usar à saída da curva 6" ou "levanta o pé antes da curva 1 para recarregar". Usa os modos de asa ativa/Overtake da pista quando o jogo os tiver. **Ao vivo, como um engenheiro real:** "a partir da curva 5 liga o modo de energia máximo", "volta ao modo médio na reta da meta", "**Overtake disponível** — usa-o na saída da 9" (eventos de Overtake da telemetria e zonas da pista). No F1 25 a telemetria dá a energia da bateria, o modo de utilização, o recuperado e o gasto por volta (pacote Car Status).
 - **Velocidade indicada por curva (sobretudo para iniciantes):** a velocidade a que deve chegar ao meio da curva ("Curva 1: 118 km/h no meio"), ajustada ao nível e à volta-alvo. No modo "A começar" o briefing e o mapa mostram, por curva: placa de travagem, mudança e velocidade.
 - **Por defeito** fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). É uma **preferência do piloto, não uma regra**: quem quiser pode receber avisos também nas curvas ("podes falar nas curvas"), mais ou menos mensagens (4.15). Frases curtas com números.
+- **Em corrida a voz tem regras próprias** (sessão de corrida, com qualquer modo menos o de qualificação; treinos e qualificação ficam como estavam):
+  - Uma frase que não é urgente só começa se acabar antes da próxima travagem.
+  - A resposta a um pedido do piloto sai na primeira reta onde caiba, sem esperar pelo intervalo entre frases, mas nunca à frente de segurança, regras, penalizações, chuva ou um dano.
+  - Um conselho de condução não se diz com um carro ao lado. "Levanta o pé" também não, com um carro a menos de um segundo atrás ou se o jogo não diz onde andam os outros.
+  - **Frases por volta, todos os temas juntos:** 1 em "só o essencial", 3 no normal, 5 em "mais detalhe". Os conselhos de curva são no máximo 1, 2 e 3 delas.
+  - Não contam, e nunca se calam por isto: segurança, regras, penalizações, chuva, asa partida, respostas ao piloto e "Janela de paragem aberta" (uma vez por corrida).
+  - Entre conselhos, pneus e combustível saem antes das dicas de curva.
+  - A última vaga da volta é de um conselho: distâncias, elogios e leituras não a gastam, nem calam um conselho do mesmo tema.
+  - O que não se chegou a ouvir não conta como dito: volta a dizer-se, se ainda for verdade.
+  - Depois de "poupa combustível" não se pede para travar mais tarde nem outra mudança, até o combustível chegar.
+  - Depois de "poupa os pneus" não se pede para travar mais tarde nem para acelerar mais cedo, até à paragem.
+- **Regras em sombra:** uma regra nova pode medir sem falar. O que diria fica num ficheiro só no PC do piloto (2 MB por sessão, 20 MB ao todo, apagam-se os mais antigos) e nunca se envia. A primeira conta, em treinos e qualificação, as frases que ainda se ouvem ao travar.
 
 ### 4.2 Modos de condução
 | Modo | O que pede ao piloto |

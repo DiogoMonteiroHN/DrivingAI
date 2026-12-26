@@ -19,6 +19,7 @@ mod duelo;
 mod paragem;
 mod preferencias;
 mod sobre;
+mod sombra;
 mod volante;
 mod voltas;
 mod voz_cloud;
@@ -487,6 +488,9 @@ fn main() {
     );
     if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
         agent.set_lap_sink(tx);
+    }
+    if let Some(tx) = sombra::iniciar(log.clone(), data_dir().join("sombra")) {
+        agent.set_shadow_sink(tx);
     }
     preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
     desafios::iniciar(log.clone(), conta.clone(), agent.clone());

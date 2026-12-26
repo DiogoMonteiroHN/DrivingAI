@@ -415,6 +415,81 @@ fn one_phrase_per_lap_and_only_in_a_race() {
     }
 }
 
+/// O que não se ouviu diz-se na volta seguinte, com os números dela, e gasta a vez uma só vez.
+#[test]
+fn what_nobody_heard_is_said_on_the_next_lap() {
+    // Nunca se ouve nada até à volta `ate`.
+    let com = |c: Corrida, ate: u8, muda: &dyn Fn(&mut LapStart)| -> Vec<(u8, StintCall)> {
+        let mut s = Stint::new();
+        let mut ditas = Vec::new();
+        for n in 1..=c.voltas {
+            let mut v = c.volta(n, 1);
+            muda(&mut v);
+            let Some(call) = s.on_lap(&v) else { continue };
+            ditas.push((n, call));
+            if n < ate {
+                s.unheard(call);
+            }
+        }
+        ditas
+    };
+    let c = Corrida {
+        janela: (14, 18),
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let (poupa, gastos) = (StintCall::SaveTyres, StintCall::TyresWorn);
+    assert_eq!(
+        com(c, 6, &|_| {})[..3],
+        [(4, poupa), (5, poupa), (6, poupa)]
+    );
+    assert_eq!(com(c, 6, &|_| {})[3..], [(11, gastos)]);
+    assert_eq!(
+        com(c, 13, &|_| {})[7..],
+        [(11, gastos), (12, gastos), (13, gastos)]
+    );
+    // Combustível à justa: sem se ouvir, não conta para as voltas de descanso.
+    let justo = |v: &mut LapStart| v.fuel_laps = Some(f32::from(v.total_laps - v.lap) + 1.5);
+    let voltas = |d: Vec<(u8, StintCall)>| d.into_iter().map(|x| x.0).collect::<Vec<_>>();
+    let ouvidas = voltas(com(CORRIDA, 0, &justo));
+    let ate_a_3 = voltas(com(CORRIDA, ouvidas[0] + 2, &justo));
+    assert_eq!(ate_a_3[..3], [ouvidas[0], ouvidas[0] + 1, ouvidas[0] + 2]);
+    assert_eq!(
+        ate_a_3.len(),
+        ouvidas.len() + 2,
+        "o máximo conta as que se ouviram"
+    );
+    // Distâncias: o mesmo.
+    let perto = |v: &mut LapStart| v.behind = gap(7, 1_900 - 60 * u32::from(v.lap));
+    let ouvidas = voltas(com(CORRIDA, 0, &perto));
+    let depois = voltas(com(CORRIDA, ouvidas[0] + 1, &perto));
+    assert_eq!(depois[..2], [ouvidas[0], ouvidas[0] + 1]);
+}
+
+#[test]
+fn only_the_last_phrase_can_come_back() {
+    let c = Corrida {
+        janela: (14, 18),
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let mut s = Stint::new();
+    let primeira = (1..=4).find_map(|n| s.on_lap(&c.volta(n, 1)));
+    assert_eq!(primeira, Some(StintCall::SaveTyres));
+    // Outra frase, ou a mesma duas vezes: não muda nada.
+    s.unheard(StintCall::TyresWorn);
+    assert_eq!(s.on_lap(&c.volta(5, 1)), None);
+    // Pneus novos: o que se disse dos outros já não interessa.
+    let mut nova = c.volta(6, 6);
+    nova.pit_stops = 1;
+    assert_eq!(s.on_lap(&nova), None);
+    let antes = format!("{s:?}");
+    s.unheard(StintCall::SaveTyres);
+    assert_eq!(format!("{s:?}"), antes);
+}
+
 #[test]
 fn a_flashback_does_not_repeat_nor_invent() {
     let c = Corrida {

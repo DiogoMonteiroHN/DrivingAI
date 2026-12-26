@@ -162,6 +162,8 @@ pub struct TeamSummary {
 #[derive(Debug, Default)]
 pub struct TeamBoard {
     last: Vec<(Specialist, Observation)>,
+    /// Frases que voltaram a quem as criou sem se ouvirem ([`TeamBoard::handed_back`]).
+    back: Vec<(Specialist, String)>,
 }
 
 impl TeamBoard {
@@ -175,12 +177,19 @@ impl TeamBoard {
         if who == Specialist::Engineer || text.trim().is_empty() {
             return;
         }
+        let same = |(w, t): &(Specialist, String)| *w == who && t == text;
+        let again = self.back.iter().position(same);
+        if let Some(i) = again {
+            self.back.remove(i);
+        }
         let important = (priority <= Priority::High).then_some(now_ms);
         match self.last.iter_mut().find(|(w, _)| *w == who) {
             Some((_, o)) => {
                 o.text = text.to_string();
                 o.said = false;
-                o.observed = o.observed.saturating_add(1);
+                if again.is_none() {
+                    o.observed = o.observed.saturating_add(1);
+                }
                 if important.is_some() {
                     o.attention_ms = important;
                 }
@@ -188,10 +197,12 @@ impl TeamBoard {
                     o.important_text = Some(text.to_string());
                     o.important_priority = Some(priority);
                 }
-                if o.pending.len() == PENDING_MAX {
-                    o.pending.remove(0);
+                if again.is_none() {
+                    if o.pending.len() == PENDING_MAX {
+                        o.pending.remove(0);
+                    }
+                    o.pending.push(text.to_string());
                 }
-                o.pending.push(text.to_string());
             }
             None => self.last.push((
                 who,
@@ -206,6 +217,17 @@ impl TeamBoard {
                     attention_ms: important,
                 },
             )),
+        }
+    }
+
+    /// Esta frase não se ouviu e voltou a quem a criou, que a pode entregar outra vez: é a mesma
+    /// observação.
+    pub fn handed_back(&mut self, who: Specialist, text: &str) {
+        if !self.back.iter().any(|(w, t)| *w == who && t == text) {
+            if self.back.len() == PENDING_MAX {
+                self.back.remove(0);
+            }
+            self.back.push((who, text.to_string()));
         }
     }
 
@@ -246,6 +268,7 @@ impl TeamBoard {
     /// Esquece tudo (sessão nova).
     pub fn clear(&mut self) {
         self.last.clear();
+        self.back.clear();
     }
 
     /// As linhas do painel, pela ordem de [`Specialist::TEAM`].

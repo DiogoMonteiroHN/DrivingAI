@@ -13,6 +13,9 @@ pub const COLD_C: f32 = 70.0;
 pub const HOT_C: f32 = 115.0;
 /// Depois de sair das boxes, espera este tempo (ms) antes de ver se estão frios.
 pub const OUT_DELAY_MS: u64 = 3_000;
+/// "Pneus frios" fala da primeira volta: se ninguém o ouviu, já não se diz passado este tempo (ms)
+/// desde a saída.
+pub const COLD_UNTIL_MS: u64 = 60_000;
 /// Um pneu tem de estar quente este tempo (ms) seguido para se dizer.
 pub const HOT_HOLD_MS: u64 = 10_000;
 /// "Pneus quentes" não se repete antes deste tempo (ms).
@@ -34,10 +37,14 @@ pub struct TyreWatch {
     left_pits_ms: Option<u64>,
     hot_since_ms: Option<u64>,
     hot_said_ms: Option<u64>,
+    /// O "Pneus quentes" antes desse.
+    hot_before_ms: Option<u64>,
     hot_count: u8,
-    /// "Pneus frios" já se disse nesta sessão (só na primeira saída: o texto fala da
-    /// "primeira volta").
-    cold_said: bool,
+    /// "Pneus frios" já se disse nesta sessão, à saída das boxes deste momento (só na primeira
+    /// saída: o texto fala da "primeira volta").
+    cold_said: Option<u64>,
+    /// Ninguém ouviu "Pneus frios": só se volta a dizer até [`COLD_UNTIL_MS`].
+    cold_missed: bool,
 }
 
 impl TyreWatch {
@@ -51,9 +58,23 @@ impl TyreWatch {
 
     /// Flashback: recomeça a contar os 10 s de pneu quente.
     pub fn on_flashback(&mut self) {
-        // Os limites (intervalo e máximo por sessão) continuam: um flashback não os pode
-        // anular. Um aviso apagado da fila pelo flashback pode perder-se (raro).
+        // Os limites (intervalo e máximo por sessão) continuam: um flashback não os pode anular.
         self.hot_since_ms = None;
+    }
+
+    /// Este aviso saiu da fila sem se ouvir: não conta como dito, e volta a dizer-se se os pneus
+    /// continuarem assim.
+    pub fn unheard(&mut self, text: &str) {
+        match text {
+            COLD if self.cold_said.is_some() => {
+                (self.left_pits_ms, self.cold_missed) = (self.cold_said.take(), true);
+            }
+            HOT if self.hot_said_ms.is_some() => {
+                self.hot_said_ms = self.hot_before_ms.take();
+                self.hot_count = self.hot_count.saturating_sub(1);
+            }
+            _ => {}
+        }
     }
 
     /// Um pacote de telemetria do carro do piloto. `inner_c`: temperatura interior dos 4
@@ -71,7 +92,7 @@ impl TyreWatch {
             self.hot_since_ms = None;
             return None;
         }
-        if was_in_pits == Some(true) && !self.cold_said {
+        if was_in_pits == Some(true) && self.cold_said.is_none() {
             self.left_pits_ms = Some(now_ms);
         }
         // Zeros = o jogo ainda não mandou temperaturas: não se julga.
@@ -85,8 +106,9 @@ impl TyreWatch {
         {
             self.left_pits_ms = None;
             let avg = inner_c.iter().map(|&t| f32::from(t)).sum::<f32>() / 4.0;
-            if avg < COLD_C {
-                self.cold_said = true;
+            let late = self.cold_missed && now_ms.saturating_sub(t) >= COLD_UNTIL_MS;
+            if avg < COLD_C && !late {
+                self.cold_said = Some(t);
                 return Some(COLD);
             }
         }
@@ -98,7 +120,7 @@ impl TyreWatch {
                     .hot_said_ms
                     .is_none_or(|s| now_ms.saturating_sub(s) >= HOT_REPEAT_MS)
             {
-                self.hot_said_ms = Some(now_ms);
+                self.hot_before_ms = self.hot_said_ms.replace(now_ms);
                 self.hot_count += 1;
                 return Some(HOT);
             }
@@ -162,6 +184,53 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn what_nobody_heard_is_said_again_while_it_is_true() {
+        // Quentes: logo, e o intervalo e o máximo contam só as que se ouviram.
+        let mut w = TyreWatch::new();
+        let mut said = Vec::new();
+        for t in (0..500_000).step_by(500) {
+            if let Some(s) = w.on_telemetry([100, 120, 100, 100], false, false, t) {
+                said.push(t);
+                if said.len() <= 2 {
+                    w.unheard(s);
+                }
+            }
+        }
+        assert_eq!(said, [10_000, 10_500, 11_000, 131_000, 251_000]);
+        // A segunda, dois minutos depois, que ninguém ouviu: conta o intervalo desde a primeira.
+        let mut w = TyreWatch::new();
+        w.on_telemetry([120; 4], false, false, 0);
+        assert_eq!(w.on_telemetry([120; 4], false, false, 10_000), Some(HOT));
+        assert_eq!(w.on_telemetry([120; 4], false, false, 130_000), Some(HOT));
+        w.unheard(HOT);
+        assert_eq!(w.on_telemetry([100; 4], false, false, 131_000), None);
+        for t in [132_000, 141_000] {
+            assert_eq!(w.on_telemetry([120; 4], false, false, t), None);
+        }
+        assert_eq!(w.on_telemetry([120; 4], false, false, 142_000), Some(HOT));
+        // Frios: só na primeira volta depois das boxes, e só se ainda estiverem.
+        let saiu = |quente_ms: u64, agora: u64| {
+            let mut w = TyreWatch::new();
+            w.on_telemetry([50; 4], true, false, 0);
+            w.on_telemetry([50; 4], false, false, 1_000);
+            assert_eq!(w.on_telemetry([50; 4], false, false, 4_000), Some(COLD));
+            w.unheard(COLD);
+            let t = if agora >= quente_ms { 90 } else { 50 };
+            let outra = w.on_telemetry([t; 4], false, false, agora);
+            assert_eq!(w.on_telemetry([50; 4], false, false, agora + 500), None);
+            outra
+        };
+        assert_eq!(saiu(u64::MAX, 25_000), Some(COLD));
+        assert_eq!(saiu(20_000, 25_000), None);
+        assert_eq!(saiu(u64::MAX, 1_000 + COLD_UNTIL_MS), None);
+        // A que ninguém disse não se devolve.
+        let mut w = TyreWatch::new();
+        w.unheard(COLD);
+        w.unheard(HOT);
+        assert_eq!(format!("{w:?}"), format!("{:?}", TyreWatch::new()));
     }
 
     #[test]

@@ -345,6 +345,24 @@ pub fn close_ahead(player: usize, laps: &[CarLap], track_length_m: f32, speed_ms
     })
 }
 
+/// A menos de tantos segundos do carro de trás, levantar o pé era levar com ele.
+pub const CLOSE_BEHIND_S: f32 = 1.0;
+
+/// Há um carro em pista logo atrás do piloto, a menos de [`CLOSE_BEHIND_S`] à velocidade `speed_ms`
+/// (m/s) a que ele vai? O mesmo que [`close_ahead`], para o outro lado.
+pub fn close_behind(player: usize, laps: &[CarLap], track_length_m: f32, speed_ms: f32) -> bool {
+    let Some(me) = laps.get(player) else {
+        return false;
+    };
+    laps.iter().enumerate().any(|(i, l)| {
+        let behind_m = (me.lap_distance_m - l.lap_distance_m).rem_euclid(track_length_m);
+        i != player
+            && l.active
+            && !l.in_pits
+            && (0.0..=speed_ms * CLOSE_BEHIND_S).contains(&behind_m)
+    })
+}
+
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

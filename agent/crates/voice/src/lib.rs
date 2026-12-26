@@ -254,6 +254,15 @@ impl Library {
             .map(|(id, c)| (id.as_str(), c.text.as_str()))
     }
 
+    /// Quanto dura cada pedaço carregado à velocidade normal, e a pausa que leva a seguir quando não
+    /// é o último da frase (id, duração, pausa). As mesmas contas de [`Self::plan`].
+    pub fn durations(&self) -> impl Iterator<Item = (&str, Duration, Duration)> {
+        self.clips.iter().map(|(id, c)| {
+            let pause = Duration::from_millis(u64::from(pause_after_ms(&c.text)));
+            (id.as_str(), c.duration, pause)
+        })
+    }
+
     /// O que tocar para uma mensagem: os `pieces` (de
     /// `drivingai_engineer::speech::pieces`) se houver todos, senão o `text` em voz gerada.
     /// `speed_pct` e `volume_pct` vêm das preferências do piloto.

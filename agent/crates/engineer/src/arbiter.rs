@@ -14,11 +14,27 @@
 //! - a informação que pode esperar não se mete no meio de avisos de segurança;
 //! - com um carro ao lado, um conselho de curva não começa: espera que ele saia, ou caduca. Com um
 //!   logo à frente, só o de travar mais tarde.
+//!
+//! Em corrida ([`DrivingState::racing`]) há mais regras; em treino e qualificação, nenhuma destas:
+//! - uma frase que não é urgente só começa se acabar antes da próxima travagem
+//!   ([`Arbiter::poll_at`]); se a primeira da fila não cabe, tenta-se a seguinte;
+//! - a resposta a um pedido do piloto ([`Message::reply`]) não espera pelo intervalo entre frases:
+//!   sai na primeira reta onde caiba, depois do que é de segurança, de regras ou importante;
+//! - entre conselhos, os da paragem, dos pneus e do combustível saem antes dos outros;
+//! - o que a frase manda fazer ([`Manda`]) diz com que carros à volta se cala;
+//! - há um orçamento de frases por volta ([`crate::budget`]), a partir do momento em que quem chama
+//!   diz em que volta vai ([`Arbiter::on_lap`]).
+//!
+//! Nada disto atrasa nem cala a segurança, as regras, as penalizações, a chuva ou um dano.
 
+use std::cell::OnceCell;
+
+use crate::budget::Budget;
 use crate::corners::Corner;
 use crate::live::Call;
 use crate::prefs::{DriverPrefs, Topic};
 use crate::speech::Recorded;
+use crate::speech::corrida::{Manda, marca};
 use crate::team::{Specialist, TeamBoard, TeamLine};
 
 /// Importância de uma mensagem (menor = mais importante).
@@ -32,6 +48,25 @@ pub enum Priority {
     Normal,
     /// Informação que pode esperar (elogios, resumo de setor).
     Low,
+}
+
+/// Onde uma mensagem de curva se pode dizer (m na volta): de `from_m` em diante, e só enquanto
+/// acabar [`BEFORE_BRAKE_MS`] antes de o carro travar em `brake_m`. Pode atravessar a meta.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SayWindow {
+    pub from_m: f32,
+    pub brake_m: f32,
+}
+
+impl SayWindow {
+    /// Antes de uma curva que se trava em `brake_m`, numa volta de `track_m` metros: desde
+    /// [`WINDOW_M`] antes.
+    pub fn before(brake_m: f32, track_m: f32) -> Self {
+        Self {
+            from_m: (brake_m - WINDOW_M).rem_euclid(track_m),
+            brake_m,
+        }
+    }
 }
 
 /// Uma mensagem para o rádio.
@@ -61,6 +96,16 @@ pub struct Message {
     pub before_m: Option<f32>,
     /// Conselho de travar mais tarde: a diferença medida (m) para a referência.
     pub later_m: Option<f32>,
+    /// Só se diz neste troço da pista; quando já não couber lá, sai da fila.
+    pub window: Option<SayWindow>,
+    /// O que a frase manda fazer. Preenche-o [`Arbiter::push`], pelo texto.
+    pub manda: Manda,
+    /// Quanto dura (ms), na voz e à velocidade de agora. Preenche-o [`Arbiter::push`].
+    pub ms: u32,
+    /// Resposta a um pedido do piloto ([`Message::reply`]).
+    reply: bool,
+    /// Não conta para as frases da volta ([`Message::off_budget`]).
+    pub(crate) off_budget: bool,
     /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez, a não ser que seja
     /// [`Priority::High`]).
     cut: bool,
@@ -88,8 +133,39 @@ impl Message {
             urgent: false,
             before_m: None,
             later_m: None,
+            window: None,
+            manda: Manda::Nada,
+            ms: 0,
+            reply: false,
+            off_budget: false,
             cut: false,
         }
+    }
+
+    /// Só se diz neste troço da pista.
+    pub fn within(mut self, w: SayWindow) -> Self {
+        self.window = Some(w);
+        self
+    }
+
+    /// É a resposta a um pedido do piloto, feito em corrida: sai na primeira reta onde caiba, sem
+    /// esperar pelo intervalo entre frases, e vale [`REPLY_TTL_MS`]. Ao fim de [`REPLY_WAIT_MS`] sai
+    /// na reta mais comprida, mesmo que não caiba.
+    pub fn reply(mut self) -> Self {
+        self.reply = true;
+        self.expires_ms = self.created_ms.saturating_add(REPLY_TTL_MS);
+        self
+    }
+
+    pub fn is_reply(&self) -> bool {
+        self.reply
+    }
+
+    /// Diz-se uma vez por corrida e não pode esperar pela volta seguinte ("Janela de paragem
+    /// aberta."): não gasta o lugar das outras na volta, nem precisa dele.
+    pub fn off_budget(mut self) -> Self {
+        self.off_budget = true;
+        self
     }
 
     /// Só vale agora: se for cortada a meio, não se repete.
@@ -162,7 +238,37 @@ pub struct DrivingState {
     pub alongside: bool,
     /// Há um carro logo à frente ([`crate::spotter::close_ahead`]): travar mais tarde era bater-lhe.
     pub close_ahead: bool,
+    /// Em corrida, com qualquer modo menos o de qualificação: ligam-se as regras de corrida.
+    pub racing: bool,
+    /// Há um carro logo atrás ([`crate::spotter::close_behind`]): levantar o pé era levar com ele.
+    /// `None`: o jogo não diz onde andam os outros carros, e pode haver.
+    pub close_behind: Option<bool>,
+    /// O tempo até à travagem pode ser menos do que o medido
+    /// ([`crate::LiveCoach::hurried`]): deixa-se mais margem.
+    pub hurried: bool,
+    /// O carro está na reta mais comprida da volta, com ela quase toda pela frente
+    /// ([`crate::LiveCoach::on_longest_straight`]).
+    pub longest_straight: bool,
 }
+
+/// Em corrida, por que ordem saem as frases que já podem sair (a menor primeiro). Fora dela conta só a
+/// importância. Uma resposta pode esperar uma volta por uma reta: não passa à frente do que chegou
+/// entretanto e é de segurança, de regras ou importante.
+fn turn(m: &Message, racing: bool) -> u8 {
+    match m.priority {
+        Priority::Critical => 0,
+        _ if racing && m.reply => 3,
+        Priority::High => 1,
+        Priority::Low => 6,
+        Priority::Normal if racing && m.topic.mandatory() => 2,
+        Priority::Normal if racing && matches!(m.topic, Topic::Tyres | Topic::Fuel) => 4,
+        Priority::Normal => 5,
+    }
+}
+
+/// Tempo (ms) até o carro chegar a um sítio da pista (`None`: à próxima travagem). `None` se não se
+/// sabe.
+pub type TimeTo<'a> = &'a dyn Fn(Option<f32>) -> Option<u32>;
 
 /// O que o árbitro manda fazer.
 #[derive(Debug, Clone, PartialEq)]
@@ -181,6 +287,21 @@ pub const MIN_GAP_MS: u64 = 2_500;
 /// este tempo (ms): com carros à volta seria cortada a meio ou uma distração.
 pub const CALM_MS: u64 = 6_000;
 
+/// Em corrida, uma frase acaba pelo menos isto (ms) antes da próxima travagem.
+pub const BRAKE_GAP_MS: u32 = 300;
+/// O conselho para uma curva acaba isto (ms) antes da travagem dela: é preciso tempo para o usar.
+pub const BEFORE_BRAKE_MS: u32 = 1_500;
+/// Margem a mais (ms) quando se pode chegar à travagem mais cedo do que o medido.
+pub const HURRIED_MS: u32 = 400;
+/// Desde quantos metros antes da travagem se procura lugar para o conselho de uma curva.
+pub const WINDOW_M: f32 = 600.0;
+/// Quanto tempo (ms) uma resposta espera por uma reta onde caiba inteira.
+pub const REPLY_WAIT_MS: u64 = 20_000;
+/// Quanto tempo (ms) vale uma resposta; depois fica só no ecrã.
+pub const REPLY_TTL_MS: u64 = 90_000;
+/// Máximo de mensagens guardadas por [`Arbiter::take_unheard`].
+pub const MAX_UNHEARD: usize = 32;
+
 #[derive(Debug, Default)]
 pub struct Arbiter {
     queue: Vec<Message>,
@@ -197,9 +318,42 @@ pub struct Arbiter {
     current_msg: Option<Message>,
     last_critical_ms: Option<u64>,
     dropped: u64,
+    /// Saíram da fila sem se ouvirem, por ler.
+    unheard: Vec<Message>,
+    /// Frases por volta, em corrida. Sem volta conhecida não há orçamento.
+    budget: Option<Budget>,
     /// Última observação de cada especialista (painel "Ver equipa").
     team: TeamBoard,
     recorded: Recorded,
+    /// Velocidade da voz (%) com que se mediram as frases da fila.
+    rate: u8,
+}
+
+/// Onde está o carro para dizer uma mensagem com janela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// Ainda não chegou lá.
+    Before,
+    Now,
+    /// Já não acaba a tempo.
+    Late,
+}
+
+fn place(m: &Message, w: SayWindow, extra_ms: u32, ms_to: TimeTo) -> Option<Place> {
+    let (from, brake) = (ms_to(Some(w.from_m))?, ms_to(Some(w.brake_m))?);
+    // Passado o início da janela, falta quase uma volta para ele: menos falta para a travagem.
+    Some(if from != 0 && from < brake {
+        Place::Before
+    } else if m
+        .ms
+        .saturating_add(BEFORE_BRAKE_MS)
+        .saturating_add(extra_ms)
+        <= brake
+    {
+        Place::Now
+    } else {
+        Place::Late
+    })
 }
 
 impl Arbiter {
@@ -210,6 +364,55 @@ impl Arbiter {
     /// As frases que a voz tem gravadas: em pista só se dizem essas.
     pub fn set_recorded(&mut self, recorded: Recorded) {
         self.recorded = recorded;
+        self.recorded.set_rate(self.rate);
+        self.measure_queue();
+    }
+
+    fn measure_queue(&mut self) {
+        for m in &mut self.queue {
+            m.ms = self.recorded.ms(&m.text);
+        }
+    }
+
+    /// O piloto mudou a velocidade da voz: o que está à espera dura outro tempo.
+    fn follow_rate(&mut self, prefs: &DriverPrefs) {
+        if self.rate != prefs.voice_rate_pct {
+            self.rate = prefs.voice_rate_pct;
+            self.recorded.set_rate(self.rate);
+            self.measure_queue();
+        }
+    }
+
+    /// O piloto vai na volta `n` da corrida: conta-se o que se diz em cada volta
+    /// ([`crate::budget`]). Enquanto ninguém o chamar, não há orçamento.
+    pub fn on_lap(&mut self, n: u8) {
+        self.budget.get_or_insert_default().on_lap(n);
+    }
+
+    /// As mensagens que saíram da fila sem se ouvirem desde a última leitura: caducaram, foram
+    /// retiradas ([`Self::withdraw`]), o tema foi silenciado, já não cabiam na janela delas ou
+    /// não havia lugar. Quem as criou pode voltar a dizer. A que foi substituída por outra com a
+    /// mesma chave não conta, nem a que nem chegou a entrar (tema silenciado, por gravar). A que
+    /// foi cortada a meio e não se voltou a dizer vem com [`Message::is_repeat`].
+    pub fn take_unheard(&mut self) -> Vec<Message> {
+        std::mem::take(&mut self.unheard)
+    }
+
+    /// Esta mensagem, que saiu sem se ouvir ([`Self::take_unheard`]), voltou a quem a criou: se ele a
+    /// entregar outra vez, no painel da equipa é a mesma observação.
+    pub fn handed_back(&mut self, m: &Message) {
+        self.team.handed_back(m.from, &m.text);
+    }
+
+    /// Tira estas mensagens da fila: ninguém as ouviu.
+    fn leave(&mut self, gone: impl Fn(&Message) -> bool) -> bool {
+        let before = self.queue.len();
+        for m in self.queue.extract_if(.., |m| gone(m)) {
+            keep_unheard(&mut self.unheard, m);
+        }
+        let n = before - self.queue.len();
+        self.dropped += n as u64;
+        n > 0
     }
 
     /// Prioridade do que está a ser dito agora (se a voz está a falar).
@@ -233,11 +436,7 @@ impl Arbiter {
 
     /// Tira da fila as mensagens que já não valem; `true` se havia alguma.
     pub fn withdraw(&mut self, stale: impl Fn(&Message) -> bool) -> bool {
-        let before = self.queue.len();
-        self.queue.retain(|m| !stale(m));
-        let gone = before - self.queue.len();
-        self.dropped += gone as u64;
-        gone > 0
+        self.leave(stale)
     }
 
     /// Como [`Arbiter::withdraw`], e a que se está a dizer, se for uma delas, já não volta à fila
@@ -277,7 +476,10 @@ impl Arbiter {
     /// que muda de texto à espera (carros ao lado) não perde o lugar na fila.
     pub fn push(&mut self, mut msg: Message, prefs: &DriverPrefs) {
         if msg.text.trim().is_empty() {
-            self.withdraw(|m| m.key == msg.key);
+            // Quem a criou é que a retira: não a quer de volta.
+            let before = self.queue.len();
+            self.queue.retain(|m| m.key != msg.key);
+            self.dropped += (before - self.queue.len()) as u64;
             return;
         }
         self.team
@@ -292,6 +494,10 @@ impl Arbiter {
             self.dropped += 1;
             return;
         }
+        // Uma vez só: ao escolher o que dizer (a cada pacote) já não se procuram os pedaços.
+        self.follow_rate(prefs);
+        msg.ms = self.recorded.ms(&msg.text);
+        msg.manda = marca(&msg.text);
         if let Some(old) = self.queue.iter_mut().find(|m| m.key == msg.key) {
             if old.priority == Priority::Critical && msg.priority == Priority::Critical {
                 msg.created_ms = msg.created_ms.min(old.created_ms);
@@ -301,10 +507,7 @@ impl Arbiter {
         }
         // Antes de ver se há espaço, tira o que já não vale.
         let now = msg.created_ms;
-        let before = self.queue.len();
-        self.queue
-            .retain(|m| m.expires_ms > now && !prefs.is_muted(m.topic));
-        self.dropped += (before - self.queue.len()) as u64;
+        self.leave(|m| m.expires_ms <= now || prefs.is_muted(m.topic));
         if self.queue.len() >= MAX_QUEUE {
             // Sai a menos importante (e, entre iguais, a mais antiga) — se a nova for mais
             // importante do que ela; senão, a nova é que não entra.
@@ -321,10 +524,12 @@ impl Arbiter {
             // Uma mensagem crítica nova também empurra a crítica mais antiga.
             match worst {
                 Some((i, p)) if msg.priority < p || msg.priority == Priority::Critical => {
-                    self.queue.remove(i);
+                    let out = self.queue.remove(i);
+                    keep_unheard(&mut self.unheard, out);
                     self.dropped += 1;
                 }
                 _ => {
+                    keep_unheard(&mut self.unheard, msg);
                     self.dropped += 1;
                     return;
                 }
@@ -343,6 +548,8 @@ impl Arbiter {
     /// Esquece tudo o que estava à espera (ex.: nova sessão, flashback, ida às boxes).
     pub fn clear(&mut self) {
         self.queue.clear();
+        self.unheard.clear();
+        self.budget = None;
         self.last_said_ms = None;
         self.current = None;
         self.current_msg = None;
@@ -377,24 +584,47 @@ impl Arbiter {
         saem
     }
 
-    /// Decide o que dizer agora, se alguma coisa.
+    /// Decide o que dizer agora, se alguma coisa, sem saber quanto falta para travar.
     pub fn poll(&mut self, s: DrivingState, prefs: &DriverPrefs) -> Option<Decision> {
+        self.poll_at(s, &|_| None, prefs)
+    }
+
+    /// Decide o que dizer agora, se alguma coisa. `ms_to` diz quanto falta para o carro chegar à
+    /// próxima travagem ou a um sítio da pista ([`crate::LiveCoach::ms_until`]): em corrida, o que
+    /// não é urgente só começa se acabar antes. Sem medida (`None`) não se espera por isso, mas uma
+    /// mensagem com janela não se diz: não se sabe se é ali.
+    pub fn poll_at(
+        &mut self,
+        s: DrivingState,
+        ms_to: TimeTo,
+        prefs: &DriverPrefs,
+    ) -> Option<Decision> {
         // O tempo voltou atrás (flashback, sessão nova): começa uma linha do tempo nova.
         if self.last_said_ms.is_some_and(|l| s.now_ms < l) {
             self.last_said_ms = None;
             self.last_critical_ms = None;
-            let before = self.queue.len();
-            self.queue.retain(|m| m.created_ms <= s.now_ms);
-            self.dropped += (before - self.queue.len()) as u64;
+            self.leave(|m| m.created_ms > s.now_ms);
         }
+        self.follow_rate(prefs);
         if !s.speaking {
             self.current = None;
             self.current_msg = None;
         }
-        let before = self.queue.len();
-        self.queue
-            .retain(|m| m.expires_ms > s.now_ms && !prefs.is_muted(m.topic));
-        self.dropped += (before - self.queue.len()) as u64;
+        if let Some(b) = &mut self.budget {
+            b.at(s.now_ms);
+        }
+        let extra = if s.hurried { HURRIED_MS } else { 0 };
+        // Mede-se uma vez, por muitas que sejam as mensagens à espera.
+        let brake = OnceCell::new();
+        let ms_to: TimeTo = &|to| match to {
+            Some(_) => ms_to(to),
+            None => *brake.get_or_init(|| ms_to(None)),
+        };
+        let late = |m: &Message| {
+            m.window
+                .is_some_and(|w| place(m, w, extra, ms_to) == Some(Place::Late))
+        };
+        self.leave(|m| m.expires_ms <= s.now_ms || prefs.is_muted(m.topic) || late(m));
 
         let calm = self
             .last_critical_ms
@@ -406,9 +636,10 @@ impl Arbiter {
             .filter(|(_, m)| calm || m.priority != Priority::Low)
             .filter(|(_, m)| !(s.alongside && m.key.starts_with(CORNER_KEY)))
             .filter(|(_, m)| !(s.close_ahead && m.later_m.is_some()))
+            .filter(|(_, m)| self.can_start(m, &s, extra, ms_to, prefs))
             .min_by(|(_, a), (_, b)| {
-                a.priority
-                    .cmp(&b.priority)
+                turn(a, s.racing)
+                    .cmp(&turn(b, s.racing))
                     .then(b.urgent.cmp(&a.urgent))
                     .then(a.created_ms.cmp(&b.created_ms))
             })
@@ -432,17 +663,21 @@ impl Arbiter {
             self.current_yields = msg.yields;
             self.current_key.clone_from(&msg.key);
             self.last_critical_ms = Some(s.now_ms);
-            // A que foi cortada a meio volta à fila (se ainda servir e não houver já outra no
-            // lugar dela).
+            // A que foi cortada a meio volta à fila ou, se já não se diz outra vez, a quem a criou
+            // (se já há outra no lugar dela, é essa que fica).
             if let Some(mut m) = self.current_msg.replace(msg.clone())
                 && m.priority != Priority::Critical
-                && (!m.cut || m.priority == Priority::High)
-                && !m.only_now
-                && self.queue.len() < MAX_QUEUE
                 && !self.queue.iter().any(|q| q.key == m.key)
             {
+                let again = (!m.cut || m.priority == Priority::High)
+                    && !m.only_now
+                    && self.queue.len() < MAX_QUEUE;
                 m.cut = true;
-                self.queue.push(m);
+                if again {
+                    self.queue.push(m);
+                } else {
+                    keep_unheard(&mut self.unheard, m);
+                }
             }
             return Some(if s.speaking {
                 Decision::Interrupt(msg)
@@ -456,12 +691,17 @@ impl Arbiter {
         if s.in_corner && !prefs.speak_in_corners {
             return None;
         }
+        let answers = s.racing && self.queue[i].reply;
         if let Some(last) = self.last_said_ms
             && s.now_ms < last.saturating_add(MIN_GAP_MS)
+            && !answers
         {
             return None;
         }
         let msg = self.queue.remove(i);
+        if let Some(b) = self.budget.as_mut().filter(|_| s.racing) {
+            b.heard(&msg);
+        }
         self.team.said(msg.from, &msg.text);
         self.last_said_ms = Some(s.now_ms);
         self.current = Some(priority);
@@ -469,6 +709,68 @@ impl Arbiter {
         self.current_msg = Some(msg.clone());
         Some(Decision::Say(msg))
     }
+
+    /// Esta mensagem pode começar agora, com os carros que há à volta e o que falta para travar? As
+    /// críticas podem sempre. Fora de corrida só conta a janela da mensagem.
+    fn can_start(
+        &self,
+        m: &Message,
+        s: &DrivingState,
+        extra_ms: u32,
+        ms_to: TimeTo,
+        prefs: &DriverPrefs,
+    ) -> bool {
+        if m.priority == Priority::Critical {
+            return true;
+        }
+        if let Some(w) = m.window
+            && place(m, w, extra_ms, ms_to) != Some(Place::Now)
+        {
+            return false;
+        }
+        if !s.racing {
+            return true;
+        }
+        // Segurança e regras (o que não responde a um pedido) nunca se calam nem esperam.
+        let safety = m.topic.mandatory() && !m.reply;
+        let car_in_the_way = match m.manda {
+            Manda::Nada => false,
+            Manda::Conduzir => s.alongside,
+            Manda::LevantarOPe => s.alongside || s.close_behind != Some(false),
+        };
+        if car_in_the_way && !safety {
+            return false;
+        }
+        if let Some(b) = &self.budget
+            && (!b.allows(m, prefs) || b.waits(m, prefs, s.now_ms))
+        {
+            return false;
+        }
+        if safety || prefs.speak_in_corners || (m.priority == Priority::High && !m.reply) {
+            return true;
+        }
+        let needs = m.ms.saturating_add(BRAKE_GAP_MS).saturating_add(extra_ms);
+        ms_to(None).is_none_or(|left| needs < left)
+            || m.reply
+                && s.longest_straight
+                && s.now_ms >= m.created_ms.saturating_add(REPLY_WAIT_MS)
+    }
+
+    /// Há uma resposta que já esperou o que tinha a esperar por uma reta onde coubesse: vale a pena
+    /// saber se esta é a mais comprida ([`DrivingState::longest_straight`]).
+    pub fn late_reply(&self, now_ms: u64) -> bool {
+        self.queue
+            .iter()
+            .any(|m| m.reply && now_ms >= m.created_ms.saturating_add(REPLY_WAIT_MS))
+    }
+}
+
+/// Guarda uma mensagem que ninguém ouviu; as mais antigas perdem-se.
+fn keep_unheard(unheard: &mut Vec<Message>, m: Message) {
+    if unheard.len() >= MAX_UNHEARD {
+        unheard.remove(0);
+    }
+    unheard.push(m);
 }
 
 /// `true` se a distância `d` está dentro de uma curva (da travagem à aceleração a fundo).

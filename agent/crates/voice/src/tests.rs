@@ -55,6 +55,25 @@ fn joins_recorded_pieces_with_pauses() {
     assert_eq!(l.missing().count(), 0);
 }
 
+/// Com esta tabela sabe-se quanto dura uma frase antes de a planear.
+#[test]
+fn each_piece_has_its_duration_and_pause() {
+    let l = lib();
+    let mut t: Vec<_> = l
+        .durations()
+        .map(|(id, d, p)| (id, d.as_millis(), p.as_millis()))
+        .collect();
+    t.sort_unstable();
+    assert_eq!(
+        t,
+        [
+            ("brake.current.100", 1_600, 260),
+            ("brake.target.50", 1_000, 260),
+            ("corner.1", 800, 90)
+        ]
+    );
+}
+
 #[test]
 fn faster_speech_is_shorter() {
     let mut l = lib();

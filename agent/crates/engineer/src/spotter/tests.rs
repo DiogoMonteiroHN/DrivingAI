@@ -1019,3 +1019,35 @@ fn a_car_close_ahead_is_less_than_a_second_away_on_track() {
     assert!(!close_ahead(9, &[em(1_000.0)], len, 60.0) && !close_ahead(0, &[], len, 60.0));
     assert!(!close_ahead(0, &[em(1_000.0), em(1_012.0)], 0.0, 60.0));
 }
+
+#[test]
+fn a_car_close_behind_is_less_than_a_second_away_on_track() {
+    let len = 4_000.0;
+    let em = |lap_distance_m: f32| CarLap {
+        active: true,
+        lap_distance_m,
+        ..Default::default()
+    };
+    // A 60 m/s: até 60 m atrás.
+    let perto = |eu: f32, outro: CarLap| close_behind(0, &[em(eu), outro], len, 60.0);
+    assert!(perto(1_000.0, em(988.0)) && perto(1_000.0, em(940.0)));
+    assert!(
+        !perto(1_000.0, em(939.0)) && !perto(1_000.0, em(1_010.0)),
+        "longe, ou à frente"
+    );
+    assert!(perto(20.0, em(3_980.0)), "do outro lado da meta");
+    let nas_boxes = CarLap {
+        in_pits: true,
+        ..em(988.0)
+    };
+    let fora = CarLap {
+        active: false,
+        ..em(988.0)
+    };
+    assert!(!perto(1_000.0, nas_boxes) && !perto(1_000.0, fora));
+    assert!(!perto(1_000.0, em(f32::NAN)) && !perto(f32::NAN, em(988.0)));
+    assert!(!close_behind(0, &[em(1_000.0)], len, 60.0), "sozinho");
+    assert!(!close_behind(9, &[em(1_000.0)], len, 60.0) && !close_behind(0, &[], len, 60.0));
+    assert!(!close_behind(0, &[em(1_000.0), em(988.0)], 0.0, 60.0));
+    assert!(!close_behind(0, &[em(1_000.0), em(988.0)], len, f32::NAN));
+}

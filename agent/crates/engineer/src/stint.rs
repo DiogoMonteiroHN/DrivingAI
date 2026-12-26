@@ -183,6 +183,19 @@ struct Wear {
     odd: bool,
 }
 
+/// O que já se disse: neste jogo de pneus, do combustível e das distâncias.
+#[derive(Debug, Clone, Copy, Default)]
+struct Told {
+    worn: bool,
+    save: bool,
+    reading: bool,
+    fuel: Option<u8>,
+    fuel_count: u8,
+    half: bool,
+    gap: Option<u8>,
+    gap_count: u8,
+}
+
 #[derive(Debug, Default)]
 pub struct Stint {
     /// A última volta já lida.
@@ -192,16 +205,11 @@ pub struct Stint {
     wear: Vec<Wear>,
     first_lap: u8,
     stops: u8,
-    worn_said: bool,
-    save_said: bool,
-    reading_done: bool,
-    fuel_said: Option<u8>,
-    fuel_count: u8,
-    half_done: bool,
     last_ahead: Option<Gap>,
     last_behind: Option<Gap>,
-    gap_said: Option<u8>,
-    gap_count: u8,
+    told: Told,
+    /// A última frase entregue, e o que já se tinha dito antes dela ([`Self::unheard`]).
+    last_call: Option<(StintCall, Told)>,
 }
 
 impl Stint {
@@ -217,6 +225,14 @@ impl Stint {
             self.lap = Some(lap);
         }
         (self.last_ahead, self.last_behind) = (None, None);
+    }
+
+    /// A última frase saiu da fila sem se ouvir: não conta como dita. Na meta seguinte volta-se a
+    /// ver o que há a dizer, com os números dessa altura.
+    pub fn unheard(&mut self, call: StintCall) {
+        if let Some((_, before)) = self.last_call.take_if(|(c, _)| *c == call) {
+            self.told = before;
+        }
     }
 
     /// Chama-se com cada estado do carro em corrida; só na primeira vez em cada volta há algo a
@@ -238,6 +254,7 @@ impl Stint {
         if quiet {
             return None;
         }
+        let before = self.told;
         let call = self
             .tyres_urgent(now)
             .or_else(|| self.fuel(now))
@@ -245,15 +262,16 @@ impl Stint {
             .or(gap)?;
         match call {
             StintCall::GapAhead(_) | StintCall::GapBehind(_) => {
-                self.gap_said = Some(now.lap);
-                self.gap_count += 1;
+                self.told.gap = Some(now.lap);
+                self.told.gap_count += 1;
             }
             StintCall::FuelLaps(_) => {
-                self.fuel_said = Some(now.lap);
-                self.fuel_count += 1;
+                self.told.fuel = Some(now.lap);
+                self.told.fuel_count += 1;
             }
             _ => {}
         }
+        self.last_call = Some((call, before));
         Some(call)
     }
 
@@ -275,8 +293,10 @@ impl Stint {
         {
             self.wear.clear();
             self.first_lap = now.lap;
-            self.worn_said = false;
-            (self.save_said, self.reading_done) = (false, false);
+            let t = &mut self.told;
+            (t.worn, t.save, t.reading) = (false, false, false);
+            // O que se disse era dos pneus de antes.
+            self.last_call = None;
         }
         self.wear.push(Wear {
             lap: now.lap,
@@ -328,20 +348,20 @@ impl Stint {
     }
 
     fn tyres_urgent(&mut self, now: &LapStart) -> Option<StintCall> {
-        let worst = self.worst(now).filter(|_| !self.worn_said)?;
+        let worst = self.worst(now).filter(|_| !self.told.worn)?;
         let rate = self.wear_rate()?;
         let (to_go, sure) = Self::laps_to_go(now);
         if worst + WORN_AHEAD_LAPS * rate >= WORN_PCT && to_go >= 2 {
             // Já não vai a tempo de poupar.
-            (self.worn_said, self.save_said) = (true, true);
+            (self.told.worn, self.told.save) = (true, true);
             return Some(StintCall::TyresWorn);
         }
-        if !self.save_said
+        if !self.told.save
             && sure
             && to_go >= SAVE_MIN_LAPS
             && worst + rate * f32::from(to_go) >= WORN_PCT
         {
-            self.save_said = true;
+            self.told.save = true;
             return Some(StintCall::SaveTyres);
         }
         None
@@ -349,13 +369,13 @@ impl Stint {
 
     /// A leitura a meio do stint, uma vez por jogo de pneus.
     fn tyres_reading(&mut self, now: &LapStart) -> Option<StintCall> {
-        let w = now.wear.filter(|_| !self.reading_done && !self.save_said)?;
+        let w = now.wear.filter(|_| !self.told.reading && !self.told.save)?;
         let (worst, rate) = (self.worst(now)?, self.wear_rate()?);
         let (to_go, sure) = Self::laps_to_go(now);
         if now.lap - self.first_lap < to_go {
             return None;
         }
-        self.reading_done = true;
+        self.told.reading = true;
         let (rear, front) = (w[0].max(w[1]), w[2].max(w[3]));
         if rear >= front + REAR_MORE_PCT && rear >= front * REAR_RATIO {
             return Some(StintCall::RearTyres);
@@ -364,7 +384,7 @@ impl Stint {
         if !sure || end < READING_PCT || to_go < 2 {
             return None;
         }
-        self.save_said = true;
+        self.told.save = true;
         Some(StintCall::SaveTyres)
     }
 
@@ -378,13 +398,14 @@ impl Stint {
             return None;
         }
         let rested = self
-            .fuel_said
+            .told
+            .fuel
             .is_none_or(|l| now.lap >= l.saturating_add(FUEL_EVERY_LAPS));
-        let half = !self.half_done && u16::from(now.lap) * 2 > u16::from(now.total_laps);
-        if self.fuel_count >= FUEL_MAX || !rested || !(half || spare < FUEL_TIGHT_LAPS) {
+        let half = !self.told.half && u16::from(now.lap) * 2 > u16::from(now.total_laps);
+        if self.told.fuel_count >= FUEL_MAX || !rested || !(half || spare < FUEL_TIGHT_LAPS) {
             return None;
         }
-        self.half_done |= half;
+        self.told.half |= half;
         // Mais voltas do que as que faltam não lhe servem de nada.
         let says = (has as u8).min(to_go);
         (says <= FUEL_LAPS_MAX).then_some(StintCall::FuelLaps(says))
@@ -398,11 +419,11 @@ impl Stint {
         } else {
             (now.ahead, now.behind)
         };
-        let since = self.gap_said.map(|l| now.lap.saturating_sub(l));
+        let since = self.told.gap.map(|l| now.lap.saturating_sub(l));
         let max = (now.total_laps / 3).clamp(2, 8);
         if quiet
             || now.lap < FIRST_GAP_LAP
-            || self.gap_count >= max
+            || self.told.gap_count >= max
             || since.is_some_and(|s| s < GAP_EVERY_LAPS)
         {
             return None;

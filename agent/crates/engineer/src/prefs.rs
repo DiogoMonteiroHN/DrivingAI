@@ -182,7 +182,11 @@ impl Topic {
 /// Preferências guardadas no perfil do piloto.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriverPrefs {
+    /// Em treino e qualificação (e, até as prioridades do stint falarem, também em corrida).
     pub timing: CallTiming,
+    /// O momento do conselho da prioridade do stint, em corrida. À saída, sai logo depois da curva,
+    /// para a volta seguinte.
+    pub race_timing: CallTiming,
     pub detail: Detail,
     pub mode: DrivingMode,
     /// `false` (por defeito): só fala nas retas e zonas calmas. `true`: também nas curvas.
@@ -197,6 +201,7 @@ impl Default for DriverPrefs {
     fn default() -> Self {
         Self {
             timing: CallTiming::default(),
+            race_timing: CallTiming::BeforeCorner,
             detail: Detail::default(),
             mode: DrivingMode::default(),
             speak_in_corners: false,
@@ -226,12 +231,14 @@ impl DriverPrefs {
     /// condução não vai (segue a sessão, a menos que o piloto o escolha nessa sessão).
     pub fn to_text(&self) -> String {
         let muted: Vec<&str> = self.muted.iter().map(|t| t.id()).collect();
+        let when = |t: CallTiming| match t {
+            CallTiming::AfterCorner => "depois",
+            CallTiming::BeforeCorner => "antes",
+        };
         format!(
-            "versao=1\nquando={}\ndetalhe={}\ncurvas={}\ncalados={}\nvoz_velocidade={}\nvoz_volume={}\n",
-            match self.timing {
-                CallTiming::AfterCorner => "depois",
-                CallTiming::BeforeCorner => "antes",
-            },
+            "versao=1\nquando={}\nquando_corrida={}\ndetalhe={}\ncurvas={}\ncalados={}\nvoz_velocidade={}\nvoz_volume={}\n",
+            when(self.timing),
+            when(self.race_timing),
             match self.detail {
                 Detail::Minimal => "minimo",
                 Detail::Normal => "normal",
@@ -259,11 +266,18 @@ impl DriverPrefs {
             };
             let v = v.trim();
             match k.trim() {
-                "quando" => match v {
-                    "depois" => p.timing = CallTiming::AfterCorner,
-                    "antes" => p.timing = CallTiming::BeforeCorner,
-                    _ => {}
-                },
+                k @ ("quando" | "quando_corrida") => {
+                    let t = match v {
+                        "depois" => CallTiming::AfterCorner,
+                        "antes" => CallTiming::BeforeCorner,
+                        _ => continue,
+                    };
+                    if k == "quando" {
+                        p.timing = t;
+                    } else {
+                        p.race_timing = t;
+                    }
+                }
                 "detalhe" => match v {
                     "minimo" => p.detail = Detail::Minimal,
                     "normal" => p.detail = Detail::Normal,
@@ -301,6 +315,7 @@ impl DriverPrefs {
     }
 
     /// Máximo de conselhos de curva por volta, conforme o detalhe.
+    /// (Numa sessão de corrida quem manda é o orçamento: [`crate::budget`].)
     pub fn max_corner_calls_per_lap(&self) -> usize {
         let n: usize = match self.detail {
             Detail::Minimal => 1,
@@ -342,6 +357,26 @@ impl DriverPrefs {
     /// **Uma queixa nunca muda nada:** "os pneus não têm aderência" não cala os pneus (ver
     /// [`temas`]). Se vier com um pedido ("…, fala mais devagar"), só o pedido conta.
     pub fn apply_command(&mut self, text: &str) -> PrefChange {
+        self.apply(text, false)
+    }
+
+    /// Como [`Self::apply_command`], pedido em corrida: "diz-me à saída" e "diz-me antes da curva"
+    /// mudam o momento do conselho em corrida ([`Self::race_timing`]).
+    pub fn apply_command_racing(&mut self, text: &str) -> PrefChange {
+        self.apply(text, true)
+    }
+
+    fn set_timing(&mut self, t: CallTiming, racing: bool) {
+        if racing {
+            self.race_timing = t;
+        }
+        // Em corrida ainda fala o treinador, que lê este: sem isto a resposta ("Entendido, digo-te
+        // à saída da curva.") não era verdade. Quando em corrida só falarem as prioridades do stint
+        // (P1), muda-se aqui só o de fora de corrida.
+        self.timing = t;
+    }
+
+    fn apply(&mut self, text: &str, racing: bool) -> PrefChange {
         if text.trim_end().ends_with('?') {
             return PrefChange::NotUnderstood;
         }
@@ -355,10 +390,10 @@ impl DriverPrefs {
             return self.mute_all(&calar);
         }
         match temas::sem_queixas(text, Lingua::PtPt) {
-            None => self.apply_request(text),
+            None => self.apply_request(text, racing),
             Some(partes) => partes
                 .iter()
-                .map(|p| self.apply_request(p))
+                .map(|p| self.apply_request(p, racing))
                 .find(|r| *r != PrefChange::NotUnderstood)
                 .unwrap_or(PrefChange::NotUnderstood),
         }
@@ -381,7 +416,7 @@ impl DriverPrefs {
     }
 
     /// Um pedido, já sem queixas nem temas para calar.
-    fn apply_request(&mut self, text: &str) -> PrefChange {
+    fn apply_request(&mut self, text: &str, racing: bool) -> PrefChange {
         let t = normalize(text);
         let words: Vec<&str> = t
             .split(|c: char| !c.is_alphanumeric())
@@ -421,7 +456,7 @@ impl DriverPrefs {
         }
 
         if request && has(&["antes da curva", "antes de chegar", "antes da travagem"]) {
-            self.timing = CallTiming::BeforeCorner;
+            self.set_timing(CallTiming::BeforeCorner, racing);
             return PrefChange::Applied("Entendido, digo-te antes de cada curva.".into());
         }
         if request
@@ -432,7 +467,7 @@ impl DriverPrefs {
                 "depois de passar",
             ])
         {
-            self.timing = CallTiming::AfterCorner;
+            self.set_timing(CallTiming::AfterCorner, racing);
             return PrefChange::Applied("Entendido, digo-te à saída da curva.".into());
         }
 
@@ -692,6 +727,7 @@ mod tests {
     fn prefs_survive_a_restart_and_bad_files_never_break_the_app() {
         let mut p = DriverPrefs {
             timing: CallTiming::BeforeCorner,
+            race_timing: CallTiming::AfterCorner,
             detail: Detail::Full,
             speak_in_corners: true,
             voice_rate_pct: 120,
@@ -737,6 +773,45 @@ mod tests {
         for t in Topic::ALL {
             assert_eq!(Topic::from_id(t.id()), Some(t));
         }
+    }
+
+    /// Em corrida o conselho vem antes da curva, até o piloto pedir outra coisa. O que ele pede num
+    /// treino não muda a corrida; o que pede em corrida responde com a verdade.
+    #[test]
+    fn the_race_has_its_own_timing() {
+        let mut p = DriverPrefs::default();
+        assert_eq!(p.race_timing, CallTiming::BeforeCorner);
+        p.apply_command("diz-me à saída da curva");
+        assert_eq!(p.race_timing, CallTiming::BeforeCorner);
+        assert!(matches!(
+            p.apply_command_racing("diz-me à saída da curva"),
+            PrefChange::Applied(_)
+        ));
+        assert_eq!(p.race_timing, CallTiming::AfterCorner);
+        assert_eq!(DriverPrefs::from_text(&p.to_text()), p);
+        p.apply_command_racing("diz-me antes da curva");
+        assert_eq!(
+            (p.race_timing, p.timing),
+            (CallTiming::BeforeCorner, CallTiming::BeforeCorner)
+        );
+        // Os ficheiros de antes, e um valor que não existe: antes da curva.
+        for t in [
+            "quando=depois\n",
+            "quando_corrida=nunca\n",
+            "quando_corrida=\n",
+        ] {
+            assert_eq!(
+                DriverPrefs::from_text(t).race_timing,
+                CallTiming::BeforeCorner
+            );
+        }
+        // O resto dos pedidos é igual em corrida.
+        let mut q = p.clone();
+        assert_eq!(
+            p.apply_command("fala menos"),
+            q.apply_command_racing("fala menos")
+        );
+        assert_eq!(p, q);
     }
 
     #[test]

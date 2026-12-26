@@ -19,10 +19,19 @@ const GAP_MUDOU_MS: u32 = 300;
 pub(crate) const DISTANCIA: &str = "estratega.distancia";
 /// Chave da leitura dos pneus a meio do stint.
 pub(crate) const STINT: &str = "pneus.stint";
+/// Chaves de "Pneus gastos", dos pneus frios ou quentes, do combustível, da asa partida e dos
+/// elogios (que partilham a sua com "Bateste a volta-alvo.").
+pub(crate) const DESGASTE: &str = "pneus.desgaste";
+pub(crate) const TEMPERATURA: &str = "pneus.temperatura";
+pub(crate) const COMBUSTIVEL: &str = "energia.combustivel";
+pub(crate) const ASA: &str = "dano.asa";
+pub(crate) const ELOGIO: &str = "alvo.batido";
 
 #[derive(Debug, Default)]
 pub(crate) struct Especialistas {
     stint: Stint,
+    /// A última frase que [`Stint`] entregou.
+    ultima: Option<StintCall>,
     elogios: Praise,
     /// Os carros da frente e de trás quando o piloto passou na meta.
     frente: Option<Gap>,
@@ -35,6 +44,15 @@ impl Especialistas {
     pub(crate) fn on_flashback(&mut self, volta: u8) {
         self.stint.on_flashback(volta);
         (self.frente, self.tras) = (None, None);
+    }
+
+    /// Uma frase dos pneus, do combustível, das distâncias ou um elogio saiu da fila sem se ouvir:
+    /// não conta como dita.
+    pub(crate) fn por_ouvir(&mut self, texto: &str) {
+        if let Some(c) = self.ultima.filter(|c| c.text() == texto) {
+            self.stint.unheard(c);
+        }
+        self.elogios.unheard(texto);
     }
 
     /// Desde a meta mudou a posição do piloto, ou quem vai à frente ou atrás dele, ou uma das
@@ -105,24 +123,15 @@ impl Pipeline {
         let Some(call) = self.especialistas.stint.on_lap(&agora) else {
             return;
         };
+        self.especialistas.ultima = Some(call);
         let (chave, tema, prioridade, validade) = match call {
             // Já se disse para este jogo de pneus (chegou ao limite antes).
             StintCall::TyresWorn if !self.car_health.claim_worn() => return,
-            StintCall::TyresWorn => (
-                "pneus.desgaste",
-                Topic::Tyres,
-                Priority::Normal,
-                HEALTH_TTL_MS,
-            ),
+            StintCall::TyresWorn => (DESGASTE, Topic::Tyres, Priority::Normal, HEALTH_TTL_MS),
             StintCall::SaveTyres | StintCall::RearTyres => {
                 (STINT, Topic::Tyres, Priority::Low, HEALTH_TTL_MS)
             }
-            StintCall::FuelLaps(_) => (
-                "energia.combustivel",
-                Topic::Fuel,
-                Priority::Low,
-                HEALTH_TTL_MS,
-            ),
+            StintCall::FuelLaps(_) => (COMBUSTIVEL, Topic::Fuel, Priority::Low, HEALTH_TTL_MS),
             StintCall::GapAhead(_) | StintCall::GapBehind(_) => {
                 (DISTANCIA, Topic::Gaps, Priority::Low, GAP_TTL_MS)
             }
@@ -144,7 +153,7 @@ impl Pipeline {
         if let Some(t) = texto {
             self.informa(
                 Message::new(
-                    "alvo.batido",
+                    ELOGIO,
                     Topic::Fatigue,
                     Priority::Low,
                     t,

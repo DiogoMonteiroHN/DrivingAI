@@ -26,6 +26,8 @@ struct Cena {
     outro: Option<(f32, f32)>,
     outro_ms: f32,
     boxes: bool,
+    /// Paragens que o jogo já contou.
+    paragens: u8,
     /// Pacotes a mandar já.
     ja: Vec<Vec<u8>>,
     /// O piloto pede "repete".
@@ -71,6 +73,7 @@ impl Ensaio {
                 outro: None,
                 outro_ms: 50.0,
                 boxes: false,
+                paragens: 0,
                 ja: Vec::new(),
                 repete: false,
                 ouviu: None,
@@ -148,7 +151,7 @@ impl Ensaio {
                 }),
                 None => self.dar(n, d, s, tres[1].1.clone(), |_| ()),
             }
-            let boxes = self.cena.boxes;
+            let (boxes, paragens) = (self.cena.boxes, self.cena.paragens);
             self.dar(n, d, s, tres[2].1.clone(), |pk| {
                 let Packet::LapData(l) = pk else {
                     unreachable!()
@@ -156,6 +159,7 @@ impl Ensaio {
                 let eu = &mut l.cars[0];
                 (eu.result_status, eu.driver_status) = (2, 4);
                 eu.pit_status = boxes.into();
+                eu.num_pit_stops = paragens;
                 eu.sector = u8::from(d > 1_300.0) + u8::from(d > 2_600.0);
                 if let Some((x, _)) = outro {
                     l.cars[1] = l.cars[0];
@@ -600,7 +604,8 @@ fn with_other_tyres_only_a_big_gap_is_told() {
     assert_eq!(corre(7, 22.0), 0);
 }
 
-/// Depois de "Poupa os pneus" não se pede o que os gasta, até haver outros.
+/// Depois de "Poupa os pneus" não se pede o que os gasta, até haver outros. Passar nas boxes sem parar
+/// (uma penalização) não os troca.
 #[test]
 fn after_saving_the_tyres_nothing_that_wears_them_is_asked() {
     let mut e = Ensaio::corrida();
@@ -621,7 +626,13 @@ fn after_saving_the_tyres_nothing_that_wears_them_is_asked() {
     e.volta(6, &TRACK, |d, c| c.boxes = d > 3_800.0);
     e.volta(7, &TRACK, |d, c| c.boxes = d < 200.0);
     e.voltas(8..=8, &cedo());
-    assert_eq!(e.quando(MAIS_TARDE), [8], "{:?}", e.falas);
+    assert_eq!(e.quando(MAIS_TARDE), [0u8; 0], "{:?}", e.falas);
+    e.volta(9, &TRACK, |d, c| c.boxes = d > 3_800.0);
+    e.volta(10, &TRACK, |d, c| {
+        (c.boxes, c.paragens) = (d < 200.0, 1);
+    });
+    e.voltas(11..=11, &cedo());
+    assert_eq!(e.quando(MAIS_TARDE), [11], "{:?}", e.falas);
 }
 
 /// O aviso de um carro lento precisa de saber a que velocidade se passa ali. Enquanto não há volta de

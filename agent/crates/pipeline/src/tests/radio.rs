@@ -593,6 +593,66 @@ fn track_clear_is_not_said_with_the_yellow_back() {
     assert!(falas[1].0 >= 9_000, "{falas:?}");
 }
 
+/// "Pista livre." que caducou com a voz ocupada ainda faz falta: o piloto continua a pensar que há
+/// amarela. Diz-se assim que houver vez, uma vez. Com bandeira vermelha pelo meio, não: já não é verdade.
+#[test]
+fn track_clear_is_said_even_if_it_had_to_wait() {
+    let zonas = |amarela: bool| {
+        let mut b = session(0, 30);
+        b[47] = 1;
+        b[48..52].copy_from_slice(&0.5f32.to_le_bytes());
+        b[52] = if amarela { 3 } else { 1 };
+        parse(&b).unwrap()
+    };
+    let (_, Packet::LapData(base)) = two_cars(500.0, 0.0) else {
+        unreachable!();
+    };
+    let setor = |s: u8, d: f32| {
+        let mut l = base.clone();
+        (l.cars[0].sector, l.cars[0].lap_distance_m) = (s, d);
+        Packet::LapData(l)
+    };
+    let livre = |com_vermelha: bool| {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.on_datagram(&session(0, 30), 0);
+        let mut falas = Vec::new();
+        for t in (0..30_000u64).step_by(20) {
+            let mut dec = Vec::new();
+            match t {
+                0 => dec.extend(p.on_packet(&setor(0, LEN * 0.3 - 5.0), t)),
+                100 => dec.extend(p.on_packet(&setor(1, LEN * 0.3), t)),
+                200 => dec.extend(p.on_packet(&setor(1, LEN * 0.7 - 5.0), t)),
+                300 => dec.extend(p.on_packet(&setor(2, LEN * 0.7), t)),
+                5_020 if com_vermelha => dec.extend(p.on_datagram(&vermelha(), t)),
+                _ if t >= 1_000 && t % 500 == 0 => dec.extend(p.on_packet(&zonas(t < 4_000), t)),
+                _ if t > 300 => dec.extend(p.on_packet(&setor(2, LEN * 0.7), t)),
+                _ => {}
+            }
+            // A voz está ocupada dos 3,9 s aos 12 s.
+            if (3_900..12_000).contains(&t) {
+                p.speaking_until_ms = 12_000;
+            }
+            for d in dec {
+                let (Decision::Say(m) | Decision::Interrupt(m)) = d;
+                falas.push((t, m.text));
+            }
+        }
+        let paragem = falas
+            .iter()
+            .filter(|f| f.1.starts_with("Bandeira vermelha"));
+        assert_eq!(paragem.count(), usize::from(com_vermelha), "{falas:?}");
+        falas
+            .into_iter()
+            .filter(|f| f.1 == "Pista livre.")
+            .map(|f| f.0)
+            .collect::<Vec<_>>()
+    };
+    let ditas = livre(false);
+    assert_eq!(ditas.len(), 1, "{ditas:?}");
+    assert!((12_000..15_000).contains(&ditas[0]), "{ditas:?}");
+    assert_eq!(livre(true), [0u64; 0]);
+}
+
 /// A bandeira azul que já se apagou não se diz; a seguinte diz-se.
 #[test]
 fn a_blue_flag_that_is_gone_is_not_said() {
