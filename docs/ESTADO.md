@@ -10,7 +10,7 @@
 
 ## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (publicada a 25/12/2026, #468)
 
-Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Está tudo em produção; nada disto foi ainda visto com o jogo ligado.
+Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Está tudo em produção.
 
 ### O que muda para o piloto
 
@@ -196,6 +196,14 @@ Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta 
 ### Testes para o Diogo fazer no jogo
 
 Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de tudo, entra no site e aceita o texto de privacidade novo: sem isso os dados do carro ficam no PC. Faz por esta ordem. No fim de cada um, abre a sessão no site → Avançado → Carro. Se algo não bater certo, exporta os teus dados (no site: Exportar os meus dados) e entrega o ficheiro à sessão do Claude; não o ponhas no repositório.
+
+**Primeira corrida com a 0.2.3 (26/12/2026, F1 25, contra a IA, com flashbacks e uma paragem).** Conferido na base de dados, sem os números do piloto aqui:
+- todas as voltas chegaram com tempo oficial, setores, ficheiro e medidas das curvas: o problema das voltas sem tempo não voltou (uma corrida só não prova que acabou);
+- os dados do carro chegaram em todas as voltas (pneus, travões, motor, caixa, bateria, combustível, danos e a paragem com a troca de composto); o consumo por volta só falta onde houve flashback ou boxes, como está pensado;
+- os clips gravaram e chegaram ao site depois de o jogo parar: só voltas recorde (esta versão ainda não grava ultrapassagens nem a chegada);
+- **corrigido no site (#481):** na volta da paragem o jogo mandou um setup que não era o do piloto, e o engenheiro diria que ele o mudou; e o dano da asa desfeito por um flashback ficava como verdadeiro;
+- **por fazer na app:** a mesma curva de uma chicane recebeu um número nas primeiras voltas e outro nas seguintes, e o debrief conta-a como duas;
+- **por ouvir do Diogo:** se o jogo teve quebras, se os avisos de carro ao lado saem a tempo e se "Livre." cansa.
 
 1. **Corrida curta contra a IA** (5 voltas), sem flashbacks. Ver: o jogo sem quebras de imagem; "Carro do lado…" sai a tempo; na partida não diz "Carro parado" dos que só arrancam tarde; "Livre." não cansa e nunca se ouve com um carro ainda a teu lado, também numa pista larga; "Ainda lá está." ajuda ou chateia; quando outro carro toma o lugar do que ele anunciou, volta a avisar; no fim, todas as voltas têm motor, pneus e travões no site.
 2. **Corrida de 14 voltas ou mais, com uma paragem.** Ver: ele fala dos pneus só se não chegarem à paragem ou se a traseira se gastar bem mais; se estiverem bem, fica calado e isso está certo; o combustível ouve-se uma vez, a meio da corrida (mais vezes se estiver à justa); fala das distâncias, e o que diz bate certo com o ecrã do jogo; não te manda poupar pneus depois da última paragem sem razão; na volta em que entras nas boxes acabas com os pneus velhos e a seguinte começa com os novos (se puderes, repete numa pista em que o teu lugar nas boxes fique do outro lado da meta).
