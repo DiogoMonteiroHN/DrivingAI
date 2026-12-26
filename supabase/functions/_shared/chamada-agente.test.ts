@@ -17,6 +17,14 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
   assert.deepStrictEqual(config(), {
     name: "LapsMate debrief pt-PT",
     conversation_config: {
+      asr: {
+        keywords: [
+          "melhorar", "ganhar tempo", "perder tempo", "volta", "melhor volta", "volta de qualificação", "curva", "reta", "setor", "chicane",
+          "travagem", "travar mais tarde", "travar mais cedo", "travões", "acelerador", "a fundo", "trajetória", "corretor", "aderência",
+          "pneus", "macios", "médios", "duros", "intermédios", "desgaste", "subviragem", "sobreviragem", "traseira", "frente",
+          "asa", "diferencial", "suspensão", "setup", "boxes", "paragem", "combustível", "penalização", "safety car",
+        ],
+      },
       agent: {
         language: "pt",
         first_message: "",
@@ -40,7 +48,9 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
       },
       turn: {
         turn_timeout: 25,
-        initial_wait_time: 1,
+        initial_wait_time: 0.1,
+        interruption_ignore_terms: ["ok", "okay", "pois", "hum", "hum hum", "aham", "certo", "claro"],
+        merge_with_default_ignore_terms: false,
         silence_end_call_timeout: 150,
         speculative_turn: false,
         soft_timeout_config: { timeout_seconds: 2.5, message: "Deixa-me ver.", use_llm_generated_message: false, disable_until_first_user_message: true },
@@ -96,6 +106,18 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
       workspace_overrides: { webhooks: { post_call_webhook_id: "webhook_sintetico01", events: ["transcript"], transcript_format: "json" } },
     },
   });
+});
+
+test("ouvir melhor: 25 a 40 palavras de corridas sem repetidas; um \"sim\" ou um \"não\" interrompem sempre", () => {
+  const { asr, turn } = config().conversation_config as { asr: { keywords: string[] }; turn: { interruption_ignore_terms: string[]; initial_wait_time: number } };
+  assert.ok(asr.keywords.length >= 25 && asr.keywords.length <= 40);
+  for (const lista of [asr.keywords, turn.interruption_ignore_terms]) {
+    assert.equal(new Set(lista.map((p) => p.toLowerCase())).size, lista.length);
+    for (const p of lista) assert.ok(p === p.trim() && p.length >= 2 && p.split(" ").length <= 4, p);
+  }
+  // O limite deles por termo; e só palavras de quem está a ouvir, nunca uma resposta ou um pedido.
+  for (const p of turn.interruption_ignore_terms) assert.ok(p.length <= 20 && !/sim|n[ãa]o|espera|para/i.test(p), p);
+  assert.ok(turn.initial_wait_time > 0 && turn.initial_wait_time < 1);
 });
 
 test("nenhum segredo vai na configuração, só os ids", () => {

@@ -131,7 +131,7 @@ export function factosEquipa(d: DadosEquipa): FactosEquipa {
   if (eCorrida(d)) paragens(d, voltas, junta);
   // Com chuva a pista muda de volta para volta: nem a variação nem o ritmo são só do piloto.
   if (!podeTerChovido(d)) {
-    const limpas = voltasLimpas(d, voltas, factos);
+    const limpas = voltasLimpas(d.consumo, voltas, factos);
     variacao(d, limpas, junta);
     ritmoStint(d, limpas, junta);
   }
@@ -232,16 +232,19 @@ function performance(voltas: VoltaFactos[], junta: Junta) {
   if (pior && pior.ms >= MIN_PERDA_MS) junta("performance", "curva_perde", { curva: pior.curva, ms: pior.ms }, pior.n, 3);
 }
 
+/** As voltas em que se sabe que o piloto passou pelas boxes para trocar de pneus. */
+export const naParagem = (factos: Facto[]) => (n: number) => factos.some(({ chave, valores: { de, ate } }) =>
+  chave === "paragem" ? n === de || n === ate : chave === "mudou_pneus" && n > Number(de) && n < Number(ate));
+
 /** As voltas que mostram como o piloto conduz: válidas, a ritmo normal, sem a primeira da sessão
  *  (arranque ou saída das boxes) nem as da paragem. Sem tempo oficial, só conta a que tem consumo
- *  medido: a app só o guarda nas voltas sem boxes nem flashbacks. */
-function voltasLimpas(d: DadosEquipa, voltas: VoltaFactos[], factos: Facto[]): VoltaFactos[] {
+ *  medido: a app só o guarda nas voltas sem boxes nem flashbacks. `voltas` vem por ordem. */
+export function voltasLimpas<V extends VoltaFactos>(consumo: ConsumoFactos[] | undefined, voltas: V[], factos: Facto[]): V[] {
   const comTempo = (v: VoltaFactos) => numero(v.tempo_ms) && v.tempo_ms > 0;
   const limite = Math.min(...voltas.filter((v) => v.valida && comTempo(v)).map((v) => v.tempo_ms!)) * RITMO_LIMPO;
-  const comConsumo = new Set((d.consumo ?? []).filter((c) => c.combustivel_kg !== null || c.desgaste_pct !== null).map((c) => c.numero));
-  const naParagem = (n: number) => factos.some(({ chave, valores: { de, ate } }) =>
-    chave === "paragem" ? n === de || n === ate : chave === "mudou_pneus" && n > Number(de) && n < Number(ate));
-  return voltas.slice(1).filter((v) => v.valida && !naParagem(v.numero) && (comTempo(v) ? v.tempo_ms! <= limite : comConsumo.has(v.numero)));
+  const comConsumo = new Set((consumo ?? []).filter((c) => c.combustivel_kg !== null || c.desgaste_pct !== null).map((c) => c.numero));
+  const parou = naParagem(factos);
+  return voltas.slice(1).filter((v) => v.valida && !parou(v.numero) && (comTempo(v) ? v.tempo_ms! <= limite : comConsumo.has(v.numero)));
 }
 
 /** A curva onde o piloto mais variou: quanto mudou o ponto de travagem, ou a velocidade mínima, de uma

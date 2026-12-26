@@ -163,10 +163,10 @@ export function clienteElevenLabs(chave: string, pedir: typeof fetch, tempoMs = 
       if (c?.conversa !== id) throw new Error("elevenlabs resposta");
       return c;
     },
-    /** Apaga uma conversa. Uma que já não existe também conta como apagada. */
+    /** Apaga uma conversa (respondem 204). Uma que já não existe também conta como apagada. */
     async apagar(id: string): Promise<void> {
       const { status } = await api("DELETE", `/v1/convai/conversations/${encodeURIComponent(id)}`);
-      if (status !== 200 && status !== 404) throw new Error(`elevenlabs ${status}`);
+      if (![200, 204, 404].includes(status)) throw new Error(`elevenlabs ${status}`);
     },
     async criarSegredo(nome: string, valor: string): Promise<string> {
       return texto((await certo("POST", "/v1/convai/secrets", { type: "new", name: nome, value: valor })).secret_id, ID);

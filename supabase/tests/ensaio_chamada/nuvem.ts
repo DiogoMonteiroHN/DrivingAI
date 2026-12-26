@@ -247,7 +247,7 @@ export class Nuvem {
     const corpo = partes.length ? JSON.parse(Buffer.concat(partes).toString()) : {};
     const [, host, ...resto] = req.url!.split("/");
     const pedido = `${req.method} /${resto.join("/")}`;
-    const responder = ([status, dados]: [number, unknown]) => void res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(dados));
+    const responder = ([status, dados]: [number, unknown]) => void res.writeHead(status, { "Content-Type": "application/json" }).end(status === 204 ? undefined : JSON.stringify(dados));
     if (host === "projeto.exemplo") return responder(await this.#supabase(pedido, req, corpo));
     if (host === "api.elevenlabs.io") {
       this.pedidosElevenLabs.push(pedido.split("?")[0]);
@@ -313,7 +313,7 @@ export class Nuvem {
     if (conversa && verbo === "GET") return [200, conversa.dados()];
     if (conversa && verbo === "DELETE") {
       this.conversas.delete(id);
-      return [200, {}];
+      return [204, null];
     }
     return [404, {}];
   }

@@ -46,6 +46,8 @@ export const LIMITES = {
   falaPiloto: 1000,
   /** O que se aceita da IA numa resposta (a base aceita um pouco mais: aviso do minuto, abertura). */
   frasesPorResposta: 8,
+  /** De seguida, na voz de um especialista; a partir daí fala o engenheiro. */
+  frasesSeguidas: 3,
   caracteresPorResposta: 600,
   tokensPorResposta: 300,
   decisoesPorResposta: 3,
@@ -64,8 +66,10 @@ export const CONVERSA_ENSAIO = "ensaio";
 
 // ---- O que se diz ----------------------------------------------------------------------
 
-/** Um valor medido, com o texto pronto na língua do piloto. O texto traz SEMPRE o assunto ("médios:
- *  2,1% por volta", "paragem entre as voltas 6 e 7"): é ele que impede a IA de o dar a outra coisa.
+/** Um valor medido, com o texto pronto na língua do piloto. O texto diz de que tipo é:
+ *  - acaba em ".", "!" ou "?": um facto, uma frase inteira que se diz tal e qual, sozinha, e que traz
+ *    SEMPRE o assunto ("Os médios gastam 2,1% por volta."), para a IA não o dar a outra coisa;
+ *  - senão: um nome, para o meio de uma frase da IA ou para uma decisão ("curva 4").
  *  `especialista` = de quem é a área (null: do engenheiro e de todos). */
 export type Valor = { ref: string; texto: string; especialista: IdEspecialista | null };
 
