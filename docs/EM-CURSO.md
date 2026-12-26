@@ -20,6 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
+- "Aplicar o agente" da conversa por voz: a ElevenLabs recusava a espera inicial de 0,1 s — ramo `passo/conversa-espera-inicial` (26/12)
 - "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)

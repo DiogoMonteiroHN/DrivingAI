@@ -521,7 +521,7 @@ Páginas em `https://elevenlabs.io/docs/…`.
 | Modelo próprio | Chat Completions em SSE, `data: {json}\n\n`, fim `data: [DONE]\n\n`; `end_call {reason, message?}` no formato de ferramentas da OpenAI | `eleven-agents/customization/llm/custom-llm` |
 | Cabeçalhos com variáveis | `request_headers: {"nome": {"variable_name": "system__conversation_id"}}`; a variável existe e é o id da conversa | especificação (`CustomLLM`), `…/personalization/dynamic-variables` |
 | Várias vozes | `<Etiqueta>texto</Etiqueta>`, sensível a maiúsculas, sempre fechada, sem aninhar; fora delas, a voz do agente | `…/customization/voice/multi-voice-support` |
-| Início calado | `first_message` vazia: espera `initial_wait_time` segundos pelo utilizador e depois toma a vez `[?7]` | especificação (`TurnConfig`) |
+| Início calado | `first_message` vazia: espera `initial_wait_time` segundos pelo utilizador e depois toma a vez `[?7]`. Só aceita −1 ou 1 a 300: com 0,1 recusou a configuração inteira (400, visto a 26/12/2026) | especificação (`TurnConfig`) e a própria API |
 | Reconhecer palavras de corridas | `asr.keywords`: lista de palavras a favorecer `[?22]` | especificação (`ASRConversationalConfig`) |
 | Não parar por um "ok" | `turn.interruption_ignore_terms`: uma fala curta só com estas palavras não interrompe; até 300, de 20 caracteres. `merge_with_default_ignore_terms` junta as listas deles | especificação (`TurnConfig`), `…/customization/conversation-flow` |
 | Aviso do fim | `post_call_transcription`, `data` com a forma do GET; campos novos podem aparecer | `eleven-agents/workflows/post-call-webhooks` |
@@ -542,7 +542,7 @@ O que `configAgente` devolve (pt-PT; `base` = `SUPABASE_URL + "/functions/v1"`):
       "request_headers":{"x-lapsmate-conversa":{"variable_name":"system__conversation_id"},"x-lapsmate-lingua":"pt-PT"}},
     "backup_llm_config":{"preference":"disabled"},"cascade_timeout_seconds":10,"enable_parallel_tool_calls":false,
     "built_in_tools":{"end_call":{"type":"system","name":"end_call","description":"","params":{"system_tool_type":"end_call"}}}}},
-  "turn":{"turn_timeout":25,"initial_wait_time":0.1,
+  "turn":{"turn_timeout":25,"initial_wait_time":1,
     "interruption_ignore_terms":["ok","okay","pois","hum","hum hum","aham","certo","claro"],"merge_with_default_ignore_terms":false,
     "silence_end_call_timeout":150,"speculative_turn":false,
     "soft_timeout_config":{"timeout_seconds":2.5,"message":"Deixa-me ver.","use_llm_generated_message":false,"disable_until_first_user_message":true}},
@@ -558,7 +558,7 @@ O que `configAgente` devolve (pt-PT; `base` = `SUPABASE_URL + "/functions/v1"`):
     "enable_starting_workflow_node_id_from_client":false,"enable_procedure_ids_from_client":false},
   "workspace_overrides":{"webhooks":{"post_call_webhook_id":"<webhook_id>","events":["transcript"],"transcript_format":"json"}}}}
 ```
-Quem abre é o engenheiro, quase logo: `initial_wait_time` é 0,1 e não 0, que podia contar como "por definir" (e aí espera `turn_timeout`). "Sim" e "não"
+Quem abre é o engenheiro, o mais cedo que se pode: `initial_wait_time` é 1, o mínimo da ElevenLabs. "Sim" e "não"
 nunca entram nas palavras que não interrompem: são respostas. Por isso também não se juntam as listas deles.
 
 Tudo o que tem de estar desligado escreve-se, em vez de se omitir: não se sabe se o `PATCH` junta ou substitui `[?13]`, e assim

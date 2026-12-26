@@ -79,8 +79,9 @@ export function configAgente(p: { lingua: Lingua; config: ConfigServidor; base: 
       },
       turn: {
         turn_timeout: 25,
-        // Quem abre é o engenheiro, e já. Não é 0: podia contar como "por definir" e esperar os 25 s.
-        initial_wait_time: 0.1,
+        // Quem abre é o engenheiro, o mais cedo que a ElevenLabs deixa: só aceita -1 ou
+        // 1 a 300 s, e com outro valor recusa a configuração inteira (400).
+        initial_wait_time: 1,
         interruption_ignore_terms: l.a_ouvir,
         // Só a nossa lista: a deles pode trazer o "sim".
         merge_with_default_ignore_terms: false,

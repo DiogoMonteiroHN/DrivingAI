@@ -295,6 +295,9 @@ export class Nuvem {
       webhook.repete = corpo.retry_enabled === true;
       return [200, { status: "ok" }];
     }
+    // Como a deles: uma espera inicial que não seja -1 nem 1 a 300 s recusa a configuração inteira.
+    const espera = (corpo as { conversation_config?: { turn?: { initial_wait_time?: number } } }).conversation_config?.turn?.initial_wait_time ?? -1;
+    if (espera !== -1 && !(espera >= 1 && espera <= 300)) return [400, { detail: { code: "invalid_parameters", param: "conversation_config.turn.initial_wait_time" } }];
     if (pedido === "POST /v1/convai/agents/create") {
       this.agentes.set(`agent_sintetico${n}`, corpo as unknown as Agente);
       return [200, { agent_id: `agent_sintetico${n}` }];
