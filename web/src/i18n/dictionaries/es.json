@@ -1716,7 +1716,7 @@
     },
     "clips": {
       "titulo": "Mis clips",
-      "texto": "Los clips cortos que la app graba en tus mejores momentos (vuelta récord, mejor curva). Solo tú los ves.",
+      "texto": "Los clips cortos que la app graba en tus mejores momentos (por ejemplo, la vuelta récord o la mejor curva). Solo tú los ves.",
       "espaco": "Espacio",
       "usado": "Has usado {usado} de {limite}.",
       "usadoEquipa": "El equipo ha usado {usado} de {limite}.",
@@ -1737,7 +1737,9 @@
       "momentos": {
         "volta-recorde": "Vuelta récord",
         "melhor-curva": "Mejor curva",
-        "desafio-semanal": "Desafío semanal"
+        "desafio-semanal": "Desafío semanal",
+        "ultrapassagem": "Adelantamiento",
+        "chegada": "Llegada a meta"
       },
       "aCaminho": "{n} clips en camino (reservados por la app; cuentan 10 MB cada uno hasta que llegan).",
       "paginas": "Páginas de los clips",

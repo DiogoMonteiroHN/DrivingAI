@@ -246,6 +246,7 @@ impl Ultimo {
             Self::Sem(SemClip::PrimeiraVolta) => "primeira",
             Self::Sem(SemClip::PrimeiraNaCondicao) => "primeira_condicao",
             Self::Sem(SemClip::NaoMelhorou) => "nao_melhorou",
+            Self::Sem(SemClip::Corrida) => "corrida",
             Self::Sem(SemClip::SemVideo) => "sem_video",
             Self::Sem(SemClip::Teto) => "teto",
             Self::SemImagem => "sem_imagem",
@@ -256,8 +257,10 @@ impl Ultimo {
 
     /// O que fica à vista depois disto: um clip guardado nesta sessão (ou o aviso de que saiu
     /// sem imagem) não sai por uma volta normal a seguir, só por outro clip ou por um problema.
+    /// Numa corrida, "ainda sem clips" não tapa nada do que já aconteceu nela.
     pub fn depois_de(self, antes: Option<Self>) -> Self {
         match (self, antes) {
+            (Self::Sem(SemClip::Corrida), Some(antes)) => antes,
             (
                 Self::Sem(
                     SemClip::NaoConta
