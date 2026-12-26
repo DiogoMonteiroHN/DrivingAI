@@ -28,7 +28,7 @@
 - **Nunca `supabase db push` (nem `supabase migration repair`) em produção.** O histórico de migrações de produção não corresponde aos ficheiros (versões = hora de aplicação, registos que juntam vários ficheiros, 9 ficheiros aplicados no SQL Editor sem registo — ver [`auditoria/2026-12-21-producao.md`](auditoria/2026-12-21-producao.md)); a CLI tentaria reaplicar tudo.
 - **As migrações aplicam-se uma a uma pela coordenadora**, depois do PR no `main`, e conferem-se logo a seguir pelo md5 das funções face ao ficheiro (e RLS/grants quando mudam).
 - Quem escreve a migração não a aplica: diz no PR o número, o que muda e se precisa de cópia de segurança antes.
-- Não colar migrações no SQL Editor a partir de cópias com fins de linha do Windows (ficam funções com CRLF diferentes do repositório).
+- Não colar migrações no SQL Editor a partir de cópias com fins de linha do Windows (ficam funções com CRLF diferentes do repositório). Acontece também a quem copia do GitHub num PC com Windows. Se tiver de ser, comparar o md5 depois de trocar CRLF por LF e ver que nenhum texto entre plicas tem mudanças de linha; e escrever no `ESTADO.md` que a migração não consta no histórico.
 
 ## Segurança (em todos os passos)
 Os dados dos clientes têm de estar bem protegidos. Cada passo é revisto também para segurança.
