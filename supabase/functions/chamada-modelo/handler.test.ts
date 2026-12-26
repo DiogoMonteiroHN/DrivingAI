@@ -1075,8 +1075,20 @@ test("ensaio: ficha sintética, sem tocar na base", async (t) => {
   const ganhar = await dizer(m, [fala("O que é que eu faço para ganhar?")], c);
   assert.equal(ganhar.partes.length, 3);
   assert.match(ganhar.dito, /levas mais cinco quilómetros por hora no ponto mais lento e vais a fundo nove metros mais cedo\./);
-  const ficha = (m.pedidos.at(-1)!.system as Anthropic.TextBlockParam[])[1].text;
+  const [instrucoes, ficha] = (m.pedidos.at(-1)!.system as Anthropic.TextBlockParam[]).map((b) => b.text);
   assert.match(ficha, /## Facts[^#]+\[\[curva_4_ganhar\]\][^#]+## Names[^#]+\[\[curva_4_nome\]\] = curva 4/);
+  // Os blocos que as instruções mandam seguir estão nas notas, e só falam de valores que existem.
+  for (const bloco of ["Summary", "Went well", "Priorities", "Setup in this game"]) {
+    assert.ok(instrucoes.includes(`"${bloco}"`) && ficha.includes(`\n${bloco}:`), bloco);
+  }
+  for (const ref of ["corrida_resumo", "corrida_incidentes", "corrida_partes", "onde_ganhar", "curva_4_ganhar", "combustivel_partida", "combustivel_partida_nome"]) {
+    assert.ok(ficha.includes(`[[${ref}]] = `), ref);
+  }
+  // Como correu: o resumo, o que correu bem, a prioridade e a pergunta cabem todos numa resposta.
+  m.responder(eventos("Vamos por partes. [[corrida_incidentes]]. [[corrida_partes]]. [[combustivel_partida]]. Começamos pela [[curva_4_nome]]?"));
+  const geral = await dizer(m, [fala("Então, como foi a minha corrida?")], c);
+  assert.equal(geral.partes.length, 5);
+  assert.equal(geral.partes.at(-1), "Começamos pela curva quatro? ");
   // Sem o segredo, o ensaio também não abre.
   assert.equal((await pedir(m, [], { ...c, Authorization: "Bearer x" })).status, 401);
 });

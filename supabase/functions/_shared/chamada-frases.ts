@@ -99,8 +99,8 @@ export const FRASES: Record<Lingua, FrasesFixas> = {
 // 4 línguas: a IA também pode falar noutra. De dois para cima, zero, metades, dobros, pares,
 // ordinais, dúzias e a vírgula falada. Passam "um", "uma", "primeiro" e os plurais sem número
 // ("segundos", "décimas"). "Um" só cai quando é uma medida ("um minuto") ou o nome de uma volta
-// ou curva ("na curva um", mas não "na curva um pouco tarde"). Na dúvida, cai: perde-se uma
-// frase, não se diz um número inventado.
+// ou curva ("na curva um", mas não "na curva um pouco tarde"). "Metade" passa quando é o sítio
+// da curva ("a mitad de curva"). Na dúvida, cai: perde-se uma frase, não se diz um número inventado.
 
 /** `usos`: o que nessa língua não é um número, também das listas das outras ("tens", "once"):
  *  tira-se antes de procurar. */
@@ -114,7 +114,7 @@ const PT: Numeros = {
     "vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|(?:duz|trez|quinh|quatroc|seisc|setec|oitoc|novec)ent[oa]s",
     "mil|milhar(?:es)?|[mb]ilh(?:ao|oes)|bili(?:ao|oes)|duzias?|(?:dez|quinz|vint|trint|cent)enas?|par de|virgula|um ponto um",
     "segundo|segundas?|terceir[oa]s?|quart[oa]s?|quint[oa]s?|sext[oa]s?|setim[oa]s?|oitav[oa]s?|non[oa]s?|decim[oa]|\\p{L}+gesim[oa]s?|centesim[oa]|milesim[oa]",
-    "metades?|dobro|dobrou|dupl[oa]|duplicou|triplo|triplicou|quadruplo|tercos?|terca parte|amb[oa]s",
+    "metades|metade(?! d[ae] curva(?!\\p{L}))|dobro|dobrou|dupl[oa]|duplicou|triplo|triplicou|quadruplo|tercos?|terca parte|amb[oa]s",
     // "Minuto e meio", mas não "no início e meio da reta" nem "é meio arriscado" (ver `temNumero`).
     "e mei[oa](?! d[ao]s?(?!\\p{L}))",
     "mei[oa][ -](?:segundo|minuto|volta|hora|quilo|litro|grau|metro|duzia|por cento)",
@@ -131,7 +131,7 @@ const ES: Numeros = {
     "treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|(?:dosc|tresc|cuatroc|quin|seisc|setec|ochoc|novec)ient[oa]s",
     "mil|miles|mill(?:on|ones)|docenas?|(?:dec|quinc|veint|treint|cent)enas?|centenar(?:es)?|par de|un[oa] coma|uno punto uno",
     "segund[oa]|segundas|tercer|tercer[oa]s?|cuart[oa]s?|quint[oa]s?|sext[oa]s?|septim[oa]s?|octav[oa]s?|noven[oa]s?|decim[oa]|\\p{L}+(?:decim|gesim)[oa]s?|centesim[oa]|milesim[oa]",
-    "mitad(?:es)?|doble|triple|cuadruple|duplico|triplico|tercios?|amb[oa]s",
+    "mitades|mitad(?! de (?:la )?curva(?!\\p{L}))|doble|triple|cuadruple|duplico|triplico|tercios?|amb[oa]s",
     "y medi[oa](?! de(?:l| la)(?!\\p{L}))",
     "medi[oa][ -](?:segundo|minuto|vuelta|hora|kilo|litro|grado|metro|docena|por ciento)",
     "un[oa]? (?:minuto|hora|kilo|litro|grado|metro|kilometro|por ciento)",

@@ -228,6 +228,17 @@ test("unidades coladas ao número: o valor inteiro, nas 4 línguas", () => {
   ]);
 });
 
+test("a energia da bateria (MJ), nas 4 línguas", () => {
+  casos("pt-PT", [
+    ["Numa volta típica gastas 3,4 MJ de bateria e recuperas 2,9.", "Numa volta típica gastas três vírgula quatro megajoules de bateria e recuperas dois vírgula nove."],
+    ["1 MJ", "um megajoule"],
+    ["2MJ", "dois megajoules"],
+  ]);
+  casos("pt-BR", [["Você gasta 3,4 MJ de bateria.", "Você gasta três vírgula quatro megajoules de bateria."]]);
+  casos("es-ES", [["Gastas 3,4 MJ de batería; ella, 1 MJ.", "Gastas tres coma cuatro megajulios de batería; ella, un megajulio."]]);
+  casos("en-GB", [["You spend 3.4 MJ of battery, then 1 MJ.", "You spend three point four megajoules of battery, then one megajoule."]]);
+});
+
 test("milhares com espaço: um só número, só com unidade ou nome e sem etiqueta antes", () => {
   for (const espaco of [" ", "\u00a0", "\u202f"]) {
     casos("pt-PT", ([

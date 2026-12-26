@@ -21,7 +21,7 @@
 | Quem | O que recebe | Para quê | Quanto tempo fica |
 |---|---|---|---|
 | **ElevenLabs** | a voz do piloto enquanto o microfone está aberto e o que ele escrever a meio da conversa; o texto que o engenheiro diz. O browser liga-se diretamente a ela, por isso vê também o endereço IP | passar a voz a texto e dizer as respostas | o som: pedimos que não o grave. A conversa escrita: pedimos que a apague quando acertamos os minutos, normalmente em poucos minutos, e em todo o caso ao fim de 1 dia **[confirmar 2]** |
-| **Anthropic** | a conversa, já em texto; os números da sessão; o que se combinou em debriefs anteriores na mesma pista com o mesmo carro; os programas de treino | escrever as respostas do engenheiro | não se sabe: não está no nosso código **[confirmar 3]** |
+| **Anthropic** | a conversa, já em texto; os números da sessão, também os do carro do piloto (combustível, bateria, pneus, travões, danos e setup); o que se combinou em debriefs anteriores na mesma pista com o mesmo carro; os programas de treino | escrever as respostas do engenheiro | não se sabe: não está no nosso código **[confirmar 3]** |
 | **Nós (Supabase, em Paris)** | a conversa escrita, como as outras mensagens do debrief, e as decisões; de cada conversa, a data, a duração, a língua, como acabou, que especialistas podiam falar, quantas respostas houve, quanto texto a IA tratou, quanto custou e que versão do aviso se leu | mostrar o debrief e controlar os minutos e os custos | enquanto a conta existir. O som nunca cá chega |
 
 - Não mandamos à ElevenLabs nem à Anthropic o nome, o e-mail nem o id da conta. Se o piloto os disser, vão na conversa:
@@ -60,11 +60,11 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **3. ElevenLabs (substitui o ponto de hoje)**
 
-> ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe o texto a dizer. Se falares com o engenheiro por voz, o teu browser liga-se diretamente à ElevenLabs, que recebe a tua voz enquanto o microfone estiver aberto, o que escreveres durante a conversa e o teu endereço IP. Serve para passar a tua voz a texto e dizer as respostas. Não lhe enviamos o teu nome, o teu e-mail nem a tua conta. Pedimos-lhe que não grave o som e que apague a conversa escrita depois de acabar, no máximo ao fim de 1 dia.
+> ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe o texto a dizer, que pode ter números da sessão e do teu carro. Se falares com o engenheiro por voz, o teu browser liga-se diretamente à ElevenLabs, que recebe a tua voz enquanto o microfone estiver aberto, o que escreveres durante a conversa e o teu endereço IP. Serve para passar a tua voz a texto e dizer as respostas. Não lhe enviamos o teu nome, o teu e-mail nem a tua conta. Pedimos-lhe que não grave o som e que apague a conversa escrita depois de acabar, no máximo ao fim de 1 dia.
 
 **4. Anthropic (substitui o ponto de hoje)**
 
-> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão, as decisões de debriefs anteriores na mesma pista, o estado dos teus programas de treino (com datas) e a conversa em texto, sem o teu nome nem o teu e-mail, a não ser que os digas. O som não.
+> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão (também dados já calculados do teu carro: combustível, bateria, pneus, travões, danos e setup; nunca os ficheiros das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos teus programas de treino (com datas) e a conversa em texto, sem o teu nome nem o teu e-mail, a não ser que os digas. O som não.
 
 **5. O fornecedor do teu browser (substitui o ponto de hoje)**
 
@@ -102,11 +102,11 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **3. ElevenLabs (substitui o ponto de hoje)**
 
-> ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe o texto a ser dito. Se você falar com o engenheiro por voz, o seu navegador se conecta diretamente à ElevenLabs, que recebe a sua voz enquanto o microfone estiver aberto, o que você escrever durante a conversa e o seu endereço IP. Serve para transformar a sua voz em texto e dizer as respostas. Não enviamos a ela o seu nome, o seu e-mail nem a sua conta. Pedimos que não grave o áudio e que apague a conversa escrita depois que ela terminar, no máximo em 1 dia.
+> ElevenLabs: gera a voz do engenheiro (nos planos pagos); recebe o texto a ser dito, que pode ter números da sessão e do seu carro. Se você falar com o engenheiro por voz, o seu navegador se conecta diretamente à ElevenLabs, que recebe a sua voz enquanto o microfone estiver aberto, o que você escrever durante a conversa e o seu endereço IP. Serve para transformar a sua voz em texto e dizer as respostas. Não enviamos a ela o seu nome, o seu e-mail nem a sua conta. Pedimos que não grave o áudio e que apague a conversa escrita depois que ela terminar, no máximo em 1 dia.
 
 **4. Anthropic (substitui o ponto de hoje)**
 
-> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão, as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa em texto, sem o seu nome nem o seu e-mail, a não ser que você os diga. O áudio não.
+> Anthropic: gera as respostas do debrief, escrito e por voz; recebe os dados da sessão (também dados já calculados do seu carro: combustível, bateria, pneus, freios, danos e setup; nunca os arquivos das voltas), as decisões de debriefs anteriores na mesma pista, o estado dos seus programas de treino (com datas) e a conversa em texto, sem o seu nome nem o seu e-mail, a não ser que você os diga. O áudio não.
 
 **5. O fornecedor do seu navegador (substitui o ponto de hoje)**
 
@@ -144,11 +144,11 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **3. ElevenLabs (sustituye el punto de hoy)**
 
-> ElevenLabs: genera la voz del ingeniero (en los planes de pago); recibe el texto que hay que decir. Si hablas con el ingeniero por voz, tu navegador se conecta directamente con ElevenLabs, que recibe tu voz mientras el micrófono esté abierto, lo que escribas durante la conversación y tu dirección IP. Sirve para pasar tu voz a texto y decir las respuestas. No le enviamos tu nombre, tu correo ni tu cuenta. Le pedimos que no grabe el audio y que borre la conversación escrita cuando termine, como máximo al cabo de 1 día.
+> ElevenLabs: genera la voz del ingeniero (en los planes de pago); recibe el texto que hay que decir, que puede llevar números de la sesión y de tu coche. Si hablas con el ingeniero por voz, tu navegador se conecta directamente con ElevenLabs, que recibe tu voz mientras el micrófono esté abierto, lo que escribas durante la conversación y tu dirección IP. Sirve para pasar tu voz a texto y decir las respuestas. No le enviamos tu nombre, tu correo ni tu cuenta. Le pedimos que no grabe el audio y que borre la conversación escrita cuando termine, como máximo al cabo de 1 día.
 
 **4. Anthropic (sustituye el punto de hoy)**
 
-> Anthropic: genera las respuestas del debrief, escrito y por voz; recibe los datos de la sesión, las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación en texto, sin tu nombre ni tu correo, salvo que los digas. El audio no.
+> Anthropic: genera las respuestas del debrief, escrito y por voz; recibe los datos de la sesión (también datos ya calculados de tu coche: combustible, batería, neumáticos, frenos, daños y reglaje; nunca los archivos de las vueltas), las decisiones de debriefs anteriores en el mismo circuito, el estado de tus programas de entrenamiento (con fechas) y la conversación en texto, sin tu nombre ni tu correo, salvo que los digas. El audio no.
 
 **5. El proveedor de tu navegador (sustituye el punto de hoy)**
 
@@ -186,11 +186,11 @@ também o aviso; e, a partir do dia em que algum piloto o tenha lido, a versão 
 
 **3. ElevenLabs (replaces today's point)**
 
-> ElevenLabs: generates the engineer's voice (on paid plans); it receives the text to be spoken. If you talk to your engineer by voice, your browser connects directly to ElevenLabs, which receives your voice while the microphone is on, anything you type during the conversation and your IP address. It uses them to turn your voice into text and to speak the replies. We don't send it your name, your email or your account. We ask it not to record the audio and to delete the written conversation once it ends, within 1 day at most.
+> ElevenLabs: generates the engineer's voice (on paid plans); it receives the text to be spoken, which may include figures from the session and your car. If you talk to your engineer by voice, your browser connects directly to ElevenLabs, which receives your voice while the microphone is on, anything you type during the conversation and your IP address. It uses them to turn your voice into text and to speak the replies. We don't send it your name, your email or your account. We ask it not to record the audio and to delete the written conversation once it ends, within 1 day at most.
 
 **4. Anthropic (replaces today's point)**
 
-> Anthropic: generates the debrief replies, written and spoken; it receives the session data, decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation as text, without your name or email unless you say them. Not the audio.
+> Anthropic: generates the debrief replies, written and spoken; it receives the session data (including data already worked out from your car: fuel, battery, tyres, brakes, damage and setup; never the lap files), decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation as text, without your name or email unless you say them. Not the audio.
 
 **5. Your browser's provider (replaces today's point)**
 

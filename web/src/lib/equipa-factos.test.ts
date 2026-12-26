@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { REGISTO_LINGUAS } from "../i18n/linguas.ts";
-import { dicionario, frases, leiturasMonza, monza } from "./equipa-exemplo.ts";
+import { corridaExemplo, dicionario, frases, leiturasExemplo, leiturasMonza, monza } from "./equipa-exemplo.ts";
 import { type ChaveFacto, type DadosEquipa, type Facto, factosEquipa, factosParaModelo, fraseFacto, setupsDoPiloto } from "./equipa-factos.ts";
+import { doCarro } from "./carro-factos.ts";
 import { ESPECIALISTAS, type IdEspecialista, type LinhaEquipa } from "./equipa-sessao.ts";
 
 const pt = frases("pt-PT");
@@ -13,7 +14,7 @@ const vazia: DadosEquipa = {
 };
 const textos = (l = "pt") => {
   const d = dicionario(l);
-  return { factos: d.conta.sessoes.equipa.factos, compostos: { ...d.conta.estilo.compostos, ...d.conta.sessoes.equipa.compostos }, campos: d.biblioteca.nomesValores };
+  return { factos: d.conta.sessoes.equipa.factos, compostos: { ...d.conta.estilo.compostos, ...d.conta.sessoes.equipa.compostos }, campos: d.biblioteca.nomesValores, lingua: REGISTO_LINGUAS.find((x) => x.caminho === l)!.codigo };
 };
 const de = (d: DadosEquipa, id: IdEspecialista, l = "pt", sep: "," | "." = ",") =>
   factosEquipa(d).factos.filter((f) => f.especialista === id).map((f) => fraseFacto(f, textos(l), sep)).join(" ").replaceAll("\u00a0", " ");
@@ -26,7 +27,7 @@ const volta = (numero: number, tempo_ms: number | null, valida = true) => ({ num
 
 test("Monza: cada especialista diz o que foi medido", () => {
   const esperado: Record<IdEspecialista, string> = {
-    performance: "Melhor volta: a 13, em 1:24,000 (entre 11 voltas válidas com tempo). A curva 8 é onde costumas perder mais tempo: 0,120 s por volta face à tua volta de referência (15 voltas medidas).",
+    performance: "Melhor volta: a 13, em 1:24,000 (entre 11 voltas válidas com tempo). A curva 1 é onde costumas perder mais tempo: 0,170 s por volta face à tua melhor volta (9 voltas medidas).",
     spotter: "4 contactos. Assinalou: “Bandeira amarela no setor um”.",
     diretor: "2 penalizações; o motivo não ficou gravado. 1 saída de pista.",
     pneus: "Médios: 3,25% de desgaste por volta no pneu mais gasto (só 2 voltas medidas). Macios: 5,50% de desgaste por volta no pneu mais gasto (só 2 voltas medidas).",
@@ -39,6 +40,68 @@ test("Monza: cada especialista diz o que foi medido", () => {
   for (const id of ESPECIALISTAS) assert.equal(de(base, id), esperado[id], id);
   const e = factosEquipa(base);
   assert.deepEqual([e.semNada, e.semDados], [[], []]);
+});
+
+/** A corrida inventada com os dados do carro. */
+const comCarro: DadosEquipa = { ...corridaExemplo, voltas: corridaExemplo.laps, frases: pt, ...leiturasExemplo };
+
+test("os dados do carro: cada especialista diz também o que o carro mediu", () => {
+  assert.equal(de(comCarro, "energia"), "1,200 kg de combustível por volta (11 voltas medidas). Acabaste com 6,8 kg de combustível, que davam para mais 5 voltas. "
+    + "Para uma corrida igual chegavam 19 kg à partida em vez de 24, com uma volta de margem. Numa volta típica gastas 5,2 MJ de bateria e recuperas 5. "
+    + "Passaste na meta com a bateria quase vazia nas voltas 2, 3, 5 e 9. Numa volta típica passas na meta com a bateria a 39% do máximo que lá teve. "
+    + "Acabaste a corrida com a bateria a 24% do máximo que teve na meta.");
+  assert.ok(de(comCarro, "pneus").endsWith("Na paragem, o pneu mais gasto era o de trás à esquerda, com 14% de desgaste em 6 voltas. "
+    + "No fim, o pneu mais gasto era o de trás à esquerda, com 19% de desgaste em 8 voltas. Os pneus da esquerda gastaram-se mais, 2,2% por volta contra 1,6% do outro lado. "
+    + "O pneu de trás à esquerda foi quase sempre o que mais aqueceu, 101 °C numa volta típica."));
+  assert.equal(de(comCarro, "sistemas"), "O travão da frente à esquerda aqueceu quase sempre mais do que o do outro lado, uns 80 °C.");
+  // Sem eles (sessão antiga, ou o piloto ainda não aceitou que vão para a IA), fica tudo como antes; o consumo sai do
+  // que ficou guardado à parte.
+  const { factos } = factosEquipa({ ...comCarro, linhasCarro: undefined });
+  const semConsumo = (fs: Facto[]) => fs.filter((f) => !doCarro(f) && !["desgaste", "combustivel"].includes(f.chave));
+  assert.deepEqual(semConsumo(factosEquipa(comCarro).factos), semConsumo(factos));
+  assert.equal(factos.find((f) => f.chave === "combustivel")!.medidas, leiturasExemplo.consumo!.length);
+  assert.equal(factos.some(doCarro), false);
+});
+
+test("o consumo sai das linhas do carro, que têm todas as voltas; o guardado à parte só vale onde elas não chegam", () => {
+  const facto = (chave: string, mais: Partial<DadosEquipa> = {}) => factosEquipa({ ...comCarro, ...mais }).factos.filter((f) => f.chave === chave).map((f) => [f.valores, f.medidas]);
+  // O consumo guardado tem metade das voltas, e outros números: não manda.
+  const consumo = leiturasExemplo.consumo!.filter((c) => c.numero % 2).map((c) => ({ ...c, combustivel_kg: 1.9, desgaste_pct: 9 }));
+  assert.deepEqual(facto("combustivel", { consumo }).map(([v, n]) => [Number((v as { kg: number }).kg).toFixed(3), n]), [["1.200", 11]]);
+  // 2,4 é o da roda de trás à esquerda, a mais gasta: não o de outra roda (o jogo e o ecrã têm ordens diferentes).
+  assert.deepEqual(facto("desgaste", { consumo }).map(([v, n]) => [(v as { composto: number }).composto, Number((v as { pct: number }).pct).toFixed(2), n]), [[17, "2.40", 4], [18, "2.40", 7]]);
+  // Só com uma linha, e três voltas guardadas: valem as guardadas.
+  const uma = leiturasExemplo.linhasCarro!.filter((l) => l.numero === 3);
+  assert.deepEqual(facto("combustivel", { consumo, linhasCarro: uma }).map(([v]) => Number((v as { kg: number }).kg).toFixed(1)), ["1.9"]);
+  // Sem nada guardado, contam as que houver.
+  assert.deepEqual(facto("combustivel", { consumo: [], linhasCarro: uma }).map(([, n]) => n), [1]);
+});
+
+test("a bateria vazia no fim da reta em todas as voltas que se viram diz-se assim, e não 'em 7 das 7'", () => {
+  const dito = (n: number, lingua = "pt") => fraseFacto({ especialista: "energia", chave: "reta_vazia", valores: { de: 2, ate: 3, meta: 0, n, total: 7 }, medidas: 7, importancia: 3 }, textos(lingua), lingua === "en" ? "." : ",");
+  assert.match(dito(7), /em todas as 7\u00a0voltas que vimos\.$/);
+  assert.match(dito(5), /em 5 das 7\u00a0voltas que vimos\.$/);
+  for (const l of ["br", "es", "en"]) assert.doesNotMatch(dito(7, l), /7 [^.]* 7/, l);
+});
+
+test("as voltas que o jogo cortou a meio contam-se à parte das que já começaram anuladas", () => {
+  const com = (ms: (number | null | undefined)[]) => factosEquipa({ ...vazia, voltas: ms.map((anulada_m, i) => ({ ...volta(i + 1, 80_000, false), anulada_m })) }).factos.find((f) => f.chave === "voltas_anuladas")!.valores;
+  assert.deepEqual(com([0, 900, 2400, null, undefined]), { n: 5, cortadas: 2 });
+  assert.deepEqual(com([0, null]), { n: 2 });
+});
+
+test("os dados do carro: chuva, contrarrelógio, corrida inacabada e a volta que um flashback desfez", () => {
+  const chaves = (mais: Partial<DadosEquipa>) => factosEquipa({ ...comCarro, ...mais }).factos.filter(doCarro).map((f) => f.chave);
+  const retas = (["reta_gasta", "reta_tempo"] as const).map((chave): Facto => ({ especialista: "energia", chave, valores: { de: 2, ate: 3, meta: 0, pct: 40, ms: 60 }, medidas: 7, importancia: 2 }));
+  const todas = chaves({ retas });
+  const choveu = [linha("meteorologia", { ultima: ["rain.started"] })];
+  assert.deepEqual(chaves({ retas, equipa: choveu }), todas.filter((c) => c !== "combustivel_partida" && c !== "reta_tempo"));
+  assert.deepEqual(chaves({ retas, tipo_sessao: "contra-relogio" }), []);
+  assert.deepEqual(chaves({ retas, resumo: { ...leiturasExemplo.resumo!, terminou: false } }), todas.filter((c) => !/^combustivel_|_fim$/.test(c)));
+  // A linha de uma volta 15 que já não existe: a última é a 14 na mesma.
+  const [ultima] = leiturasExemplo.linhasCarro!.slice(-1);
+  assert.deepEqual(chaves({ retas, linhasCarro: [...leiturasExemplo.linhasCarro!, { ...ultima, numero: 15 }] }), todas);
+  assert.deepEqual(chaves({ retas, linhasCarro: [] }), [], "sem linhas, nem as retas");
 });
 
 test("sessão sem nada: todos sem dados, nenhum facto e nada para o modelo", () => {
@@ -492,6 +555,12 @@ test("as frases existem nas 4 línguas, sem chavetas por preencher e com singula
     f("performance", "sem_valida", { n: 1 }), f("performance", "sem_valida", { n: 2 }),
     f("setup", "setup_mudou_entre", { campo: "asa_frente", de: 3, para: 5, antes: 3, volta: 9 }),
     f("meteorologia", "chuva_aviso", { min: 5 }), f("setup", "setup_mais", { n: 1 }), f("setup", "setup_mais", { n: 4 }),
+    ...factosEquipa(comCarro).factos,
+    ...[0, 1].map((n) => f("energia", "combustivel_sobra", { kg: 0.42, n }, 9)), f("energia", "bateria_vazia", { n: 7, total: 9, voltas: "1,2,3,4,5,6,7" }, 9),
+    ...[0, 1].flatMap((meta) => [
+      f("energia", "reta_gasta", { de: 4, ate: 1, meta, pct: 31 }, 7), f("energia", "reta_vazia", { de: 4, ate: 1, meta, n: 4, total: 7 }, 7),
+      f("energia", "reta_tempo", { de: 4, ate: 1, meta, ms: 52 }, 7),
+    ]),
   ];
   const chaves = Object.keys(textos("pt").factos);
   for (const l of REGISTO_LINGUAS.map((x) => x.caminho)) {
@@ -506,6 +575,12 @@ test("as frases existem nas 4 línguas, sem chavetas por preencher e com singula
     }
     assert.ok(dicionario(l).conta.sessoes.equipa.semDados.includes("{lista}") && dicionario(l).conta.sessoes.equipa.semNada.includes("{lista}"));
   }
+  const diz = (chave: ChaveFacto, valores: Facto["valores"], l = "pt") => fraseFacto(f("energia", chave, valores, 9), textos(l), l === "en" ? "." : ",").replaceAll("\u00a0", " ");
+  assert.equal(diz("combustivel_sobra", { kg: 0.42, n: 0 }), "Acabaste com 0,4 kg de combustível, menos do que gastas numa volta.");
+  assert.equal(diz("combustivel_sobra", { kg: 1.9, n: 1 }, "en"), "You finished with 1.9 kg of fuel, enough for 1 more lap.");
+  assert.equal(diz("bateria_vazia", { n: 7, total: 9, voltas: "1,2,3,4,5,6,7" }, "es"), "Pasaste por meta con la batería casi vacía en 7 de las 9 vueltas medidas.");
+  assert.equal(diz("reta_vazia", { de: 4, ate: 1, meta: 1, n: 4, total: 7 }), "Chegaste quase sem bateria ao fim da reta da meta, em 4 das 7 voltas que vimos.");
+  assert.equal(diz("reta_tempo", { de: 4, ate: 5, meta: 0, ms: 52 }, "br"), "Nas voltas em que você gastou mais bateria entre a curva 4 e a curva 5, levou 0,05 s a menos ali.");
   assert.equal(de({ ...base, frases: frases("en-GB") }, "diretor", "en", "."), "2 penalties; the reason was not recorded. Off track once.");
   assert.equal(de({ ...base, frases: frases("es-ES") }, "estratega", "es"), "Parada entre las vueltas 10 y 11: de medios a blandos.");
   assert.equal(de({ ...base, frases: frases("pt-BR") }, "spotter", "br").startsWith("4 contatos. Registrou: “"), true);
@@ -519,6 +594,11 @@ test("texto para o modelo: curto, com as voltas medidas e sem causas", () => {
   assert.match(t, /2 penalties, reason not recorded; 1 off-track\./);
   assert.match(t, /pit stop between laps 10 and 11, mediums to softs/);
   assert.ok(t.length < 1400, String(t.length));
+  const carro = factosParaModelo(factosEquipa(comCarro), textos("pt").campos);
+  assert.match(carro, /finished with 6\.8 kg of fuel, enough for 5 more laps \(11 laps measured\)/);
+  assert.match(carro, /battery almost empty at the line on 4 of 12 laps measured \(laps 2, 3, 5, 9\)/);
+  assert.match(carro, /most worn tyre at the stop: rear left, 14% after 6 laps on that set/);
+  assert.doesNotMatch(carro, /undefined|NaN|null/);
   const pouco = factosParaModelo(factosEquipa({ ...vazia, voltas: [volta(1, 80_000)], resumo: { contactos: 0, penalizacoes: 0, saidas_pista: 0, voltas_apagadas: 0 } }));
   assert.match(pouco, /Nothing to report: spotter, sporting director\.\nNo data recorded: tyres, /);
 });

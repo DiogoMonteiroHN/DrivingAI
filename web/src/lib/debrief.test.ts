@@ -4,6 +4,7 @@ import {
   contextoSessao, conversaParaModelo, instrucoes, limparTexto, type Mensagem, notaDaVoz, type SessaoDebrief, validarResposta,
 } from "./debrief.ts";
 import { ondeAnulada, zonasDaSessao } from "./anulada.ts";
+import type { CurvaMedida } from "./curva-ganhar.ts";
 import { grelhaMicrosetores } from "./microsetores.ts";
 
 const volta = (numero: number, tempo_ms: number | null, valida = true, micro: number[] | null = null, curvas: SessaoDebrief["laps"][0]["corner_metrics"] = []) => ({
@@ -309,6 +310,41 @@ test("instruções: a melhor curva responde-se com os dados, com cuidado nas vol
     assert.match(instrucoes(l), /invalid lap may come from exceeding track limits/);
     assert.match(instrucoes(l), /Never make up why/);
   }
+});
+
+test("instruções: resumo, prioridades, setup e o que não se diz, nas 4 línguas", () => {
+  for (const l of ["pt-PT", "pt-BR", "es-ES", "en-GB"] as const) {
+    const i = instrucoes(l);
+    for (const regra of [
+      // As prioridades vêm feitas do código; as sessões sem elas continuam com o resumo de sempre.
+      /"Worked out by the app" block, follow it: the summary, what went well and the priorities, in that order\. Never add priorities of your own/,
+      /asked how it went: the summary, one thing that went well with its proof, the first priority, and ask how the car felt/,
+      /Without that block: pace, best lap vs ideal lap if it is given/, /invalid laps with where the game invalidated them, if the data says so/,
+      /Asked what to improve or optimise: the first priority not yet discussed, what to do next time, and offer the next one/,
+      // Quem pergunta pelo carro não leva uma curva como resposta.
+      /Asked about the car: the first one about the car \(fuel, battery, tyres\); if there is none, ask what the car does/,
+      // O que não se inventa nem se promete.
+      /Never judge without a fact \("solid", "good race"\)/, /Never promise time where the block says it was not measured/,
+      /If something was not recorded \(position, other drivers\), say so in a few words and give the closest fact/,
+      /Use ONLY the numbers in the session data below\. Never invent/,
+      // Setup e travagem.
+      /Ask first what the car does and in which part of the turn\. Then ONE change, in one direction, and what they should feel/, /without it, do not say where/,
+      /never a certainty, and must be allowed by the game's rules/, /Never give a braking point or a distance to a board/, /they pick their own marker/,
+    ]) assert.match(i, regra, l);
+  }
+});
+
+test("curvas: com a conta da equipa, a tabela diz contra que volta é, e marca as que só se sabem contra a de referência", () => {
+  const ler = (medidas?: CurvaMedida[]) => contextoSessao(sessao, "Spa", [], null, medidas);
+  const com = ler([{ curva: 1, ms: 139, n: 5, ateAli: false }, { curva: 6, ms: -42, n: 4, ateAli: true }]);
+  assert.match(com, /median of the clean laps vs the driver's best lap \(with a \*: only known vs the reference lap of each lap\)/);
+  assert.match(com, /^T1 \| 139 \| /m);
+  assert.match(com, /^T6 \| -42\* \| /m);
+  // Sem nenhuma contra a melhor volta, a tabela é a de sempre e não há asteriscos.
+  const antiga = ler([{ curva: 1, ms: 139, n: 5, ateAli: true }]);
+  assert.match(antiga, /median delta ms over valid laps vs the reference lap/);
+  assert.doesNotMatch(antiga, /^T\d+ \| -?\d+\*/m);
+  assert.match(ler(), /median delta ms over valid laps vs the reference lap/);
 });
 
 test("curvas: os metros são posições na pista, não distância à curva", () => {

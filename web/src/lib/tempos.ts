@@ -46,3 +46,17 @@ export function deltaMs(d: number | null | undefined, sep: Sep = "."): string {
 export function segundosSemSinal(ms: number, sep: Sep = "."): string {
   return (Math.abs(Math.round(ms)) / 1000).toFixed(3).replace(".", sep);
 }
+
+/** Uma diferença em segundos, sem sinal: à décima ou, abaixo de 0,095 s, à centésima. null se
+ *  arredondar para zero (não se diz). */
+export function diferencaDita(ms: number, sep: Sep): string | null {
+  const x = Math.abs(ms);
+  const t = x >= 95 ? (Math.round(x / 100) / 10).toFixed(1) : (Math.round(x / 10) / 100).toFixed(2);
+  return Number(t) === 0 ? null : t.replace(".", sep);
+}
+
+/** Uma medida com uma casa, ou com as que forem precisas para não dar zero (até três); "3,0" é "3". */
+export function medidaDita(x: number, sep: Sep): string | null {
+  const t = [10, 100, 1000].map((c) => Math.round(x * c) / c).find((v) => v !== 0);
+  return t === undefined ? null : String(t).replace(".", sep);
+}

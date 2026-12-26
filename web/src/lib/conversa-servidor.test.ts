@@ -24,10 +24,10 @@ const d = dicionario("pt");
 const conversa = montarConversa({
   sessao: monza, mensagens: [], decisoes: [],
   contexto: {
-    contexto: "", pista: "Monza", voltas: monza.laps, leituras: leiturasMonza, anteriores: [], programas: "", aChegar: false,
+    contexto: "", pista: "Monza", voltas: monza.laps, leituras: leiturasMonza, anteriores: [], programas: "", aChegar: false, plano: null,
     equipa: factosEquipa({ jogo: monza.jogo, tipo_sessao: monza.tipo_sessao, condicoes: monza.condicoes, voltas: monza.laps, frases: frases("pt-PT"), ...leiturasMonza }),
   },
-}, { ...d.conta.sessoes.conversaDados, compostos: d.conta.estilo.compostos, campos: d.biblioteca.nomesValores, lingua: "pt-PT", sep: "," })!;
+}, { ...d.conta.sessoes.conversaDados, factos: d.conta.sessoes.equipa.factos, compostos: d.conta.estilo.compostos, campos: d.biblioteca.nomesValores, lingua: "pt-PT", sep: "," })!;
 
 type Pedido = { url: string; cabecalhos: Headers; corpo: Record<string, unknown> };
 /** Dependências falsas; `funcao` é o que a função `chamada` responde. */

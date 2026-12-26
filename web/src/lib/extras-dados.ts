@@ -19,7 +19,8 @@ export async function concorrentesLigados(supabase: ClienteConfirmado): Promise<
 }
 
 const BUCKET = "telemetria";
-const pasta = (c: Contexto) => `${c.userId}/${c.sessao.id}`;
+type DaSessao = Pick<Contexto, "supabase" | "userId"> & { sessao: { id: string } };
+const pasta = (c: DaSessao) => `${c.userId}/${c.sessao.id}`;
 
 /** Os números das voltas desta sessão com ficheiro de extras. */
 async function comFicheiro(c: Contexto): Promise<number[]> {
@@ -76,7 +77,7 @@ export async function carregarExtras(c: Contexto): Promise<RespostaExtras | null
 /** O ficheiro de uma volta, já descomprimido e conferido: do tamanho certo, bem formado e desta volta
  *  (um que tenha ficado de uma volta desfeita não serve). */
 export async function ficheiroDeExtras(
-  c: Contexto, v: { numero: number; tempo_ms: number | null },
+  c: DaSessao, v: { numero: number; tempo_ms: number | null },
 ): Promise<{ raw: Uint8Array; extras: ExtrasFicheiro } | null> {
   const { data, error } = await c.supabase.storage.from(BUCKET).download(`${pasta(c)}/${v.numero}.zst`);
   if (error || !data || data.size > MAX_FICHEIRO_EXTRAS) return null;

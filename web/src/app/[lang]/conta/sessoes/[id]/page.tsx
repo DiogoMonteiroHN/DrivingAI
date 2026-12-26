@@ -145,8 +145,8 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         {/* A tua equipa (3.5) e o debrief, colados e logo no topo: são estes os factos que o
             engenheiro recebe. A página espera por eles (leituras curtas): a entrar depois,
             empurravam o resto para baixo. */}
-        <EquipaSessao supabase={conta.supabase} userId={conta.user.id} sessao={s} voltas={voltas} codigo={HTML_LANG[lang]} sep={sep}
-          t={t.equipa} aChegar={d.conta.avancado.aChegar} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
+        <EquipaSessao supabase={conta.supabase} userId={conta.user.id} sessao={s} voltas={voltas.map((v) => ({ ...v, anulada_m: anuladas.get(v.numero) }))}
+          codigo={HTML_LANG[lang]} sep={sep} t={t.equipa} aChegar={d.conta.avancado.aChegar} compostos={d.conta.estilo.compostos} campos={d.biblioteca.nomesValores} />
         {debrief && (
           <Cartao titulo={t.debrief.titulo} idTitulo="debrief-titulo">
             {/* Sem nenhuma volta com tempo não há de que falar: nem se mostra o botão da conversa por voz. */}
