@@ -182,7 +182,7 @@ impl Topic {
 /// Preferências guardadas no perfil do piloto.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriverPrefs {
-    /// Em treino e qualificação (e, até as prioridades do stint falarem, também em corrida).
+    /// Em treino e qualificação.
     pub timing: CallTiming,
     /// O momento do conselho da prioridade do stint, em corrida. À saída, sai logo depois da curva,
     /// para a volta seguinte.
@@ -369,11 +369,9 @@ impl DriverPrefs {
     fn set_timing(&mut self, t: CallTiming, racing: bool) {
         if racing {
             self.race_timing = t;
+        } else {
+            self.timing = t;
         }
-        // Em corrida ainda fala o treinador, que lê este: sem isto a resposta ("Entendido, digo-te
-        // à saída da curva.") não era verdade. Quando em corrida só falarem as prioridades do stint
-        // (P1), muda-se aqui só o de fora de corrida.
-        self.timing = t;
     }
 
     fn apply(&mut self, text: &str, racing: bool) -> PrefChange {
@@ -792,7 +790,8 @@ mod tests {
         p.apply_command_racing("diz-me antes da curva");
         assert_eq!(
             (p.race_timing, p.timing),
-            (CallTiming::BeforeCorner, CallTiming::BeforeCorner)
+            (CallTiming::BeforeCorner, CallTiming::AfterCorner),
+            "o de fora de corrida não muda"
         );
         // Os ficheiros de antes, e um valor que não existe: antes da curva.
         for t in [

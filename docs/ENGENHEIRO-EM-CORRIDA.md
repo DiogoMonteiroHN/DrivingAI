@@ -250,6 +250,18 @@ O primeiro ato do P0a é conferir `Message`, `DrivingState` e `poll` no `main` e
 | Fez o que se pediu e melhorou em parte | "Boa travagem." `praise.good_braking` se o erro era travar; senão "Isso mesmo." `praise.thats_it` | À saída dessa curva | Igual |
 | Melhor volta com uma prioridade de travagem aberta | "Boa volta! Mas ainda há tempo na travagem da curva oito." `praise.good_lap` + `praise.more_in_braking` + `corner.end.8` | Na meta, no lugar do elogio simples | Carros perto |
 
+**Acertos depois de duas revisões do código** (onde o resto desta secção for diferente, vale isto):
+- **À chuva só "trava mais cedo".** Com a pista a molhar-se, um piloto sem erros passa mais devagar de volta para volta.
+- **Sem o estado do carro** (iRacing, ACC e LMU) não há "leva mais velocidade" nem mudança. Nem para quem trava depois do alvo: passa devagar por isso.
+- **Não cabe na reta antes:** diz-se à saída dessa curva, para a volta seguinte. "Trava mais tarde" não: fica o anúncio.
+- **Já fez o pedido e não ganhou tempo:** não se repete, larga-se calado. Ao julgar se melhorou também se tira a perda comum.
+- **Elogio:** duas voltas seguidas, ou três se pelo meio houve uma que não conta (trânsito, anulada). Uma volta anulada nunca se julga.
+- **Em ritmo**, o mínimo sobe de 150 para 200 ms.
+- **"Cuidado com a traseira na saída das curvas lentas"** é uma ordem até à paragem, como "Poupa os pneus".
+- **"Boa volta! Mas…"** segue as regras dos conselhos (ordens, 2 últimas voltas, Safety Car, amarela, boxes, carro perto). Se já não se pode pedir, fica "Boa volta!".
+- **Um aviso de segurança, regras ou chuva corta** uma frase que podia esperar. Com um carro lento ou parado à frente não se diz "trava mais tarde".
+- **As travagens são também as dele:** a zona calada começa onde ele trava ou onde a referência trava, o que vier primeiro. Quando o tempo muda e ainda não há referência, servem as de antes, com mais folga.
+
 As frases de velocidade que já existem (`speed.carry.N` + `speed.insteadof.N`) duram 5 a 6,4 s [calc]: não cabem antes de uma curva em corrida.
 
 ### Regras e números

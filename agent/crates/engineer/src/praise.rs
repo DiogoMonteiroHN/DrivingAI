@@ -68,9 +68,10 @@ impl Praise {
     }
 
     /// O último elogio saiu da fila sem se ouvir: não conta como dito, e o próximo que se merecer
-    /// não espera por ele.
+    /// não espera por ele. "Boa volta!" também pode ter saído com o que lhe falta
+    /// ([`crate::speech::corrida::BOA_VOLTA_MAS`]).
     pub fn unheard(&mut self, text: &str) {
-        if let Some((_, lap, before)) = self.last_call.take_if(|(t, ..)| *t == text) {
+        if let Some((_, lap, before)) = self.last_call.take_if(|(t, ..)| text.starts_with(*t)) {
             (self.missed, self.told) = (Some(lap), before);
         }
     }
@@ -79,6 +80,7 @@ impl Praise {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::speech::corrida::{BOA_VOLTA_MAS, com_numero};
     use crate::testlaps::{make_lap, track};
 
     /// Diz em que voltas se elogia, com estes tempos (ms); `ritmo`: a partir de que volta.
@@ -135,6 +137,9 @@ mod tests {
         p.unheard(GOOD_LAP);
         assert_eq!(p.on_lap(&ate(3), true), None, "a volta 3 já passou");
         assert_eq!(p.on_lap(&ate(4), false), Some(GOOD_LAP));
+        // Com o que ainda falta à volta, é o mesmo elogio.
+        p.unheard(&com_numero(BOA_VOLTA_MAS, 8));
+        assert_eq!(p.on_lap(&ate(5), false), Some(GOOD_LAP));
         // "Estás em ritmo", também não.
         let mut p = Praise::default();
         assert_eq!(p.on_lap(&ate(2), true), Some(IN_RHYTHM));

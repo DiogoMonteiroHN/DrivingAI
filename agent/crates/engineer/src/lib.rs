@@ -54,6 +54,7 @@ pub use official::{OfficialCorner, number_corners, official_corners};
 pub use orders::Orders;
 pub use para_voz::para_voz;
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
+pub use priorities::{Here, LapEnd, Priorities, PriorityCall};
 pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
 pub use shadow::{ShadowLine, Voice};

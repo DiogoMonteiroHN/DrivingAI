@@ -546,6 +546,10 @@ fn stopped_and_slow_cars_ahead_once_per_car() {
         s.on_lap_data(0, &laps, 5_000.0, &fast, 200).is_empty(),
         "já dito"
     );
+    assert!(s.slow_ahead(), "mas ainda lá estão");
+    let longe = [1_000.0, 1_600.0, 1_700.0, 1_100.0].map(|d| lap(d, 0));
+    s.on_lap_data(0, &longe, 5_000.0, &fast, 300);
+    assert!(!s.slow_ahead());
     assert_eq!(
         texts(&s.on_lap_data(0, &laps, 5_000.0, &fast, 200 + SAME_CAR_MS)),
         [CAR_STOPPED]

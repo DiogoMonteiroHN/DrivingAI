@@ -381,6 +381,7 @@ dependencies = [
  "drivingai-recording",
  "drivingai-session",
  "drivingai-telemetry-f1",
+ "drivingai-voice",
 ]
 
 [[package]]

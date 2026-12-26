@@ -5,14 +5,15 @@ use super::*;
 use drivingai_engineer::car_health::{HealthCall, WORN_PCT};
 use drivingai_engineer::praise::GOOD_LAP;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
-use drivingai_engineer::stint::SAVE_TYRES;
+use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::tyres::HOT;
 use drivingai_engineer::{Detail, Orders, ShadowLine};
 
 const CORRIDA: u8 = 15;
 const TREINO: u8 = 1;
 const VOLTAS: u8 = 14;
-const MAIS_TARDE: &str = "Curva 1: trava 15 metros mais tarde.";
+const MAIS_TARDE: &str = "A seguir, curva 1: trava 15 metros mais tarde.";
+const MAIS_VELOCIDADE: &str = "A seguir, curva 1: leva mais velocidade.";
 
 /// Trava para a curva 1 65 m antes da referência.
 fn cedo() -> Corners {
@@ -168,8 +169,9 @@ fn in_a_race_the_whole_team_shares_three_phrases_a_lap() {
     }
 }
 
-/// Em corrida, quem conta os conselhos de curva é o orçamento: dois por volta. No treino em modo
-/// corrida e na corrida em modo qualificação continua o limite das preferências.
+/// Em corrida, quem conta os conselhos de curva é o orçamento: dois por volta. O treinador cala-se: as
+/// três curvas pioram por igual, e isso é do carro. No treino em modo corrida e na corrida em modo
+/// qualificação ele continua a falar, com o limite das preferências.
 #[test]
 fn corner_advice_in_a_race_follows_the_budget() {
     let mut curvas = TRACK;
@@ -188,12 +190,32 @@ fn corner_advice_in_a_race_follows_the_budget() {
             ouvidas.iter().filter(da_volta).count()
         })
     };
-    assert_eq!(por_volta(CORRIDA, None), [2, 2]);
+    assert_eq!(por_volta(CORRIDA, None), [0, 0]);
     assert_eq!(por_volta(TREINO, Some(DrivingMode::Race)), [1, 1]);
     // A terceira é do resumo da volta, que se diz na meta e não conta para esse limite.
     let quali = Some(DrivingMode::Qualifying);
     assert_eq!(por_volta(CORRIDA, quali), [3, 2]);
     assert_eq!(por_volta(TREINO, quali), [3, 2]);
+    // Três conselhos de curva à espera na volta 2: em corrida, dois nessa volta e um na seguinte.
+    let na_fila = |tipo: u8, modo: Option<DrivingMode>| {
+        let cena = Cena {
+            modo,
+            ..Cena::nova(tipo, 3)
+        };
+        let mut dados = false;
+        let (_, ouvidas) = cena.corre(|p, _, ts, _| {
+            if p.corrida.lap == 2 && !std::mem::replace(&mut dados, true) {
+                for i in 1..=3 {
+                    let m = frase(format!("corner.{i}"), Topic::Gears, Priority::Normal, ts);
+                    p.arbiter.push(m, &DriverPrefs::default());
+                }
+            }
+        });
+        [2, 3].map(|v| ouvidas.iter().filter(|o| o.0 == v).count())
+    };
+    assert_eq!(na_fila(CORRIDA, None), [2, 1]);
+    assert_eq!(na_fila(TREINO, Some(DrivingMode::Race)), [3, 0]);
+    assert_eq!(na_fila(CORRIDA, quali), [3, 0]);
 }
 
 /// O que caducou na fila sem se ouvir volta a quem o criou e diz-se outra vez, uma vez. Num treino
@@ -362,29 +384,41 @@ fn the_window_and_the_fuel_are_both_said_on_the_same_lap() {
     assert_eq!(v, [(4, WINDOW_OPEN), (4, poupa)], "{ouvidas:?}");
 }
 
-/// Em "só o essencial" há uma frase por volta: a que falta é a do combustível, não a dica de curva que
-/// chegou meio segundo antes.
+/// Em "só o essencial" há uma frase por volta: a que falta é a do combustível, não o conselho da
+/// prioridade, que chega ao mesmo tempo.
 #[test]
 fn a_corner_tip_does_not_take_the_only_place_from_the_fuel() {
     let poupa = HealthCall::SaveFuel.text();
+    // Passa devagar na curva 1 a partir da volta 4: é a prioridade na 8.
     let mut curvas = TRACK;
-    for c in &mut curvas {
-        c.1 -= 20.0;
-    }
-    let mut voltas = vec![curvas; 6];
-    voltas[0] = TRACK;
+    curvas[0].1 = 70.0;
+    let mut voltas = vec![curvas; 10];
+    voltas[..3].fill(TRACK);
     let cena = Cena {
-        folga: -3.0,
         curvas: voltas,
         ..Cena::nova(CORRIDA, 0)
     };
-    let (_, ouvidas) = cena.corre(|p, _, _, _| p.prefs.detail = Detail::Minimal);
-    assert_eq!(quais(&ouvidas, &[poupa]), [(4, poupa)], "{ouvidas:?}");
-    // Nas outras voltas, a dica.
-    for n in [2, 3, 5, 6] {
-        let da_volta = ouvidas.iter().filter(|o| o.0 == n).count();
-        assert_eq!(da_volta, 1, "{n}: {ouvidas:?}");
-    }
+    let corre = |falta: bool| {
+        let (_, ouvidas) = cena.corre(|p, n, _, pk| {
+            p.prefs.detail = Detail::Minimal;
+            // O combustível que falta aparece nessa mesma volta.
+            if let Packet::CarStatus(s) = pk
+                && n >= 8
+                && falta
+            {
+                s.cars[0].fuel_in_tank -= 16.0;
+            }
+        });
+        ouvidas
+    };
+    let ditas = |v: [(u8, &str); 2]| v.map(|(n, t)| (n, t.to_string())).to_vec();
+    assert_eq!(
+        corre(false),
+        ditas([(8, MAIS_VELOCIDADE), (9, MAIS_VELOCIDADE)])
+    );
+    // Com ele, o conselho não se perde: fica para a seguinte.
+    let com = corre(true);
+    assert_eq!(com[..2], ditas([(8, poupa), (9, MAIS_VELOCIDADE)]));
 }
 
 /// Uma frase cortada duas vezes por carros ao lado ainda não se ouviu: volta a dizer-se na volta
@@ -431,8 +465,7 @@ fn what_is_handed_in_again_is_not_a_new_observation() {
     assert_eq!((pneus.observed, pneus.said), (1, 1));
 }
 
-/// A mesma corrida com as regras de voz de corrida e sem elas: sem conselheiros novos ligados, só muda o
-/// que está nesta lista.
+/// A mesma corrida com as regras de voz de corrida e sem elas: só mudam as dicas de curva.
 #[test]
 fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     let mut curvas = TRACK;
@@ -468,34 +501,25 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     };
     let (dicas_antes, antes) = ouve(true);
     let (dicas_agora, agora) = ouve(false);
-    // 1. Dicas de curva: duas por volta em vez de uma, enquanto há curvas a correr mal (a da volta 7 é do
-    //    resumo da 6).
+    // Dicas de curva: nenhuma. O treinador cala-se, e as três curvas pioram por igual: não é do piloto.
     assert_eq!(dicas_antes, [0, 0, 1, 1, 1, 1, 0, 0]);
-    assert_eq!(dicas_agora, [0, 0, 2, 2, 2, 2, 1, 0]);
-    // 2. A leitura do combustível, que pode esperar, dá o lugar às dicas e sai na volta seguinte.
-    let resto = |leitura: (u8, &str)| {
-        let mut v = vec![
-            (1, HealthCall::TyresWorn.text().to_string()),
-            (4, HealthCall::SaveFuel.text().into()),
-            (4, WINDOW_OPEN.into()),
-            (leitura.0, leitura.1.into()),
-            (5, penalizacao.into()),
-            (6, WINDOW_LAST.into()),
-            (7, HealthCall::SaveFuel.text().into()),
-        ];
-        v.sort();
-        v
-    };
+    assert_eq!(dicas_agora, [0; 8]);
+    let mut resto = vec![
+        (1, HealthCall::TyresWorn.text().to_string()),
+        (4, HealthCall::SaveFuel.text().into()),
+        (4, WINDOW_OPEN.into()),
+        (5, "Tens combustível para mais oito voltas.".into()),
+        (5, penalizacao.into()),
+        (6, WINDOW_LAST.into()),
+        (7, HealthCall::SaveFuel.text().into()),
+    ];
+    resto.sort();
     let por_ordem = |mut v: Vec<(u8, String)>| {
         v.sort();
         v
     };
-    let (oito, sete) = (
-        "Tens combustível para mais oito voltas.",
-        "Tens combustível para mais sete voltas.",
-    );
-    assert_eq!(por_ordem(antes), resto((5, oito)));
-    assert_eq!(por_ordem(agora), resto((6, sete)));
+    assert_eq!(por_ordem(antes), resto);
+    assert_eq!(por_ordem(agora), resto);
 }
 
 /// Um elogio que ninguém ouviu não atrasa o seguinte, nem se diz tarde.
@@ -541,8 +565,8 @@ fn a_flashback_gives_the_window_call_back() {
 #[test]
 fn an_order_starts_when_it_is_heard_and_ends_when_there_is_enough() {
     let corre = |folga: f32, chega_na: u8| {
-        let mut curvas = vec![cedo(); 10];
-        curvas[0] = TRACK;
+        let mut curvas = vec![cedo(); 11];
+        curvas[..3].fill(TRACK);
         let cena = Cena {
             curvas,
             folga,
@@ -570,54 +594,56 @@ fn an_order_starts_when_it_is_heard_and_ends_when_there_is_enough() {
             .map(|o| o.0);
         (poupa, em_vigor, mais_tarde)
     };
-    // Chega: nenhuma ordem, e ouve-se "trava mais tarde" (duas vezes, e a vez passa).
-    assert_eq!(corre(5.0, 99), (None, vec![], vec![2, 3]));
-    // Não chega até à volta 8: a ordem começa quando se ouve e acaba aí.
+    // Chega: nenhuma ordem, e ouve-se "trava mais tarde" (duas vezes, e a vez passa). A segunda já é
+    // para a curva da volta 8: a reta começa antes da meta.
+    assert_eq!(corre(5.0, 99), (None, vec![], vec![7, 7]));
+    // Não chega até à volta 8: a ordem começa quando se ouve e acaba aí. Só depois se volta a pedir.
     let (poupa, em_vigor, mais_tarde) = corre(-3.0, 8);
     let poupa = poupa.expect("falta combustível");
+    assert!(poupa < 7, "{poupa}");
     assert_eq!(em_vigor, (poupa..=8).collect::<Vec<_>>());
-    assert!(
-        mais_tarde.iter().all(|&n| n <= poupa || n >= 8),
-        "{poupa} {mais_tarde:?}"
-    );
+    assert_eq!(mais_tarde, [9, 9]);
 }
 
-/// "Poupa os pneus" vale até à paragem. Um flashback para antes dela repõe a ordem.
+/// "Poupa os pneus" e "Cuidado com a traseira" valem até à paragem. Um flashback para antes dela repõe a
+/// ordem.
 #[test]
 fn saving_the_tyres_lasts_until_the_stop() {
-    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-    p.on_datagram(&race_session(VOLTAS, 0, 0), 0);
-    let mut ms = 0;
-    let mut passa = |p: &mut Pipeline, paragens: u8| {
-        ms += 5_000;
-        let mut pk = parse(&lap_data(5, 900.0, 20_000, 60_000)).unwrap();
-        if let Packet::LapData(l) = &mut pk {
-            l.cars[0].num_pit_stops = paragens;
-        }
-        p.on_packet(&pk, ms);
-        p.on_packet(&pk, ms + 20);
-        p.conselheiros.ordens.clone()
-    };
-    let tyres = Orders {
-        tyres: true,
-        ..Orders::default()
-    };
-    assert_eq!(passa(&mut p, 1), Orders::default());
-    let m = Message::new(
-        crate::especialistas::STINT,
-        Topic::Tyres,
-        Priority::Low,
-        SAVE_TYRES,
-        5_100,
-        60_000,
-    );
-    p.arbiter.push(m, &DriverPrefs::default());
-    assert_eq!(passa(&mut p, 1), tyres);
-    assert_eq!(passa(&mut p, 1), tyres);
-    assert_eq!(passa(&mut p, 2), Orders::default(), "já parou");
-    assert_eq!(passa(&mut p, 1), tyres, "afinal não: houve um flashback");
-    p.on_datagram(&with_uid(race_session(VOLTAS, 0, 0), 77), 900_000);
-    assert_eq!(p.conselheiros.ordens, Orders::default(), "sessão nova");
+    for frase in [SAVE_TYRES, REAR_TYRES] {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        p.on_datagram(&race_session(VOLTAS, 0, 0), 0);
+        let mut ms = 0;
+        let mut passa = |p: &mut Pipeline, paragens: u8| {
+            ms += 5_000;
+            let mut pk = parse(&lap_data(5, 900.0, 20_000, 60_000)).unwrap();
+            if let Packet::LapData(l) = &mut pk {
+                l.cars[0].num_pit_stops = paragens;
+            }
+            p.on_packet(&pk, ms);
+            p.on_packet(&pk, ms + 20);
+            p.conselheiros.ordens.clone()
+        };
+        let tyres = Orders {
+            tyres: true,
+            ..Orders::default()
+        };
+        assert_eq!(passa(&mut p, 1), Orders::default());
+        let m = Message::new(
+            crate::especialistas::STINT,
+            Topic::Tyres,
+            Priority::Low,
+            frase,
+            5_100,
+            60_000,
+        );
+        p.arbiter.push(m, &DriverPrefs::default());
+        assert_eq!(passa(&mut p, 1), tyres);
+        assert_eq!(passa(&mut p, 1), tyres);
+        assert_eq!(passa(&mut p, 2), Orders::default(), "já parou");
+        assert_eq!(passa(&mut p, 1), tyres, "afinal não: houve um flashback");
+        p.on_datagram(&with_uid(race_session(VOLTAS, 0, 0), 77), 900_000);
+        assert_eq!(p.conselheiros.ordens, Orders::default(), "sessão nova");
+    }
 }
 
 /// Cada momento chega aos conselheiros, e só ele: uma frase cortada e dita outra vez ouviu-se uma

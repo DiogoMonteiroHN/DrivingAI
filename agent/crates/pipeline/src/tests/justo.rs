@@ -1,6 +1,9 @@
 //! O que é justo pedir ao piloto numa curva: a volta de referência fez-se com outro carro, ou sem
 //! ninguém à frente? Com a asa partida, pneus gastos, intermédios ou colado a outro carro trava-se
 //! mais cedo de propósito, e "trava mais tarde" mandava-o em frente. **Tudo sintético.**
+//!
+//! Aqui é o treinador, que só fala fora de corrida: um treino em modo corrida. Em corrida falam as
+//! prioridades do stint, com os mesmos cenários em [`super::prioridades`].
 
 use super::cruzamentos::Luta;
 use super::radio::dura;
@@ -93,8 +96,13 @@ fn corre_em(
     conselhos
 }
 
+/// Um treino em modo corrida.
 fn corre(voltas: &[Volta]) -> Vec<(u8, String)> {
-    corre_em(15, voltas, |_, _, _, _, _| ())
+    corre_em(1, voltas, |p, _, _, _, _| modo_corrida(p))
+}
+
+fn modo_corrida(p: &mut Pipeline) {
+    p.set_driving_mode(Some(DrivingMode::Race));
 }
 
 /// Três voltas a travar cedo com este carro, depois de uma boa com o carro inteiro.
@@ -180,7 +188,8 @@ fn advice_waiting_when_the_wing_breaks_is_dropped() {
             asa,
             ..BOA
         };
-        corre_em(15, &[BOA, v], |p, n, d, ts, _| {
+        corre_em(1, &[BOA, v], |p, n, d, ts, _| {
+            modo_corrida(p);
             // A voz está ocupada até uns segundos depois da curva 1.
             if n == 2 && (600.0..1_000.0).contains(&d) {
                 p.set_conversation_duration(ts, Duration::from_secs(3));
@@ -269,20 +278,15 @@ fn braking_later_is_said_twice_and_then_gives_its_turn_away() {
             n
         })
     };
-    // Num treino em modo corrida há um por volta: a curva 3 só fala quando a 1 lhe dá a vez.
-    let c = corre_em(1, &voltas, |p, _, _, _, _| {
-        p.set_driving_mode(Some(DrivingMode::Race));
-    });
-    assert_eq!(voltas_de(&c), [vec![2, 3], vec![4, 5, 6, 7]], "{c:?}");
-    // Em corrida cabem dois.
+    // Em modo corrida há um por volta: a curva 3 só fala quando a 1 lhe dá a vez.
     let c = corre(&voltas);
+    assert_eq!(voltas_de(&c), [vec![2, 3], vec![4, 5, 6, 7]], "{c:?}");
+    // Em modo qualificação cabem os dois.
+    let c = corre_em(1, &voltas, |_, _, _, _, _| ());
     assert_eq!(voltas_de(&c), [vec![2, 3], vec![2, 3, 4, 5, 6, 7]], "{c:?}");
-    let c = corre_em(15, &voltas, |_, n, d, _, eu| {
+    let c = corre_em(1, &voltas, |p, n, d, _, eu| {
+        modo_corrida(p);
         eu.pit_status = u8::from(n == 4 && d > 3_600.0 || n == 5 && d < 200.0);
     });
-    assert_eq!(
-        voltas_de(&c),
-        [vec![2, 3, 6, 7], vec![2, 3, 4, 6, 7]],
-        "{c:?}"
-    );
+    assert_eq!(voltas_de(&c), [vec![2, 3, 6, 7], vec![4]], "{c:?}");
 }

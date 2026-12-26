@@ -4,6 +4,9 @@
 //!
 //! Cada [`Corrida::passo`] avança um instante do jogo (1/60 s por defeito) e dá os datagramas
 //! desse instante, pela ordem dos números dos pacotes, às frequências da especificação da EA.
+//!
+//! As opções de `janela` em diante servem o teste da corrida inteira (`src/tests/corrida_inteira.rs`)
+//! e vêm desligadas: sem elas saem os pacotes de sempre, byte a byte (há um teste que o confirma).
 
 #![allow(dead_code)]
 
@@ -22,6 +25,62 @@ const CURVAS: [(f64, f64, i8); 8] = [
     (0.93, 150.0, 4),
 ];
 const VMAX_KMH: f64 = 325.0;
+
+/// O que o piloto faz mal numa curva.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Vicio {
+    /// Trava 25 m mais cedo, e corrige logo: perde pouco, e o treinador não chega a falar disso.
+    TravaCedo,
+    /// Trava tantos metros mais cedo e com menos força, até ao mesmo ponto mais lento.
+    TravaAntes(u8),
+    /// Fica 35 m a meio gás depois do ponto mais lento.
+    AceleraTarde,
+    /// Passa 10 % mais devagar.
+    Devagar,
+}
+
+impl Vicio {
+    /// O ritmo a `d` metros do ponto mais lento de uma curva que se faz a `v` m/s, chegando à
+    /// velocidade do fim das retas ([`CHEGADA`]).
+    pub fn ritmo(self, d: f64, v: f64) -> Option<f64> {
+        let trava = (CHEGADA * CHEGADA - v * v) / 90.0;
+        match self {
+            Vicio::TravaCedo => (-trava - 25.0..-trava).contains(&d).then_some(0.75),
+            Vicio::TravaAntes(m) => {
+                let dele_m = trava + f64::from(m);
+                (-dele_m..0.0).contains(&d).then(|| {
+                    let ideal = (v * v - 90.0 * d).min(CHEGADA * CHEGADA);
+                    let dele = v * v - (CHEGADA * CHEGADA - v * v) * d / dele_m;
+                    (dele / ideal).sqrt()
+                })
+            }
+            Vicio::AceleraTarde => (0.0..35.0)
+                .contains(&d)
+                .then(|| v / (v * v + 22.0 * d).sqrt()),
+            Vicio::Devagar => (-250.0..150.0).contains(&d).then_some(0.9),
+        }
+    }
+}
+
+/// Velocidade (m/s) no fim das retas desta pista a fingir.
+const CHEGADA: f64 = 88.8;
+
+/// O que o piloto faz com a bateria. As potências são inventadas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PerfilErs {
+    /// Como nos exemplos: gasta-se quase toda na primeira volta e fica nos 5 %, sempre em modo médio.
+    #[default]
+    DosExemplos,
+    /// Gasta o que recupera: passa a meta com perto de três quartos, em modo médio.
+    Equilibrado,
+    /// Equilibrado, mas a meio desta volta liga o modo de ataque e só o desliga a meio da seguinte.
+    ModoEsquecido(u8),
+    /// Não chega ao fim de nenhuma reta, e passa sempre a meta vazia.
+    Vazia,
+}
+
+/// Bateria cheia (J).
+const BATERIA_J: f64 = 4.0e6;
 
 #[derive(Debug, Clone)]
 pub struct Opcoes {
@@ -46,6 +105,32 @@ pub struct Opcoes {
     pub ritmo: [f64; CARROS],
     /// O pacote de extras 16 vem (carros de 2026).
     pub pacote_16: bool,
+    /// Janela de paragem do jogo: (volta ideal, última volta). A zeros, o jogo não dá nenhuma.
+    pub janela: (u8, u8),
+    /// Curvas onde o piloto erra (a primeira é a 1): em 3 de cada 4 voltas, e nunca na volta 2, que
+    /// fica como referência.
+    pub vicios: Vec<(u8, Vicio)>,
+    pub ers: PerfilErs,
+    /// Voltas em que o piloto tem Overtake, dos 30 % da volta até à meta. Vazio: como nos exemplos,
+    /// sempre disponível, e ativo a fundo.
+    pub overtake_nas_voltas: Vec<u8>,
+    /// Combustível do piloto à partida e o que ele gasta por volta (kg). A zero: como nos exemplos.
+    pub combustivel_kg: f32,
+    pub gasto_kg: f32,
+    /// Desgaste por volta (%) de cada pneu do piloto, pela ordem do jogo (os de trás primeiro). A
+    /// zeros: como nos exemplos.
+    pub desgaste: [f32; 4],
+    /// Há sempre um carro a estes segundos à frente do piloto e outro a estes segundos atrás (os dois
+    /// lugares a seguir ao dele), que fazem o que ele fizer. A zero: cada um anda por si.
+    pub transito: f32,
+    /// Safety Car: do meio da primeira destas voltas ao meio da segunda, todos a pouco mais de metade
+    /// da velocidade.
+    pub safety_car: (u8, u8),
+    /// Também o que os exemplos deixam por dizer: para onde está virado cada carro, o tempo para o
+    /// da frente e o volante a seguir as curvas. Desligado, as direções vão a zeros (parece que estão
+    /// todos ao lado do piloto), as distâncias também, e o volante só treme. E o piloto deixa de
+    /// fazer voltas iguais ao milésimo: o agente lê isso como um tempo que o jogo ainda não deu.
+    pub completo: bool,
 }
 
 impl Default for Opcoes {
@@ -70,6 +155,16 @@ impl Default for Opcoes {
             desistencias: vec![(17, 2)],
             ritmo,
             pacote_16: true,
+            janela: (0, 0),
+            vicios: Vec::new(),
+            ers: PerfilErs::default(),
+            overtake_nas_voltas: Vec::new(),
+            combustivel_kg: 0.0,
+            gasto_kg: 0.0,
+            desgaste: [0.0; 4],
+            transito: 0.0,
+            safety_car: (0, 0),
+            completo: false,
         }
     }
 }
@@ -100,8 +195,15 @@ struct Carro {
     acelerador: f64,
     travao: f64,
     ers_j: f64,
+    /// Só com [`Opcoes::ers`]: modo, potência elétrica (W) e o que gastou e recuperou nesta volta (J).
+    ers_modo: u8,
+    ers_w: f64,
+    ers_gasto_j: f64,
+    ers_recuperado_j: f64,
     combustivel: f64,
     desgaste: f64,
+    /// Metros com estes pneus.
+    com_pneus_m: f64,
     temp_pneu: f64,
     temp_travao: f64,
 }
@@ -120,10 +222,18 @@ pub struct Corrida {
     por_volta: Vec<[u8; CARROS]>,
     semente: u32,
     historico: usize,
+    /// Segundos da meta até cada [`PASSO_RELOGIO_M`] da volta, ao ritmo do mais rápido.
+    relogio: Vec<f64>,
 }
+
+/// Onde estão, no pacote da sessão, o Safety Car e a janela de paragem (a volta ideal e a última).
+const SAFETY_CAR: usize = 153;
+const JANELA: usize = 682;
 
 /// Quando se apagam os semáforos (s de sessão).
 const PARTIDA_S: f64 = 5.0;
+/// De quantos em quantos metros se mede o tempo ideal da volta.
+const PASSO_RELOGIO_M: f64 = 5.0;
 
 struct Bytes(Vec<u8>);
 impl Bytes {
@@ -180,6 +290,38 @@ fn perfil(fracao: f64, pista_m: f64) -> (f64, i8, bool) {
     (v * 3.6, mudanca, travar)
 }
 
+/// O volante (-1 a 1) num ponto da volta: roda-se até 60 m antes e depois do ponto mais lento, mais
+/// nas curvas lentas. Sempre para a direita, para onde dá a volta a pista de [`Corrida::movimento`].
+fn volante(na_volta: f64, pista_m: f64) -> f64 {
+    let curva = |&(apex, vmin, _): &(f64, f64, i8)| {
+        let d = na_volta - apex * pista_m;
+        let perto = (d.abs() / 60.0).min(1.0);
+        0.7 * (80.0 / vmin) * (perto * std::f64::consts::FRAC_PI_2).cos()
+    };
+    CURVAS.iter().map(curva).fold(0.0, f64::max)
+}
+
+impl Carro {
+    /// Um instante da bateria do piloto, com `voltas` voltas começadas (e a parte da de agora).
+    fn bateria(&mut self, perfil: PerfilErs, voltas: f64, dt: f64) {
+        let ataque = matches!(perfil, PerfilErs::ModoEsquecido(n)
+            if (f64::from(n) + 0.5..f64::from(n) + 1.5).contains(&voltas));
+        let (gasta_w, recupera_w) = match perfil {
+            _ if ataque => (350e3, 350e3),
+            PerfilErs::Vazia => (350e3, 100e3),
+            // Gasta menos quanto menos tem.
+            _ => (60e3 * self.ers_j / BATERIA_J, 350e3),
+        };
+        let gasta = (gasta_w * self.acelerador * dt).min(self.ers_j);
+        let recupera = (recupera_w * self.travao * dt).min(BATERIA_J - self.ers_j);
+        self.ers_j += recupera - gasta;
+        self.ers_w = (gasta - recupera) / dt;
+        self.ers_gasto_j += gasta;
+        self.ers_recuperado_j += recupera;
+        self.ers_modo = if ataque { 3 } else { 1 };
+    }
+}
+
 impl Corrida {
     pub fn nova(o: Opcoes) -> Self {
         let carros = (0..CARROS)
@@ -200,12 +342,23 @@ impl Corrida {
                 acelerador: 0.0,
                 travao: 0.0,
                 ers_j: 4.0e6,
+                ers_modo: 1,
+                ers_w: 0.0,
+                ers_gasto_j: 0.0,
+                ers_recuperado_j: 0.0,
                 combustivel: 100.0,
                 desgaste: 0.0,
+                com_pneus_m: 0.0,
                 temp_pneu: 80.0,
                 temp_travao: 300.0,
             })
             .collect();
+        let pista = f64::from(o.pista_m);
+        let mut relogio = vec![0.0];
+        for k in 0..(pista / PASSO_RELOGIO_M).ceil() as usize {
+            let meio = (k as f64 + 0.5) * PASSO_RELOGIO_M / pista;
+            relogio.push(relogio[k] + PASSO_RELOGIO_M * 3.6 / perfil(meio, pista).0);
+        }
         let mut c = Self {
             o,
             t: 0.0,
@@ -216,7 +369,22 @@ impl Corrida {
             por_volta: Vec::new(),
             semente: 12_345,
             historico: 0,
+            relogio,
         };
+        let eu = c.o.jogador;
+        if c.o.combustivel_kg > 0.0 {
+            c.carros[eu].combustivel = f64::from(c.o.combustivel_kg);
+        }
+        match c.o.ers {
+            PerfilErs::DosExemplos => {}
+            PerfilErs::Vazia => c.carros[eu].ers_j = 0.1 * BATERIA_J,
+            _ => c.carros[eu].ers_j = 0.5 * BATERIA_J,
+        }
+        for i in 0..CARROS {
+            if let Some(s) = c.colado(i) {
+                c.carros[i].total = c.daqui_a(c.carros[eu].total, s);
+            }
+        }
         c.ordenar();
         c.por_volta.push(c.posicoes);
         c
@@ -259,6 +427,86 @@ impl Corrida {
         self.carros[i].feitas.iter().map(|f| (f.ms, f.s)).collect()
     }
 
+    /// Metros até ao ponto mais lento da curva que vem a seguir ao carro `i`.
+    pub fn ate_a_curva(&self, i: usize) -> f64 {
+        let (d, pista) = (self.onde(i).1, f64::from(self.o.pista_m));
+        let falta = CURVAS.iter().map(|c| (c.0 * pista - d).rem_euclid(pista));
+        falta.fold(pista, f64::min)
+    }
+
+    /// O Safety Car está em pista?
+    pub fn neutralizada(&self) -> bool {
+        let (sai, recolhe) = self.o.safety_car;
+        let (volta, d) = self.onde(self.o.jogador);
+        let agora = f64::from(volta) + d / f64::from(self.o.pista_m);
+        sai > 0 && (f64::from(sai) + 0.5..f64::from(recolhe) + 0.5).contains(&agora)
+    }
+
+    /// O tempo (s) da meta da volta 1 até aqui, ao ritmo do mais rápido.
+    fn instante(&self, total: f64) -> f64 {
+        let pista = f64::from(self.o.pista_m);
+        let voltas = (total / pista).floor();
+        voltas * self.na_volta_s(pista) + self.na_volta_s(total - voltas * pista)
+    }
+
+    fn na_volta_s(&self, d: f64) -> f64 {
+        let k = d / PASSO_RELOGIO_M;
+        let i = (k as usize).min(self.relogio.len() - 2);
+        let (a, b) = (self.relogio[i], self.relogio[i + 1]);
+        a + (b - a) * (k - i as f64)
+    }
+
+    /// Onde se está `s` segundos depois de passar aqui (antes, se for negativo), a esse ritmo.
+    fn daqui_a(&self, total: f64, s: f64) -> f64 {
+        let pista = f64::from(self.o.pista_m);
+        let volta_s = self.na_volta_s(pista);
+        let t = self.instante(total) + s;
+        let voltas = (t / volta_s).floor();
+        let t = t - voltas * volta_s;
+        let i = self.relogio.partition_point(|&x| x <= t).max(1) - 1;
+        let i = i.min(self.relogio.len() - 2);
+        let (a, b) = (self.relogio[i], self.relogio[i + 1]);
+        voltas * pista + ((i as f64 + (t - a) / (b - a)) * PASSO_RELOGIO_M).min(pista)
+    }
+
+    /// Com [`Opcoes::transito`], a quantos segundos do piloto anda sempre o carro `i` (negativo:
+    /// atrás dele).
+    fn colado(&self, i: usize) -> Option<f64> {
+        let n = self.o.em_pista;
+        if self.o.transito <= 0.0 || i >= n {
+            return None;
+        }
+        let s = f64::from(self.o.transito) * self.o.ritmo[self.o.jogador];
+        match (i + n - self.o.jogador) % n {
+            1 => Some(s),
+            2 => Some(-s),
+            _ => None,
+        }
+    }
+
+    /// Quanto o piloto abranda por errar, a `d` metros da volta `volta` ([`Opcoes::vicios`]).
+    fn erro(&self, volta: u8, d: f64) -> f64 {
+        let erros = self.o.vicios.iter().enumerate();
+        erros
+            // Cada vício descansa numa volta diferente das quatro.
+            .filter(|(k, _)| volta != 2 && (usize::from(volta) + k) % 4 < 3)
+            .find_map(|(_, &(curva, vicio))| {
+                let (apex, vmin, _) = CURVAS[usize::from(curva) - 1];
+                vicio.ritmo(d - apex * f64::from(self.o.pista_m), vmin / 3.6)
+            })
+            .unwrap_or(1.0)
+    }
+
+    /// O tempo (ms) que o carro da frente leva de avanço ao carro `i`; 0 se não há.
+    fn para_o_da_frente(&self, i: usize) -> u32 {
+        let lugar = self.posicoes[i].wrapping_sub(1);
+        let da_frente = (0..self.o.em_pista).find(|&k| lugar > 0 && self.posicoes[k] == lugar);
+        da_frente.map_or(0, |k| {
+            let s = self.instante(self.carros[k].total) - self.instante(self.carros[i].total);
+            (s / self.o.ritmo[i] * 1_000.0) as u32
+        })
+    }
+
     pub fn acabou(&self) -> bool {
         self.carros[self.o.jogador].volta > self.o.voltas
     }
@@ -274,7 +522,8 @@ impl Corrida {
         self.semente = semente;
     }
 
-    fn avancar(&mut self, dt: f64) {
+    /// O que acontece em `dt` segundos, sem mandar nada.
+    pub fn avancar(&mut self, dt: f64) {
         self.t += dt;
         self.frame += 1;
         self.frame_geral += 1;
@@ -282,9 +531,26 @@ impl Corrida {
             return;
         }
         let pista = f64::from(self.o.pista_m);
+        let (eu, neutra) = (self.o.jogador, self.neutralizada());
         for i in 0..self.o.em_pista {
             let ruido = self.acaso();
-            let (t, ritmo) = (self.t, self.o.ritmo[i]);
+            let (t, mut ritmo) = (self.t, self.o.ritmo[i]);
+            if i == eu && !self.o.vicios.is_empty() {
+                let (volta, d) = self.onde(i);
+                ritmo *= self.erro(volta, d);
+            }
+            if i == eu && self.o.completo {
+                // Umas décimas de volta para volta; a 2, a da referência, é das melhores.
+                ritmo *= 1.0 - 0.001 * f64::from((self.onde(i).0 + 3) % 5 * 2 % 5);
+            }
+            if neutra {
+                ritmo *= 0.55;
+            }
+            // Quem anda colado ao piloto está onde ele esteve, ou vai estar, e vai com ele às boxes.
+            let colado = self.colado(i).map(|s| {
+                let la = self.daqui_a(self.carros[eu].total, s);
+                ((la - self.carros[i].total) / dt, self.carros[eu].nas_boxes)
+            });
             let para = self
                 .o
                 .paragens
@@ -319,6 +585,7 @@ impl Corrida {
                     c.trocas.push(c.volta - 1);
                     c.idade = 0;
                     c.desgaste = 0.0;
+                    c.com_pneus_m = 0.0;
                 }
                 if c.parado_ate.is_some_and(|x| t < x) {
                     alvo = 0.0;
@@ -332,6 +599,9 @@ impl Corrida {
             } else {
                 (c.v - 48.0 * dt).max(alvo)
             } * (1.0 + 0.0006 * ruido);
+            if let Some((v, nas_boxes)) = colado {
+                (c.v, c.nas_boxes) = (v.max(0.0), nas_boxes);
+            }
             let a = (c.v - antes) / dt;
             c.acelerador = if a > -2.0 {
                 (0.55 + a / 20.0 + 0.02 * ruido).clamp(0.0, 1.0)
@@ -346,14 +616,24 @@ impl Corrida {
             } else {
                 0.0
             };
-            c.ers_j = (c.ers_j - 120_000.0 * c.acelerador * dt + 250_000.0 * c.travao * dt)
-                .clamp(200_000.0, 4.0e6);
-            c.combustivel = (c.combustivel - 1.6 * c.v * dt / 5_000.0).max(0.1);
+            if i == eu && self.o.ers != PerfilErs::DosExemplos {
+                c.bateria(self.o.ers, f64::from(c.volta) + f, dt);
+            } else {
+                c.ers_j = (c.ers_j - 120_000.0 * c.acelerador * dt + 250_000.0 * c.travao * dt)
+                    .clamp(200_000.0, BATERIA_J);
+            }
+            let (gasto_kg, por_m) = if i == eu && self.o.gasto_kg > 0.0 {
+                (f64::from(self.o.gasto_kg), pista)
+            } else {
+                (1.6, 5_000.0)
+            };
+            c.combustivel = (c.combustivel - gasto_kg * c.v * dt / por_m).max(0.1);
             c.desgaste += 1.4 * c.v * dt / 5_000.0;
             c.temp_pneu += (92.0 + 10.0 * c.travao - c.temp_pneu) * dt * 0.2;
             c.temp_travao += (300.0 + 700.0 * c.travao - c.temp_travao) * dt * 1.5;
             let passo = c.v * dt;
             c.total += passo;
+            c.com_pneus_m += passo;
             let na_volta = c.total - f64::from(c.volta - 1) * pista;
             let agora_ms = ((t - c.inicio_volta) * 1000.0) as u32;
             if c.setores[0] == 0 && na_volta >= pista * 0.31 {
@@ -370,6 +650,7 @@ impl Corrida {
                 c.feitas.push(VoltaFeita { ms, s });
                 c.ultima_ms = ms;
                 c.setores = [0; 3];
+                (c.ers_gasto_j, c.ers_recuperado_j) = (0.0, 0.0);
                 c.inicio_volta = fim;
                 c.volta += 1;
                 c.idade += 1;
@@ -449,8 +730,19 @@ impl Corrida {
             let ang = std::f64::consts::TAU * (c.total / f64::from(self.o.pista_m)).rem_euclid(1.0);
             let (x, z) = (800.0 * ang.cos(), 500.0 * ang.sin());
             b.f32(x).f32(0.0).f32(z);
-            b.f32(-ang.sin() * c.v).f32(0.0).f32(ang.cos() * c.v);
-            b.zeros(12);
+            if self.o.completo {
+                // A tangente da elipse, no sentido em que se anda, e a direita dela.
+                let (fx, fz) = (-800.0 * ang.sin(), 500.0 * ang.cos());
+                let n = fx.hypot(fz);
+                let (fx, fz) = (fx / n, fz / n);
+                b.f32(fx * c.v).f32(0.0).f32(fz * c.v);
+                for eixo in [fx, 0.0, fz, -fz, 0.0, fx] {
+                    b.i16((eixo * 32_767.0) as i16);
+                }
+            } else {
+                b.f32(-ang.sin() * c.v).f32(0.0).f32(ang.cos() * c.v);
+                b.zeros(12);
+            }
             let lateral = (c.v / 20.0).powi(2) * (3.0 * ang).sin() * 0.2 + 0.05 * r;
             b.i16((lateral * 1000.0) as i16);
             b.i16(((c.acelerador - 4.0 * c.travao) * 1000.0 + 30.0 * r) as i16);
@@ -466,6 +758,8 @@ impl Corrida {
         b.u8(self.o.tipo_sessao).u8(200).u8(self.o.formula);
         let n = 926 - b.0.len();
         b.zeros(n);
+        b.0[SAFETY_CAR] = self.neutralizada().into();
+        (b.0[JANELA], b.0[JANELA + 1]) = self.o.janela;
         b.0
     }
 
@@ -481,7 +775,11 @@ impl Corrida {
             let agora = ((self.t - c.inicio_volta).max(0.0) * 1000.0) as u32;
             b.u32(c.ultima_ms).u32(agora);
             b.min_ms(c.setores[0]).min_ms(c.setores[1]);
-            b.zeros(6);
+            if self.o.completo {
+                b.min_ms(self.para_o_da_frente(i)).zeros(3);
+            } else {
+                b.zeros(6);
+            }
             b.f32(na_volta).f32(c.total).f32(0.0);
             b.u8(self.posicoes[i])
                 .u8(c.volta)
@@ -543,10 +841,12 @@ impl Corrida {
             } else {
                 (4_000.0 + 9_000.0 * (kmh / (f64::from(g.max(1)) * 42.0)).min(1.0)) + 40.0 * r
             };
-            b.u16(kmh as u16)
-                .f32(c.acelerador)
-                .f32(0.1 * r)
-                .f32(c.travao);
+            let roda = if self.o.completo {
+                volante(self.onde(i).1, f64::from(self.o.pista_m)) + 0.02 * r
+            } else {
+                0.1 * r
+            };
+            b.u16(kmh as u16).f32(c.acelerador).f32(roda).f32(c.travao);
             b.u8(0).u8(g as u8).u16(rpm as u16).u8(0);
             b.u8(60).u16(0x3fff);
             for k in 0..4 {
@@ -584,6 +884,15 @@ impl Corrida {
             let composto = if c.paragens == 0 { (18, 17) } else { (19, 18) };
             b.u8(composto.0).u8(composto.1).u8(c.idade).u8(0);
             b.f32(ve * (70_000.0 + 340_000.0 * c.acelerador));
+            if i == self.o.jogador && self.o.ers != PerfilErs::DosExemplos {
+                b.f32(c.ers_w).f32(c.ers_j).u8(c.ers_modo);
+                b.f32(c.ers_recuperado_j)
+                    .f32(0.0)
+                    .f32(8.5e6)
+                    .f32(c.ers_gasto_j);
+                b.u8(0);
+                continue;
+            }
             b.f32(ve * (120_000.0 * c.acelerador - 100_000.0 * c.travao));
             b.f32(ve * c.ers_j).u8(if ve > 0.0 { 1 } else { 0 });
             let gasto = (self.t - c.inicio_volta).max(0.0) * 30_000.0;
@@ -604,8 +913,15 @@ impl Corrida {
                 b.zeros(46);
                 continue;
             }
-            for k in 0..4 {
-                b.f32(c.desgaste * (1.0 + 0.05 * f64::from(k)));
+            if i == self.o.jogador && self.o.desgaste != [0.0; 4] {
+                let voltas = c.com_pneus_m / f64::from(self.o.pista_m);
+                for por_volta in self.o.desgaste {
+                    b.f32((f64::from(por_volta) * voltas).min(100.0));
+                }
+            } else {
+                for k in 0..4 {
+                    b.f32(c.desgaste * (1.0 + 0.05 * f64::from(k)));
+                }
             }
             b.zeros(12);
             b.zeros(8).u8(2).u8(1);
@@ -676,7 +992,15 @@ impl Corrida {
                 continue;
             }
             b.u8(u8::from(c.v > 70.0)).u8(1).u16(0);
-            b.u8(1).u8(u8::from(c.v > 80.0)).u16(0).u8(1).u8(0);
+            let (disponivel, ativo) = if self.o.overtake_nas_voltas.is_empty() {
+                (true, c.v > 80.0)
+            } else {
+                let (volta, d) = self.onde(i);
+                let nesta = self.o.overtake_nas_voltas.contains(&volta);
+                let aberto = d > 0.3 * f64::from(self.o.pista_m);
+                (i == self.o.jogador && nesta && aberto, false)
+            };
+            b.u8(disponivel.into()).u8(ativo.into()).u16(0).u8(1).u8(0);
         }
         b.0
     }

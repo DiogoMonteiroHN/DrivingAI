@@ -564,7 +564,8 @@ pub fn compare(
     out
 }
 
-fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
+/// O que há a corrigir na curva `mine`, medida como `target` ([`measure_like`]), do primeiro para o último.
+pub(crate) fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
     let mut f = Vec::new();
     // Só travagem com travagem: o pé levanta-se antes de onde se travaria.
     let brake = if mine.braked && target.braked {
@@ -595,7 +596,7 @@ fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
 }
 
 /// Os metros deste problema cabem num conselho ([`MAX_GAP_ADVICE_M`])?
-fn can_be_told(f: &Finding) -> bool {
+pub(crate) fn can_be_told(f: &Finding) -> bool {
     match f {
         Finding::BrakesEarly { by_m }
         | Finding::BrakesLate { by_m }

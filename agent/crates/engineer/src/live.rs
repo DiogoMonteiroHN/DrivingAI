@@ -5,7 +5,9 @@ use drivingai_core::{Lap, Sample};
 
 use crate::budget::{Theme, limit};
 use crate::car_health::CarChange;
-use crate::corners::{Corner, CornerAdvice, Finding, advise, compare, corner_brief, renumber_like};
+use crate::corners::{
+    Corner, CornerAdvice, Finding, advise, compare, corner_brief, detect_corners, renumber_like,
+};
 use crate::official::{OfficialCorner, number_corners};
 use crate::orders::Orders;
 use crate::prefs::{CallTiming, DriverPrefs, DrivingMode, Topic};
@@ -120,6 +122,8 @@ struct LapNotes {
     skipped: Vec<u8>,
     /// A pista ainda estava a mudar com a chuva.
     settling: bool,
+    /// E a volta não ficou perto da referência: não mede as outras.
+    changing: bool,
 }
 
 fn marked(list: &[u8], c: &Corner) -> bool {
@@ -136,6 +140,9 @@ fn mark(list: &mut Vec<u8>, c: &Corner, on: bool) {
 /// Se a volta de referência começa a menos disto da velocidade com que acaba, foi uma partida parada (ou
 /// lançada devagar): da meta à primeira travagem, o tempo dela não é o de quem lá passa a fundo.
 const STANDING: f32 = 0.9;
+
+/// Voltas do piloto de que se guardam as curvas, para saber onde ele trava.
+const OWN_LAPS: usize = 3;
 
 /// O tempo ao longo da volta de referência, pronto a consultar em cada pacote: refaz-se só quando muda a
 /// referência ou as travagens ([`LiveCoach::retime`]).
@@ -227,6 +234,13 @@ pub struct LiveCoach {
     numbered: Vec<Corner>,
     /// Referências das outras condições, guardadas para quando o tempo voltar.
     others: BTreeMap<Condition, (Lap, Vec<Corner>, Zones)>,
+    /// A última condição em que houve referência, antes desta.
+    before: Option<Condition>,
+    /// As curvas que o piloto fez nas últimas [`OWN_LAPS`] voltas: (número da volta, curvas).
+    own: Vec<(u8, Vec<Corner>)>,
+    /// Onde se cala o que pode esperar ([`Self::quiet_zones`]), e o tempo entre essas travagens.
+    quiet: Vec<Corner>,
+    quiet_timing: Timing,
     /// Próxima curva a avaliar na volta em curso.
     next: usize,
     /// Conselhos guardados para dizer antes da curva, na volta seguinte.
@@ -282,6 +296,7 @@ impl LiveCoach {
                 std::mem::take(&mut self.zones),
             );
             self.others.insert(self.condition, (r, corners, zones));
+            self.before = Some(self.condition);
         }
         if !c.same_grip(self.condition) {
             self.later.clear();
@@ -318,10 +333,46 @@ impl LiveCoach {
         self.zones.corners()
     }
 
+    /// Onde se cala o que pode esperar: as travagens da referência, a começar onde o piloto trava mais
+    /// cedo, e as curvas que ele faz e ela não tem. Sem referência nesta condição, as da condição de antes.
+    /// Não servem para medir nem para aconselhar.
+    pub fn quiet_zones(&self) -> &[Corner] {
+        &self.quiet
+    }
+
+    /// A volta com que se mede o tempo até essas travagens: a referência, ou a da condição de antes
+    /// enquanto não houver uma nesta.
+    fn clock(&self) -> Option<&Lap> {
+        let before = || Some(&self.others.get(&self.before?)?.0);
+        self.reference.as_ref().or_else(before)
+    }
+
     /// Mudou a referência ou as travagens dela.
     fn retime(&mut self) {
         let r = self.reference.as_ref();
         self.timing = r.map_or_else(Timing::default, |r| Timing::of(r, self.zones.corners()));
+        self.requiet();
+    }
+
+    /// Mudou a referência, ou o que o piloto faz.
+    fn requiet(&mut self) {
+        let old = self.before.and_then(|c| self.others.get(&c));
+        let zones = match (&self.reference, old) {
+            (None, Some((_, _, zones))) => zones,
+            _ => &self.zones,
+        };
+        let mut quiet = zones.corners().to_vec();
+        for own in self.own.iter().flat_map(|l| &l.1) {
+            // A mesma curva: da travagem ao acelerador a fundo, os dois troços tocam-se.
+            let same = |z: &&mut Corner| own.brake_m <= z.throttle_m && z.brake_m <= own.throttle_m;
+            match quiet.iter_mut().find(same) {
+                Some(z) => z.brake_m = z.brake_m.min(own.brake_m),
+                None => quiet.push(*own),
+            }
+        }
+        let r = self.clock();
+        self.quiet_timing = r.map_or_else(Timing::default, |r| Timing::of(r, &quiet));
+        self.quiet = quiet;
     }
 
     /// Quanto demora (ms), na volta de referência, a ir de `d` até `to_m` (metros na volta). Dá a
@@ -334,6 +385,16 @@ impl LiveCoach {
         self.timing.until(self.reference.as_ref()?, d, to_m)
     }
 
+    /// Quanto tempo (ms) há para falar antes de o piloto travar: 0 se já vai numa curva
+    /// ([`Self::quiet_zones`]). `None` se ainda não houve nenhuma volta com que o medir.
+    pub fn free_ms(&self, d: f32) -> Option<u32> {
+        let r = self.clock()?;
+        if crate::in_corner(&self.quiet, d) {
+            return Some(0);
+        }
+        self.quiet_timing.next_brake_ms(r, &self.quiet, d)
+    }
+
     /// Quanto falta (ms) para a próxima travagem ([`Self::braking_zones`]).
     pub fn ms_to_next_brake(&self, d: f32) -> Option<u32> {
         let r = self.reference.as_ref()?;
@@ -343,21 +404,23 @@ impl LiveCoach {
     /// `d` está na primeira metade da reta mais comprida da volta (em tempo, da aceleração a fundo à
     /// travagem seguinte)? É o melhor sítio para uma frase que não cabe em mais nenhum.
     pub fn on_longest_straight(&self, d: f32) -> bool {
-        self.timing
-            .longest
-            .is_some_and(|(from, half)| self.ms_until(from, d).is_some_and(|since| since <= half))
+        let t = &self.quiet_timing;
+        self.clock()
+            .zip(t.longest)
+            .is_some_and(|(r, (from, half))| t.until(r, from, d).is_some_and(|since| since <= half))
     }
 
     /// A `d` metros, a `speed_kmh`: pode-se chegar à travagem mais cedo do que diz a referência? Vai
-    /// mais depressa do que nela, ou o carro já não é o mesmo (outros pneus). Se a pista mudou, a
-    /// referência também já é outra ([`Self::set_condition`]).
+    /// mais depressa do que nela, o carro já não é o mesmo (outros pneus), ou a referência ainda é a da
+    /// pista de antes ([`Self::set_condition`]).
     pub fn hurried(&self, d: f32, speed_kmh: f32) -> bool {
-        let faster = self
-            .reference
-            .as_ref()
-            .and_then(|r| r.sample_near(d))
+        let Some(r) = &self.reference else {
+            return self.clock().is_some();
+        };
+        let faster = r
+            .sample_near(d)
             .is_some_and(|s| speed_kmh >= s.speed_kmh + HURRIED_KMH);
-        self.reference.is_some() && (faster || self.car != CarChange::Same)
+        faster || self.car != CarChange::Same
     }
 
     /// A pista tem numeração oficial: daqui em diante as curvas levam esses números. Só
@@ -391,6 +454,7 @@ impl LiveCoach {
             self.notes = notes;
         }
         self.closed.retain(|l, _| l.wrapping_sub(n) >= 100);
+        self.own.retain(|(l, _)| l.wrapping_sub(n) >= 100);
         let mut forgotten = Vec::new();
         self.others.retain(|c, (r, ..)| {
             if gone(r) {
@@ -399,6 +463,7 @@ impl LiveCoach {
             !gone(r)
         });
         if !self.reference.as_ref().is_some_and(gone) {
+            self.requiet();
             return forgotten;
         }
         forgotten.push(self.condition);
@@ -593,6 +658,11 @@ impl LiveCoach {
         self.settling = self.settling.max(SETTLE_LAPS);
     }
 
+    /// Na volta `n`, que já fechou, a pista ainda estava a mudar com a chuva: não mede as outras.
+    pub fn changing_in(&self, n: u8) -> bool {
+        self.closed.get(&n).is_some_and(|l| l.changing)
+    }
+
     /// Um flashback voltou para antes de a pista mudar.
     pub fn track_settled(&mut self) {
         self.settling = 0;
@@ -723,19 +793,28 @@ impl LiveCoach {
             summary.retain(|a| !(said && a.findings.is_empty()));
             summary.sort_by_key(|a| a.findings.is_empty());
         }
-        self.closed.insert(lap.number, notes);
-        self.settling = match &self.reference {
-            Some(r) if lap.usable() && lap.time_ms <= r.time_ms + r.time_ms / 100 => 0,
-            _ => self.settling.saturating_sub(1),
+        let near = |r: &Lap| lap.usable() && lap.time_ms <= r.time_ms + r.time_ms / 100;
+        self.settling = if self.reference.as_ref().is_some_and(near) {
+            0
+        } else {
+            notes.changing = notes.settling;
+            self.settling.saturating_sub(1)
         };
+        self.closed.insert(lap.number, notes);
+        if lap.is_complete() && !lap.pit {
+            self.own.retain(|(n, _)| *n != lap.number);
+            self.own.push((lap.number, detect_corners(lap)));
+            let old = self.own.len().saturating_sub(OWN_LAPS);
+            self.own.drain(..old);
+        }
         if lap.is_complete() && !lap.pit && self.zones.on_lap(lap) {
             // Outra volta confirmou que esta curva agora se faz de outra maneira.
             let zones = std::mem::take(&mut self.zones);
             self.set_zones(zones);
             self.retime();
         }
-        if self.is_better(lap) {
-            self.install(lap.clone(), true);
+        if !(self.is_better(lap) && self.install(lap.clone(), true)) {
+            self.requiet();
         }
         let max = match self.race {
             Some(_) => limit(prefs.detail, Theme::Corner).into(),
@@ -934,7 +1013,7 @@ fn before_window(c: &Corner, len: f32) -> (f32, f32) {
 }
 
 /// Tema de um problema.
-fn topic_of(f: Option<&Finding>) -> Topic {
+pub(crate) fn topic_of(f: Option<&Finding>) -> Topic {
     match f {
         Some(Finding::BrakesEarly { .. }) | Some(Finding::BrakesLate { .. }) => Topic::Braking,
         Some(Finding::SlowApex { .. }) => Topic::CornerSpeed,

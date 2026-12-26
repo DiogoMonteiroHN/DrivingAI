@@ -20,6 +20,8 @@
 //!   ([`Arbiter::poll_at`]); se a primeira da fila não cabe, tenta-se a seguinte;
 //! - a resposta a um pedido do piloto ([`Message::reply`]) não espera pelo intervalo entre frases:
 //!   sai na primeira reta onde caiba, depois do que é de segurança, de regras ou importante;
+//! - um aviso de segurança ou de regras corta uma frase que podia esperar, em vez de esperar que ela
+//!   acabe, e não espera pelo intervalo depois dela;
 //! - entre conselhos, os da paragem, dos pneus e do combustível saem antes dos outros;
 //! - o que a frase manda fazer ([`Manda`]) diz com que carros à volta se cala;
 //! - há um orçamento de frases por volta ([`crate::budget`]), a partir do momento em que quem chama
@@ -275,7 +277,8 @@ pub type TimeTo<'a> = &'a dyn Fn(Option<f32>) -> Option<u32>;
 pub enum Decision {
     /// Dizer esta mensagem.
     Say(Message),
-    /// Interromper o que está a ser dito e dizer esta (só para mensagens críticas).
+    /// Interromper o que está a ser dito e dizer esta (uma mensagem crítica ou, em corrida, uma de
+    /// segurança ou de regras por cima de uma frase que podia esperar).
     Interrupt(Message),
 }
 
@@ -308,6 +311,8 @@ pub struct Arbiter {
     /// Quando começou a última mensagem dita; passa a ser o fim dela quando o chamador
     /// avisa com [`Arbiter::finished_speaking`] (deve avisar sempre).
     last_said_ms: Option<u64>,
+    /// O mesmo, da última que não era das que podem esperar ([`Self::breaks_in`]).
+    last_firm_ms: Option<u64>,
     /// Importância do que está a ser dito agora (até `finished_speaking`).
     current: Option<Priority>,
     /// O que está a ser dito agora pode ser cortado por esta mensagem crítica: por qualquer
@@ -327,6 +332,16 @@ pub struct Arbiter {
     recorded: Recorded,
     /// Velocidade da voz (%) com que se mediram as frases da fila.
     rate: u8,
+}
+
+/// Uma frase que pode esperar: um conselho ou uma informação.
+fn can_wait(m: &Message) -> bool {
+    m.priority > Priority::High && !m.topic.mandatory() && !m.reply
+}
+
+/// Passou o intervalo entre frases desde `last`?
+fn gap_over(last: Option<u64>, now_ms: u64) -> bool {
+    last.is_none_or(|l| now_ms >= l.saturating_add(MIN_GAP_MS))
 }
 
 /// Onde está o carro para dizer uma mensagem com janela.
@@ -541,8 +556,11 @@ impl Arbiter {
     /// A voz acabou de dizer uma mensagem (para contar o intervalo a partir daqui).
     pub fn finished_speaking(&mut self, now_ms: u64) {
         self.last_said_ms = Some(now_ms);
+        // (Sem mensagem, foi a voz da conversa.)
+        if !self.current_msg.take().is_some_and(|m| can_wait(&m)) {
+            self.last_firm_ms = Some(now_ms);
+        }
         self.current = None;
-        self.current_msg = None;
     }
 
     /// Esquece tudo o que estava à espera (ex.: nova sessão, flashback, ida às boxes).
@@ -551,6 +569,7 @@ impl Arbiter {
         self.unheard.clear();
         self.budget = None;
         self.last_said_ms = None;
+        self.last_firm_ms = None;
         self.current = None;
         self.current_msg = None;
         self.last_critical_ms = None;
@@ -578,6 +597,7 @@ impl Arbiter {
             .is_some_and(|m| acaba(m) || fica(m))
         {
             self.last_said_ms = None;
+            self.last_firm_ms = None;
             self.current = None;
             self.current_msg = None;
         }
@@ -602,6 +622,7 @@ impl Arbiter {
         // O tempo voltou atrás (flashback, sessão nova): começa uma linha do tempo nova.
         if self.last_said_ms.is_some_and(|l| s.now_ms < l) {
             self.last_said_ms = None;
+            self.last_firm_ms = None;
             self.last_critical_ms = None;
             self.leave(|m| m.created_ms > s.now_ms);
         }
@@ -629,22 +650,27 @@ impl Arbiter {
         let calm = self
             .last_critical_ms
             .is_none_or(|t| s.now_ms >= t.saturating_add(CALM_MS));
-        let best = self
-            .queue
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| calm || m.priority != Priority::Low)
-            .filter(|(_, m)| !(s.alongside && m.key.starts_with(CORNER_KEY)))
-            .filter(|(_, m)| !(s.close_ahead && m.later_m.is_some()))
-            .filter(|(_, m)| self.can_start(m, &s, extra, ms_to, prefs))
-            .min_by(|(_, a), (_, b)| {
-                turn(a, s.racing)
-                    .cmp(&turn(b, s.racing))
-                    .then(b.urgent.cmp(&a.urgent))
-                    .then(a.created_ms.cmp(&b.created_ms))
-            })
-            .map(|(i, m)| (i, m.priority))?;
-        let (i, priority) = best;
+        let best = |ok: &dyn Fn(&Message) -> bool| {
+            self.queue
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| ok(m))
+                .filter(|(_, m)| calm || m.priority != Priority::Low)
+                .filter(|(_, m)| !(s.alongside && m.key.starts_with(CORNER_KEY)))
+                .filter(|(_, m)| !(s.close_ahead && m.later_m.is_some()))
+                .filter(|(_, m)| self.can_start(m, &s, extra, ms_to, prefs))
+                .min_by(|(_, a), (_, b)| {
+                    turn(a, s.racing)
+                        .cmp(&turn(b, s.racing))
+                        .then(b.urgent.cmp(&a.urgent))
+                        .then(a.created_ms.cmp(&b.created_ms))
+                })
+                .map(|(i, _)| i)
+        };
+        // O que não espera pela frase que está a tocar passa à frente do que espera.
+        let now = |m: &Message| m.priority == Priority::Critical || self.breaks_in(m, &s);
+        let i = best(&now).or_else(|| best(&|_| true))?;
+        let priority = self.queue[i].priority;
 
         if priority == Priority::Critical {
             // Não corta outra mensagem crítica: espera que acabe. Só corta a que ela própria
@@ -656,58 +682,67 @@ impl Arbiter {
             {
                 return None;
             }
-            let msg = self.queue.remove(i);
-            self.team.said(msg.from, &msg.text);
-            self.last_said_ms = Some(s.now_ms);
-            self.current = Some(Priority::Critical);
-            self.current_yields = msg.yields;
-            self.current_key.clone_from(&msg.key);
             self.last_critical_ms = Some(s.now_ms);
-            // A que foi cortada a meio volta à fila ou, se já não se diz outra vez, a quem a criou
-            // (se já há outra no lugar dela, é essa que fica).
-            if let Some(mut m) = self.current_msg.replace(msg.clone())
-                && m.priority != Priority::Critical
-                && !self.queue.iter().any(|q| q.key == m.key)
-            {
-                let again = (!m.cut || m.priority == Priority::High)
-                    && !m.only_now
-                    && self.queue.len() < MAX_QUEUE;
-                m.cut = true;
-                if again {
-                    self.queue.push(m);
-                } else {
-                    keep_unheard(&mut self.unheard, m);
-                }
-            }
-            return Some(if s.speaking {
-                Decision::Interrupt(msg)
-            } else {
-                Decision::Say(msg)
-            });
+            self.current_yields = self.queue[i].yields;
+            return Some(self.start(i, &s));
         }
-        if s.speaking || s.driver_talking {
+        let breaks_in = self.breaks_in(&self.queue[i], &s);
+        if s.speaking && !breaks_in || s.driver_talking {
             return None;
         }
         if s.in_corner && !prefs.speak_in_corners {
             return None;
         }
         let answers = s.racing && self.queue[i].reply;
-        if let Some(last) = self.last_said_ms
-            && s.now_ms < last.saturating_add(MIN_GAP_MS)
-            && !answers
-        {
+        if !gap_over(self.last_said_ms, s.now_ms) && !answers && !breaks_in {
             return None;
         }
-        let msg = self.queue.remove(i);
         if let Some(b) = self.budget.as_mut().filter(|_| s.racing) {
-            b.heard(&msg);
+            b.heard(&self.queue[i]);
         }
+        Some(self.start(i, &s))
+    }
+
+    /// Começa a dizer a mensagem `i` da fila, por cima da que estiver a tocar.
+    fn start(&mut self, i: usize, s: &DrivingState) -> Decision {
+        let msg = self.queue.remove(i);
         self.team.said(msg.from, &msg.text);
         self.last_said_ms = Some(s.now_ms);
-        self.current = Some(priority);
+        if !can_wait(&msg) {
+            self.last_firm_ms = Some(s.now_ms);
+        }
+        self.current = Some(msg.priority);
         self.current_key.clone_from(&msg.key);
-        self.current_msg = Some(msg.clone());
-        Some(Decision::Say(msg))
+        // A que foi cortada a meio volta à fila ou, se já não se diz outra vez, a quem a criou (se já há
+        // outra no lugar dela, é essa que fica).
+        if let Some(mut m) = self.current_msg.replace(msg.clone())
+            && m.priority != Priority::Critical
+            && !self.queue.iter().any(|q| q.key == m.key)
+        {
+            let again = (!m.cut || m.priority == Priority::High)
+                && !m.only_now
+                && self.queue.len() < MAX_QUEUE;
+            m.cut = true;
+            if again {
+                self.queue.push(m);
+            } else {
+                keep_unheard(&mut self.unheard, m);
+            }
+        }
+        if s.speaking {
+            Decision::Interrupt(msg)
+        } else {
+            Decision::Say(msg)
+        }
+    }
+
+    /// Em corrida, um aviso de segurança ou de regras sai no mesmo instante com e sem conselhos: não
+    /// espera por uma frase que podia esperar, nem pelo intervalo depois dela. Por outro aviso, por uma
+    /// resposta ou por uma frase importante, espera como sempre.
+    fn breaks_in(&self, m: &Message, s: &DrivingState) -> bool {
+        let safety = m.topic.mandatory() && !m.reply && m.priority != Priority::Low;
+        let over = || !s.speaking || self.current_msg.as_ref().is_some_and(can_wait);
+        s.racing && safety && over() && gap_over(self.last_firm_ms, s.now_ms)
     }
 
     /// Esta mensagem pode começar agora, com os carros que há à volta e o que falta para travar? As
