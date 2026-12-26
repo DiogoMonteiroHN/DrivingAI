@@ -171,6 +171,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-26 · [#477](https://github.com/DiogoMonteiroHN/DrivingAI/pull/477) — Conversa por voz: espera inicial que a ElevenLabs aceita
+- 2026-12-26 · [#476](https://github.com/DiogoMonteiroHN/DrivingAI/pull/476) — Progresso e estado: conversa por voz afinada no ar
 - 2026-12-26 · [#475](https://github.com/DiogoMonteiroHN/DrivingAI/pull/475) — Conversa por voz: frases naturais, como ganhar tempo e especialistas sem anúncio
 - 2026-12-25 · [#474](https://github.com/DiogoMonteiroHN/DrivingAI/pull/474) — Progresso e estado: conversa por voz e dois passos na base em produção
 - 2026-12-25 · [#473](https://github.com/DiogoMonteiroHN/DrivingAI/pull/473) — Conversa por voz com o engenheiro no debrief, desligada
@@ -209,5 +211,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-22 · [#440](https://github.com/DiogoMonteiroHN/DrivingAI/pull/440) — App: versão 0.2.0
 - 2026-12-22 · [#439](https://github.com/DiogoMonteiroHN/DrivingAI/pull/439) — Segundo passo (2FA) do Super Admin só pelo site
 - 2026-12-22 · [#437](https://github.com/DiogoMonteiroHN/DrivingAI/pull/437) — App: dono dos clips, relatórios, atualizador e release com assinatura à parte
-- 2026-12-22 · [#438](https://github.com/DiogoMonteiroHN/DrivingAI/pull/438) — ESTADO: migração 048000 e funções publicadas
-- 2026-12-22 · [#436](https://github.com/DiogoMonteiroHN/DrivingAI/pull/436) — Reforços de limites e de entrada recente
