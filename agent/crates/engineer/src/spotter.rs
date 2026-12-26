@@ -1212,6 +1212,15 @@ impl Spotter {
         self.safety_car || self.yellow.contains(&true)
     }
 
+    /// Há uma amarela no setor onde fica este sítio (m na volta)? Quem lá passa abranda por
+    /// obrigação. Sem se saber onde começam os setores, não.
+    pub fn yellow_at(&self, d: f32) -> bool {
+        let [Some(s2), Some(s3)] = self.sector_start_m else {
+            return false;
+        };
+        d.is_finite() && self.yellow[usize::from(d >= s2) + usize::from(d >= s3)]
+    }
+
     /// "Pista livre." não se chegou a dizer: as amarelas que o piloto ouviu continuam por
     /// levantar (com Safety Car, é a "Bandeira verde." que o diz).
     pub fn track_clear_unheard(&mut self) {

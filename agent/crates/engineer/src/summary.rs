@@ -52,11 +52,21 @@ fn official(l: &Lap) -> bool {
 /// agora, não um erro já corrigido no início da sessão).
 pub const TIP_LAPS: usize = drivingai_core::lap::FULL_DETAIL_LAPS;
 
+/// O conselho de uma curva numa volta, comparada com a melhor: só o que é justo pedir ao piloto
+/// ([`crate::live::LiveCoach::fair_in_lap`]). Recebe a volta, a melhor, a curva e o conselho.
+pub type Fair<'a> = dyn Fn(&Lap, &Lap, &Corner, CornerAdvice) -> Option<CornerAdvice> + 'a;
+
+/// O que se sabe das voltas além do que elas trazem.
+pub struct LapFacts<'a> {
+    /// A condição (seco, chuva…) de cada volta; melhor volta, volta ideal e conselhos usam só as
+    /// voltas na condição da última volta que conta (nunca chuva contra seco). As que não se podem
+    /// comparar com nenhuma (começou a chover a meio) ficam de fora desta lista.
+    pub conditions: &'a [(u8, Condition)],
+    pub fair: &'a Fair<'a>,
+}
+
 /// As frases do resumo, pela ordem em que se dizem. Vazio se não houver voltas.
 ///
-/// - `conditions`: a condição (seco, chuva…) de cada volta; melhor volta, volta ideal e
-///   conselhos usam só as voltas na condição da última volta que conta (nunca chuva contra
-///   seco).
 /// - `fixed`: a numeração das curvas da sessão (a da tabela curva a curva).
 /// - `ended`: `true` quando o jogo disse que a sessão acabou; `false` num resumo "até agora"
 ///   (o jogo parou de enviar, mas pode ser só uma pausa).
@@ -67,7 +77,7 @@ pub const TIP_LAPS: usize = drivingai_core::lap::FULL_DETAIL_LAPS;
 ///   faz-se depois, só com os que se dizem.
 pub fn session_summary(
     laps: &[Lap],
-    conditions: &[(u8, Condition)],
+    facts: &LapFacts,
     fixed: &[Corner],
     ended: bool,
     race: bool,
@@ -78,7 +88,8 @@ pub fn session_summary(
         return Vec::new();
     }
     let cond = |l: &Lap| {
-        conditions
+        facts
+            .conditions
             .iter()
             .rev()
             .find(|(n, _)| *n == l.number)
@@ -88,9 +99,7 @@ pub fn session_summary(
     let total = laps.len();
     let mut out = vec![t::cabeca(l, ended, total, contam_todas.len())];
     // Só a condição da última volta que conta (a de agora).
-    let Some(agora) = contam_todas.last().map(|l| cond(l)) else {
-        return out;
-    };
+    let agora = contam_todas.iter().rev().find_map(|l| cond(l));
     let oficiais: Vec<&Lap> = contam_todas
         .iter()
         .copied()
@@ -134,7 +143,7 @@ pub fn session_summary(
         renumber_like(fixed, &detetadas)
     };
     // Só os conselhos que se dizem nesta língua; a contagem vem depois.
-    let tips: Vec<String> = top_tips(&oficiais, best, &corners)
+    let tips: Vec<String> = top_tips(&oficiais, best, &corners, facts.fair)
         .into_iter()
         .filter_map(|a| traduzir(&a.message))
         .collect();
@@ -187,7 +196,7 @@ fn ideal_ms(oficiais: &[&Lap]) -> Option<u32> {
 /// As curvas onde se perdeu mais tempo nas voltas recentes, face à melhor volta. O
 /// conselho é o da volta mais recente que perde nessa curva (o hábito de agora, não um
 /// erro isolado). Só conselhos com um problema concreto (travagem, velocidade, mudança).
-fn top_tips(oficiais: &[&Lap], best: &Lap, corners: &[Corner]) -> Vec<CornerAdvice> {
+fn top_tips(oficiais: &[&Lap], best: &Lap, corners: &[Corner], fair: &Fair) -> Vec<CornerAdvice> {
     let recentes = oficiais
         .iter()
         .filter(|l| !(l.number == best.number && l.time_ms == best.time_ms))
@@ -200,6 +209,10 @@ fn top_tips(oficiais: &[&Lap], best: &Lap, corners: &[Corner]) -> Vec<CornerAdvi
             if a.findings.is_empty() {
                 continue;
             }
+            let curva = corners.iter().find(|c| c.number == a.corner);
+            let Some(a) = curva.and_then(|c| fair(l, best, c, a)) else {
+                continue;
+            };
             match por_curva.iter_mut().find(|(c, _, _)| *c == a.corner) {
                 // As voltas vêm da mais recente para a mais antiga: o conselho fica o 1.º.
                 Some((_, total, _)) => *total += a.loss_ms,
@@ -223,6 +236,57 @@ mod tests {
     const PT: Lingua = Lingua::PtPt;
     fn igual(m: &str) -> Option<String> {
         Some(m.to_string())
+    }
+
+    /// O resumo sem nada contra pedir ao piloto o que a melhor volta fez.
+    pub(super) fn session_summary(
+        laps: &[Lap],
+        conditions: &[(u8, Condition)],
+        fixed: &[Corner],
+        ended: bool,
+        race: bool,
+        l: Lingua,
+        traduzir: &dyn Fn(&str) -> Option<String>,
+    ) -> Vec<String> {
+        let facts = LapFacts {
+            conditions,
+            fair: &|_, _, _, a| Some(a),
+        };
+        super::session_summary(laps, &facts, fixed, ended, race, l, traduzir)
+    }
+
+    /// Uma volta que não se compara com as outras (choveu a meio) não é a melhor, nem decide a
+    /// condição; e só se dizem os conselhos justos para o carro de cada volta.
+    #[test]
+    fn a_lap_of_no_condition_and_an_unfair_tip_stay_out() {
+        let mut cedo = track();
+        cedo[0].decel = 22.0;
+        let mut mista = make_lap(4, &track());
+        mista.time_ms -= 2_000;
+        let laps = [
+            make_lap(1, &track()),
+            make_lap(2, &cedo),
+            make_lap(3, &cedo),
+            mista,
+        ];
+        let conditions = [1, 2, 3].map(|n| (n, Condition::LightRain));
+        let resumo = |fair: &Fair| {
+            let conditions = &conditions;
+            let facts = LapFacts { conditions, fair };
+            super::session_summary(&laps, &facts, &[], true, true, PT, &igual)
+        };
+        let dica = "Curva 1: trava 15 metros mais tarde.";
+        let r = resumo(&|_, _, _, a| Some(a));
+        assert!(
+            r[1].starts_with("A tua melhor volta foi a volta 1"),
+            "{r:?}"
+        );
+        assert!(r.iter().any(|t| t == dica), "{r:?}");
+        let r = resumo(&|l, melhor, c, a| {
+            assert_eq!((melhor.number, c.number), (1, a.corner));
+            (l.number == 9).then_some(a)
+        });
+        assert!(!r.iter().any(|t| t.starts_with("Curva ")), "{r:?}");
     }
 
     #[test]
@@ -1466,6 +1530,7 @@ mod t {
 
 #[cfg(test)]
 mod translated_tips_tests {
+    use super::tests::session_summary;
     use super::*;
     use crate::testlaps::{make_lap, spec, track};
 

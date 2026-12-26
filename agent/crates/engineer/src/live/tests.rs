@@ -555,8 +555,9 @@ fn tudo() -> DriverPrefs {
     p
 }
 
-/// Com pneus que travam pior do que na volta de referência não se manda travar mais tarde; com o
-/// carro partido, nem levar mais velocidade ou acelerar mais cedo. O resto diz-se.
+/// Com um carro que trava pior do que na volta de referência não se manda travar mais tarde; com o
+/// carro partido, nem levar mais velocidade ou acelerar mais cedo. O resto diz-se. Com outros pneus,
+/// só se manda travar mais tarde se a diferença for bem maior do que eles explicam.
 #[test]
 fn a_worse_car_is_not_asked_for_what_the_better_one_did() {
     let ditos = |car: CarChange, lap: &Lap| {
@@ -573,19 +574,27 @@ fn a_worse_car_is_not_asked_for_what_the_better_one_did() {
     let lap = a_perder_em_tudo();
     let inteiro = ditos(CarChange::Same, &lap);
     assert_eq!(inteiro[0], "Curva 1: trava 15 metros mais tarde.");
-    let gastos = ditos(CarChange::Tyres, &lap);
-    assert!(gastos[0].starts_with("Curva 1: leva mais velocidade"));
+    let tocado = ditos(CarChange::Worse, &lap);
+    assert!(tocado[0].starts_with("Curva 1: leva mais velocidade"));
+    assert_eq!(ditos(CarChange::Tyres, &lap), inteiro, "mais de 30 m");
+    let mut t = track();
+    t[0].decel = 30.3; // 25 m mais cedo
+    t[0].vmin_kmh = 82.0;
+    let pouco = make_lap(2, &t);
+    assert_eq!(ditos(CarChange::Same, &pouco)[0], inteiro[0]);
+    let duros = ditos(CarChange::Tyres, &pouco);
+    assert!(duros[0].starts_with("Curva 1: leva mais velocidade"));
     let partido = ditos(CarChange::Broken, &lap);
     assert_eq!(partido.len(), 1, "{partido:?}");
     assert!(partido[0].starts_with("Curva 2: trava ") && partido[0].ends_with(" mais cedo."));
-    assert_eq!([&inteiro[1], &gastos[1]], [&partido[0]; 2]);
+    assert_eq!([&inteiro[1], &tocado[1]], [&partido[0]; 2]);
     // Perde tempo a sair da curva sem um problema à vista: é o carro, não é a linha.
     let mut t = track();
     t[0].accel = 7.0;
     let lap = make_lap(2, &t);
     let linha = "Curva 1: perdes tempo aqui, segue a linha da referência.";
     assert_eq!(ditos(CarChange::Same, &lap), [linha]);
-    assert_eq!(ditos(CarChange::Tyres, &lap), [linha]);
+    assert_eq!(ditos(CarChange::Worse, &lap), [linha]);
     assert_eq!(ditos(CarChange::Broken, &lap), [""; 0]);
 }
 
@@ -698,5 +707,150 @@ fn braking_later_is_not_repeated_when_it_changes_nothing() {
         let calls = drive(&mut coach, &travagem(24.0), &prefs);
         assert_eq!(calls[0].1.corner, 1);
         coach.on_lap_closed(&travagem(24.0), &prefs);
+    }
+}
+
+/// Uma curva feita atrás de outro carro na volta anterior continua a sê-lo depois de um flashback a
+/// reabrir, mesmo que a volta demore a fechar.
+#[test]
+fn a_reopened_lap_remembers_the_corners_behind_another_car() {
+    for espera in [false, true] {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        let lap = a_perder_em_tudo();
+        let prefs = tudo();
+        drive_behind(&mut coach, &lap, &prefs, 0.0..1_000.0);
+        let fecha = |coach: &mut LiveCoach| {
+            if espera {
+                // A volta seguinte já começou quando esta fecha.
+                coach.on_progress(&make_lap(3, &track()).samples()[..30], &prefs);
+            }
+            let fim = coach.on_lap_closed(&lap, &prefs);
+            fim.iter().find(|c| c.corner == 1).map(|c| c.topic)
+        };
+        assert_ne!(fecha(&mut coach), Some(Topic::Braking), "{espera}");
+        coach.forget_laps_from(2);
+        coach.resume_at(3_900.0, 0);
+        assert_ne!(fecha(&mut coach), Some(Topic::Braking), "{espera}");
+    }
+}
+
+/// Atrás de outro carro, primeiro a saída da curva (é onde se passa); a velocidade no meio só se
+/// for muito diferente, porque é o da frente que a dita.
+#[test]
+fn behind_another_car_the_exit_comes_first() {
+    let temas = |vmin: f32, saida: bool, atras: bool| {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        let mut t = track();
+        t[2].vmin_kmh = vmin;
+        let lap = make_lap(2, &t);
+        let mut s = lap.samples().to_vec();
+        for x in s.iter_mut().filter(|_| saida) {
+            // Só volta a acelerar a fundo 80 m depois do ponto mais lento.
+            if (3_000.0..3_080.0).contains(&x.distance_m) {
+                x.throttle = 0.5;
+            }
+        }
+        let lap = Lap::new(2, lap.time_ms, true, lap.track_length_m, s);
+        let metros = if atras { 0.0..4_000.0 } else { 0.0..0.0 };
+        let calls = drive_behind(&mut coach, &lap, &tudo(), metros);
+        calls.iter().map(|c| c.topic).collect::<Vec<_>>()
+    };
+    assert_eq!(temas(100.0, true, false), [Topic::CornerSpeed]);
+    assert_eq!(temas(100.0, true, true), [Topic::Throttle]);
+    assert_eq!(temas(100.0, false, true), [Topic::CornerSpeed]);
+    assert_eq!(temas(112.0, false, false), [Topic::CornerSpeed]);
+    assert_eq!(temas(112.0, false, true), []);
+}
+
+/// "Perdes tempo aqui" não diz o que fazer. Em corrida só se diz na meta, se mais nada saiu nessa
+/// volta, e nunca atrás de outro carro.
+#[test]
+fn the_vague_advice_does_not_take_the_turn_of_a_real_one() {
+    let mut t = track();
+    t[0].accel = 7.0; // perde a sair da curva 1, sem um problema à vista
+    let so_vago = make_lap(2, &t);
+    t[2].vmin_kmh = 100.0; // e passa devagar na curva 3
+    let com_outro = make_lap(2, &t);
+    let mut prefs = DriverPrefs::default();
+    prefs.mode = DrivingMode::Race;
+    // As curvas de que se fala durante a volta, na meta, e na volta seguinte (uma boa).
+    let ditos = |lap: &Lap, prefs: &DriverPrefs, atras: std::ops::Range<f32>| {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        let curvas = |v: &[Call]| v.iter().map(|c| c.corner).collect::<Vec<_>>();
+        let vivo = drive_behind(&mut coach, lap, prefs, atras);
+        let fim = coach.on_lap_closed(lap, prefs);
+        let depois = drive(&mut coach, &make_lap(3, &track()), prefs);
+        let depois: Vec<Call> = depois.into_iter().map(|c| c.1).collect();
+        [curvas(&vivo), curvas(&fim), curvas(&depois)]
+    };
+    let ninguem = 0.0..0.0;
+    assert_eq!(
+        ditos(&so_vago, &prefs, ninguem.clone()),
+        [vec![], vec![1], vec![]]
+    );
+    assert_eq!(
+        ditos(&com_outro, &prefs, ninguem.clone()),
+        [vec![3], vec![3], vec![]]
+    );
+    assert_eq!(
+        ditos(&so_vago, &prefs, 0.0..4_000.0),
+        [const { Vec::<u8>::new() }; 3]
+    );
+    // Fora da corrida há vagas para os dois: diz-se logo.
+    let quali = DriverPrefs::default();
+    assert_eq!(ditos(&com_outro, &quali, ninguem.clone())[0], [1, 3]);
+    // Antes da curva, o mesmo: a vez da volta fica para a curva 3.
+    prefs.timing = CallTiming::BeforeCorner;
+    assert_eq!(ditos(&com_outro, &prefs, ninguem.clone())[2], [3]);
+    assert_eq!(ditos(&so_vago, &prefs, ninguem)[2], [1]);
+}
+
+/// Começou ou parou de chover: durante umas voltas nenhuma mede bem as outras, e só se fala do que
+/// é certo. Acaba mais cedo se houver uma volta perto da referência.
+#[test]
+fn a_changing_track_silences_the_comparison_for_a_few_laps() {
+    let lap = a_perder_em_tudo();
+    let mut lenta = lap.clone();
+    lenta.time_ms = lap.time_ms + 3_000;
+    let volta = |coach: &mut LiveCoach, lap: &Lap| {
+        let v = drive(coach, lap, &tudo());
+        coach.on_lap_closed(lap, &tudo());
+        v.first().map(|c| (c.1.corner, c.1.topic))
+    };
+    let novo = || {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        coach.track_changed();
+        coach.on_slow_lap(); // a volta em que mudou
+        coach
+    };
+    let (certo, tudo_dito) = (Some((2, Topic::Braking)), Some((1, Topic::Braking)));
+    let mut coach = novo();
+    for _ in 0..SETTLE_LAPS {
+        assert_eq!(volta(&mut coach, &lenta), certo);
+    }
+    assert_eq!(volta(&mut coach, &lenta), tudo_dito);
+    let mut coach = novo();
+    assert_eq!(volta(&mut coach, &make_lap(3, &track())), None);
+    assert_eq!(volta(&mut coach, &lenta), tudo_dito);
+    // Um flashback para antes da mudança.
+    let mut coach = novo();
+    coach.track_settled();
+    assert_eq!(volta(&mut coach, &lenta), tudo_dito);
+}
+
+#[test]
+fn only_rain_changes_the_grip() {
+    use Condition::{Dry, DryHot, HeavyRain, LightRain};
+    assert!(Dry.same_grip(DryHot) && LightRain.same_grip(LightRain));
+    for (a, b) in [
+        (Dry, LightRain),
+        (DryHot, HeavyRain),
+        (LightRain, HeavyRain),
+    ] {
+        assert!(!a.same_grip(b) && !b.same_grip(a), "{a:?} {b:?}");
     }
 }
