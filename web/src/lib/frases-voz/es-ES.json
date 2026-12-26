@@ -238,6 +238,7 @@
 "duel.gain.9": "nueve décimas.",
 "duel.mate_gains": "tu compañero te saca",
 "energy.battery_full": "Batería llena, puedes gastar.",
+"energy.battery_half": "Batería a la mitad.",
 "energy.battery_low": "Batería baja, recupera energía.",
 "energy.harvest_before": "Levanta el pie antes de la",
 "energy.max_from": "Modo de energía máximo a partir de la",
@@ -655,6 +656,7 @@
 "penalty.10s": "Sanción de diez segundos.",
 "penalty.5s": "Sanción de cinco segundos.",
 "penalty.drive_through": "Sanción de drive-through.",
+"pit.ask_in_game": "Entendido. La parada se pide en el juego.",
 "pit.box": "Box, box.",
 "pit.box_this_lap": "Box en esta vuelta.",
 "pit.on_lap": "Paramos en la",
@@ -916,6 +918,7 @@
 "speed.insteadof.85": "en vez de ochenta y cinco.",
 "speed.insteadof.90": "en vez de noventa.",
 "speed.insteadof.95": "en vez de noventa y cinco.",
+"speed.more": "lleva más velocidad.",
 "spot.both": "Coches a los dos lados.",
 "spot.car_stopped": "Coche parado en pista, cuidado.",
 "spot.clear": "Libre.",
@@ -1500,6 +1503,7 @@
 "track.temp.60": "Pista a sesenta grados.",
 "tyres.cold": "Neumáticos fríos, primera vuelta con cuidado.",
 "tyres.hot": "Neumáticos calientes, cuidado con el patinaje.",
+"tyres.ok": "Los neumáticos están bien.",
 "tyres.puncture": "Pinchazo. Vuelve a boxes con calma.",
 "tyres.rear_exit": "Cuidado con el tren trasero a la salida de las curvas lentas.",
 "tyres.to_inters": "Buen momento para poner intermedios.",
@@ -1507,5 +1511,7 @@
 "tyres.to_wets": "Buen momento para poner neumáticos de lluvia.",
 "tyres.worn": "Neumáticos gastados, estamos perdiendo agarre.",
 "voice.last_lap": "Tu última vuelta ha sido de",
-"voice.no_valid_lap": "Todavía no tienes ninguna vuelta válida."
+"voice.no_valid_lap": "Todavía no tienes ninguna vuelta válida.",
+"wing.front_less": "Alerón delantero, uno menos.",
+"wing.front_more": "Alerón delantero, uno más."
 }

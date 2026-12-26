@@ -238,6 +238,7 @@
 "duel.gain.9": "nine tenths on you.",
 "duel.mate_gains": "your teammate gains",
 "energy.battery_full": "Battery's full, you can deploy.",
+"energy.battery_half": "Battery's at half.",
 "energy.battery_low": "Battery's low, harvest some energy.",
 "energy.harvest_before": "Lift before",
 "energy.max_from": "Max deployment from",
@@ -655,6 +656,7 @@
 "penalty.10s": "Ten-second penalty.",
 "penalty.5s": "Five-second penalty.",
 "penalty.drive_through": "Drive-through penalty.",
+"pit.ask_in_game": "Copy. Request the stop in the game.",
 "pit.box": "Box, box.",
 "pit.box_this_lap": "Box this lap.",
 "pit.on_lap": "We'll box on",
@@ -916,6 +918,7 @@
 "speed.insteadof.85": "not eighty-five.",
 "speed.insteadof.90": "not ninety.",
 "speed.insteadof.95": "not ninety-five.",
+"speed.more": "carry more speed.",
 "spot.both": "Cars both sides.",
 "spot.car_stopped": "Car stopped on track, careful.",
 "spot.clear": "Clear.",
@@ -1500,6 +1503,7 @@
 "track.temp.60": "Track temp sixty degrees.",
 "tyres.cold": "Tyres are cold, take it easy this lap.",
 "tyres.hot": "Tyres are hot, watch the wheelspin.",
+"tyres.ok": "Tyres are looking good.",
 "tyres.puncture": "Puncture. Bring it back to the pits, nice and easy.",
 "tyres.rear_exit": "Careful with the rear out of the slow corners.",
 "tyres.to_inters": "Good time to go to inters.",
@@ -1507,5 +1511,7 @@
 "tyres.to_wets": "Good time to go to full wets.",
 "tyres.worn": "Tyres are worn, we're losing grip.",
 "voice.last_lap": "Your last lap was",
-"voice.no_valid_lap": "You haven't got a valid lap yet."
+"voice.no_valid_lap": "You haven't got a valid lap yet.",
+"wing.front_less": "Front wing down one.",
+"wing.front_more": "Front wing up one."
 }

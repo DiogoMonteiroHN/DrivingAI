@@ -9,8 +9,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "voice.*,fuel.*,gap.*",
-  "verificados": 265,
+  "ids": "pit.ask_in_game,speed.more,tyres.ok,energy.battery_half,wing.front_more,wing.front_less",
+  "verificados": 6,
   "modelo_whisper": "large-v3"
  }
 }

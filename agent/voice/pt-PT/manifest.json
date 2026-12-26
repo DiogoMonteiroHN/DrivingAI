@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 2.99978,
+ "custo_total_usd": 3.00702,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -3108,6 +3108,19 @@
    "data": "2026-12-19",
    "custo_usd": 0.00098,
    "request_id": "74f6eaab-25d2-44f9-8e2a-4167bbf12909"
+  },
+  "energy.battery_half": {
+   "texto": "Bateria a meio.",
+   "tipo": "fim",
+   "hash": "fbd18a5a9fd0a543",
+   "ficheiro": "energy.battery_half.ogg",
+   "duracao_s": 0.81,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00079,
+   "request_id": "a3105c6f-b05f-43b9-aa40-6e555f136b9d"
   },
   "energy.battery_low": {
    "texto": "Bateria baixa, recupera energia.",
@@ -8530,6 +8543,19 @@
    "custo_usd": 0.0018,
    "request_id": "1a0c9b98-53a8-4467-8f4c-fec16102a3ef"
   },
+  "pit.ask_in_game": {
+   "texto": "Entendido. A paragem pede-se no jogo.",
+   "tipo": "fim",
+   "hash": "0deef62510d542bc",
+   "ficheiro": "pit.ask_in_game.ogg",
+   "duracao_s": 2.175,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00196,
+   "request_id": "a3105c6f-b05f-43b9-aa40-6e555f136b9d"
+  },
   "pit.box": {
    "texto": "Box, box.",
    "tipo": "fim",
@@ -11922,6 +11948,19 @@
    "data": "2026-12-19",
    "custo_usd": 0.00139,
    "request_id": "1784ff6d-7343-4eab-b682-d3584255785c"
+  },
+  "speed.more": {
+   "texto": "leva mais velocidade.",
+   "tipo": "fim",
+   "hash": "0649bd0230d87538",
+   "ficheiro": "speed.more.ogg",
+   "duracao_s": 1.06,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00111,
+   "request_id": "a3105c6f-b05f-43b9-aa40-6e555f136b9d"
   },
   "spot.both": {
    "texto": "Carros dos dois lados.",
@@ -19515,6 +19554,19 @@
    "custo_usd": 0.00202,
    "request_id": "7707c604-b7f4-41aa-ad13-7437a0003fab"
   },
+  "tyres.ok": {
+   "texto": "Os pneus estão bem.",
+   "tipo": "fim",
+   "hash": "cd3522d001471007",
+   "ficheiro": "tyres.ok.ogg",
+   "duracao_s": 0.812,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.001,
+   "request_id": "a3105c6f-b05f-43b9-aa40-6e555f136b9d"
+  },
   "tyres.puncture": {
    "texto": "Furo. Volta às boxes com calma.",
    "tipo": "fim",
@@ -19618,6 +19670,32 @@
    "data": "2026-12-21",
    "custo_usd": 0.0017,
    "request_id": "ac7e1573-a30c-43f1-9063-cfe5ba35e8e3"
+  },
+  "wing.front_less": {
+   "texto": "Asa da frente menos um.",
+   "tipo": "fim",
+   "hash": "2c7d3ebc316c7bf7",
+   "ficheiro": "wing.front_less.ogg",
+   "duracao_s": 1.062,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00122,
+   "request_id": "a3105c6f-b05f-43b9-aa40-6e555f136b9d"
+  },
+  "wing.front_more": {
+   "texto": "Asa da frente mais um.",
+   "tipo": "fim",
+   "hash": "d6403a63b448fab9",
+   "ficheiro": "wing.front_more.ogg",
+   "duracao_s": 1.042,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-26",
+   "custo_usd": 0.00116,
+   "request_id": "a3105c6f-b05f-43b9-aa40-6e555f136b9d"
   }
  },
  "modelo": "gemini-3-1-flash-tts",
