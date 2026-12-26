@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **25/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **26/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -15,6 +15,21 @@ O que já está no `main` e só chega aos pilotos com a versão nova:
 - **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estão em produção** (md5 e permissões conferidos): a app nova pode sair. No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
   - **Ver no jogo:** a posição muda logo na passagem? O estado passa a "terminou" na linha de meta, com vídeo que chegue para o fim do clip? O que faz o jogo com bandeira vermelha?
   - **Depois de publicar a app:** dizer a lista completa dos momentos no site e na Política de Privacidade (hoje dizem "por exemplo").
+- **Travagem sem placas inventadas (#489, 26/12/2026).** A app não sabe onde estão as placas da pista e dizia "Trava nos 50" a contar do sítio onde o piloto começa a virar. Agora só diz a diferença para a melhor volta dele ("trava 12 metros mais cedo"). "Mais tarde" nunca passa de 15 m nem de duas vezes por curva.
+  - **"Mais tarde" não se diz** com danos ou travões estragados, com chuva ou a pista a secar, nem com um carro logo à frente ou ao lado. Com outro composto ou pneus bem mais gastos, só com 30 m ou mais de diferença. Colado a outro carro, "leva mais velocidade" só a partir de 7 km/h. Nada sobre curvas com bandeira vermelha, no setor com amarela nem na volta de saída das boxes.
+  - **Referência:** a melhor volta válida na mesma condição. Exceção: à chuva, a primeira volta com pneus de chuva passa a ser a referência; e "Carro lento à frente." usa a volta válida mais rápida quando ainda não há referência para o tempo que está.
+  - **Limites:** os números que fazem calar (10 e 20 % de danos, 20 pontos de desgaste, 30 m, 1 s, 7 km/h, 3 voltas a assentar) são estimativas nossas, por acertar em pista. Com 20 % de danos ou mais, ou pneus acima de 60 % de desgaste, fica quase calado nas curvas até reparar: falta uma referência só para a voz, com o carro como está. Falta gravar as frases de danos no fundo, no difusor e na asa traseira. Nos outros jogos, em corrida, nunca diz "trava mais tarde".
+
+## Agente do debrief mais útil (no ar desde 26/12/2026, #490)
+
+O debrief, por voz e por escrito, passa a saber do carro e a dizer por onde começar. Só site e servidor; sem migração.
+
+- **O que muda para o piloto:** um resumo da corrida (o que correu bem, contactos e penalizações, antes e depois da paragem) e até três prioridades, por ordem, calculadas no código e não pela IA: condução (a curva onde costuma perder mais), pneus, combustível, bateria, penalizações e contactos. O cartão "Por onde começar" na página da sessão mostra as mesmas.
+- **Só com o texto novo aceite.** Os dados do carro (combustível, bateria, pneus, travões, danos e setup) só vão para a Anthropic e, na voz, para a ElevenLabs de quem aceitou a Política de Privacidade de 2026-12-27 (`VERSAO_LEGAL` e `CARRO_NA_IA_DESDE`). Vão só valores já calculados, nunca os ficheiros das voltas, nem nada dos outros carros. Aprovado pelo Diogo a 26/12; **nenhum advogado leu o texto.**
+- **Publicado a 26/12/2026:** site no ar; função `chamada-modelo` na versão 4 e `voz` na 12, com `verify_jwt` desligado, lidas de volta e iguais aos ficheiros do `main` (`63cd0d3f`); sem segredo ou sessão recusam (401). `chamada` e `chamada-fim` não se publicaram outra vez: da primeira só mudou uma expressão que ela não usa. Não é preciso carregar em "Aplicar o agente".
+- **Regras das prioridades:** uma curva só entra se for "costume": medida em pelo menos metade das voltas a ritmo normal (até 107 % da melhor). Voltas de arrefecer pneus ou carregar a bateria não contam.
+- **Por ver:** as respostas verdadeiras da IA (o ensaio foi com falas escritas à mão); os factos do F1 25 usados nos conselhos (asa da frente na paragem, parque fechado, modos de energia); os limites de 0,1 s e de duas voltas de combustível, que são nossos; o tempo de abrir uma sessão com 8 ficheiros; pt-BR, es e en por um nativo.
+- **Por voz só depois de 18/01**, ou se o Diogo baixar a reserva de créditos da ElevenLabs. Por escrito já funciona.
 
 ## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (publicada a 25/12/2026, #468)
 
@@ -956,7 +971,7 @@ Antes de abrir, tratar também do que a última revisão achou (tudo de gravidad
   7. **Antes do modo real (bloqueante):** ~~Termos §5 atualizados; mudar o código para aceitar a chave real~~ (feito a 22/12); decisões do ponto 4. Ao trocar de teste para real: confirmar 0 linhas de teste em `subscriptions` e `stripe_clientes` e guardar outra vez os 4 preços em Super Admin → Preços e métodos.
 - **Páginas legais (4.6):**
   - preencher Super Admin → Dados da empresa: nome legal, NIF, morada da sede, telefone, e-mail de contacto, e-mail de privacidade e entidade de resolução alternativa de litígios. Até lá, as páginas mostram `[NOME DA EMPRESA]`, etc.;
-  - revisão por um jurista dos Termos, da Privacidade e dos Cookies (deixaram de dizer que são rascunho a 22/12; **nenhum advogado os leu**);
+  - revisão por um jurista dos Termos, da Privacidade e dos Cookies (deixaram de dizer que são rascunho a 22/12; **nenhum advogado os leu**). Inclui o texto de 2026-12-27, que diz que os dados do carro vão para a Anthropic e a ElevenLabs: **antes de abrir a outros pilotos**;
   - contratos de tratamento de dados com cada prestador: Supabase, Vercel, Cloudflare, komoot, ViaCEP, Anthropic e ElevenLabs;
   - prazo dos registos técnicos com IP de cada prestador;
   - fornecedor de envio de e-mails, se passar a ser um próprio;

@@ -59,6 +59,6 @@ description: Esquema da base de dados Supabase (Postgres), Storage e Auth do Dri
 - O site mostra o da melhor volta válida com mapa (senão o mais recente), com x para a direita e z para baixo, como no ecrã ao vivo.
 
 ## corner_metrics (contrato com a app)
-- `curva`: número da curva na volta de referência do engenheiro (a melhor volta válida na mesma condição), pela ordem na volta.
+- `curva`: número da curva na volta de referência do engenheiro (a melhor volta válida na mesma condição; à chuva, a primeira volta com pneus de chuva passa a ser a referência), pela ordem na volta.
 - `travagem_m`, `aceleracao_m`: onde começa a travagem e onde volta ao acelerador a fundo (m desde a meta); `vmin_kmh`: velocidade mínima.
 - `delta_ms`: tempo no troço da curva (janela da curva de referência) menos o mesmo troço na volta de referência; positivo = mais lento; `NULL` se não houver cobertura. Calculado na app (`drivingai_engineer::lap_metrics`), nunca estimado.
