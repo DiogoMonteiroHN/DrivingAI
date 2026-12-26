@@ -19,6 +19,15 @@ use crate::{Config, Pedido, Transport};
 /// Tamanho máximo de um clip (o mesmo do bucket e da base de dados).
 pub const MAX_CLIP: usize = 10 * 1024 * 1024;
 
+/// Os momentos que o servidor aceita (os mesmos da função `clips` e da base de dados).
+pub const MOMENTOS: [&str; 5] = [
+    "chegada",
+    "ultrapassagem",
+    "desafio-semanal",
+    "volta-recorde",
+    "melhor-curva",
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FalhaClip {
     /// O token expirou: renovar e tentar outra vez.
@@ -48,7 +57,7 @@ impl From<Falha> for FalhaClip {
 /// Um clip guardado no PC, pronto a enviar.
 #[derive(Debug, Clone, Copy)]
 pub struct ClipParaEnviar<'a> {
-    /// "volta-recorde", "melhor-curva" ou "desafio-semanal".
+    /// Um dos [`MOMENTOS`].
     pub momento: &'a str,
     pub mp4: &'a [u8],
     pub duracao_ms: u32,
@@ -126,11 +135,7 @@ fn validar(c: &ClipParaEnviar<'_>) -> Result<(), FalhaClip> {
     if c.mp4.is_empty() || c.mp4.len() > MAX_CLIP || c.duracao_ms == 0 || c.duracao_ms > 30_000 {
         return Err(FalhaClip::Recusada("clip inválido".into()));
     }
-    if !matches!(
-        c.momento,
-        "volta-recorde" | "melhor-curva" | "desafio-semanal"
-    ) || c.gravado_em.len() > 40
-    {
+    if !MOMENTOS.contains(&c.momento) || c.gravado_em.len() > 40 {
         return Err(FalhaClip::Recusada("clip inválido".into()));
     }
     Ok(())

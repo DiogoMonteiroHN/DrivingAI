@@ -1520,3 +1520,9 @@ frases:
   - {id: voice.no_valid_lap, tipo: fim, texto: "You haven't got a valid lap yet."}
   - {id: voice.last_lap, tipo: meio, texto: "Your last lap was"}
   - {id: gap.start, tipo: meio, texto: "You're"}
+  - {id: pit.ask_in_game, tipo: fim, texto: "Copy. Request the stop in the game."}
+  - {id: speed.more, tipo: fim, texto: "carry more speed."}
+  - {id: tyres.ok, tipo: fim, texto: "Tyres are looking good."}
+  - {id: energy.battery_half, tipo: fim, texto: "Battery's at half."}
+  - {id: wing.front_more, tipo: fim, texto: "Front wing up one."}
+  - {id: wing.front_less, tipo: fim, texto: "Front wing down one."}

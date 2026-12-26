@@ -5,9 +5,9 @@
 //! - A captura da janela do jogo só corre com o jogo a enviar telemetria; pára 30 s depois
 //!   de deixar de chegar. Se a captura falhar ou parar, volta-se a tentar com calma
 //!   (`drivingai_clips::vigia`), e a janela diz sempre o que se passa.
-//! - Cada volta fechada passa pelo detetor de momentos; os clips ficam na pasta
-//!   `clips` dos dados da app. Nunca se apaga nada sozinho: com a pasta cheia, deixam de se
-//!   guardar clips novos.
+//! - Cada volta fechada passa pelo detetor de momentos, e numa corrida também cada
+//!   ultrapassagem e a chegada à meta. Os clips ficam na pasta `clips` dos dados da app. Nunca se
+//!   apaga nada sozinho: com a pasta cheia, deixam de se guardar clips novos.
 //! - Tudo numa thread própria: nunca atrasa a telemetria nem a voz.
 
 use std::path::PathBuf;
@@ -18,13 +18,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use drivingai_clips::clipper::Resultado;
 use drivingai_clips::gravador::{Erro, Evento, Gravador, quem_filmou};
-use drivingai_clips::momentos::{Detetor, SemClip, VoltaResumo};
+use drivingai_clips::momentos::{Detetor, SemClip, TipoSessao, VoltaResumo};
 use drivingai_clips::pasta::{self, ErroPasta, MAX_PASTA_BYTES};
 use drivingai_clips::regras::{self, Elegibilidade, Motivo, Pc};
 use drivingai_clips::vigia::{Linhas, Passo, Situacao, Ultimo, Vigia};
-use drivingai_clips::{ClipPronto, Modo, Perfil, VOLTA_CHEGA_ATE_MS};
+use drivingai_clips::{ClipPronto, Modo, Momento, Perfil, TipoMomento, VOLTA_CHEGA_ATE_MS};
 
 use drivingai_cloud::clips::{ClipParaEnviar, FalhaClip, Reserva};
+use drivingai_pipeline::Game;
+use drivingai_telemetry_f1::SessionKind;
 
 use crate::agent::Agent;
 use crate::conta::Conta;
@@ -37,7 +39,8 @@ const A_CHEGAR: Duration = Duration::from_secs(2);
 /// Quanto tempo se guarda o vídeo de um gravador que parou: uma volta que acabou mesmo antes
 /// disso ainda pode chegar (com folga para o passo de um segundo desta thread).
 const GUARDAR_PARADO: Duration = Duration::from_millis(VOLTA_CHEGA_ATE_MS + 3_000);
-/// Voltas à espera da thread dos clips (se encher, perdem-se: nunca atrasa a telemetria).
+/// Voltas e momentos à espera da thread dos clips (se encher, perdem-se: nunca atrasa a
+/// telemetria).
 const MAX_VOLTAS: usize = 16;
 
 /// O que o piloto escolheu (ficheiro `clips.txt`: `ligado=1` e `modo=leve`).
@@ -125,7 +128,7 @@ pub struct Vista {
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct VistaUltimo {
     /// "guardado", ou o motivo: "nao_conta", "primeira", "primeira_condicao", "nao_melhorou",
-    /// "sem_video", "teto", "sem_imagem", "perdido", "cheia".
+    /// "corrida", "sem_video", "teto", "sem_imagem", "perdido", "cheia".
     pub que: &'static str,
     /// Do clip guardado: o momento e quando (segundos desde 1970).
     pub momento: Option<&'static str>,
@@ -164,6 +167,12 @@ struct Estado {
 enum Msg {
     /// Uma volta fechada e o número dela.
     Volta(Box<VoltaResumo>, u8),
+    /// Uma ultrapassagem ou a chegada à meta, na sessão que se diz.
+    Momento {
+        sessao: u32,
+        tipo: TipoMomento,
+        quando: Instant,
+    },
     Config,
 }
 
@@ -218,6 +227,23 @@ impl Clips {
     /// Entrega uma volta fechada (nunca espera; fila cheia: perde-se).
     pub fn volta(&self, v: VoltaResumo, numero: u8) {
         let _ = self.voltas.try_send(Msg::Volta(Box::new(v), numero));
+    }
+
+    /// Entrega uma ultrapassagem ou a chegada à meta (como [`Self::volta`], nunca espera).
+    /// `quando`: a hora a que aconteceu, e não a de agora.
+    pub fn momento(&self, m: drivingai_pipeline::MomentoCorrida, quando: Instant) {
+        let _ = self.voltas.try_send(Msg::Momento {
+            sessao: m.generation,
+            tipo: tipo_do_clip(m.tipo),
+            quando,
+        });
+    }
+
+    /// Outra sessão: o que se disse do último clip era da anterior.
+    fn ver_sessao(&self, atual: &mut Option<u32>, sessao: u32) {
+        if atual.replace(sessao) != Some(sessao) {
+            self.lock().ultimo = None;
+        }
     }
 
     /// Diz ao piloto o que aconteceu ao último clip.
@@ -468,32 +494,53 @@ fn correr(
             log.info("clips", "a gravar a janela do jogo");
         }
 
-        if let Some(Msg::Volta(v, numero)) = &msg {
-            if sessao != Some(v.sessao) {
-                sessao = Some(v.sessao);
-                clips.lock().ultimo = None;
-            }
-            let tempo = Duration::from_millis(v.tempo_ms.into());
-            let fim = linhas.fim(*numero, tempo, Instant::now());
-            let gravadores = gravador.iter().chain(parado.iter().map(|(g, _)| g));
-            match fim.and_then(|t| quem_filmou(gravadores, t)) {
-                Some((g, fechou, depois)) => {
-                    let max_curva = g.perfil().max_atras_ms().saturating_sub(depois);
-                    for m in detetor.volta(v, fechou, max_curva, |m| g.da_clip(m)) {
-                        g.momento(m);
+        let gravadores = gravador.iter().chain(parado.iter().map(|(g, _)| g));
+        // O que se deu ao detetor: o nome para os registos e a hora a que foi, se se sabe.
+        let visto = match &msg {
+            Some(Msg::Volta(v, numero)) => {
+                clips.ver_sessao(&mut sessao, v.sessao);
+                let tempo = Duration::from_millis(v.tempo_ms.into());
+                let fim = linhas.fim(*numero, tempo, Instant::now());
+                match fim.and_then(|t| quem_filmou(gravadores, t)) {
+                    Some((g, fechou, depois)) => {
+                        let max_curva = g.perfil().max_atras_ms().saturating_sub(depois);
+                        for m in detetor.volta(v, fechou, max_curva, |m| g.da_clip(m)) {
+                            g.momento(m);
+                        }
+                    }
+                    // Sem vídeo da meta, ou sem saber quando a passou: conta para a melhor
+                    // volta da sessão, mas não pede clips.
+                    None => {
+                        let _ = detetor.volta(v, 0, 0, |_| false);
                     }
                 }
-                // Sem vídeo da meta, ou sem saber quando a passou: conta para a melhor volta
-                // da sessão, mas não pede clips.
-                None => {
-                    let _ = detetor.volta(v, 0, 0, |_| false);
-                }
+                Some((TipoMomento::VoltaRecorde, fim))
             }
-            if let Some(m) = detetor.sem_clip() {
-                clips.anotar(Ultimo::Sem(m));
-                if m == SemClip::SemVideo && config.ligado {
-                    log.warn("clips", sem_video(gravador.as_ref(), fim));
+            Some(Msg::Momento {
+                sessao: s,
+                tipo,
+                quando,
+            }) => {
+                clips.ver_sessao(&mut sessao, *s);
+                let filmou = quem_filmou(gravadores, *quando);
+                let m = Momento {
+                    tipo: *tipo,
+                    quando_ms: filmou.map_or(0, |(_, ms, _)| ms),
+                };
+                let pedir = detetor.momento(*s, &m, |m| filmou.is_some_and(|f| f.0.da_clip(m)));
+                if let Some((g, ..)) = filmou.filter(|_| pedir) {
+                    g.momento(m);
                 }
+                Some((*tipo, Some(*quando)))
+            }
+            _ => None,
+        };
+        if let Some((tipo, quando)) = visto
+            && let Some(m) = detetor.sem_clip()
+        {
+            clips.anotar(Ultimo::Sem(m));
+            if m == SemClip::SemVideo && config.ligado {
+                log.warn("clips", sem_video(tipo, gravador.as_ref(), quando));
             }
         }
         for g in gravador.iter().chain(parado.iter().map(|(g, _)| g)) {
@@ -514,18 +561,18 @@ fn encostar(parado: &mut Option<(Gravador, Instant)>, mut g: Gravador) -> Vec<Ev
         .map_or_else(Vec::new, |(velho, _)| velho.parar())
 }
 
-/// Porque uma volta recorde ficou sem vídeo, para os registos.
-fn sem_video(gravador: Option<&Gravador>, fim: Option<Instant>) -> String {
-    let porque = match (gravador, fim) {
+/// Porque um momento (ou uma volta recorde) ficou sem vídeo, para os registos.
+fn sem_video(tipo: TipoMomento, gravador: Option<&Gravador>, quando: Option<Instant>) -> String {
+    let porque = match (gravador, quando) {
         (None, _) => "não estava a gravar".into(),
         (_, None) => "não sei a que horas passou a meta".into(),
-        (Some(g), Some(fim)) => format!(
-            "a volta chegou {} s depois da meta e o gravador só gravava há {} s",
-            fim.elapsed().as_secs(),
+        (Some(g), Some(quando)) => format!(
+            "chegou cá {} s depois e o gravador só gravava há {} s",
+            quando.elapsed().as_secs(),
             g.agora_ms() / 1000
         ),
     };
-    format!("volta recorde sem clip: {porque}")
+    format!("{} sem clip: {porque}", tipo.slug())
 }
 
 /// Estado do envio para a cloud entre voltas da thread.
@@ -651,6 +698,13 @@ fn tratar(
                 log.warn("clips", format!("sem clip de {tipo}: {erro}"));
                 Ultimo::Perdido
             }
+            // Juntou-se a outro clip. Os momentos de uma volta já contaram todos como um.
+            Evento::SemClipNovo(tipo) => {
+                if tipo.da_corrida() {
+                    detetor.perdeu_se();
+                }
+                continue;
+            }
             // A saúde do gravador diz o mesmo e não se perde (ver `correr`).
             Evento::CapturaParou(_) => continue,
         };
@@ -707,6 +761,7 @@ pub fn resumo(v: &drivingai_pipeline::ClosedLap) -> VoltaResumo {
         lap.valid && lap.is_complete() && !lap.pit && lap.flashbacks == 0 && !lap.time_estimated;
     VoltaResumo {
         sessao: v.generation,
+        tipo: tipo_da_sessao(v.session_kind, v.game),
         condicao: condicao(v.condition).into(),
         conta,
         tempo_ms: lap.time_ms,
@@ -724,6 +779,22 @@ pub fn resumo(v: &drivingai_pipeline::ClosedLap) -> VoltaResumo {
             .collect(),
         // ⚠️ Em preparação: a app ainda não sabe o desafio semanal desta semana.
         desafio: false,
+    }
+}
+
+/// Que momentos se gravam nesta sessão. Um sprint também é uma corrida.
+fn tipo_da_sessao(tipo: SessionKind, jogo: Game) -> TipoSessao {
+    match tipo {
+        SessionKind::Race if jogo.sees_overtakes() => TipoSessao::Corrida,
+        SessionKind::Race => TipoSessao::CorridaSemUltrapassagens,
+        _ => TipoSessao::Livre,
+    }
+}
+
+fn tipo_do_clip(t: drivingai_pipeline::TipoMomento) -> TipoMomento {
+    match t {
+        drivingai_pipeline::TipoMomento::Ultrapassagem => TipoMomento::Ultrapassagem,
+        drivingai_pipeline::TipoMomento::Chegada => TipoMomento::Chegada,
     }
 }
 
@@ -779,6 +850,7 @@ mod tests {
             SemClip::PrimeiraVolta,
             SemClip::PrimeiraNaCondicao,
             SemClip::NaoMelhorou,
+            SemClip::Corrida,
             SemClip::SemVideo,
             SemClip::Teto,
         ] {
@@ -787,15 +859,11 @@ mod tests {
         // `Ultimo::Cheia` tem o aviso próprio da pasta cheia.
         frase(Ultimo::Perdido.slug());
         frase(Ultimo::SemImagem.slug());
-        for t in [
-            drivingai_clips::TipoMomento::VoltaRecorde,
-            drivingai_clips::TipoMomento::MelhorCurva,
-            drivingai_clips::TipoMomento::DesafioSemanal,
-        ] {
+        for t in TipoMomento::TODOS {
             frase(t.slug());
         }
-        for chave in ["guardado", "ainda"] {
-            let chave = format!("\"clips.ultimo.{chave}\"");
+        for chave in ["ultimo.guardado", "ultimo.ainda", "ligar", "quais"] {
+            let chave = format!("\"clips.{chave}\"");
             assert_eq!(textos.matches(&chave).count(), 4, "{chave}");
         }
     }
@@ -809,6 +877,7 @@ mod tests {
         let mut da = |c: Condition, tempo_ms| {
             let v = VoltaResumo {
                 sessao: 1,
+                tipo: TipoSessao::Livre,
                 condicao: condicao(c).into(),
                 conta: true,
                 tempo_ms,
@@ -827,6 +896,90 @@ mod tests {
         let (fraca, forte) = (Condition::LightRain, Condition::HeavyRain);
         assert_eq!(da(fraca, 109_000), (0, Some(SemClip::PrimeiraNaCondicao)));
         assert_eq!(da(forte, 108_000), (1, None));
+    }
+
+    /// Só no F1 25 se veem as ultrapassagens: nos outros, a volta recorde também conta na corrida.
+    #[test]
+    fn cada_sessao_grava_os_seus_momentos() {
+        use SessionKind::*;
+        assert_eq!(tipo_da_sessao(Race, Game::F1_25), TipoSessao::Corrida);
+        for jogo in [Game::IRacing, Game::Acc, Game::Lmu] {
+            assert_eq!(
+                tipo_da_sessao(Race, jogo),
+                TipoSessao::CorridaSemUltrapassagens
+            );
+        }
+        for tipo in [Practice, Qualifying, SprintShootout, TimeTrial, Unknown] {
+            assert_eq!(tipo_da_sessao(tipo, Game::F1_25), TipoSessao::Livre);
+        }
+    }
+
+    /// O anel guarda vídeo que chegue para os segundos que uma ultrapassagem demora a confirmar.
+    #[test]
+    fn a_ultrapassagem_chega_com_o_video_ainda_no_anel() {
+        let confirma_ms = (drivingai_pipeline::CONFIRMA_S * 1_000.0) as u64;
+        assert!(confirma_ms + 3_000 <= drivingai_clips::ULTRAPASSAGEM_CHEGA_ATE_MS);
+    }
+
+    /// O envio aceita todos os momentos que a app grava: um nome em falta numa das listas deixava
+    /// esses clips no PC para sempre, sem chegar a haver um pedido ao servidor.
+    #[test]
+    fn todos_os_momentos_seguem_para_a_cloud() {
+        use drivingai_cloud::{Config, Pedido, Transport};
+        #[derive(Default)]
+        struct Servidor(std::cell::RefCell<Vec<String>>);
+        impl Transport for Servidor {
+            fn enviar(&self, p: &Pedido<'_>) -> Result<(u16, String), String> {
+                let corpo = String::from_utf8_lossy(p.corpo).into_owned();
+                self.0.borrow_mut().push(corpo);
+                Ok((409, "{}".into()))
+            }
+        }
+        let cfg = Config::new("https://exemplo.supabase.co", "chave").unwrap();
+        for tipo in TipoMomento::TODOS {
+            let servidor = Servidor::default();
+            let clip = ClipParaEnviar {
+                momento: tipo.slug(),
+                mp4: &[1; 100],
+                duracao_ms: 15_000,
+                gravado_em: "2026-12-26T14:05:09Z",
+            };
+            let r = drivingai_cloud::clips::reservar(&cfg, &servidor, "t", "piloto", &clip);
+            // O servidor de ensaio diz que está cheio: o que interessa é ter chegado lá.
+            assert_eq!(r, Err(FalhaClip::Cheio), "{tipo:?}");
+            let pedidos = servidor.0.into_inner();
+            let momento = format!(r#""momento":"{}""#, tipo.slug());
+            assert!(
+                matches!(&pedidos[..], [p] if p.contains(&momento)),
+                "{pedidos:?}"
+            );
+        }
+    }
+
+    /// Os textos dos clips saem de `docs/localizacao/textos-app.md` (`scripts/textos-app.py`): um
+    /// mudado à mão no `textos.js` perdia-se da próxima vez que alguém corresse o script.
+    #[test]
+    fn os_textos_dos_clips_saem_do_documento() {
+        let doc = include_str!("../../../docs/localizacao/textos-app.md");
+        let textos = include_str!("../ui/textos.js");
+        let mut n = 0;
+        for l in textos.lines().map(str::trim) {
+            let Some((chave, texto)) = l
+                .strip_prefix('"')
+                .filter(|l| l.starts_with("clips."))
+                .and_then(|l| l.split_once("\": "))
+            else {
+                continue;
+            };
+            let texto: String = serde_json::from_str(texto.trim_end_matches(',')).unwrap();
+            let linha = doc
+                .lines()
+                .find(|d| d.starts_with(&format!("| `{chave}` |")));
+            let linha = linha.unwrap_or_else(|| panic!("{chave} não está no documento"));
+            assert!(linha.contains(&format!("| {texto} |")), "{chave}: {texto}");
+            n += 1;
+        }
+        assert!(n > 100, "{n}");
     }
 
     /// O texto do teto diz quantos são.

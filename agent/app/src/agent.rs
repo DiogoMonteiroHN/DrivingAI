@@ -374,6 +374,21 @@ impl Agent {
         }
     }
 
+    /// Passa aos clips as ultrapassagens e a chegada à meta, com a hora verdadeira de cada uma.
+    /// Nunca espera (ver [`crate::clips::Clips::momento`]).
+    fn entregar_momentos(&self, s: &mut Inner) {
+        let momentos = s.pipe.take_moments();
+        if momentos.is_empty() {
+            return;
+        }
+        let clips = self.clips.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(c) = clips.as_ref() {
+            for m in momentos {
+                c.momento(m, s.started + Duration::from_millis(m.quando_ms));
+            }
+        }
+    }
+
     /// Liga os clips dos melhores momentos (recebem cada volta fechada).
     pub fn set_clips(&self, clips: Arc<crate::clips::Clips>) {
         *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
@@ -841,6 +856,7 @@ impl Agent {
             self.log.info("engenheiro", "plano de corrida");
             s.last_radio = texto;
         }
+        self.entregar_momentos(s);
         self.entregar_voltas(s, false);
         let talk = s.pipe.take_talk_events();
         self.sync_listener(s, &talk, now_ms);

@@ -43,6 +43,20 @@ test("as 4 línguas têm as mesmas secções, sem campos desconhecidos", () => {
   }
 });
 
+test("clips: a Política de Privacidade diz a duração do clip mais comprido que a app faz", () => {
+  // Um clip esticado, em pedaços inteiros: entra mais um por não começar no corte.
+  const rust = (f: string) => readFileSync(new URL(`../../../agent/crates/clips/src/${f}.rs`, import.meta.url), "utf8");
+  const ms = (texto: string, nome: RegExp) => Number(nome.exec(texto)?.[1].replaceAll("_", ""));
+  const pedaco = ms(rust("lib"), /segmento_ms: ([\d_]+),/);
+  const maximo = (ms(rust("clipper"), /MAX_ESTICADO_MS: u64 = ([\d_]+);/) + pedaco) / 1000;
+  assert.equal(maximo, 25);
+  for (const [l, t] of Object.entries(TODAS)) {
+    const clips = (t.privacidade.secoes[1].p[0] as string[]).filter((x) => /720p/.test(x));
+    assert.equal(clips.length, 1, l);
+    assert.match(clips[0], new RegExp(`15 (a|to) ${maximo} (segundos|seconds)`), l);
+  }
+});
+
 test("só conta como aceite a versão que a página mostrou, se ainda for a atual", () => {
   const formulario = (versao?: string) => {
     const d = new FormData();

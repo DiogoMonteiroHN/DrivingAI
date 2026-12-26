@@ -121,6 +121,38 @@ begin
 end $$;
 commit;
 
+-- Só estes momentos se aceitam (os dois últimos desde 20261220063000).
+begin;
+select pg_temp.servidor();
+do $$
+declare
+  m text;
+  v uuid;
+begin
+  foreach m in array array['volta-recorde', 'melhor-curva', 'desafio-semanal', 'ultrapassagem', 'chegada'] loop
+    select id into v from public.reservar_clip_servidor('00000000-0000-0000-0000-0000003300a6', m, 1000, 15000, now());
+    assert (select momento from public.clips where id = v) = m, m;
+  end loop;
+  foreach m in array array['Chegada', 'ultrapassagem ', 'dobragem', '', null] loop
+    assert pg_temp.erro(format('select public.reservar_clip_servidor(%L, %L, 1000, 15000, now())',
+      '00000000-0000-0000-0000-0000003300a6', m)) = 'dados', 'aceitou ' || coalesce(m, 'nulo');
+  end loop;
+end $$;
+rollback;
+begin;
+do $$ begin
+  -- A tabela também os recusa, por si só.
+  assert pg_temp.erro($q$insert into public.clips (user_id, momento, tamanho_bytes, duracao_ms, gravado_em)
+    values ('00000000-0000-0000-0000-0000003300a6', 'dobragem', 1, 1, now())$q$) like '%clips_momento_check%', 'a tabela aceitou';
+  -- E a reserva continua só do servidor, com o search_path fechado.
+  assert (select p.prosecdef and p.proconfig = array['search_path=""'] from pg_proc p
+          where p.oid = 'public.reservar_clip_servidor(uuid,text,bigint,int,timestamptz)'::regprocedure), 'segurança da função';
+  assert has_function_privilege('service_role', 'public.reservar_clip_servidor(uuid,text,bigint,int,timestamptz)', 'execute')
+     and not has_function_privilege('authenticated', 'public.reservar_clip_servidor(uuid,text,bigint,int,timestamptz)', 'execute')
+     and not has_function_privilege('anon', 'public.reservar_clip_servidor(uuid,text,bigint,int,timestamptz)', 'execute'), 'permissões da função';
+end $$;
+rollback;
+
 -- O piloto vê, marca e (depois de apagar o ficheiro) apaga o seu clip.
 begin;
 select pg_temp.as_user('00000000-0000-0000-0000-0000003300a1');

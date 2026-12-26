@@ -1520,3 +1520,9 @@ frases:
   - {id: voice.no_valid_lap, tipo: fim, texto: "Ainda não tens nenhuma volta válida."}
   - {id: voice.last_lap, tipo: meio, texto: "A tua última volta foi de"}
   - {id: gap.start, tipo: meio, texto: "Estás"}
+  - {id: pit.ask_in_game, tipo: fim, texto: "Entendido. A paragem pede-se no jogo."}
+  - {id: speed.more, tipo: fim, texto: "leva mais velocidade."}
+  - {id: tyres.ok, tipo: fim, texto: "Os pneus estão bem."}
+  - {id: energy.battery_half, tipo: fim, texto: "Bateria a meio."}
+  - {id: wing.front_more, tipo: fim, texto: "Asa da frente mais um."}
+  - {id: wing.front_less, tipo: fim, texto: "Asa da frente menos um."}

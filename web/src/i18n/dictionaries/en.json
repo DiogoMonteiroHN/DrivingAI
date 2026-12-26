@@ -1768,7 +1768,7 @@
     },
     "clips": {
       "titulo": "My clips",
-      "texto": "The short clips the app records at your best moments (personal-best lap, best corner). Only you can see them.",
+      "texto": "The short clips the app records at your best moments (for example, your personal-best lap or your best corner). Only you can see them.",
       "espaco": "Storage",
       "usado": "You've used {usado} of {limite}.",
       "usadoEquipa": "Your team has used {usado} of {limite}.",
@@ -1789,7 +1789,9 @@
       "momentos": {
         "volta-recorde": "Personal-best lap",
         "melhor-curva": "Best corner",
-        "desafio-semanal": "Weekly challenge"
+        "desafio-semanal": "Weekly challenge",
+        "ultrapassagem": "Overtake",
+        "chegada": "Race finish"
       },
       "aCaminho": "{n} clips on their way (reserved by the app; each counts as 10 MB until it arrives).",
       "paginas": "Clip pages",

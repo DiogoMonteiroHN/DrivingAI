@@ -290,7 +290,14 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - ⚠️ **Regras da UE para avaliações (o que é proibido):** dar vantagens só a quem avalia bem, esconder avaliações negativas ou bloquear a app a quem não avalia. Por isso: pede-se a todos, a resposta pode ser negativa e todas contam para a média publicada; pode haver um botão "agora não" que adia (volta a aparecer), mas não bloqueia o serviço pago; o site diz que as avaliações são de utilizadores verificados.
 
 ### 4.27 Clips dos melhores momentos (720p, na cloud do piloto)
-- **O que é:** a app no PC guarda sempre os últimos 20–30 s do ecrã do jogo **só na memória** e, quando a telemetria deteta um bom momento, grava um clip curto: a melhor curva da volta, uma volta recorde, uma ultrapassagem, um salvamento difícil, o momento do desafio semanal (4.23). Nunca a corrida toda.
+- **O que é:** a app no PC guarda sempre os últimos 20–30 s do ecrã do jogo **só na memória** e, quando a telemetria deteta um bom momento, grava um clip curto. Nunca a corrida toda.
+- **Que momentos (decidido, 26/12/2026: o piloto quer sobretudo as ultrapassagens e a linha de chegada):**
+  - **Corrida e sprint:** as ultrapassagens e a chegada à meta, mais o momento do desafio semanal (4.23). Num jogo em que não se consiga detetar ultrapassagens com certeza, também a volta recorde.
+  - **Treinos, qualificação e contrarrelógio:** a volta recorde e a melhor curva, mais o desafio semanal.
+  - **Ultrapassagem:** só conta passar um carro em pista e ainda estar à frente dele poucos segundos depois. Não contam boxes, abandonos, carros parados (nem quem bate e pára logo a seguir), acertos de posições nem dobragens, nem o que se passa com Safety Car ou bandeira vermelha. Um flashback que volte atrás desse instante desfaz a que ainda não estava confirmada.
+  - **Chegada:** o piloto cruza a meta com a corrida acabada, com uns segundos antes e depois. Tem sempre lugar, mesmo com o teto de clips da sessão cheio.
+  - Momentos colados juntam-se num só clip, com o nome do mais importante: chegada, ultrapassagem, desafio, volta recorde, melhor curva.
+  - Um salvamento difícil fica para depois.
 - **Leve:** **720p a 30 imagens/s** (H.264), feito pelo codificador de vídeo da placa gráfica (NVIDIA, AMD ou Intel, através do Windows), que é uma parte separada da que desenha o jogo: impacto de poucos FPS (⚠️ medir no teste final). Cada clip de 20 s fica com uns 5–10 MB. A captura usa a API oficial de captura de ecrã do Windows: não lê a memória do jogo.
 - **Na cloud do piloto:** os clips vão para o espaço do piloto (privado por defeito, só ele vê; na Equipa pode partilhá-los com os colegas).
   - **Espaço (decidido): Pro 40 GB; Equipa 100 GB no total, partilhados pelos pilotos da equipa (cada piloto até 40 GB); Grátis 1 GB**; **cada lugar extra na Equipa acrescenta 10 GB** ao total da equipa (ex.: 5 pilotos = 120 GB) (40 GB ≈ 5 000 clips e 1 GB ≈ 130 clips, de ~7,5 MB; cada clip limitado a 20–30 s em 720p, ≤ 10 MB), guardados **pelo menos 6 meses**. Um piloto muito ativo (5 sessões/semana, 10 clips/sessão) junta ~1 300 clips (~10 GB) em 6 meses, por isso 40 GB chega com folga.
@@ -303,7 +310,7 @@ O engenheiro adapta tudo às condições do momento, como um engenheiro real. O 
 - **Regras para PCs fracos (decidido; limites ⚠️ a afinar no teste final):** a verificação do sistema (4.29) classifica o PC e os clips ajustam-se sozinhos:
   - **Sem codificador de vídeo na placa** (placas com mais de ~10 anos): clips desligados, sem opção de ligar (seria o processador a codificar e pesaria no jogo).
   - **PC fraco** (ex.: menos de 4 núcleos, menos de 8 GB de memória, placa com menos de 4 GB de memória de vídeo, ou disco quase cheio): clips **desligados por defeito**; o piloto pode ligá-los em modo leve.
-  - **Modo leve:** 720p a 30 imagens/s com menos qualidade (≈ 2–3 Mbit/s), buffer mais curto (15 s) e só os momentos principais (volta recorde e desafio semanal).
+  - **Modo leve:** 720p a 30 imagens/s com menos qualidade (≈ 2–3 Mbit/s), buffer mais curto (15 s) e só os momentos principais (ultrapassagens, chegada, volta recorde e desafio semanal; a melhor curva não).
   - **PC normal ou forte:** 720p a 30 imagens/s (≈ 4–5 Mbit/s), buffer de 20–30 s, todos os momentos.
   - **Vigilância durante o jogo:** se a app notar que o PC está a sofrer (processador ou placa gráfica perto do máximo, ou a telemetria do jogo a chegar com atrasos), pausa a gravação sozinha e diz-lho no fim da sessão — nunca a meio da condução.
   - **Envio para a cloud só depois da sessão (decidido), com velocidade que se adapta:**

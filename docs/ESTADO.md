@@ -8,6 +8,14 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## Próxima versão da app (0.2.4, por publicar)
+
+O que já está no `main` e só chega aos pilotos com a versão nova:
+
+- **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estão em produção** (md5 e permissões conferidos): a app nova pode sair. No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
+  - **Ver no jogo:** a posição muda logo na passagem? O estado passa a "terminou" na linha de meta, com vídeo que chegue para o fim do clip? O que faz o jogo com bandeira vermelha?
+  - **Depois de publicar a app:** dizer a lista completa dos momentos no site e na Política de Privacidade (hoje dizem "por exemplo").
+
 ## App 0.2.3: o engenheiro fala quando ajuda e o carro volta a volta (publicada a 25/12/2026, #468)
 
 Está tudo **junto neste ramo**: a app, o servidor e o site dos extras da volta (`passo/app-0.2.3`), a voz equilibrada (`passo/voz-equilibrada`) e o `main` com os factos novos do site (41ca85ac). Esses ramos já não se usam. Contrato dos extras entre a app, o servidor e o site: [`formatos/EXTRAS-DA-VOLTA.md`](formatos/EXTRAS-DA-VOLTA.md). Está tudo em produção.
