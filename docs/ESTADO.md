@@ -8,13 +8,13 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (26/12/2026, #495)
+## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (publicada a 26/12/2026, #495)
 
-**Falta publicar:** compilar com o `release-app` e o Diogo aprovar a assinatura. Sem migração nem função nova. O que traz:
+**Publicada a 26/12/2026 às 21:25 UTC** (`app-v0.2.4`, a partir de `5761c1a6`; assinatura aprovada pelo Diogo). Conferido: o `latest.json` diz 0.2.4 e a assinatura do instalador é válida com a chave pública da app, com a versão lá dentro. **Falta** instalá-la e usá-la numa corrida. Sem migração nem função nova. O que traz:
 
-- **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estão em produção** (md5 e permissões conferidos): a app nova pode sair. No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
+- **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estavam em produção** antes de a app sair (md5 e permissões conferidos). No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
   - **Ver no jogo:** a posição muda logo na passagem? O estado passa a "terminou" na linha de meta, com vídeo que chegue para o fim do clip? O que faz o jogo com bandeira vermelha?
-  - **Depois de publicar a app:** dizer a lista completa dos momentos no site e na Política de Privacidade (hoje dizem "por exemplo").
+  - **Falta, agora que a app saiu:** dizer a lista completa dos momentos no site e na Política de Privacidade (hoje dizem "por exemplo").
 - **Travagem sem placas inventadas (#489, 26/12/2026).** A app não sabe onde estão as placas da pista e dizia "Trava nos 50" a contar do sítio onde o piloto começa a virar. Agora só diz a diferença para a melhor volta dele ("trava 12 metros mais cedo"). "Mais tarde" nunca passa de 15 m nem de duas vezes por curva.
   - **"Mais tarde" não se diz** com danos ou travões estragados, com chuva ou a pista a secar, nem com um carro logo à frente ou ao lado. Com outro composto ou pneus bem mais gastos, só com 30 m ou mais de diferença. Colado a outro carro, "leva mais velocidade" só a partir de 7 km/h. Nada sobre curvas com bandeira vermelha, no setor com amarela nem na volta de saída das boxes.
   - **Referência:** a melhor volta válida na mesma condição. Exceção: à chuva, a primeira volta com pneus de chuva passa a ser a referência; e "Carro lento à frente." usa a volta válida mais rápida quando ainda não há referência para o tempo que está.
