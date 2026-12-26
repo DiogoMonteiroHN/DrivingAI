@@ -236,15 +236,22 @@ function performance(voltas: VoltaFactos[], junta: Junta) {
 export const naParagem = (factos: Facto[]) => (n: number) => factos.some(({ chave, valores: { de, ate } }) =>
   chave === "paragem" ? n === de || n === ate : chave === "mudou_pneus" && n > Number(de) && n < Number(ate));
 
+const temTempo = (v: VoltaFactos) => numero(v.tempo_ms) && v.tempo_ms > 0;
+/** Até este tempo, uma volta é a ritmo normal. */
+export const limiteDeRitmo = (voltas: VoltaFactos[]) =>
+  Math.min(...voltas.filter((v) => v.valida && temTempo(v)).map((v) => v.tempo_ms!)) * RITMO_LIMPO;
+/** As voltas com consumo medido: a app só o guarda nas que não têm boxes nem flashbacks. */
+export const comConsumo = (consumo: ConsumoFactos[] | undefined) =>
+  new Set((consumo ?? []).filter((c) => c.combustivel_kg !== null || c.desgaste_pct !== null).map((c) => c.numero));
+
 /** As voltas que mostram como o piloto conduz: válidas, a ritmo normal, sem a primeira da sessão
  *  (arranque ou saída das boxes) nem as da paragem. Sem tempo oficial, só conta a que tem consumo
- *  medido: a app só o guarda nas voltas sem boxes nem flashbacks. `voltas` vem por ordem. */
+ *  medido. `voltas` vem por ordem. */
 export function voltasLimpas<V extends VoltaFactos>(consumo: ConsumoFactos[] | undefined, voltas: V[], factos: Facto[]): V[] {
-  const comTempo = (v: VoltaFactos) => numero(v.tempo_ms) && v.tempo_ms > 0;
-  const limite = Math.min(...voltas.filter((v) => v.valida && comTempo(v)).map((v) => v.tempo_ms!)) * RITMO_LIMPO;
-  const comConsumo = new Set((consumo ?? []).filter((c) => c.combustivel_kg !== null || c.desgaste_pct !== null).map((c) => c.numero));
+  const limite = limiteDeRitmo(voltas);
+  const medidas = comConsumo(consumo);
   const parou = naParagem(factos);
-  return voltas.slice(1).filter((v) => v.valida && !parou(v.numero) && (comTempo(v) ? v.tempo_ms! <= limite : comConsumo.has(v.numero)));
+  return voltas.slice(1).filter((v) => v.valida && !parou(v.numero) && (temTempo(v) ? v.tempo_ms! <= limite : medidas.has(v.numero)));
 }
 
 /** A curva onde o piloto mais variou: quanto mudou o ponto de travagem, ou a velocidade mínima, de uma

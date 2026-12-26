@@ -13,7 +13,8 @@ import {
 } from "./debrief.ts";
 import type { ContextoDebrief } from "./debrief-contexto.ts";
 import {
-  aplanar, compostoConhecido, curto, type Facto, type FactosEquipa, MIN_PERDA_MS, naParagem, NOME_EN, nomeCampo, POUCAS_VOLTAS, voltasLimpas,
+  aplanar, comConsumo, compostoConhecido, curto, type Facto, type FactosEquipa, limiteDeRitmo, MIN_PERDA_MS, naParagem, NOME_EN, nomeCampo,
+  POUCAS_VOLTAS, voltasLimpas,
 } from "./equipa-factos.ts";
 import { ESPECIALISTAS, type IdEspecialista } from "./equipa-sessao.ts";
 import type { LinguaConversa } from "./conversa-tipos.ts";
@@ -73,6 +74,8 @@ const MIN_PASSAGENS = 3;
 const MIN_ENTRE_GRUPOS_MS = 30;
 /** Diferença de desgaste entre dois pneus (pontos por volta) para se dizer que um se gasta mais. */
 const MIN_DESGASTE_PCT = 0.2;
+const MAX_CURVAS = 60;
+/** Os compostos do F1 25, como entram nas referências. */
 const COMPOSTO_REF: Record<string, string> = {
   7: "intermedios", 8: "chuva", 15: "chuva", 16: "macios", 17: "medios", 18: "duros", 19: "supermacios", 20: "macios", 21: "medios", 22: "duros",
 };
@@ -86,12 +89,13 @@ const juntarPorCurva = (ps: Passagem[]) => {
   for (const p of ps) curvas.set(p.curva, [...(curvas.get(p.curva) ?? []), p]);
   return curvas;
 };
-const MAX_CURVAS = 60;
-const comTempo = (v: VoltaDebrief): v is VoltaDebrief & { tempo_ms: number } => numero(v.tempo_ms) && v.tempo_ms > 0;
+type ComTempo = VoltaDebrief & { tempo_ms: number };
+const comTempo = (v: VoltaDebrief): v is ComTempo => numero(v.tempo_ms) && v.tempo_ms > 0;
 /** Mediana só com voltas que cheguem: com uma ou duas não há "volta típica". */
 const tipico = (xs: number[]) => (xs.length >= POUCAS_VOLTAS ? mediana(xs) : null);
 /** Para o meio de uma frase; "DRS disponível", "T4", "Safety Car" e o "I" inglês ficam como estão. */
 const minuscula = (t: string) => (/^(?!I\b)\p{Lu}(?!\p{Lu}|\d|\S*\s\p{Lu})/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+const nomeComposto = (c: unknown, t: TextosConversa) => (t.compostos[String(c)] ?? String(c)).toLowerCase();
 const lista = (xs: string[], lingua: string) => new Intl.ListFormat(lingua, { type: "conjunction" }).format(xs);
 
 // ---- Arredondar para o ouvido ----------------------------------------------------------------
@@ -228,7 +232,7 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
   const s = (ms: number) => diferencaDita(ms, sep);
   const tempo = (ms: number) => tempoDito(ms, sep);
   const poucas = (n: number) => (n >= POUCAS_VOLTAS ? "" : (n === 1 ? t.valores.poucas_1 : t.valores.poucas).replace("{n}", String(n)));
-  const composto = (c: number) => (t.compostos[String(c)] ?? String(c)).toLowerCase();
+  const composto = (c: number) => nomeComposto(c, t);
 
   const voltas = [...lidas].sort((a, b) => a.numero - b.numero);
   const validas = voltas.filter((v) => v.valida);
@@ -239,23 +243,30 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
 
   const parou = naParagem(equipa.factos);
   const limpas = voltasLimpas(leituras.consumo, voltas, equipa.factos);
+  const limite = limiteDeRitmo(voltas);
+  const medidas = comConsumo(leituras.consumo);
+  /** Uma paragem que se sabe, ou que se pode não ter visto (o mesmo composto, ou um jogo que não manda os
+   *  pneus): muito mais lenta e sem consumo medido. */
+  const talvezParagem = (v: VoltaDebrief) => parou(v.numero) || (!medidas.has(v.numero) && !(comTempo(v) && v.tempo_ms <= limite));
 
   // Curva a curva: a mesma conta do debrief escrito (mediana nas voltas válidas, + = perdido).
-  const curvas = [...juntarPorCurva(validas.flatMap((v) => (v.corner_metrics ?? []).filter(comDelta)))].map(([curva, ms]) => ({ curva, ms: mediana(ms.map((m) => m.delta_ms))!, n: ms.length })).sort((a, b) => a.curva - b.curva).slice(0, MAX_CURVAS);
-  const certas = curvas.filter((c) => c.n >= POUCAS_VOLTAS).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
-  const perdem = certas.filter((c) => c.ms >= MIN_PERDA_MS);
+  const curvas = [...juntarPorCurva(validas.flatMap((v) => (v.corner_metrics ?? []).filter(comDelta)))]
+    .map(([curva, ps]) => ({ curva, ms: mediana(ps.map((p) => p.delta_ms))!, n: ps.length }))
+    .sort((a, b) => a.curva - b.curva).slice(0, MAX_CURVAS);
+  const bemMedidas = curvas.filter((c) => c.n >= POUCAS_VOLTAS).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
+  const perdem = bemMedidas.filter((c) => c.ms >= MIN_PERDA_MS);
   const oficiais = numerosOficiais(d.sessao.jogo, d.sessao.condicoes);
   // Como nos factos da equipa, a travagem só conta com os números oficiais das curvas: até à app
   // 0.2.1 podia ficar medida metros à frente.
   const comparaveis = passagensComparaveis(voltas, parou);
   const passagens = juntarPorCurva(limpas.flatMap((v) => comparaveis.get(v.numero) ?? []));
   const comoGanhar = (curva: number) => {
-    const todas = diferencasNaCurva(passagens.get(curva) ?? [], oficiais);
+    const diferencas = diferencasNaCurva(passagens.get(curva) ?? [], oficiais);
     // Sem nada que costume dar tempo, repetir o que fez não era conselho nenhum.
-    const boa = todas.find(ajuda);
+    const boa = diferencas.find(ajuda);
     if (!boa) return;
-    const outra = todas.find((x) => x !== boa);
-    const [a, b = ""] = todas.filter((x) => x === boa || x === outra).map(({ em, x }) => {
+    const outra = diferencas.find((x) => x !== boa);
+    const [a, b = ""] = diferencas.filter((x) => x === boa || x === outra).map(({ em, x }) => {
       const lado = em === "vmin" ? (x > 0 ? "mais" : "menos") : x < 0 ? "cedo" : "tarde";
       return t.valores[`ganhar_${em}_${lado}`].replace("{x}", String(Math.abs(x)));
     });
@@ -268,25 +279,27 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
     comoGanhar(perdem[0].curva);
   }
   const cronometradas = voltas.filter(comTempo).length;
-  if (!melhor && cronometradas > 0) por("sem_valida", "sem_valida", { n: cronometradas });
+  const grelha = grelhaMicrosetores(voltas);
+  const ideal = grelha && grelha.voltas.length >= 2 ? grelha.ideal : null;
   if (melhor) {
     por("melhor_volta", "melhor_volta", { volta: melhor.numero, tempo: tempo(melhor.tempo_ms) });
     por("melhor_volta_nome", "melhor_volta_nome", { tempo: tempo(melhor.tempo_ms) });
-    if (tipica !== null) por("volta_tipica", "tipica", { tempo: tempo(tipica) });
-    if (tipica !== null) por("melhor_face_tipica", "melhor_tipica", { s: entreDitos(tipica, melhor.tempo_ms, sep) });
-  }
-  const g = grelhaMicrosetores(voltas);
-  if (melhor && g && g.voltas.length >= 2) {
-    por("volta_ideal", "ideal", { tempo: tempo(g.ideal) }, "performance");
-    por("volta_ideal_nome", "ideal_nome", { tempo: tempo(g.ideal) });
-    if (g.ideal < melhor.tempo_ms) por("ideal_face_melhor", "ideal_dif", { s: entreDitos(melhor.tempo_ms, g.ideal, sep) }, "performance");
-  }
-  if (melhor) por("melhor_volta_exata", "melhor_volta_exata", { tempo: tempoVolta(melhor.tempo_ms, sep) });
+    if (tipica !== null) {
+      por("volta_tipica", "tipica", { tempo: tempo(tipica) });
+      por("melhor_face_tipica", "melhor_tipica", { s: entreDitos(tipica, melhor.tempo_ms, sep) });
+    }
+    if (ideal !== null) {
+      por("volta_ideal", "ideal", { tempo: tempo(ideal) }, "performance");
+      por("volta_ideal_nome", "ideal_nome", { tempo: tempo(ideal) });
+      if (ideal < melhor.tempo_ms) por("ideal_face_melhor", "ideal_dif", { s: entreDitos(melhor.tempo_ms, ideal, sep) }, "performance");
+    }
+    por("melhor_volta_exata", "melhor_volta_exata", { tempo: tempoVolta(melhor.tempo_ms, sep) });
+  } else if (cronometradas > 0) por("sem_valida", "sem_valida", { n: cronometradas });
   if (voltas.length > 0) por("voltas", "voltas", { n: voltas.length });
   if (contam.length > 0) por("voltas_validas", "validas", { n: contam.length });
 
   // A equipa: os mesmos factos do cartão da página e do debrief escrito.
-  for (const f of equipa.factos) facto(f, t, poucas, por);
+  for (const f of equipa.factos) juntarFacto(f, t, poucas, por);
   const desgaste = equipa.factos.filter((f) => f.chave === "desgaste")
     .map((f) => ({ c: Number(f.valores.composto), x: Number(f.valores.pct), n: f.medidas ?? 0 })).sort((a, b) => b.x - a.x);
   pares(desgaste, (a, b) => {
@@ -310,18 +323,20 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
   }
 
   for (const c of perdem.slice(1)) comoGanhar(c.curva);
-  const ganha = certas.at(-1);
-  if (ganha && ganha.ms <= -MIN_PERDA_MS) por("curva_melhor", "curva_melhor", { curva: ganha.curva, s: s(ganha.ms) }, "performance");
+  const melhorCurva = bemMedidas.at(-1);
+  if (melhorCurva && melhorCurva.ms <= -MIN_PERDA_MS) por("curva_melhor", "curva_melhor", { curva: melhorCurva.curva, s: s(melhorCurva.ms) }, "performance");
   if (perdem.length > 1) {
     const tres = perdem.slice(0, 3).sort((a, b) => a.curva - b.curva);
     por("curvas_piores_somadas", "curvas_soma", { curvas: lista(tres.map((c) => String(c.curva)), t.lingua), s: s(tres.reduce((a, c) => a + c.ms, 0)) }, "performance");
   }
 
-  setores(contam, melhor, g !== null && g.voltas.length >= 2, sep, por);
-  // Só o ritmo do piloto: sem arranque nem paragem, e nunca com pneus diferentes de cada lado.
+  juntarSetores(contam, melhor, ideal !== null, sep, por);
+  // Só o ritmo do piloto. Com pneus novos de um dos lados não era só dele, e sem consumo medido não se
+  // sabe se os trocou.
   const aRitmo = limpas.filter(comTempo);
-  const compostos = leituras.consumo && new Set(numeros(leituras.consumo.map((c) => c.composto)));
-  if (aRitmo.length >= 2 * POUCAS_VOLTAS && compostos && compostos.size <= 1) {
+  const compostos = new Set(numeros((leituras.consumo ?? []).map((c) => c.composto)));
+  const peloMeio = voltas.slice(voltas.indexOf(aRitmo[0]), voltas.indexOf(aRitmo[aRitmo.length - 1]));
+  if (aRitmo.length >= 2 * POUCAS_VOLTAS && medidas.size > 0 && compostos.size <= 1 && !peloMeio.some(talvezParagem)) {
     const meio = Math.floor(aRitmo.length / 2);
     const [a, b] = [aRitmo.slice(0, meio), aRitmo.slice(-meio)].map((vs) => mediana(vs.map((v) => v.tempo_ms))!);
     if (a !== b) por("segunda_metade_face_primeira", b < a ? "metades_rapida" : "metades_lenta", { s: s(a - b) });
@@ -344,8 +359,8 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
     const chave = c.ms >= MIN_PERDA_MS ? "curva_perda" : c.ms <= -MIN_PERDA_MS ? "curva_ganho" : "curva_igual";
     por(`curva_${c.curva}`, chave, { curva: c.curva, n: c.n, s: chave === "curva_igual" ? "" : s(c.ms), poucas: poucas(c.n) }, "performance");
   }
-  const medidas = new Set(voltas.flatMap((v) => (v.corner_metrics ?? []).map((m) => m.curva)));
-  for (const curva of [...medidas].sort((a, b) => a - b).slice(0, MAX_CURVAS)) por(`curva_${curva}_nome`, "curva_nome", { curva });
+  const comMedidas = new Set(voltas.flatMap((v) => (v.corner_metrics ?? []).map((m) => m.curva)));
+  for (const curva of [...comMedidas].sort((a, b) => a - b).slice(0, MAX_CURVAS)) por(`curva_${curva}_nome`, "curva_nome", { curva });
   for (const v of voltas) {
     if (comTempo(v)) por(`volta_${v.numero}`, v === melhor ? "volta_melhor" : v.valida ? "volta" : "volta_invalida", { volta: v.numero, tempo: tempo(v.tempo_ms) });
   }
@@ -362,15 +377,21 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
 
   // As curvas da melhor volta face às de uma volta típica.
   for (const m of [...(melhor?.corner_metrics ?? [])].sort((a, b) => a.curva - b.curva).slice(0, MAX_CURVAS)) {
-    const outras = (k: "vmin_kmh" | "aceleracao_m") =>
-      tipico(numeros(validas.flatMap((v) => (v.corner_metrics ?? []).filter((x: MedidaCurva) => x.curva === m.curva).map((x) => x[k]))));
     if (!numero(m.vmin_kmh)) continue;
     por(`curva_${m.curva}_minima`, "curva_vmin", { curva: m.curva, v: Math.round(m.vmin_kmh) }, "performance");
-    const [v, a] = [outras("vmin_kmh"), outras("aceleracao_m")];
-    const dv = v === null ? 0 : Math.round(m.vmin_kmh - v);
-    if (Math.abs(dv) >= MIN_VMIN_KMH) por(`curva_${m.curva}_minima_face_tipica`, dv > 0 ? "curva_vmin_mais" : "curva_vmin_menos", { curva: m.curva, v: Math.abs(dv) }, "performance");
-    const da = a === null || !numero(m.aceleracao_m) ? 0 : Math.round(m.aceleracao_m - a);
-    if (Math.abs(da) >= MIN_FUNDO_M) por(`curva_${m.curva}_acelerador`, da < 0 ? "curva_fundo_cedo" : "curva_fundo_tarde", { curva: m.curva, m: Math.abs(da) }, "performance");
+    // `_ganhar` já compara esta curva de outra maneira: os dois números pareciam desmentir-se.
+    if (refs.has(`curva_${m.curva}_ganhar`)) continue;
+    const mesmaCurva = validas.flatMap((v) => (v.corner_metrics ?? []).filter((x) => x.curva === m.curva));
+    const vminTipica = tipico(numeros(mesmaCurva.map((x) => x.vmin_kmh)));
+    const vmin = vminTipica === null ? 0 : Math.round(m.vmin_kmh - vminTipica);
+    if (Math.abs(vmin) >= MIN_VMIN_KMH) {
+      por(`curva_${m.curva}_minima_face_tipica`, vmin > 0 ? "curva_vmin_mais" : "curva_vmin_menos", { curva: m.curva, v: Math.abs(vmin) }, "performance");
+    }
+    const fundoTipico = tipico(numeros(mesmaCurva.map((x) => x.aceleracao_m)));
+    const fundo = fundoTipico === null || !numero(m.aceleracao_m) ? 0 : Math.round(m.aceleracao_m - fundoTipico);
+    if (Math.abs(fundo) >= MIN_FUNDO_M) {
+      por(`curva_${m.curva}_acelerador`, fundo < 0 ? "curva_fundo_cedo" : "curva_fundo_tarde", { curva: m.curva, m: Math.abs(fundo) }, "performance");
+    }
   }
 
   // O último setup com valores, só os campos que têm nome na língua do piloto.
@@ -382,8 +403,10 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
   }
 
   // O que se perde numa paragem não é ritmo.
-  for (const v of contam) if (melhor && !parou(v.numero)) por(`volta_${v.numero}_face_melhor`, "volta_dif", { volta: v.numero, s: entreDitos(v.tempo_ms, melhor.tempo_ms, sep) });
-  for (const v of voltas.filter((v) => !parou(v.numero))) {
+  for (const v of contam) {
+    if (melhor && !parou(v.numero) && v.tempo_ms <= limite) por(`volta_${v.numero}_face_melhor`, "volta_dif", { volta: v.numero, s: entreDitos(v.tempo_ms, melhor.tempo_ms, sep) });
+  }
+  for (const v of voltas.filter((v) => !talvezParagem(v))) {
     const ms = (v.corner_metrics ?? []).filter(comDelta).sort((a, b) => b.delta_ms - a.delta_ms);
     const [pior, boa] = [ms[0], ms.at(-1)];
     if (pior && pior.delta_ms >= MIN_PERDA_MS) por(`volta_${v.numero}_perdeu`, "volta_perdeu", { volta: v.numero, curva: pior.curva, s: s(pior.delta_ms) }, "performance");
@@ -404,9 +427,9 @@ function pares<T>(xs: T[], fazer: (a: T, b: T) => void) {
 }
 
 /** Um facto da equipa como valor (os da performance vêm das voltas e das curvas). */
-function facto(f: Facto, t: TextosConversa, poucas: (n: number) => string, por: Por) {
+function juntarFacto(f: Facto, t: TextosConversa, poucas: (n: number) => string, por: Por) {
   const v = f.valores;
-  const composto = (c: unknown) => (t.compostos[String(c)] ?? String(c)).toLowerCase();
+  const composto = (c: unknown) => nomeComposto(c, t);
   const dizer = (ref: string, pecas: Pecas = {}) => void por(ref, f.chave, pecas, f.especialista);
   const medidas = f.medidas === null ? "" : poucas(f.medidas);
   switch (f.chave) {
@@ -446,24 +469,26 @@ function facto(f: Facto, t: TextosConversa, poucas: (n: number) => string, por: 
 
 /** Os três setores: o melhor de cada um, o de uma volta típica e onde a melhor volta ainda pode
  *  ganhar. */
-function setores(contam: (VoltaDebrief & { tempo_ms: number })[], melhor: VoltaDebrief | null, comIdeal: boolean, sep: Sep, por: Por) {
-  if (!melhor || contam.length < 2) return;
+function juntarSetores(contam: ComTempo[], melhor: ComTempo | null, comIdeal: boolean, sep: Sep, por: Por) {
+  if (!melhor) return;
   const s = (ms: number) => diferencaDita(ms, sep);
-  const somas: number[] = [];
+  const recordes: number[] = [];
   let ganhar: { setor: number; ms: number } | null = null;
   for (const setor of [1, 2, 3] as const) {
-    const de = (v: VoltaDebrief) => v[`s${setor}_ms`];
-    const com = contam.filter((v) => numero(de(v)) && de(v)! > 0);
-    if (com.length < 2) continue;
-    const m = com.reduce((a, v) => (de(v)! < de(a)! ? v : a));
-    const [meu, normal, naMelhor] = [de(m)!, tipico(com.map((v) => de(v)!)), de(melhor)];
-    somas.push(meu);
+    const medidos = contam.map((v) => ({ volta: v.numero, ms: v[`s${setor}_ms`] ?? 0 })).filter((x) => x.ms > 0);
+    if (medidos.length < 2) continue;
+    const recorde = medidos.reduce((a, x) => (x.ms < a.ms ? x : a));
+    recordes.push(recorde.ms);
     por(`setor_${setor}_nome`, "setor_nome", { setor });
-    por(`setor_${setor}_melhor`, "setor_melhor", { setor, tempo: setorDito(meu, sep), volta: m.numero }, "performance");
-    if (normal !== null) por(`setor_${setor}_tipico`, "setor_tipico", { setor, tempo: setorDito(normal, sep) }, "performance");
-    if (normal !== null) por(`setor_${setor}_tipico_face_melhor`, "setor_dif", { setor, s: entreDitos(normal, meu, sep) }, "performance");
-    if (!numero(naMelhor) || naMelhor <= 0) continue;
-    const falta = naMelhor - meu;
+    por(`setor_${setor}_melhor`, "setor_melhor", { setor, tempo: setorDito(recorde.ms, sep), volta: recorde.volta }, "performance");
+    const normal = tipico(medidos.map((x) => x.ms));
+    if (normal !== null) {
+      por(`setor_${setor}_tipico`, "setor_tipico", { setor, tempo: setorDito(normal, sep) }, "performance");
+      por(`setor_${setor}_tipico_face_melhor`, "setor_dif", { setor, s: entreDitos(normal, recorde.ms, sep) }, "performance");
+    }
+    const naMelhor = medidos.find((x) => x.volta === melhor.numero);
+    if (!naMelhor) continue;
+    const falta = naMelhor.ms - recorde.ms;
     if (falta === 0) por(`setor_${setor}_na_melhor_volta`, "setor_na_melhor_igual", { setor }, "performance");
     if (falta < MIN_PERDA_MS) continue;
     por(`setor_${setor}_na_melhor_volta`, "setor_na_melhor", { setor, s: s(falta) }, "performance");
@@ -471,8 +496,8 @@ function setores(contam: (VoltaDebrief & { tempo_ms: number })[], melhor: VoltaD
   }
   if (ganhar) por("setor_a_ganhar", "setor_ganhar", { setor: ganhar.setor, s: s(ganhar.ms) }, "performance");
   // Com a volta ideal (mais fina), a soma dos setores só confundia.
-  const soma = somas.reduce((a, b) => a + b, 0);
-  if (!comIdeal && somas.length === 3 && comTempo(melhor) && soma < melhor.tempo_ms) {
+  const soma = recordes.reduce((a, b) => a + b, 0);
+  if (!comIdeal && recordes.length === 3 && soma < melhor.tempo_ms) {
     por("setores_somados", "soma_setores", { tempo: tempoDito(soma, sep) }, "performance");
     por("setores_somados_face_melhor", "soma_setores_dif", { s: entreDitos(melhor.tempo_ms, soma, sep) }, "performance");
   }
@@ -493,18 +518,16 @@ export function escolherParticipantes(equipa: FactosEquipa, valores: ValorConver
 /** O que se diz na abertura a seguir à melhor volta: só o primeiro destes que houver. */
 const PARA_ABRIR = ["onde_ganhar", "penalizacoes", "dano_asa_frente", "paragem", "contactos"];
 
-/** A primeira fala, sem IA: cumprimenta, diz um ou dois factos e faz uma pergunta. Se já se falou
- *  desta sessão não repete o começo: vai direita ao que há a ganhar. */
+/** A primeira fala, sem IA: cumprimenta, apresenta quem mais está, diz um ou dois factos e pergunta se se
+ *  começa por aí. Sem uma curva onde ganhar, pergunta como correu: responde-se sem pensar. Se já se
+ *  falou desta sessão não repete o começo: vai direita ao que há a ganhar. */
 export function aberturaChamada(valores: ValorConversa[], participantes: IdEspecialista[], t: TextosConversa, continua = false): string {
   const a = t.abertura;
   const dizer = (...refs: string[]) => refs.filter((r) => valores.some((v) => v.ref === r)).slice(0, 1).map((r) => `[[${r}]].`);
-  if (continua) {
-    const onde = dizer("onde_ganhar");
-    return [a.ola_outra_vez, ...onde, onde.length ? a.por_ai : a.onde].join(" ");
-  }
-  const areas = lista(participantes.map((p) => t.areas[p]), t.lingua);
-  const equipa = participantes.length ? [a[participantes.length === 1 ? "equipa_1" : "equipa"].replace("{areas}", areas)] : [];
-  return [a.ola, ...dizer("melhor_volta", "sem_valida"), ...dizer(...PARA_ABRIR), ...equipa, a.pergunta].join(" ");
+  const onde = dizer("onde_ganhar");
+  if (continua) return [a.ola_outra_vez, ...onde, onde.length ? a.por_ai : a.onde].join(" ");
+  const equipa = participantes.length ? [a.equipa.replace("{areas}", lista(participantes.map((p) => t.areas[p]), t.lingua))] : [];
+  return [a.ola, ...equipa, ...dizer("melhor_volta", "sem_valida"), ...dizer(...PARA_ABRIR), onde.length ? a.por_ai : a.pergunta].join(" ");
 }
 
 /** Texto numa só linha e sem os sinais das referências e das vozes. */
@@ -544,6 +567,8 @@ export function notasChamada(d: DadosConversa, valores: ValorConversa[]): string
       ...(c.voltas.some((v) => !v.valida) ? ["- The game does not say why a lap did not count. It can be an out lap or a flashback, so it is not always a mistake."] : []),
       ...(c.equipa.factos.some((f) => f.chave === "ritmo_stint")
         ? ["- Pace lost on one set of tyres is what was seen, not the tyres' share: burning fuel makes the car faster, so they may have lost more, and traffic is not known."] : []),
+      ...(valores.some((v) => /^ritmo_\w+_face_/.test(v.ref))
+        ? ["- Pace on two kinds of tyres: in a race they were used with different fuel loads and at different moments, so it does not say which is better. If the driver asks which to use, answer for this session only and suggest trying one and then the other in practice with the same fuel."] : []),
       ...(deFora ? ["- Not every lap fits in the sheet: for one that is missing, the driver can see it on the session page."] : []),
     ].join("\n"),
     [

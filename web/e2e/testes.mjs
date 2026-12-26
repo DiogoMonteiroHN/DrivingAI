@@ -1809,7 +1809,7 @@ async function conversaVerdadeira(nuvem) {
   verifica(abertura.texto.includes("um minuto e vinte e quatro segundos, na volta treze"), `a abertura não diz a melhor volta: ${abertura.texto}`);
   verifica(nuvem.pedidosIA.length === 1, "a abertura gastou IA");
   // No ecrã, a frase do servidor, com o número como a página o mostra.
-  await cartao.getByText(/^Olá\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /).waitFor({ timeout: 15_000 });
+  await cartao.getByText(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /).waitFor({ timeout: 15_000 });
   await calar();
 
   // Um especialista, com o número medido: a frase dele vai inteira, sem o que a IA pôs antes. O número
@@ -1888,7 +1888,7 @@ async function conversaVerdadeira(nuvem) {
   const guardadas = async () => await rest(token, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=papel,especialista,texto,origem,chamada_id&order=id`);
   const linhas = await guardadas();
   FALAS[0][2] = linhas[0].texto;
-  verifica(/^Olá\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
+  verifica(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
   igual(linhas.map((m) => [m.papel, m.especialista, m.texto]), FALAS, "falas guardadas");
   verifica(linhas.every((m) => m.origem === "voz" && m.chamada_id === chamada), "as falas não dizem que foram por voz");
   igual((await fio()).map((x) => limpo(x.replace(/ ?Ouvir$/, ""))), antes, `o debrief não ficou como a conversa (era ${JSON.stringify(antes)})`);

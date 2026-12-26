@@ -456,9 +456,9 @@ voz começar sem esperar pela seguinte. `id` = `lm-<turno>`, ou `lm-0` quando a 
 
 `texto` = com as referências trocadas; `falado` = `textoFalado(texto, lingua)` de `../voz/falado.ts`.
 
-**Decisões** (`verificarDecisao`): os nomes trocam-se no meio do texto. Um facto sai do meio e vai entre parênteses no fim, sem o ponto: «Repetir o que
-fiz na curva 4 (Onde costumas perder mais é na curva 4, 0,2 s por volta)»; se assim passar de 300 caracteres, fica a decisão sem ele. O artigo, a preposição ou a conjunção que o ligava à
-frase sai com ele: «Treinar a curva 4 porque [[x]]» → «Treinar a curva 4 (facto x)». Os números que sobrarem só se aceitam se o piloto disse **esses mesmos**, inteiros,
+**Decisões** (`verificarDecisao`): os nomes trocam-se no meio do texto. Um facto sai do meio e vai entre parênteses no fim, sem o ponto: «Ir a fundo
+mais cedo na curva 4 (Onde costumas perder mais é na curva 4, 0,2 s por volta)»; se assim passar de 300 caracteres, fica a decisão sem ele. O que o ligava à
+frase sai com ele, inteiro: «Treinar a curva 4 uma vez que [[x]]» e «Treinar a curva 4 (razão: [[x]])» → «Treinar a curva 4 (facto x)». Os números que sobrarem só se aceitam se o piloto disse **esses mesmos**, inteiros,
 numa das últimas 3 falas; junta-se " (dito por ti)" (na língua dele). Basta um que ele não tenha dito e a decisão cai. Comparam-se por
 palavras, os dois lados na forma falada: «1:30» é «um e trinta» e «10 voltas» é «dez voltas», mas «1:20» não é «um vinte e nove» nem
 «segunda chicane». "Um" e "meia" só contam com o que medem («um metro», «meia volta»).
@@ -589,14 +589,18 @@ SDK `npm:@anthropic-ai/sdk@1.23.0` (o do `setup-engenheiro`; manda a chave em `A
 | Eventos `content_block_delta` (`text_delta`, `input_json_delta`), `message_delta` com `stop_reason`, `message_stop` | <https://platform.claude.com/docs/en/build-with-claude/streaming> |
 | `strict: true` com `additionalProperties: false`; valida-se o input na mesma; só se executa com `stop_reason = "tool_use"` | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use> |
 
-**O que as instruções pedem** (em inglês, com exemplos na língua da conversa; um teste passa cada exemplo pelas regras de 2.2):
-- **Respostas curtas:** um facto, dois no máximo; o resto fica para quando o piloto perguntar. Uma primeira frase de duas a cinco palavras, a reagir ao que ele disse (sai para a voz enquanto o resto se escreve), nunca a mesma duas vezes. Tom de rádio, sem palavras de relatório, e pergunta no fim só quando ajuda.
-- **O que já se ouviu não se repete,** nem a abertura. A quem só pergunta se o ouvem, responde "Estou, diz." e deixa-o falar.
+**O que as instruções pedem** (em inglês, com exemplos na língua da conversa; um teste passa cada exemplo pelas regras de 2.2). Têm no máximo 8 500 caracteres,
+sem a ficha nem as notas, e o teste confirma-o com todas as equipas: antes de juntar uma regra, ver se já lá está outra que diga o mesmo.
+- **Respostas curtas:** um facto, dois no máximo, e só um se já trouxer dois números; o resto fica para quando o piloto perguntar. Uma primeira frase de duas a cinco palavras, a reagir ao que ele disse (sai para a voz enquanto o resto se escreve), nunca a mesma duas vezes. Tom de rádio: "olha" e outras muletas podem entrar, mas a variar. Pergunta no fim só quando ajuda.
+- **O que já se ouviu não se repete,** nem a abertura. A quem só pergunta se o ouvem, responde "Estou, diz." e deixa-o falar. Se o piloto falar antes da abertura, ouve-a na mesma (é a base que o decide).
 - Um facto vai sozinho, com ponto a seguir (`[[ref]].`). Os nomes, no meio das frases.
-- **Nunca um beco sem saída:** a quem pergunta como ganhar tempo, o facto `curva_…_ganhar` (o que ele próprio fez de diferente quando essa curva lhe saiu melhor), para repetir como experiência. Se já o ouviu, **uma só coisa** desse facto para treinar, e como se percebe que foi demais. Sem esse facto, um treino concreto. Onde travar: que escolha uma referência, a repita e só depois a mude. "Porquê?": vê-se onde, não porquê, e pergunta-se o que sentiu. Sim ou não: primeiro a resposta, só desta sessão.
+- **Palavras que contam como número** ("ambos", "os dois", "duas vezes", "um par de voltas", a "segunda" da caixa): fazem cair a frase, por isso dizem-se as coisas uma a uma ("os macios e depois os médios") ou "umas voltas".
+- **Nunca um beco sem saída:** a quem pergunta como ganhar tempo, o facto `curva_…_ganhar` (o que ele próprio fez de diferente quando essa curva lhe saiu melhor), para repetir como experiência. Se já o ouviu, **uma só coisa** desse facto para treinar, e como se percebe que foi demais (sair largo ou a traseira a fugir). Sem esse facto, um treino concreto. Onde travar: que escolha uma referência, a repita e só depois a mude, pouco. "Porquê?": vê-se onde, não porquê, e pergunta-se o que sentiu. Sim ou não: primeiro a resposta, só desta sessão.
+- **Setup:** sem se saber o que o carro faz, pergunta só isso. Depois (ou se já está no debrief), uma mudança, num sentido e sem número, para comparar com o mesmo combustível e pneus, e o que se deve sentir se ajudar.
+- **Se o piloto duvida** de que costuma perder numa curva: algumas voltas podem ter corrido bem, mas a habitual perde. Uma volta como exemplo, no máximo, e voltar a ver depois da próxima sessão. Nada de juntar factos para ter razão.
 - Nunca como causa: "quando a curva te sai bem fazes isto" sim, "perdes por causa disto" não.
-- **Uma pergunta do assunto de um especialista que está na conversa é ele que a responde,** logo com o facto, sem ninguém o anunciar. Chamá-lo ("Pneus, diz lá.") é a exceção. Com a Performance na conversa, é ela que diz os `curva_…_ganhar` (também nos exemplos). O treino, o que se combina e a despedida são do engenheiro.
-- **O que fica combinado diz-se em voz alta,** com a curva, e só depois se regista. Se "isso" pode ser mais do que uma coisa, pergunta primeiro. O texto diz o que fazer, nunca "repetir o que fizeste": lê-se na sessão seguinte.
+- **Uma pergunta do assunto de um especialista que está na conversa é ele que a responde,** logo com o facto, sem ninguém o anunciar. Chamá-lo ("Pneus, diz lá.") é a exceção. Com a Performance na conversa, é ela que diz os `curva_…_ganhar` (também nos exemplos), e só isso: o que treinar, as perguntas, o que se combina e a despedida são do engenheiro.
+- **O que fica combinado diz-se em voz alta,** com a curva, e regista-se na mesma resposta. Um número que o piloto disse não se repete (a frase caía): diz-se onde o confirmar, no debrief. Se o que ele aceitou pode ser mais do que uma coisa, só se pergunta qual, sem dizer que está combinado nem registar. O texto diz o que fazer, nunca "repetir o que fizeste": lê-se na sessão seguinte.
 - As palavras do piloto vêm de reconhecimento de voz: uma que não faça sentido lê-se como a de corridas que soa parecido, sem pedir para repetir nem falar do erro.
 - Continuam proibidos: escrever números, dar pontos de travagem, causas, certezas de setup e sair do papel.
 
@@ -715,11 +719,14 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
   - As passagens comparam-se todas do mesmo ponto. O `delta_ms` de cada volta é face à melhor volta até ali, que vai mudando: a esse soma-se o da volta que lhe serviu de referência. Sem isso, num piloto que melhora durante a sessão, as voltas lentas do começo pareciam as melhores e o conselho saía ao contrário. Se não se sabe contra que volta foi medida, a passagem não entra.
   - Contam as voltas limpas (sem arranque nem paragem, a regra da equipa); as de referência procuram-se em todas.
   - Só se diz se houver uma diferença a favor do piloto (mais velocidade no ponto mais lento, a fundo mais cedo, travar mais tarde). Duas a favor juntam-se com "e"; uma a favor e outra contra, com "mas".
-- **A segunda metade da sessão face à primeira** é só com voltas limpas, três ou mais de cada lado, e não se diz se houve paragem ou mudança de pneus.
+  - Numa curva com este facto não se dizem os outros dois que comparam a melhor volta com a típica (velocidade mínima e acelerador): ao ouvido pareciam desmentir-se.
+- **A segunda metade da sessão face à primeira** é só com voltas limpas, três ou mais de cada lado, e não se diz se houve paragem ou mudança de pneus, nem se pode ter havido: não há consumo medido (só o F1 25 o dá), ou uma volta pelo meio passou dos 107% da melhor sem ele. Uma paragem para o mesmo composto não se vê de outra maneira.
+- Quanto uma volta foi mais lenta do que a melhor (`volta_7_face_melhor`) só se diz até esses 107%: acima disso já não é ritmo.
+- **O ritmo com um pneu e com outro** é o desta sessão, e a frase di-lo. As notas avisam a IA de que não mostra qual é o melhor: foram usados com combustível e em momentos diferentes.
 - **O sítio onde se trava fica de fora** (são metros desde a meta e há leituras más). Só se diz quantos metros mais cedo ou mais tarde o piloto trava nas passagens mais rápidas, e quanto isso varia.
 - Vão no máximo 3 especialistas, um por voz, e só quem tem alguma coisa importante a dizer. Um que não vai pode ser citado, mas fala o engenheiro.
 - O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. O tempo perdido ou ganho nas curvas mede-se face à referência do piloto; a frase diz só "costumas perder", e são as notas que explicam a referência à IA.
-- A abertura diz um ou dois factos, apresenta a equipa e faz uma pergunta. Se já há mensagens no debrief, cumprimenta, diz onde o piloto costuma perder mais (se houver esse facto) e pergunta por onde pegar.
+- A abertura cumprimenta, diz quem mais está, um ou dois factos, e pergunta se se começa por aí; sem uma curva onde ganhar, pergunta como correu. Se já há mensagens no debrief, cumprimenta, diz onde o piloto costuma perder mais (se houver esse facto) e pergunta por onde pegar.
 - Os textos em es, en-GB e pt-BR não foram revistos por um falante.
 
 ### 6.3 O ecrã
@@ -750,6 +757,8 @@ terminar com uma frase por responder, continuar por escrito, acertar os minutos 
 
 Os passos `conversa-fim`, `conversa-sem-rede` e `conversa-rascunho` provam o fim da conversa (com a última frase que chega depois e a que não chega), a falta de rede e o texto por enviar.
 
-**Por provar:** o som a sério. O adaptador do SDK nunca falou com a ElevenLabs: nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`,
-que o `next.config.ts` recusa na Vercel). Ficam por ver o `[?7]` com o arranque "…", o Safari, o iPhone e o Android, e os endereços da CSP
-(lidos no código do pacote).
+A 25/12/2026 houve a primeira conversa a sério, em pt-PT e num computador: ligação, som nos dois sentidos, fim pelo botão, minutos e custo acertados.
+Foi dela que saíram os factos em frases inteiras e as instruções de agora.
+
+**Por provar:** o adaptador do SDK só se testa a sério à mão, porque nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`, que o `next.config.ts` recusa
+na Vercel). Ficam por ver uma conversa com estas instruções novas, o Safari, o iPhone e o Android, e as outras três línguas.

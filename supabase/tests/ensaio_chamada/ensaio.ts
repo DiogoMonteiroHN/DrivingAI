@@ -296,7 +296,8 @@ test("IA em baixo: pede para repetir; à segunda despede-se, termina e acerta", 
 
 test("o aviso final nunca chega: a ronda pergunta à ElevenLabs e acerta, com o que o piloto ouviu", async () => {
   const { r, c } = await ligar(5);
-  await c.falar();
+  // O piloto fala antes do engenheiro: ouve a abertura na mesma, sem gastar IA.
+  assert.deepEqual(await c.falar("Olá, estás-me a ouvir?"), { pedacos: ABERTURA, fim: null });
   nuvem.guiao.push({ texto: "Fica combinado. Até à próxima.", ferramentas: [["terminar_conversa", {}]] });
   await c.falar("Por hoje chega.");
   assert.equal(await ronda(), true);

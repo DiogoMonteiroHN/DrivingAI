@@ -163,6 +163,9 @@ for (const l of LINGUAS) {
           assert.ok(ditas.length <= LIMITES.frasesPorResposta);
           assert.match(c.abertura, /\?$/);
           assert.equal((c.abertura.match(/\?/g) ?? []).length, 1, "uma só pergunta");
+          // "Por aí" é a curva que se acabou de ouvir: nada se mete entre as duas.
+          assert.equal(c.abertura.endsWith(t.abertura.por_ai), c.abertura.endsWith(`[[onde_ganhar]]. ${t.abertura.por_ai}`), c.abertura);
+          assert.equal(c.abertura.endsWith(t.abertura.por_ai), c.valores.some((v) => v.ref === "onde_ganhar"));
           const refs = c.abertura.match(/\[\[/g)?.length ?? 0;
           assert.ok(mensagens.length ? refs <= 1 : refs >= 1 && refs <= 2, c.abertura);
           vistas.add(c.abertura);
@@ -230,10 +233,21 @@ test("onde costumas perder mais e o que fazes de diferente quando passas mais de
   const so: Passagem[] = [...iguais(3, [50, 100, 508, 200]), ...iguais(4, [250, 100, 500, 200])];
   assert.equal(de(valoresChamada(dados(comPassagens(so)), PT)).curva_4_ganhar, "Quando a curva 4 te sai melhor, travas ou levantas o pé 8 m mais tarde.");
   assert.equal(de(valoresChamada(dados(comPassagens(so, { jogo: "f1-25", condicoes: { inicio: "seco" } })), PT)).curva_4_ganhar, undefined);
-  // Onde não se costuma perder não há o que ganhar.
-  const ganha = de(valoresChamada(dados(comPassagens(ps.map(([d, ...r]) => [d - 300, ...r]))), PT));
+  // A melhor volta face à típica dava, da mesma curva, um segundo número que parecia desmentir este.
+  const comMelhor = (qs: Passagem[]) => {
+    const s = comPassagens(qs);
+    s.laps[0].corner_metrics = [{ curva: 4, delta_ms: null, vmin_kmh: 112, travagem_m: null, aceleracao_m: 180 }];
+    return de(valoresChamada(dados(s), PT));
+  };
+  const perde = comMelhor(ps);
+  assert.equal(perde.curva_4_minima, "Na tua melhor volta ias a 112 km/h no ponto mais lento da curva 4.");
+  assert.ok(perde.curva_4_ganhar && !perde.curva_4_minima_face_tipica && !perde.curva_4_acelerador);
+  // Onde não se costuma perder não há o que ganhar, e então a melhor volta já se compara.
+  const ganha = comMelhor(ps.map(([d, ...r]) => [d - 300, ...r]));
+  assert.ok(ganha.curva_4_minima_face_tipica && ganha.curva_4_acelerador);
   assert.equal(ganha.onde_ganhar, undefined);
   assert.equal(ganha.curva_4_ganhar, undefined);
+  assert.equal(ganha.curva_melhor, "É na curva 4 que andas melhor, costumas ganhar lá 0,05 s à tua melhor volta.");
 });
 
 test("como ganhar: só com algo que costume dar tempo, e o que puxa para o outro lado diz-se com 'mas'", () => {
@@ -395,7 +409,7 @@ test("Monza: os valores são os medidos e as contas batem certo", () => {
   assert.equal(v.setup_asa_frente, "O último setup da sessão tinha a asa da frente em 5.");
   const c = montarConversa(d, PT)!;
   assert.deepEqual(c.participantes, ["performance", "diretor", "pneus"]);
-  assert.equal(c.abertura, "Olá. [[melhor_volta]]. [[onde_ganhar]]. Também está aqui quem viu o ritmo, as regras e os pneus. Por onde queres começar?");
+  assert.equal(c.abertura, "Olá. Tenho aqui quem viu o ritmo, os limites de pista e os pneus. [[melhor_volta]]. [[onde_ganhar]]. Pegamos por aí?");
 });
 
 test("setores: o melhor de cada um, o típico e onde a melhor volta ainda ganha", () => {
@@ -444,8 +458,12 @@ test("ritmo por pneu: só com voltas que cheguem de cada um", () => {
   const consumo = laps.map((v, i) => ({ numero: v.numero, combustivel_kg: null, desgaste_pct: null, composto: i < 3 ? 16 : 18 }));
   const v = de(valoresChamada(dados(com(laps), { ...VAZIAS, consumo }), PT));
   assert.equal(v.ritmo_macios, "Com os macios costumas fazer 1:20,2.");
-  assert.equal(v.ritmo_macios_face_duros, "Com os macios andas 0,9 s por volta mais depressa do que com os duros.");
+  assert.equal(v.ritmo_macios_face_duros, "Nesta sessão, com os macios andaste 0,9 s por volta mais depressa do que com os duros.");
   assert.equal(v.segunda_metade_face_primeira, undefined, "são pneus diferentes, não o ritmo do piloto");
+  // Só se comparam nesta sessão: as notas avisam que não dizem qual é o melhor pneu.
+  const notas = (vs: string[]) => notasChamada(dados(com(laps)), vs.map((ref) => ({ ref, texto: "", especialista: null })));
+  assert.match(notas(["ritmo_macios_face_duros"]), /Pace on two kinds of tyres: [^\n]*does not say which is better/);
+  assert.doesNotMatch(notas(["ritmo_macios", "desgaste_macios_face_duros"]), /two kinds of tyres/);
   const poucas = de(valoresChamada(dados(com(laps.slice(0, 5)), { ...VAZIAS, consumo: consumo.slice(0, 5) }), PT));
   assert.equal(poucas.ritmo_macios, undefined);
 });
@@ -453,14 +471,19 @@ test("ritmo por pneu: só com voltas que cheguem de cada um", () => {
 test("o ritmo na segunda metade: só as voltas limpas, e nunca com uma paragem pelo meio", () => {
   // A volta 1 é a do arranque e a 5 vem com trânsito: nenhuma mostra o ritmo do piloto.
   const tempos = [95_000, 80_600, 80_500, 80_700, 99_000, 80_100, 80_000, 80_200];
-  const v = (ts: number[], composto: (n: number) => number | null = () => 17) => de(valoresChamada(dados(com(ts.map((ms, i) => volta(i + 1, ms))), {
-    ...VAZIAS, consumo: ts.map((_, i) => ({ numero: i + 1, combustivel_kg: null, desgaste_pct: 3, composto: composto(i + 1) })),
-  }), PT)).segunda_metade_face_primeira;
-  assert.equal(v(tempos), "Na segunda metade da sessão, a tua volta típica foi 0,5 s mais rápida do que na primeira.");
-  assert.equal(v(tempos.slice(0, -1)), undefined, "só ficavam cinco limpas");
-  assert.equal(v(tempos, (n) => (n < 5 ? 17 : 16)), undefined);
-  const semLeitura = dados(com(tempos.map((ms, i) => volta(i + 1, ms))), { ...VAZIAS, consumo: undefined });
-  assert.equal(de(valoresChamada(semLeitura, PT)).segunda_metade_face_primeira, undefined, "sem ler os pneus não se sabe se houve paragem");
+  const v = (ts: number[], consumo: LeiturasEquipa["consumo"]) => de(valoresChamada(dados(com(ts.map((ms, i) => volta(i + 1, ms))), { ...VAZIAS, consumo }), PT)).segunda_metade_face_primeira;
+  const consumo = (composto: (n: number) => number, medida = (n: number) => n > 0) =>
+    tempos.map((_, i) => ({ numero: i + 1, combustivel_kg: null, desgaste_pct: medida(i + 1) ? 3 : null, composto: medida(i + 1) ? composto(i + 1) : null }));
+  const DITO = "Na segunda metade da sessão, a tua volta típica foi 0,5 s mais rápida do que na primeira.";
+  assert.equal(v(tempos, consumo(() => 17)), DITO);
+  assert.equal(v(tempos.slice(0, -1), consumo(() => 17)), undefined, "só ficavam cinco limpas");
+  assert.equal(v(tempos, consumo((n) => (n < 5 ? 17 : 16))), undefined);
+  // A app não mede o consumo na volta das boxes: a volta 5, muito mais lenta e sem ele, pode ter sido uma.
+  assert.equal(v(tempos, consumo(() => 17, (n) => n !== 5)), undefined, "podem ser pneus novos do mesmo composto");
+  assert.equal(v([95_000, 99_000, ...tempos.slice(1, 4), ...tempos.slice(5)], consumo(() => 17, (n) => n !== 2)), DITO, "antes da primeira volta limpa não muda nada");
+  assert.equal(v(tempos, consumo(() => 17, (n) => n !== 3)), DITO, "sem consumo, mas a ritmo normal");
+  assert.equal(v(tempos, []), undefined, "um jogo que não manda o consumo não mostra se houve paragem");
+  assert.equal(v(tempos, undefined), undefined, "sem ler os pneus também não se sabe");
   assert.equal(de(valoresChamada(dados(monza, leiturasMonza), PT)).segunda_metade_face_primeira, undefined, "houve paragem");
 });
 
@@ -471,6 +494,26 @@ test("nas voltas da paragem não se diz o que se perdeu como se fosse ritmo", ()
     for (const r of ["face_melhor", "perdeu", "ganhou"]) assert.equal(v[`volta_${n}_${r}`], undefined, `volta_${n}_${r}`);
   }
   assert.ok(v.volta_9_face_melhor && v.volta_9_perdeu);
+});
+
+test("uma paragem que não se vê também não se diz como ritmo: o mesmo composto, ou um jogo que não manda os pneus", () => {
+  // Corrida INVENTADA: entra nas boxes na volta 6 e sai na 7.
+  const laps = [88_000, 83_400, 83_500, 83_600, 83_800, 89_900, 101_200, 82_600, 82_500, 82_700, 82_600, 82_800].map((ms, i) =>
+    volta(i + 1, ms, { corner_metrics: [{ curva: 1, delta_ms: i === 0 ? null : ms - 83_000, vmin_kmh: null, travagem_m: null, aceleracao_m: null }] }));
+  const consumo = laps.map((v) => ({ numero: v.numero, combustivel_kg: 1.5, desgaste_pct: 2.1, composto: 17 }));
+  const semBoxes = consumo.filter((c) => c.numero !== 6 && c.numero !== 7);
+  const v = (jogo: string, lido: typeof consumo) => de(valoresChamada(dados(com(laps, { jogo }), { ...VAZIAS, consumo: lido }), PT));
+  for (const x of [v("f1-25", semBoxes), v("acc", [])]) {
+    assert.equal(x.paragem, undefined);
+    assert.equal(x.segunda_metade_face_primeira, undefined);
+    for (const n of [6, 7]) {
+      assert.ok(x[`volta_${n}`]);
+      for (const r of ["face_melhor", "perdeu"]) assert.equal(x[`volta_${n}_${r}`], undefined, `volta_${n}_${r}`);
+    }
+    assert.equal(x.volta_5_face_melhor, "A volta 5 foi 1,3 s mais lenta do que a tua melhor.");
+  }
+  // Com o consumo medido não houve boxes: onde perdeu tempo é útil.
+  assert.equal(v("f1-25", consumo).volta_7_perdeu, "Na volta 7, onde perdeste mais foi na curva 1, 18,2 s.");
 });
 
 test("um pneu só se gasta mais do que outro a partir de 0,2 pontos por volta", () => {
@@ -610,8 +653,8 @@ test("a abertura de quem já falou desta sessão não repete o começo", () => {
   const sem = vs.filter((v) => v.ref !== "onde_ganhar");
   assert.equal(aberturaChamada(vs, ["pneus"], PT, true), "Olá outra vez. [[onde_ganhar]]. Pegamos por aí?");
   assert.equal(aberturaChamada(sem, ["pneus"], PT, true), "Olá outra vez. Por onde queres pegar?");
-  assert.equal(aberturaChamada(sem, [], PT), "Olá. [[melhor_volta]]. [[penalizacoes]]. Por onde queres começar?");
-  assert.equal(aberturaChamada(vs, ["pneus"], PT), "Olá. [[melhor_volta]]. [[onde_ganhar]]. Também está aqui quem viu os pneus. Por onde queres começar?");
+  assert.equal(aberturaChamada(sem, [], PT), "Olá. [[melhor_volta]]. [[penalizacoes]]. Como é que te correu?");
+  assert.equal(aberturaChamada(vs, ["pneus"], PT), "Olá. Tenho aqui quem viu os pneus. [[melhor_volta]]. [[onde_ganhar]]. Pegamos por aí?");
 });
 
 test("os textos ao piloto dizem 'conversa', nunca 'chamada'", () => {
