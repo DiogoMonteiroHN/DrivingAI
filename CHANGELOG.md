@@ -18,12 +18,15 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
 
 ## Engenheiro
+- 2026-12-26 — Uma queixa do piloto deixa de calar o tema, e a janela da app mostra os temas calados com um botão para os voltar a ligar (#491, para a 0.2.4)
+- 2026-12-26 — Travagem sem placas inventadas (#489, para a 0.2.4): só a diferença em metros para a melhor volta do piloto; "mais tarde" não se diz quando a comparação não serve (chuva, danos, carro logo à frente)
 - 2026-12-25 — App 0.2.3 (#468): menos avisos de carros ao lado (−41 % no simulador de pelotão, sem perder nenhum), nunca "Livre." com um carro ainda lá, sem falsos carros parados na partida (também numa segunda partida ou num flashback para antes dela), a bandeira amarela no setor certo depois de um flashback longo, conselhos de curva à espera enquanto há um carro ao lado e mais do resto, em corrida no F1 25: pneus, combustível, distâncias, bandeira azul e Safety Car a recolher; elogio na melhor volta da sessão; zonas de travagem certas nas chicanes
 - 2026-12-25 — App 0.2.3 (#468): diretor de corrida diz cada penalização uma só vez, também com flashbacks; um aviso que um flashback calou antes de se ouvir volta a dar-se se ainda for verdade; com Safety Car e nas boxes saem da fila as frases que já não servem
 - 2026-12-19 — Árbitro de mensagens; falar nas curvas passa a preferência do piloto
 - 2026-12-19 — Regras por curva, frases do rádio com as placas, preferências por voz; segurança nunca silenciada (#10)
 
 ## Cloud e painel
+- 2026-12-26 — Debrief mais útil (#490): resumo da corrida e até três prioridades calculadas no código, com os dados do carro de quem aceitou a Política de Privacidade de 2026-12-27; a leitura em voz alta passa a dizer megajoules
 - 2026-12-26 — Conversa por voz (depois da primeira conversa a sério): os factos medidos dizem-se em frases inteiras, sem a IA os repetir; instruções novas para responder a "o que faço para ganhar tempo"; os especialistas entram sem ser anunciados; palavras de corridas no reconhecimento de voz; apagar uma conversa na ElevenLabs já não conta como falha
 - 2026-12-25 — Conversa por voz com o engenheiro (#473): funções `chamada`, `chamada-modelo` e `chamada-fim`, com limites de minutos e de euros, só para o Super Admin e desligada (migração `20261220059000`); os números que o engenheiro diz são sempre os medidos; `apagar-conta` já não falha se uma conversa acabar no mesmo instante
 - 2026-12-25 — Dois passos na base de dados (#469): quem tem 2FA e só fez o primeiro passo já não lê nem escreve nas tabelas do piloto nem no Storage (migração `20261220060000`, `docs/DOIS-PASSOS-NA-BASE.md`)
