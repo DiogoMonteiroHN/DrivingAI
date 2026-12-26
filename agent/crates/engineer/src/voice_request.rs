@@ -4,12 +4,17 @@
 //! isso os pedidos curtos que o engenheiro sabe responder procuram-se com tolerância a
 //! erros pequenos, por língua. O que não for um destes pedidos vai, em PT-PT e PT-BR, para
 //! [`crate::prefs::DriverPrefs::apply_command`] (que percebe pedidos mais livres, como "não
-//! me fales dos pneus"). O resto não se percebe: o engenheiro diz "Não percebi, podes
-//! repetir?" (nunca inventa uma resposta).
+//! me fales dos pneus"). Em ES-ES e EN-GB só vai para lá, já em português, quem pede para
+//! calar um tema ou para voltar a falar dele. O resto não se percebe: o engenheiro diz "Não
+//! percebi, podes repetir?" (nunca inventa uma resposta).
+//!
+//! Uma queixa ("os pneus não têm aderência") não é um pedido e nunca muda nada: ver
+//! [`complaint`].
 //!
 //! Em pista o engenheiro só responde com frases gravadas nas 4 línguas (regra da voz).
 
 use crate::Lingua;
+use crate::prefs::{Topic, temas};
 
 /// O que o piloto pediu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +29,31 @@ pub enum VoiceRequest {
     Free(String),
     /// Não se percebeu.
     Unknown,
+}
+
+/// Uma queixa: um tema e uma negação sem verbo de falar ("não dá para travar na curva 4").
+///
+/// Ainda não é um [`VoiceRequest`]: hoje a resposta a uma queixa é [`NOT_UNDERSTOOD`]. Passa a
+/// ser quando houver um conselho aberto para largar (só então se responde "Entendido.").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Complaint {
+    pub topic: Topic,
+    /// O número da curva, se o piloto o disser.
+    pub corner: Option<u8>,
+}
+
+/// A queixa que o piloto fez, se foi uma queixa. Não é uma queixa: uma pergunta, um pedido
+/// para calar um tema ou para voltar a falar dele, nem "não te preocupes com os pneus".
+///
+/// "Os pneus não têm aderência, fala mais devagar" é uma queixa **e** um pedido: quem chama
+/// tenta primeiro o pedido ([`interpret`]).
+pub fn complaint(heard: &str, lingua: Lingua) -> Option<Complaint> {
+    let t = normalize(heard);
+    let words: Vec<&str> = t.split_whitespace().collect();
+    if is_question(heard, &words, lingua) {
+        return None;
+    }
+    temas::queixa(heard, lingua).map(|(topic, corner)| Complaint { topic, corner })
 }
 
 /// A resposta quando não se percebe (pedaço gravado `prefs.not_understood`).
@@ -138,16 +168,28 @@ const EN: &[(&str, Act)] = &[
 /// português o texto segue para `apply_command`, que tem as suas próprias proteções.
 const BLOCK_PT: &[&str] = &[
     "nao", "sem", "chega", "para", "pare", "parar", "sai", "sair", "esquece", "acabou", "acaba",
-    "deixa", "larga", "devo", "deveria", "devia", "sera", "nunca", "cancela",
+    "deixa", "larga", "devo", "deveria", "devia", "sera", "nunca", "jamais", "cancela",
 ];
 const BLOCK_ES: &[&str] = &[
     // ("para" sozinho não: em espanhol também é "para a última volta".)
     "no", "deja", "dejar", "sal", "salir", "parar", "basta", "debo", "deberia", "nunca", "sin",
-    "quita", "cancela",
+    "quita", "cancela", "jamas", "tampoco",
 ];
 const BLOCK_EN: &[&str] = &[
     "no", "not", "dont", "stop", "quit", "cancel", "exit", "leave", "end", "never", "should",
     "shall", "without",
+    // "I can't save the tyres", "the tyres won't…": uma queixa não muda o modo nem a voz.
+    "cant", "cannot", "wont", "isnt", "arent", "wasnt", "doesnt", "didnt", "havent", "hasnt",
+    "couldnt", "wouldnt", "shouldnt", "aint",
+];
+/// Sem o ponto de interrogação (o reconhecimento nem sempre o escreve), estas palavras no
+/// princípio são uma pergunta: "porque é que os pneus não aguentam".
+const QUESTION_PT: &[&str] = &[
+    "porque", "por", "qual", "quais", "quanto", "quantos", "quantas", "como", "onde", "quando",
+    "quem", "sera",
+];
+const QUESTION_ES: &[&str] = &[
+    "por", "cual", "cuales", "cuanto", "cuantos", "cuantas", "como", "donde", "cuando", "quien",
 ];
 /// Em inglês, uma pergunta começa assim ("is it louder now", "should I save the tyres").
 const QUESTION_EN: &[&str] = &[
@@ -159,23 +201,29 @@ const QUESTION_EN: &[&str] = &[
 /// ("vamos lá, modo corrida agora"); conversa mais comprida não é um destes pedidos.
 const EXTRA_WORDS: usize = 4;
 
+/// A letra minúscula sem acento (o que não for letra acentuada fica igual).
+pub(crate) fn sem_acento(c: char) -> char {
+    match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ç' => 'c',
+        'ñ' => 'n',
+        c => c,
+    }
+}
+
 /// Minúsculas, sem acentos, só letras e algarismos separados por um espaço.
 pub fn normalize(t: &str) -> String {
     let mut out = String::with_capacity(t.len());
     for c in t.chars().flat_map(char::to_lowercase) {
-        let c = match c {
-            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'í' | 'ì' | 'î' | 'ï' => 'i',
-            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
-            'ú' | 'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            'ñ' => 'n',
-            '\'' | '’' => continue,
-            c if c.is_alphanumeric() => c,
-            _ => ' ',
-        };
-        out.push(c);
+        match sem_acento(c) {
+            '\'' | '’' => {}
+            c if c.is_alphanumeric() => out.push(c),
+            _ => out.push(' '),
+        }
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -240,6 +288,44 @@ fn best_match(words: &[&str], table: &[(&'static str, Act)]) -> Option<Act> {
     best.map(|(_, _, a)| a)
 }
 
+/// O piloto fez uma pergunta: pela pontuação ou pela primeira palavra.
+fn is_question(heard: &str, words: &[&str], lingua: Lingua) -> bool {
+    let first = words.first().copied().unwrap_or("");
+    let asks = match lingua {
+        // "Por favor, …" não pergunta; "por que…" sim.
+        Lingua::PtPt | Lingua::PtBr => QUESTION_PT,
+        Lingua::EsEs => QUESTION_ES,
+        Lingua::EnGb => QUESTION_EN,
+    };
+    let second = words.get(1).copied().unwrap_or("");
+    let order = match first {
+        "por" => second != "que",
+        // "Do not talk about the tyres", "can you stop talking about the tyres".
+        "do" => second == "not",
+        "can" | "could" | "will" | "would" => {
+            second == "you" && words.iter().skip(2).take(2).any(|w| *w == "stop")
+        }
+        _ => false,
+    };
+    heard.trim_end().ends_with('?')
+        || heard.trim_start().starts_with('¿')
+        || asks.contains(&first) && !order
+}
+
+/// Em ES e EN: quem pede para calar um tema, ou para voltar a falar dele, já escrito em
+/// português para `apply_command`.
+fn topic_request(heard: &str, lingua: Lingua) -> Option<String> {
+    let calar = temas::calar(heard, lingua);
+    let ligar = temas::ligar(heard, lingua);
+    // "Don't talk about the tyres, talk about braking again": as duas metades.
+    let partes: Vec<String> = [(ligar, false), (calar, true)]
+        .iter()
+        .filter(|(t, _)| !t.is_empty())
+        .map(|(t, calar)| temas::em_portugues(t, *calar))
+        .collect();
+    (!partes.is_empty()).then(|| partes.join(", mas "))
+}
+
 /// O que o piloto pediu, a partir do texto reconhecido na língua da voz.
 pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
     let t = normalize(heard);
@@ -253,10 +339,18 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
         Lingua::EsEs => BLOCK_ES,
         Lingua::EnGb => BLOCK_EN,
     };
+    // Em PT e ES só a pontuação conta aqui: "quando puderes, modo corrida" é um pedido.
     let question = heard.trim_end().ends_with('?')
         || heard.trim_start().starts_with('¿')
-        || (lingua == Lingua::EnGb && QUESTION_EN.contains(&words[0]));
+        || lingua == Lingua::EnGb && is_question(heard, &words, lingua);
     let blocked = question || words.iter().any(|w| block.contains(w));
+    // "I can't hear you, louder": quem não ouve ou não percebe pode mudar a voz. (Em português
+    // quem trata disso é o `apply_command`.)
+    let cannot_hear = !question
+        && !portuguese
+        && (0..words.len())
+            .filter(|&k| block.contains(&words[k]))
+            .all(|k| temas::nao_ouviu(&words, k, lingua));
     let table: Vec<(&'static str, Act)> = match lingua {
         Lingua::PtPt => PT.to_vec(),
         // O piloto brasileiro também pode dizer as palavras de Portugal.
@@ -270,7 +364,10 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
         let safe: Vec<(&'static str, Act)> = table
             .iter()
             .copied()
-            .filter(|(_, a)| matches!(a, Act::Repeat | Act::BestLap))
+            .filter(|(_, a)| match a {
+                Act::Repeat | Act::BestLap => true,
+                Act::Cmd(c) => cannot_hear && c.starts_with("fala "),
+            })
             .collect();
         best_match(&words, &safe)
     } else {
@@ -281,7 +378,8 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
         Some(Act::BestLap) => VoiceRequest::BestLap,
         Some(Act::Cmd(c)) => VoiceRequest::Command(c),
         None if portuguese => VoiceRequest::Free(heard.trim().to_string()),
-        None => VoiceRequest::Unknown,
+        None if question => VoiceRequest::Unknown,
+        None => topic_request(heard, lingua).map_or(VoiceRequest::Unknown, VoiceRequest::Free),
     }
 }
 
@@ -407,13 +505,237 @@ mod tests {
             pt("podes falar nas curvas"),
             VoiceRequest::Free("podes falar nas curvas".into())
         );
-        // Em ES/EN não há `apply_command`: não se adivinha.
+        // Em ES/EN só vai para o `apply_command`, já em português, quem pede para calar um
+        // tema ou voltar a falar dele. (Até aqui este pedido não se percebia em ES/EN: a regra
+        // "negação e verbo de falar" passou a valer nas 4 línguas.)
         assert_eq!(
             interpret("don't talk about the tyres", Lingua::EnGb),
+            VoiceRequest::Free("não me fales de pneus".into())
+        );
+        assert_eq!(
+            interpret(
+                "No me hables de los neumáticos ni de la frenada.",
+                Lingua::EsEs
+            ),
+            VoiceRequest::Free("não me fales de pneus nem de travagem".into())
+        );
+        assert_eq!(
+            interpret("Talk about the tyres again.", Lingua::EnGb),
+            VoiceRequest::Free("volta a falar de pneus".into())
+        );
+        // O resto não se adivinha.
+        assert_eq!(
+            interpret("Can you talk about the tyres again?", Lingua::EnGb),
             VoiceRequest::Unknown
         );
         assert_eq!(interpret("Música,", Lingua::EsEs), VoiceRequest::Unknown);
         assert_eq!(pt("   "), VoiceRequest::Unknown);
+    }
+
+    /// O que o piloto ouve e o que muda, como em `Pipeline::on_driver_said`.
+    fn answer(p: &mut crate::DriverPrefs, heard: &str, lingua: Lingua) -> String {
+        use crate::PrefChange;
+        let r = match interpret(heard, lingua) {
+            VoiceRequest::Command(c) => p.apply_command(c),
+            VoiceRequest::Free(t) => p.apply_command(&t),
+            VoiceRequest::Unknown => PrefChange::NotUnderstood,
+            other => panic!("{heard} → {other:?}"),
+        };
+        match r {
+            PrefChange::Applied(t) | PrefChange::Refused(t) => t,
+            PrefChange::NotUnderstood => NOT_UNDERSTOOD.into(),
+        }
+    }
+
+    #[test]
+    fn a_complaint_in_any_language_changes_nothing_and_never_gets_an_ok() {
+        for (l, heard, topic, corner) in [
+            (
+                Lingua::PtPt,
+                "Não dá para travar aos cinquenta.",
+                Topic::Braking,
+                None,
+            ),
+            (
+                Lingua::PtPt,
+                "Os pneus não têm aderência.",
+                Topic::Tyres,
+                None,
+            ),
+            (Lingua::PtPt, "A bateria não chega.", Topic::Energy, None),
+            (
+                Lingua::PtPt,
+                "Não consigo travar na curva 4.",
+                Topic::Braking,
+                Some(4),
+            ),
+            (
+                Lingua::PtBr,
+                "Não dá pra frear nos cinquenta.",
+                Topic::Braking,
+                None,
+            ),
+            (
+                Lingua::PtBr,
+                "Os pneus não têm aderência.",
+                Topic::Tyres,
+                None,
+            ),
+            (Lingua::PtBr, "A bateria não chega.", Topic::Energy, None),
+            (
+                Lingua::EsEs,
+                "No puedo frenar a los cincuenta.",
+                Topic::Braking,
+                None,
+            ),
+            (
+                Lingua::EsEs,
+                "Los neumáticos no tienen agarre.",
+                Topic::Tyres,
+                None,
+            ),
+            (Lingua::EsEs, "La batería no llega.", Topic::Energy, None),
+            (
+                Lingua::EnGb,
+                "I can't brake at fifty.",
+                Topic::Braking,
+                None,
+            ),
+            (Lingua::EnGb, "The tyres have no grip.", Topic::Tyres, None),
+            (Lingua::EnGb, "The battery won't last.", Topic::Energy, None),
+            // Com palavras de um pedido curto pelo meio.
+            (Lingua::EnGb, "I can't save the tyres.", Topic::Tyres, None),
+            (
+                Lingua::EnGb,
+                "The battery isn't louder.",
+                Topic::Energy,
+                None,
+            ),
+            (
+                Lingua::EsEs,
+                "No puedo ahorrar combustible.",
+                Topic::Fuel,
+                None,
+            ),
+            (
+                Lingua::PtPt,
+                "Não consigo poupar pneus.",
+                Topic::Tyres,
+                None,
+            ),
+            (
+                Lingua::PtPt,
+                "Não consigo travar mais devagar.",
+                Topic::Braking,
+                None,
+            ),
+        ] {
+            let mut p = crate::DriverPrefs::default();
+            assert_eq!(answer(&mut p, heard, l), NOT_UNDERSTOOD, "{l:?}: {heard}");
+            assert_eq!(p, crate::DriverPrefs::default(), "{l:?}: {heard}");
+            assert_eq!(
+                complaint(heard, l),
+                Some(Complaint { topic, corner }),
+                "{l:?}: {heard}"
+            );
+        }
+    }
+
+    #[test]
+    fn muting_and_bringing_back_works_in_the_four_languages() {
+        for (l, mute, unmute) in [
+            (
+                Lingua::PtPt,
+                "não me fales dos pneus",
+                "volta a falar dos pneus",
+            ),
+            (
+                Lingua::PtBr,
+                "não fala dos pneus",
+                "volte a falar dos pneus",
+            ),
+            (
+                Lingua::EsEs,
+                "no me hables de los neumáticos",
+                "vuelve a hablar de los neumáticos",
+            ),
+            (
+                Lingua::EnGb,
+                "stop talking about the tyres",
+                "talk about the tyres again",
+            ),
+        ] {
+            let mut p = crate::DriverPrefs::default();
+            assert_eq!(answer(&mut p, mute, l), "Combinado, deixo de falar disso.");
+            assert_eq!(p.muted().collect::<Vec<_>>(), [Topic::Tyres], "{mute}");
+            assert_eq!(complaint(mute, l), None, "{mute}");
+            assert_eq!(answer(&mut p, unmute, l), "Combinado, volto a falar disso.");
+            assert_eq!(p, crate::DriverPrefs::default(), "{unmute}");
+            assert_eq!(complaint(unmute, l), None, "{unmute}");
+        }
+    }
+
+    /// Quem não ouve ou não percebe pede para mudar a voz: essa negação não trava o pedido.
+    /// Nas outras, e nos modos, continua a travar.
+    #[test]
+    fn who_cannot_hear_can_still_change_the_voice() {
+        for (l, heard, reply) in [
+            (
+                Lingua::EnGb,
+                "I can't hear you, louder.",
+                "Volume mais alto.",
+            ),
+            (
+                Lingua::EnGb,
+                "Can't hear you, louder please.",
+                "Volume mais alto.",
+            ),
+            (
+                Lingua::EnGb,
+                "I can't hear you, volume up.",
+                "Volume mais alto.",
+            ),
+            (
+                Lingua::EnGb,
+                "i cannot hear you louder",
+                "Volume mais alto.",
+            ),
+            (Lingua::EnGb, "cant hear talk slower", "Falo mais devagar."),
+            (Lingua::EsEs, "No te oigo, más alto.", "Volume mais alto."),
+            (Lingua::PtPt, "Não te ouço, mais alto.", "Volume mais alto."),
+            // Não é a voz que o piloto quer mudar.
+            (
+                Lingua::EnGb,
+                "I didn't understand race mode",
+                NOT_UNDERSTOOD,
+            ),
+            (Lingua::EnGb, "The tyres aren't louder.", NOT_UNDERSTOOD),
+            (
+                Lingua::EnGb,
+                "I can hear you, don't talk faster",
+                NOT_UNDERSTOOD,
+            ),
+            (Lingua::EsEs, "No entiendo el modo carrera.", NOT_UNDERSTOOD),
+        ] {
+            let mut p = crate::DriverPrefs::default();
+            assert_eq!(answer(&mut p, heard, l), reply, "{l:?}: {heard}");
+        }
+    }
+
+    #[test]
+    fn a_question_is_not_a_complaint() {
+        for (l, t) in [
+            (Lingua::PtPt, "Os pneus não têm aderência?"),
+            (Lingua::PtPt, "porque é que os pneus não têm aderência"),
+            (Lingua::PtBr, "por que os pneus não têm aderência"),
+            (Lingua::EsEs, "¿Por qué los neumáticos no tienen agarre?"),
+            (Lingua::EsEs, "por qué los neumáticos no tienen agarre"),
+            (Lingua::EnGb, "why can't I brake later"),
+            (Lingua::PtPt, ""),
+        ] {
+            assert_eq!(complaint(t, l), None, "{t}");
+        }
+        assert!(complaint("por favor, os pneus não têm aderência", Lingua::PtPt).is_some());
     }
 
     #[test]

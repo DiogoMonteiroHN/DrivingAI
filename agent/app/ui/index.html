@@ -24,6 +24,13 @@
   <button type="button" id="abrir-ecra" data-t="estado.abrirEcra">Abrir o ecrã ao vivo</button>
 </section>
 
+<!-- Só aparece com temas calados (por voz ou por uma proposta aceite): ver "calados" em app.js. -->
+<section class="card" id="calados" hidden aria-labelledby="calados-titulo">
+  <h2 id="calados-titulo" data-t="calados.titulo">Temas calados</h2>
+  <p class="muted" data-t="calados.ajuda">O engenheiro não fala destes temas até os voltares a ligar.</p>
+  <ul id="calados-lista"></ul>
+</section>
+
 <section class="card" id="atualizacao" aria-live="polite">
   <h2 id="atualizacao-titulo" data-t="atualizacao.titulo">Atualizações</h2>
   <p id="atualizacao-texto">—</p>

@@ -114,6 +114,7 @@ aparecem escritas à mão nestes sítios (fora os testes: `debrief.test.ts`,
 | `agent/app/src/main.rs` | ~~`LINGUAS`~~ lê do registo (`drivingai_cloud::linguas`); `lingua_da_voz` continua a decidir se a voz da língua pode ser usada (ver em baixo) | A |
 | `agent/app/ui/app.js` | ~~`LINGUAS`, `NOMES`, separador decimal~~ leem do registo (`linguas.js`); os textos da escolha de língua vêm do `textos-app.md`; ficam à mão `FALADAS` e o espaço antes de "%" | A |
 | `agent/crates/cloud/src/voz.rs` | ~~`LINGUAS`~~ lê do registo (`cloud/src/linguas.rs`) | A |
+| `agent/crates/engineer/src/voice_request.rs` e `prefs/temas.rs` | o que o piloto diz ao rádio em cada língua: pedidos curtos, palavras que pedem silêncio sobre um tema, temas e números das curvas (sem elas, nessa língua o engenheiro responde "Não percebi, podes repetir?") | A |
 | `agent/crates/engineer/src/speech.rs` | teste de que as frases fixas estão nas 4 bibliotecas | A |
 | `scripts/textos-app.py` | colunas lidas do `textos-app.md` | B |
 | `scripts/voz/numeros.py` | números por extenso (ver acima) | B |

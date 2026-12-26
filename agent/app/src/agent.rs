@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
 use drivingai_engineer::speech::Recorded;
-use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, speech};
+use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, Topic, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{Game, Pipeline, Source};
 use drivingai_telemetry_acc::AccSource;
@@ -210,6 +210,9 @@ pub struct Status {
     /// Id do modo em vigor (para a janela o dizer na língua do piloto).
     pub modo_atual_id: &'static str,
     pub modos: Vec<ModeView>,
+    /// Temas de que o engenheiro deixou de falar (ids), para a janela os mostrar e voltar a
+    /// ligar. Vazia: não há nenhum calado.
+    pub calados: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -241,6 +244,17 @@ fn mode_help(m: DrivingMode) -> &'static str {
             "Como a corrida (proteger o interior chega com os dados dos outros carros)."
         }
     }
+}
+
+/// O tema com este id, da lista fechada dos que se podem calar (`None`: qualquer outro texto,
+/// e a segurança e os limites de pista, que nunca se calam).
+fn tema_que_se_cala(id: &str) -> Option<Topic> {
+    Topic::from_id(id).filter(|t| !t.mandatory())
+}
+
+/// Os ids dos temas calados.
+fn calados(prefs: &DriverPrefs) -> Vec<&'static str> {
+    prefs.muted().map(Topic::id).collect()
 }
 
 impl Agent {
@@ -1011,6 +1025,7 @@ impl Agent {
                 ajuda: mode_help(m),
             }))
             .collect(),
+            calados: calados(&prefs),
         }
     }
 
@@ -1181,6 +1196,21 @@ impl Agent {
         let pending = Self::prefs_to_save(&mut s);
         drop(s);
         self.write_prefs(pending);
+    }
+
+    /// O engenheiro volta a falar de um tema calado. Guarda já. `false`: o id não é um tema
+    /// que se possa calar.
+    pub fn unmute_topic(&self, id: &str) -> bool {
+        let Some(tema) = tema_que_se_cala(id) else {
+            return false;
+        };
+        let pending = {
+            let mut s = self.lock();
+            s.pipe.prefs_mut().unmute(tema);
+            Self::prefs_to_save(&mut s)
+        };
+        self.write_prefs(pending);
+        true
     }
 
     /// O que há para escrever, se as preferências mudaram desde a última vez (janela ou
@@ -1636,6 +1666,53 @@ mod tests {
             nota_categoria(Formula(8), 3),
             "sessão: m_formula 8 (F1 World), carro formula-8, pista:3"
         );
+    }
+
+    #[test]
+    fn so_se_voltam_a_ligar_temas_da_lista() {
+        let mut prefs = DriverPrefs::default();
+        assert!(calados(&prefs).is_empty(), "nada calado, nada na janela");
+        prefs.mute(Topic::Tyres);
+        prefs.mute(Topic::Braking);
+        prefs.mute(Topic::Safety);
+        assert_eq!(calados(&prefs), ["travagem", "pneus"]);
+        // Tudo o que a janela mostra se pode voltar a ligar.
+        for t in Topic::ALL {
+            assert_eq!(tema_que_se_cala(t.id()).is_some(), !t.mandatory(), "{t:?}");
+        }
+        for id in [
+            "",
+            "Pneus",
+            "pneus ",
+            "pneus,travagem",
+            "../pneus",
+            "calar:pneus",
+            "🏎️",
+        ] {
+            assert_eq!(tema_que_se_cala(id), None, "{id}");
+        }
+        assert_eq!(tema_que_se_cala(&"x".repeat(1_000_000)), None);
+    }
+
+    /// A janela só mostra os temas que conhece: um tema novo sem nome nas 4 línguas ficava
+    /// calado sem se ver.
+    #[test]
+    fn a_janela_tem_o_nome_de_cada_tema_que_se_cala() {
+        let js = include_str!("../ui/app.js");
+        let textos = include_str!("../ui/textos.js");
+        for t in Topic::ALL.into_iter().filter(|t| !t.mandatory()) {
+            let nome = js
+                .split_once(&format!("\"{}\": \"", t.id()))
+                .and_then(|(_, resto)| resto.split_once('"'))
+                .unwrap_or_else(|| panic!("{t:?} não está em TEMAS (app.js)"))
+                .0;
+            let chave = format!("\"tema.{nome}\": \"");
+            assert_eq!(textos.matches(&chave).count(), 4, "{t:?}");
+        }
+        for chave in ["titulo", "ajuda", "ligar", "ligarTema"] {
+            let chave = format!("\"calados.{chave}\": \"");
+            assert_eq!(textos.matches(&chave).count(), 4, "{chave}");
+        }
     }
 
     #[test]

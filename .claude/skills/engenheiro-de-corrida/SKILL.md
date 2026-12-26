@@ -19,6 +19,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - `DriverPrefs` (crate `engineer`): momento (à saída da curva / antes da curva na volta seguinte), detalhe (1, 2 ou 4 conselhos de curva por volta), temas silenciados, velocidade e volume da voz. Guardado no perfil.
 - Pedidos por voz simples entendidos localmente (`apply_command`); pedidos livres vão para a IA na cloud, que devolve a mesma alteração.
 - Segurança e limites de pista nunca se silenciam (`Topic::mandatory`).
+- **Só se cala um tema com uma negação e um verbo de falar** ("não me fales dos pneus", "chega de avisos de travagem"), nas 4 línguas (`prefs/temas.rs`). "Os pneus não têm aderência" é uma queixa: nunca cala nada nem muda o que está guardado. Também não calam "não quero que os avisos dos pneus parem", "nunca te disse para não falares", "não me avises tão tarde" nem "não me fales na travagem". Na dúvida, "Não percebi, podes repetir?"; nunca "Entendido." sem ter feito alguma coisa. Os temas calados veem-se na janela da app, com um botão para os voltar a ligar.
 - Aprender sozinho = propor ao piloto, nunca mudar às escondidas.
 
 ## Condições (chuva, sol, temperatura)
