@@ -3,6 +3,7 @@
 Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A versão pública, em linguagem simples, fica em `docs/novidades/` e só aparece no site depois de aprovada no Super Admin.
 
 ## App para Windows (agente)
+- 2026-12-26 — App 0.2.4 (#495): a mesma travagem mantém o número durante toda a sessão, na voz, no mapa e nas medidas (antes, numa chicane, podia mudar com a volta de referência); "Esquecer a conta neste PC" acaba também com a sessão no servidor; clips das ultrapassagens (F1 25) e da chegada à meta (#485)
 - 2026-12-25 — App 0.2.3 (#468): extras de cada volta num ficheiro à parte (motor, caixa, pneus, travões, bateria e danos); o traçado e o quadro dos outros carros existem mas só se ligam no Super Admin, e estão desligados; o servidor só guarda estes dados depois de o piloto aceitar no site a Política de Privacidade que os descreve (até lá ficam no PC); pacotes sem o id da sessão no meio de uma sessão já não repetem avisos
 - 2026-12-19 — Passo 10 (parte 1): app LapsMate (Tauri 2) com janela pequena (estado do jogo, voz, botão do volante, verificação do PC, ecrã ao vivo) e ícone na bandeja; o engenheiro continua com a janela fechada; instalador NSIS gerado no GitHub Actions
 - 2026-12-19 — Passo 12 (parte 1): verificação do sistema antes de jogar (`drivingai-gravador verificar`): Windows 11, processador, memória, disco, porta da telemetria livre, se o jogo está a enviar dados e no formato 2026, porta do ecrã, voz e cloud — verde/amarelo/vermelho, o que fazer e o que fica desligado
@@ -18,8 +19,8 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
 
 ## Engenheiro
-- 2026-12-26 — Uma queixa do piloto deixa de calar o tema, e a janela da app mostra os temas calados com um botão para os voltar a ligar (#491, para a 0.2.4)
-- 2026-12-26 — Travagem sem placas inventadas (#489, para a 0.2.4): só a diferença em metros para a melhor volta do piloto; "mais tarde" não se diz quando a comparação não serve (chuva, danos, carro logo à frente)
+- 2026-12-26 — Uma queixa do piloto deixa de calar o tema, e a janela da app mostra os temas calados com um botão para os voltar a ligar (#491, App 0.2.4)
+- 2026-12-26 — Travagem sem placas inventadas (#489, App 0.2.4): só a diferença em metros para a melhor volta do piloto; "mais tarde" não se diz quando a comparação não serve (chuva, danos, carro logo à frente)
 - 2026-12-25 — App 0.2.3 (#468): menos avisos de carros ao lado (−41 % no simulador de pelotão, sem perder nenhum), nunca "Livre." com um carro ainda lá, sem falsos carros parados na partida (também numa segunda partida ou num flashback para antes dela), a bandeira amarela no setor certo depois de um flashback longo, conselhos de curva à espera enquanto há um carro ao lado e mais do resto, em corrida no F1 25: pneus, combustível, distâncias, bandeira azul e Safety Car a recolher; elogio na melhor volta da sessão; zonas de travagem certas nas chicanes
 - 2026-12-25 — App 0.2.3 (#468): diretor de corrida diz cada penalização uma só vez, também com flashbacks; um aviso que um flashback calou antes de se ouvir volta a dar-se se ainda for verdade; com Safety Car e nas boxes saem da fila as frases que já não servem
 - 2026-12-19 — Árbitro de mensagens; falar nas curvas passa a preferência do piloto

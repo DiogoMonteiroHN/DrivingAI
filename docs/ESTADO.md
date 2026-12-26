@@ -8,9 +8,9 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## Próxima versão da app (0.2.4, por publicar)
+## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (26/12/2026, #495)
 
-O que já está no `main` e só chega aos pilotos com a versão nova:
+**Falta publicar:** compilar com o `release-app` e o Diogo aprovar a assinatura. Sem migração nem função nova. O que traz:
 
 - **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estão em produção** (md5 e permissões conferidos): a app nova pode sair. No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
   - **Ver no jogo:** a posição muda logo na passagem? O estado passa a "terminou" na linha de meta, com vídeo que chegue para o fim do clip? O que faz o jogo com bandeira vermelha?
@@ -23,6 +23,12 @@ O que já está no `main` e só chega aos pilotos com a versão nova:
   - **Pedir ao Diogo**, quando instalar a 0.2.4, para ver se tem algum tema calado sem querer.
   - **Falta (passo dos pedidos por voz, P2):** com um conselho aberto sobre o tema da queixa, largá-lo e responder "Entendido." (`complaint`, em `voice_request.rs`, ainda não é chamada).
   - **Limites:** "não me fales na travagem" e, em inglês, o pedido em forma de pergunta dão "Não percebi"; "não quero que fales nas curvas" liga a fala nas curvas (defeito antigo). Textos em pt-BR, es e en por rever por um nativo; por testar com microfone.
+
+- **A mesma travagem não muda de número (#495).** Numa chicane, a mesma travagem podia mudar de número a meio da corrida: quando a volta de referência mudava, o ponto mais lento saltava para o outro lado. Agora a travagem reconhece-se também pelo troço, e só o treinador ao vivo dá números; a voz, o mapa e as medidas usam-nos toda a sessão.
+  - **Provado só com sessões inventadas** (milhares, nas 24 pistas com tabela e sem ela); falta ver numa corrida. As sessões que já estão no site com a curva partida em duas linhas não se corrigem.
+  - **Limites:** se uma volta ler a chicane como duas curvas, a travagem lida inteira depois disso ainda pode mudar de número (3 em 1200 sessões inventadas). Sem tabela oficial (iRacing, ACC e Le Mans Ultimate), uma travagem que falte na primeira volta que conta fica sem voz e sem medidas até ao fim da sessão.
+- **"Esquecer a conta neste PC" acaba também com a sessão no servidor (#495).** Se a app se fechar logo a seguir, espera até 2 s. Sem rede, o PC esquece-se na mesma, mas pode continuar a aparecer em "Os meus PCs": tira-se lá. **Por ver no Windows.**
+- **Quem voltar à 0.2.3:** os clips de ultrapassagem e de chegada ficam na pasta, mas essa versão não os mostra nem os envia. Voltam a contar na 0.2.4.
 
 ## Agente do debrief mais útil (no ar desde 26/12/2026, #490)
 
