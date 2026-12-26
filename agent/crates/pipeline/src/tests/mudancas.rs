@@ -22,8 +22,9 @@ struct Cena {
     asa: u8,
     travoes: u8,
     pneu: u8,
-    /// Outro carro: metros à frente e para a direita.
+    /// Outro carro: metros à frente e para a direita, e a que velocidade vai (m/s).
     outro: Option<(f32, f32)>,
+    outro_ms: f32,
     boxes: bool,
     /// Pacotes a mandar já.
     ja: Vec<Vec<u8>>,
@@ -68,6 +69,7 @@ impl Ensaio {
                 travoes: 0,
                 pneu: 0,
                 outro: None,
+                outro_ms: 50.0,
                 boxes: false,
                 ja: Vec::new(),
                 repete: false,
@@ -136,11 +138,12 @@ impl Ensaio {
                 self.dar(n, d, s, self.sessao(), |_| ());
             }
             self.dar(n, d, s, tres[0].1.clone(), |_| ());
-            let outro = self.cena.outro;
+            let (outro, outro_ms) = (self.cena.outro, self.cena.outro_ms);
             match outro {
                 Some((x, z)) => self.dar(n, d, s, motion(0.0, 0.0), |pk| {
                     if let (Packet::Motion(m), Packet::Motion(dois)) = (pk, two_cars(x, z).0) {
                         m.cars = dois.cars;
+                        m.cars[1].world_velocity[0] = outro_ms;
                     }
                 }),
                 None => self.dar(n, d, s, tres[1].1.clone(), |_| ()),
@@ -619,4 +622,125 @@ fn after_saving_the_tyres_nothing_that_wears_them_is_asked() {
     e.volta(7, &TRACK, |d, c| c.boxes = d < 200.0);
     e.voltas(8..=8, &cedo());
     assert_eq!(e.quando(MAIS_TARDE), [8], "{:?}", e.falas);
+}
+
+/// O aviso de um carro lento precisa de saber a que velocidade se passa ali. Enquanto não há volta de
+/// referência para o tempo de agora, serve outra volta da sessão: um carro normal à chuva não conta
+/// como lento.
+#[test]
+fn a_slow_car_is_announced_while_the_weather_has_no_reference_yet() {
+    const LENTO: &str = "Carro lento à frente.";
+    // Trava-se muito antes e passa-se mais devagar.
+    let chuva: Corners = [
+        (700.0, 65.0, 2, 24.0),
+        (1800.0, 115.0, 4, 24.0),
+        (3000.0, 85.0, 3, 24.0),
+    ];
+    for comeca in [1, 2] {
+        let mut e = Ensaio::corrida();
+        for n in 1..=5 {
+            let curvas = if n > comeca { chuva } else { TRACK };
+            e.volta(n, &curvas, |d, c| {
+                if n >= comeca && d > 1_000.0 {
+                    c.tempo = 3;
+                }
+                // Primeiro um carro ao ritmo da chuva; na reta para a curva 3, um a arrastar-se.
+                let lento = d > 2_100.0;
+                let ha = if lento { 150.0 } else { 60.0 };
+                c.outro = (d < 2_300.0).then_some((ha, 0.0));
+                c.outro_ms = if lento { 15.0 } else { speed(&chuva, d + ha).0 };
+            });
+        }
+        assert_eq!(e.p.condition(), Condition::LightRain);
+        let avisos = e.falas.iter().filter(|f| f.2 == LENTO);
+        let avisos: Vec<_> = avisos.map(|f| (f.0, f.1 > 2_100.0)).collect();
+        // Na volta 1 ainda não há nenhuma volta com que comparar.
+        let todas = [2, 3, 4, 5].map(|n| (n, true));
+        assert_eq!(avisos, todas, "começa na {comeca}: {:?}", e.falas);
+    }
+}
+
+/// À chuva, uma volta feita ainda com pneus de seco não mede as que se fazem depois com intermédios,
+/// mesmo que tenha sido mais rápida: a primeira volta limpa com eles toma o lugar dela.
+#[test]
+fn a_rain_lap_on_dry_tyres_does_not_silence_the_laps_on_intermediates() {
+    let mut devagar = TRACK;
+    devagar[1].1 = 145.0; // com a pista mais molhada
+    let mut perde = devagar;
+    perde[0].1 = 70.0; // e perde na curva 1
+    let mut e = Ensaio::corrida();
+    e.volta(1, &TRACK, |d, c| c.tempo = if d < 3_300.0 { 0 } else { 3 });
+    e.voltas(2..=2, &TRACK);
+    e.volta(3, &TRACK, |d, c| c.boxes = d > 3_800.0);
+    let quem = |e: &Ensaio| e.p.coach.reference().map(|r| r.number);
+    e.volta(4, &devagar, |d, c| {
+        c.boxes = d < 200.0;
+        c.composto = 7;
+    });
+    // Cada volta fecha com a seguinte a andar.
+    let mut medem = Vec::new();
+    for (n, curvas) in [(5, &devagar), (6, &perde), (7, &perde)] {
+        e.voltas(n..=n, curvas);
+        medem.push(quem(&e));
+    }
+    let curvas = e.falas.iter().filter(|f| f.2.starts_with("Curva 1: leva"));
+    let curvas: Vec<u8> = curvas.map(|f| f.0).collect();
+    assert_eq!(curvas, [6, 7], "{:?}", e.falas);
+    // Não servem a volta de saída, nem uma pior com os mesmos pneus.
+    assert_eq!(medem, [Some(2), Some(5), Some(5)]);
+    // Para o site, a 5 não tem com que se comparar (é uma referência nova); a 6 mede-se com ela.
+    let fechadas = e.p.take_closed_laps();
+    let medida = |n: u8| {
+        let c = fechadas.iter().find(|c| c.lap.number == n).expect("volta");
+        c.corners[0].delta_ms
+    };
+    assert_eq!(medida(5), None);
+    assert!(medida(6).is_some_and(|ms| ms > 200), "{:?}", medida(6));
+}
+
+/// Parou de chover há voltas, mas só agora se trocou para pneus de seco: a pista ainda está húmida, e
+/// não se manda travar como a seco. Volta a poder dizer-se depois de umas voltas, ou de uma perto da
+/// referência.
+#[test]
+fn the_first_laps_on_dry_tyres_after_the_rain_are_not_compared_with_a_dry_lap() {
+    let mut humida = cedo();
+    humida[1].1 = 120.0; // e passa a curva 2 mais devagar
+    let corre = |antes: u8, primeira: &Corners| {
+        let mut e = Ensaio::corrida();
+        e.voltas(1..=2, &TRACK);
+        e.volta(3, &humida, |d, c| {
+            c.tempo = if (500.0..3_700.0).contains(&d) { 3 } else { 2 };
+            c.composto = antes;
+        });
+        e.voltas(4..=7, &humida);
+        e.volta(8, &humida, |d, c| c.boxes = d > 3_800.0);
+        e.volta(9, &humida, |d, c| {
+            c.boxes = d < 200.0;
+            c.composto = 16;
+        });
+        e.voltas(10..=10, primeira);
+        e.voltas(11..=12, &humida);
+        let ditas = e.quando(MAIS_TARDE);
+        ditas.into_iter().filter(|n| *n > 8).collect::<Vec<_>>()
+    };
+    assert_eq!(corre(7, &humida), [12]);
+    assert_eq!(corre(7, &TRACK), [11, 12], "a pista já está seca");
+    // De pneus de seco para pneus de seco, nada muda.
+    assert_eq!(corre(18, &humida), [10, 11]);
+}
+
+/// Colado a outro carro ainda se diz onde falta velocidade, sem ser preciso faltarem 10 km/h.
+#[test]
+fn a_corner_a_little_slow_behind_another_car_is_still_told() {
+    let corre = |vmin: f32| {
+        let mut e = Ensaio::novo(1); // treinos: diz-se também o que custa pouco
+        e.voltas(1..=1, &TRACK);
+        let mut c = cedo();
+        c[0].1 = vmin;
+        e.volta(2, &c, |_, cena| cena.outro = Some((12.0, 0.0)));
+        assert_eq!(e.quando(MAIS_TARDE), [0u8; 0], "{:?}", e.falas);
+        let c1 = e.falas.iter().filter(|f| f.2.starts_with("Curva 1: leva"));
+        c1.count()
+    };
+    assert_eq!([corre(82.0), corre(84.0)], [1, 0]);
 }

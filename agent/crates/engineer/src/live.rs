@@ -28,10 +28,12 @@ const LATER_GAIN_M: f32 = 5.0;
 /// estimativa (menos 10 % de aderência são 6 a 12 m), por confirmar com dados do jogo.
 const OTHER_TYRES_LATER_M: f32 = 30.0;
 /// Com um carro logo à frente é ele que dita a velocidade no meio da curva: só se fala dela a partir
-/// desta diferença (km/h).
-const CLOSE_SLOW_KMH: f32 = 10.0;
-/// Voltas inteiras até a pista deixar de mudar, depois de começar ou de parar de chover. O jogo não
-/// diz se ela está molhada. ⚠️ Primeira estimativa, por confirmar com dados do jogo.
+/// desta diferença (km/h). ⚠️ Primeira estimativa, por confirmar com dados do jogo: com 10, quem
+/// andava colado várias voltas quase não ouvia nada sobre curvas.
+const CLOSE_SLOW_KMH: f32 = 7.0;
+/// Voltas inteiras até a pista deixar de mudar, depois de começar ou de parar de chover, ou de se
+/// trocar pneus de chuva por pneus de seco. O jogo não diz se ela está molhada. ⚠️ Primeira
+/// estimativa, por confirmar com dados do jogo.
 const SETTLE_LAPS: u8 = 3;
 
 /// O carro está em `d` (m, numa volta de `len` metros): já é tarde para começar a dizer o
@@ -407,6 +409,12 @@ impl LiveCoach {
         // Mais a volta que está a meio.
         self.settling = SETTLE_LAPS + 1;
         self.pending_before.clear();
+    }
+
+    /// Saiu das boxes com pneus de seco em vez dos de chuva: pode já não chover há voltas, mas a
+    /// pista ainda está a secar. Como [`Self::track_changed`], a contar com a volta de saída.
+    pub fn track_drying(&mut self) {
+        self.settling = self.settling.max(SETTLE_LAPS);
     }
 
     /// Um flashback voltou para antes de a pista mudar.

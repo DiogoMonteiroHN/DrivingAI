@@ -1119,7 +1119,15 @@ impl Pipeline {
                     // No contrarrelógio os outros carros são fantasmas.
                     self.logo_atras = self.session_kind != SessionKind::TimeTrial
                         && close_ahead(i, &self.spot_laps, len, f32::from(self.garagem.2) / 3.6);
-                    let reference = self.coach.reference();
+                    // O tempo mudou e ainda não há volta de referência para o de agora: serve a
+                    // mais rápida da sessão, só para saber quem vai lento. À chuva anda-se a bem
+                    // mais de metade do que se anda a seco.
+                    let voltas = self.tracker.laps().laps().iter();
+                    let reference = self.coach.reference().or_else(|| {
+                        voltas
+                            .filter(|v| v.usable())
+                            .min_by_key(|v| (v.time_estimated, v.time_ms))
+                    });
                     let ref_speed = |d: f32| {
                         reference
                             .and_then(|r| r.sample_near(d))
@@ -1137,6 +1145,9 @@ impl Pipeline {
                     if self.estava_nas_boxes && !nas_boxes {
                         self.say_target(now_ms);
                         self.coach.out_of_pits();
+                        if self.trocou_para_secos(l.cars[i].current_lap_num) {
+                            self.coach.track_drying();
+                        }
                         self.volta_de_saida = Some(l.cars[i].current_lap_num);
                     }
                     self.estava_nas_boxes = nas_boxes;
@@ -1841,6 +1852,26 @@ impl Pipeline {
         self.volta_de_saida == Some(n) && self.session_kind != SessionKind::TimeTrial
     }
 
+    /// Ao sair das boxes na volta `n`: trocou pneus de chuva por pneus de seco? A volta anterior
+    /// começou-se ainda com os de antes.
+    fn trocou_para_secos(&self, n: u8) -> bool {
+        let antes = self.carro_no_inicio.iter().rev().find(|(v, _)| *v != n);
+        let agora = self.car_status().map(|st| forma_do_carro(st, None));
+        antes.is_some_and(|(_, c)| c.wet_tyres()) && agora.is_some_and(|c| c.dry_tyres())
+    }
+
+    /// Esta volta deu-se à chuva com pneus de chuva e a de referência ainda com pneus de seco? Com
+    /// pneus tão diferentes não se comparam curvas, e o engenheiro calava-se até uma volta ser mais
+    /// rápida do que essa, o que pode nunca acontecer se a pista molhou mais.
+    fn estreia_pneus_de_chuva(&self, lap: &Lap) -> bool {
+        let carro = |n: u8| self.carro_no_fim.iter().find(|(v, _)| *v == n);
+        let referencia = self.coach.reference().and_then(|r| carro(r.number));
+        self.coach.condition().is_wet()
+            && !self.volta_das_boxes(lap.number)
+            && carro(lap.number).is_some_and(|(_, c)| c.wet_tyres())
+            && referencia.is_some_and(|(_, c)| c.dry_tyres())
+    }
+
     /// As curvas que ficam num setor com amarela.
     fn curvas_com_amarela(&self) -> Vec<u8> {
         let curvas = self.coach.corners().iter();
@@ -2282,7 +2313,7 @@ impl Pipeline {
         self.confirm_waiting();
         // Medidas por curva face à referência em vigor (antes de a volta poder passar a
         // ser a referência nova).
-        let sem_referencia = self.coach.reference().is_none();
+        let mut sem_referencia = self.coach.reference().is_none();
         let corners = match self.coach.reference() {
             Some(r) => {
                 let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
@@ -2326,7 +2357,13 @@ impl Pipeline {
             self.coach.on_slow_lap();
             Vec::new()
         } else {
-            self.coach.on_lap_closed(&lap, &self.prefs)
+            let calls = self.coach.on_lap_closed(&lap, &self.prefs);
+            if self.estreia_pneus_de_chuva(&lap) {
+                // Mesmo mais lenta, é esta que mede as seguintes. Ela não tem com que se comparar, e
+                // o site sabe assim que daqui em diante a referência é outra.
+                sem_referencia |= self.coach.set_reference(lap.clone());
+            }
+            calls
         };
         let calar = self.pista_neutra() || self.corrida.in_pits || self.volta_das_boxes(lap.number);
         let amarelas = self.curvas_com_amarela();
