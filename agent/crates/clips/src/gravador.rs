@@ -71,6 +71,9 @@ impl FonteSegmentos {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Evento {
     Clip(Resultado),
+    /// O pedido não deu um clip novo: outro clip já mostra este momento (ou vai mostrar), ou
+    /// havia demasiados à espera.
+    SemClipNovo(TipoMomento),
     /// A captura parou sozinha (ex.: o jogo fechou). `Some` com o erro, se houve.
     CapturaParou(Option<String>),
 }
@@ -247,15 +250,15 @@ impl Gravador {
     }
 }
 
-/// O gravador que tem o vídeo da meta passada em `fim`, por ordem: o de agora, ou o que parou
-/// há pouco (a janela fechou, ou a captura morreu, antes de a volta chegar à app). Com o
-/// instante da meta no relógio dele e quanto vídeo há depois dela (ms).
+/// O gravador que tem o vídeo deste instante (a meta de uma volta, uma ultrapassagem), por
+/// ordem: o de agora, ou o que parou há pouco (a janela fechou, ou a captura morreu, antes de a
+/// notícia chegar à app). Com o instante no relógio dele e quanto vídeo há depois (ms).
 pub fn quem_filmou<'a>(
     gravadores: impl IntoIterator<Item = &'a Gravador>,
-    fim: Instant,
+    quando: Instant,
 ) -> Option<(&'a Gravador, u64, u64)> {
     gravadores.into_iter().find_map(|g| {
-        let quando_ms = g.relogio_ms(fim)?;
+        let quando_ms = g.relogio_ms(quando)?;
         let depois_ms = g.video_depois_ms(quando_ms)?;
         g.da_clip(&Momento {
             tipo: TipoMomento::VoltaRecorde,
@@ -331,7 +334,9 @@ fn correr(
             },
             Cmd::Falha(motivo) => anotar(&|s| s.falha = Some(motivo.clone())),
             Cmd::Pedido(m) => {
-                clipper.pedir(m);
+                if !clipper.pedir(m) {
+                    enviar(Evento::SemClipNovo(m.tipo));
+                }
                 if acabou {
                     for r in clipper.flush() {
                         enviar(Evento::Clip(r));
@@ -341,7 +346,7 @@ fn correr(
             // O anel fica: a volta que acabou mesmo antes disto ainda pode estar a caminho.
             Cmd::FimCaptura(erro) => {
                 acabou = true;
-                for r in clipper.flush() {
+                for r in clipper.acabou() {
                     enviar(Evento::Clip(r));
                 }
                 anotar(&|s| {

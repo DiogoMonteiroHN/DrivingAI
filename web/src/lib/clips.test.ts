@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inicioJanelaReservas, caminhoClip, eMomento, eUuid, espacoQueManda, origemMedia, percentagem, tamanho } from "./clips.ts";
+import { readFileSync } from "node:fs";
+import { MOMENTOS as MOMENTOS_DO_SERVIDOR } from "../../../supabase/functions/clips/handler.ts";
+import { inicioJanelaReservas, caminhoClip, eMomento, eUuid, espacoQueManda, MOMENTOS, origemMedia, percentagem, tamanho } from "./clips.ts";
 
 test("origem do Supabase para a CSP: só https e só a origem", () => {
   assert.equal(origemMedia("https://abc.supabase.co"), "https://abc.supabase.co");
@@ -21,6 +23,16 @@ test("ids e caminhos só com UUIDs", () => {
   assert.equal(eUuid(c.toUpperCase()), false);
   assert.equal(eMomento("volta-recorde"), true);
   assert.equal(eMomento("outra"), false);
+});
+
+test("momentos: os mesmos do servidor, com nome nas 4 línguas", () => {
+  assert.deepEqual(MOMENTOS, MOMENTOS_DO_SERVIDOR);
+  for (const l of ["pt", "br", "es", "en"]) {
+    const d = JSON.parse(readFileSync(new URL(`../i18n/dictionaries/${l}.json`, import.meta.url), "utf8"));
+    const nomes = d.conta.clips.momentos as Record<string, string>;
+    assert.deepEqual(Object.keys(nomes).sort(), [...MOMENTOS].sort(), l);
+    for (const [m, nome] of Object.entries(nomes)) assert.ok(nome.trim(), `${m} sem nome em ${l}`);
+  }
 });
 
 test("tamanhos e barra de espaço", () => {

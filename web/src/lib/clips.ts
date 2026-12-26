@@ -16,7 +16,7 @@ export function origemMedia(url: string | undefined): string | null {
   }
 }
 
-export const MOMENTOS = ["volta-recorde", "melhor-curva", "desafio-semanal"] as const;
+export const MOMENTOS = ["volta-recorde", "melhor-curva", "desafio-semanal", "ultrapassagem", "chegada"] as const;
 export type Momento = (typeof MOMENTOS)[number];
 
 export function eMomento(m: unknown): m is Momento {

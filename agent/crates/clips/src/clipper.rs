@@ -3,11 +3,20 @@
 
 use crate::join::{JoinError, join_segments};
 use crate::ring::{Ring, Segment};
-use crate::{ClipPronto, MAX_CLIP_BYTES, MAX_CLIP_MS, Momento, Perfil};
+use crate::{ClipPronto, MAX_CLIP_BYTES, MAX_CLIP_MS, Momento, Perfil, TipoMomento};
 
 /// Quantos pedidos podem estar à espera ao mesmo tempo (os outros são recusados: não se
 /// junta vídeo sem fim se a telemetria disparar muitos momentos seguidos).
 pub const MAX_PEDIDOS: usize = 4;
+
+/// Até onde um clip estica para mostrar também o que vem depois de outro momento colado. Com
+/// mais do que isto, o limite de tamanho cortava-lhe o princípio, onde está o primeiro.
+const MAX_ESTICADO_MS: u64 = 20_000;
+
+/// Um clip só mostra uma ultrapassagem se ainda tiver tanto vídeo (ms) depois dela: o fim depende
+/// de onde calhou o corte dos pedaços, e podia ser no próprio instante. Menos do que os segundos
+/// que se pedem ([`Perfil::depois_ms`]), para não repetir o clip por pouco.
+pub const MIN_DEPOIS_MS: u64 = 2_000;
 
 /// Um momento a cobrir de `de_ms` a `ate_ms`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,8 +43,10 @@ pub struct Clipper {
     perfil: Perfil,
     ring: Ring,
     pedidos: Vec<Pedido>,
-    /// Fim do último clip feito: um momento já coberto por ele não gera outro clip igual.
-    ultimo_ate_ms: Option<u64>,
+    /// O último clip feito e o fim dele: um momento já coberto não gera outro clip igual.
+    ultimo: Option<(TipoMomento, u64)>,
+    /// A captura parou: já não chega mais vídeo.
+    acabou: bool,
 }
 
 impl Clipper {
@@ -44,7 +55,8 @@ impl Clipper {
             perfil,
             ring: Ring::new(perfil.anel_ms, perfil.anel_max_bytes),
             pedidos: Vec::new(),
-            ultimo_ate_ms: None,
+            ultimo: None,
+            acabou: false,
         }
     }
 
@@ -56,35 +68,52 @@ impl Clipper {
         &self.ring
     }
 
-    /// Pede um clip à volta de `momento`. Devolve `false` se for recusado: momento que o
-    /// modo leve não grava, já coberto pelo último clip, ou demasiados pedidos à espera.
+    /// Pede um clip à volta de `momento`. Devolve `false` se não der um clip novo: momento que
+    /// o modo leve não grava, já coberto por outro clip (feito ou à espera), ou demasiados
+    /// pedidos à espera. Um clip já feito só cobre uma ultrapassagem se mostrar também o que vem
+    /// depois dela ([`MIN_DEPOIS_MS`]); um à espera acaba sempre depois, porque ela chega segundos
+    /// mais tarde. A chegada à meta tem sempre lugar: só se junta a outro clip se ele ainda puder
+    /// mostrar os segundos todos.
     pub fn pedir(&mut self, momento: Momento) -> bool {
+        let chegada = momento.tipo == TipoMomento::Chegada;
         if self.perfil.modo == crate::Modo::Leve && !momento.tipo.no_modo_leve() {
             return false;
         }
-        if self
-            .ultimo_ate_ms
-            .is_some_and(|ate| momento.quando_ms <= ate)
-        {
-            return false;
-        }
-        if self.pedidos.iter().any(|p| momento.quando_ms <= p.ate_ms) {
-            // Dois momentos colados (ex.: melhor curva e volta recorde na mesma volta): o
-            // clip que já vai sair cobre os dois; fica o mais importante.
-            if let Some(p) = self
-                .pedidos
-                .iter_mut()
-                .find(|p| momento.quando_ms <= p.ate_ms)
-                && prioridade(momento.tipo) > prioridade(p.momento.tipo)
-            {
-                p.momento.tipo = momento.tipo;
-            }
-            return false;
-        }
-        if self.pedidos.len() >= MAX_PEDIDOS {
+        // Até onde o último clip tem de ir para mostrar este momento. Sem mais vídeo, outro clip
+        // só repetia esse.
+        let ver_ate_ms = if momento.tipo == TipoMomento::Ultrapassagem && !self.acabou {
+            momento.quando_ms + MIN_DEPOIS_MS
+        } else {
+            momento.quando_ms
+        };
+        if self.ultimo.is_some_and(|(tipo, ate)| {
+            ver_ate_ms <= ate && (!chegada || tipo == TipoMomento::Chegada)
+        }) {
             return false;
         }
         let ate_ms = momento.quando_ms + self.perfil.depois_ms;
+        // Dois momentos colados (ex.: melhor curva e volta recorde na mesma volta, ou duas
+        // ultrapassagens seguidas): o clip que já vai sair cobre os dois; fica o mais importante.
+        if let Some(p) = self
+            .pedidos
+            .iter_mut()
+            .find(|p| momento.quando_ms <= p.ate_ms)
+        {
+            let ate = p.ate_ms.max(ate_ms);
+            let cabe = ate - p.de_ms <= MAX_ESTICADO_MS;
+            if cabe {
+                p.ate_ms = ate;
+            }
+            if cabe || !chegada {
+                if momento.tipo.importancia() > p.momento.tipo.importancia() {
+                    p.momento.tipo = momento.tipo;
+                }
+                return false;
+            }
+        }
+        if self.pedidos.len() >= MAX_PEDIDOS && !chegada {
+            return false;
+        }
         let de_ms = momento
             .quando_ms
             .saturating_sub(self.perfil.antes_ms)
@@ -109,6 +138,12 @@ impl Clipper {
     /// Fecha os pedidos à espera com o vídeo que houver (fim da sessão ou da captura).
     pub fn flush(&mut self) -> Vec<Resultado> {
         self.resolver(|_| true)
+    }
+
+    /// A captura parou: não chega mais vídeo, e os pedidos fecham já com o que há.
+    pub fn acabou(&mut self) -> Vec<Resultado> {
+        self.acabou = true;
+        self.flush()
     }
 
     /// Fecha, com o vídeo que houver, os pedidos cujo fim (`ate_ms`) passou há mais de
@@ -137,7 +172,7 @@ impl Clipper {
                 let usados = &segs[usados];
                 let de_ms = usados.first().map_or(p.de_ms, |s| s.start_ms);
                 let ate_ms = usados.last().map_or(p.ate_ms, |s| s.end_ms);
-                self.ultimo_ate_ms = Some(ate_ms);
+                self.ultimo = Some((p.momento.tipo, ate_ms));
                 Resultado::Pronto(ClipPronto {
                     momento: p.momento,
                     de_ms,
@@ -150,13 +185,5 @@ impl Clipper {
                 erro,
             },
         }
-    }
-}
-
-fn prioridade(t: crate::TipoMomento) -> u8 {
-    match t {
-        crate::TipoMomento::MelhorCurva => 0,
-        crate::TipoMomento::VoltaRecorde => 1,
-        crate::TipoMomento::DesafioSemanal => 2,
     }
 }

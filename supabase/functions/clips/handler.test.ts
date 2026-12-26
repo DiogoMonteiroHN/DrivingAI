@@ -51,11 +51,28 @@ test("reservar: link curto para o caminho reservado", async () => {
   assert.deepEqual(chamadas, ["reservar", `link:${CAM}`]);
 });
 
+test("reservar: os momentos da app antiga e os da nova, com o nome tal como veio", async () => {
+  for (const momento of ["volta-recorde", "melhor-curva", "desafio-semanal", "ultrapassagem", "chegada"]) {
+    const { d } = deps();
+    const vistos: string[] = [];
+    const r = await handle({ ...RES, momento }, {
+      ...d,
+      reservar: async (_u, x) => {
+        vistos.push(x.momento);
+        return { id: ID, caminho: CAM };
+      },
+    });
+    assert.equal(r.status, 200, momento);
+    assert.deepEqual(vistos, [momento]);
+  }
+});
+
 test("sem sessão ou pedido estranho: nada se reserva", async () => {
   assert.equal((await handle(RES, deps({ piloto: null }).d)).status, 401);
   for (const mau of [
     null, [], "x", { acao: "apagar" },
-    { ...RES, momento: "outro" }, { ...RES, tamanho: 0 }, { ...RES, tamanho: 1.5 }, { ...RES, tamanho: "7" },
+    { ...RES, momento: "outro" }, { ...RES, momento: "Chegada" }, { ...RES, momento: ["chegada"] },
+    { ...RES, tamanho: 0 }, { ...RES, tamanho: 1.5 }, { ...RES, tamanho: "7" },
     { ...RES, duracao_ms: 31_000 }, { ...RES, gravado_em: "ontem" }, { ...RES, gravado_em: "2026-13-45T99:00:00Z" },
   ]) {
     const { d, chamadas } = deps();

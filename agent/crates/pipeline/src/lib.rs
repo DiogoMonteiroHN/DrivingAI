@@ -34,9 +34,11 @@ use drivingai_telemetry_f1::{
 mod especialistas;
 mod extras;
 pub mod licenca;
+mod momentos;
 mod painel;
 pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
+pub use momentos::{CONFIRMA_S, MomentoCorrida, TipoMomento};
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
 const HEALTH_TTL_MS: u64 = 30_000;
@@ -259,6 +261,9 @@ pub struct Pipeline {
     a_voltar_atras: bool,
     /// O relógio da sessão quando as luzes se apagaram.
     luzes_s: Option<f32>,
+    /// A última bandeira vermelha: o relógio da sessão e a volta do piloto (ver
+    /// [`Self::corrida_parada`]).
+    vermelha: Option<(f32, u8)>,
     /// Voltas com Safety Car (ou virtual) em parte delas: (volta, onde se viu primeiro).
     neutras: Vec<(u8, f32)>,
     /// O que espera pela vez para se repetir: a chave da frase que se repete.
@@ -281,6 +286,9 @@ pub struct Pipeline {
     painel: painel::Recolha,
     /// O que dizem os pneus, a energia, o estratega e os elogios.
     especialistas: especialistas::Especialistas,
+    /// Deteta as ultrapassagens e a chegada à meta (para os clips), e as que estão por ler.
+    momentos: momentos::Momentos,
+    momentos_prontos: Vec<MomentoCorrida>,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -342,6 +350,19 @@ impl Game {
             Game::Acc => "ACC",
             Game::Lmu => "Le Mans Ultimate",
         }
+    }
+
+    /// Dá para saber com certeza que o piloto ultrapassou outro carro em pista? É preciso saber
+    /// por que carro passou, e se esse não estava nas boxes, parado ou fora de corrida. Só o
+    /// F1 25 o diz, com a posição, as boxes e o estado de todos os carros em cada pacote. Dos
+    /// outros jogos só temos a posição do piloto, e uma posição ganha pode ser uma paragem ou um
+    /// abandono à frente dele:
+    /// - iRacing: `PlayerCarPosition`, e ⚠️ não se sabe se muda a meio da volta ou só na meta;
+    /// - ACC: `position`; a memória partilhada não tem o estado dos outros carros;
+    /// - LMU: `mPlace`, da pontuação do jogo (~5 vezes por segundo). Os outros carros também lá
+    ///   estão, mas o tradutor não os passa.
+    pub fn sees_overtakes(self) -> bool {
+        self == Game::F1_25
     }
 }
 
@@ -469,6 +490,8 @@ struct InicioVolta {
 
 /// Voltas fechadas guardadas por ler (as mais antigas saem primeiro).
 const MAX_CLOSED_LAPS: usize = 64;
+/// Ultrapassagens e chegadas por ler (se ninguém as ler, perdem-se as novas).
+const MAX_MOMENTOS: usize = 16;
 /// Destas, quantas podem ter extras (as mais antigas perdem-nos; a volta fica).
 const MAX_COM_EXTRAS: usize = 4;
 
@@ -710,6 +733,7 @@ impl Pipeline {
             voltas_s: 0.0,
             a_voltar_atras: false,
             luzes_s: None,
+            vermelha: None,
             neutras: Vec::new(),
             a_repetir: String::new(),
             pista_por_dizer: false,
@@ -721,6 +745,8 @@ impl Pipeline {
             seguir_plano: drivingai_engineer::RaceFollow::new(),
             painel: painel::Recolha::default(),
             especialistas: Default::default(),
+            momentos: Default::default(),
+            momentos_prontos: Vec::new(),
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -848,6 +874,11 @@ impl Pipeline {
     /// Voltas fechadas (já definitivas) desde a última leitura.
     pub fn take_closed_laps(&mut self) -> Vec<ClosedLap> {
         self.closed_laps.drain(..).collect()
+    }
+
+    /// Ultrapassagens (já confirmadas) e chegadas à meta desde a última leitura.
+    pub fn take_moments(&mut self) -> Vec<MomentoCorrida> {
+        std::mem::take(&mut self.momentos_prontos)
     }
 
     /// O que aconteceu com o botão para falar desde a última chamada: começar a ouvir
@@ -1068,7 +1099,13 @@ impl Pipeline {
                 }
             }
             Packet::CarSetups(c) => {
+                // Numa corrida do F1 25, na volta em que o carro entrou nas boxes, o jogo mandou um
+                // setup que não era o do piloto (todos os campos diferentes) e na seguinte voltou o
+                // certo. Lá dentro fica o que havia; o primeiro depois de sair já conta (a asa da
+                // frente pode mudar na paragem).
+                let nas_boxes = self.is_race() && self.estava_nas_boxes;
                 if let Some(i) = c.header.player_index()
+                    && !nas_boxes
                     && c.cars[i].is_set()
                 {
                     self.setup = Some(c.cars[i]);
@@ -1345,6 +1382,8 @@ impl Pipeline {
             };
             self.undo_until(fb.lap, fb.distance_m, relogio, now_ms);
         }
+        // Também depois do flashback, e já na sessão nova se for outra.
+        self.ler_momentos(packet, now_ms);
         // Depois do flashback: o que este pacote traz de novo já não se perde com ele.
         self.diretor(packet, now_ms);
         self.extras.ler(
@@ -2845,6 +2884,7 @@ impl Pipeline {
         self.voltas_s = 0.0;
         self.a_voltar_atras = false;
         self.luzes_s = None;
+        self.vermelha = None;
         self.neutras.clear();
         self.pista_por_dizer = false;
         self.licenca = ContagemLicenca::new();
@@ -2897,6 +2937,7 @@ impl Pipeline {
         self.car_damage = None;
         self.painel.limpar();
         self.especialistas = Default::default();
+        self.momentos = Default::default();
         self.em_ritmo = false;
         self.path.clear();
         // A pista e o estado do carro voltam a ler-se da sessão nova.
@@ -2933,6 +2974,52 @@ impl Pipeline {
         // outra referência.
         self.sem_medidas
             .extend(self.por_confirmar.drain(..).map(|(v, c, _)| (v, c)));
+    }
+
+    /// Houve bandeira vermelha e a corrida ainda não recomeçou. Recomeça quando as luzes se
+    /// apagam outra vez; ⚠️ por confirmar que o jogo o diz também nessa partida, e por isso, duas
+    /// voltas depois, já se conta que sim.
+    fn corrida_parada(&self) -> bool {
+        self.vermelha.is_some_and(|(desde, volta)| {
+            let partiu = self
+                .luzes_s
+                .is_some_and(|l| (desde..=self.sessao_s).contains(&l));
+            !partiu && self.corrida.lap < volta.saturating_add(2)
+        })
+    }
+
+    /// As ultrapassagens e a chegada à meta, para os clips (ver [`momentos`]).
+    fn ler_momentos(&mut self, packet: &Packet, now_ms: u64) {
+        match packet {
+            Packet::Event(e) if matches!(e.event, Event::RedFlag) => {
+                self.vermelha = Some((self.sessao_s, self.corrida.lap));
+            }
+            Packet::CarTelemetry(t) => self.momentos.velocidades(&t.cars),
+            Packet::LapData(l) => {
+                // Um flashback para antes da bandeira desfá-la.
+                let agora_s = l.header.session_time;
+                self.vermelha = self.vermelha.filter(|v| v.0 <= agora_s + RECUO_S);
+                let prova = momentos::Prova {
+                    corrida: self.is_race(),
+                    ve_os_outros: self.source.game.sees_overtakes(),
+                    neutra: self.corrida.safety_car != 0,
+                    parada: self.corrida_parada(),
+                    pista_m: self.tracker.track_length_m().unwrap_or(0.0),
+                };
+                let mut novos = Vec::new();
+                self.momentos.ler(l, prova, now_ms, &mut novos);
+                for (tipo, quando_ms) in novos {
+                    if self.momentos_prontos.len() < MAX_MOMENTOS {
+                        self.momentos_prontos.push(MomentoCorrida {
+                            generation: self.generation,
+                            tipo,
+                            quando_ms,
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 
     /// O diretor desportivo: os contadores do pacote das voltas e o evento `PENA` do F1 25. No
@@ -3060,6 +3147,7 @@ impl Pipeline {
         // O combustível e os pneus voltaram atrás: o consumo desta volta já não se mede.
         self.inicio_volta = None;
         self.spotter.on_flashback();
+        self.momentos.voltou(sessao_s);
         // De volta à partida: um carro da grelha pode ainda não ter tido tempo de arrancar. Se for
         // para antes das luzes, conta quando o relógio voltar a passar por elas (`ler_relogio`).
         if let Some(luzes) = self.luzes_s.filter(|&l| l <= sessao_s) {

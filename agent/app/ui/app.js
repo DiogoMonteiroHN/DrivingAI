@@ -474,12 +474,15 @@
     primeira_condicao: "clips.ultimo.primeiraCondicao",
     nao_melhorou: "clips.ultimo.naoMelhorou",
     nao_conta: "clips.ultimo.naoConta",
+    corrida: "clips.ultimo.corrida",
     sem_video: "clips.ultimo.semVideo",
     teto: "clips.ultimo.teto",
     sem_imagem: "clips.ultimo.semImagem",
     perdido: "clips.ultimo.perdido",
   };
   var CLIPS_MOMENTO = {
+    ultrapassagem: "clips.momento.ultrapassagem",
+    chegada: "clips.momento.chegada",
     "volta-recorde": "clips.momento.voltaRecorde",
     "melhor-curva": "clips.momento.melhorCurva",
     "desafio-semanal": "clips.momento.desafioSemanal",

@@ -4,7 +4,7 @@ use mp4::{
     AvcConfig, Bytes, FourCC, MediaConfig, Mp4Config, Mp4Sample, Mp4Writer, TrackConfig, TrackType,
 };
 
-use crate::clipper::{Clipper, MAX_PEDIDOS, Resultado};
+use crate::clipper::{Clipper, MAX_PEDIDOS, MIN_DEPOIS_MS, Resultado};
 use crate::gravador::{Evento, Gravador, Ritmo};
 use crate::janela::{JOGOS, JanelaInfo, SemJanela, escolher, qual_jogo};
 use crate::join::{JoinError, join_segments, probe};
@@ -329,14 +329,215 @@ fn momentos_colados_dao_um_so_clip_com_o_mais_importante() {
 fn modo_leve_so_grava_os_momentos_principais() {
     let mut c = Clipper::new(Perfil::leve());
     assert_eq!(c.perfil().modo, Modo::Leve);
-    assert!(!c.pedir(Momento {
-        tipo: TipoMomento::MelhorCurva,
-        quando_ms: 1_000
-    }));
-    assert!(c.pedir(Momento {
-        tipo: TipoMomento::DesafioSemanal,
-        quando_ms: 1_000
-    }));
+    for (i, tipo) in TipoMomento::TODOS.into_iter().enumerate() {
+        let m = Momento {
+            tipo,
+            quando_ms: 1_000 + i as u64 * 60_000,
+        };
+        assert_eq!(c.pedir(m), tipo != TipoMomento::MelhorCurva, "{tipo:?}");
+    }
+}
+
+/// O que se pede tarde (a ultrapassagem só se sabe uns segundos depois) ainda sai inteiro, com a
+/// aproximação toda, nos dois modos e calhe onde calhar nos pedaços.
+#[test]
+fn uma_ultrapassagem_pedida_tarde_sai_com_o_antes_todo() {
+    for perfil in [Perfil::normal(), Perfil::leve()] {
+        for quando_ms in (60_000..65_000).step_by(250) {
+            let mut c = Clipper::new(perfil);
+            let pedida_ms = quando_ms + crate::ULTRAPASSAGEM_CHEGA_ATE_MS;
+            let mut feitos = Vec::new();
+            let mut pedida = false;
+            for i in 0..20 {
+                // O pedaço que acaba agora: o que vem a seguir ainda está a ser gravado.
+                let fim = (i + 1) * 5_000;
+                if !pedida && fim > pedida_ms {
+                    pedida = c.pedir(Momento {
+                        tipo: TipoMomento::Ultrapassagem,
+                        quando_ms,
+                    });
+                }
+                feitos.extend(c.push(seg5(i * 5_000)));
+            }
+            let [Resultado::Pronto(clip)] = &feitos[..] else {
+                panic!("{feitos:?}")
+            };
+            assert!(clip.de_ms <= quando_ms - perfil.antes_ms, "{clip:?}");
+            assert!(clip.ate_ms >= quando_ms + perfil.depois_ms, "{clip:?}");
+            assert!(clip.duracao_ms() <= crate::MAX_CLIP_MS);
+        }
+    }
+}
+
+/// A chegada mostra sempre o que vem depois dela: o clip da ultrapassagem que está à espera
+/// estica-se, e o que já está feito não a tapa.
+#[test]
+fn a_chegada_tem_sempre_os_segundos_depois() {
+    use TipoMomento::{Chegada, Ultrapassagem};
+    let em = |tipo, quando_ms| Momento { tipo, quando_ms };
+    let clips = |r: Vec<Resultado>| -> Vec<(TipoMomento, u64, u64)> {
+        r.into_iter()
+            .map(|r| match r {
+                Resultado::Pronto(c) => (c.momento.tipo, c.de_ms, c.ate_ms),
+                Resultado::Falhou { .. } => panic!("{r:?}"),
+            })
+            .collect()
+    };
+    let nova = || {
+        let mut c = Clipper::new(Perfil::normal());
+        for i in 0..7 {
+            c.push(seg5(i * 5_000));
+        }
+        c
+    };
+    // Passou um carro 3 s antes da meta: um só clip, com os dois.
+    let mut c = nova();
+    assert!(c.pedir(em(Ultrapassagem, 36_000)));
+    assert!(!c.pedir(em(Chegada, 39_000)));
+    assert_eq!(clips(c.push(seg5(35_000))), [], "falta até aos 42 s");
+    assert_eq!(clips(c.push(seg5(40_000))), [(Chegada, 20_000, 45_000)]);
+    // O clip da ultrapassagem já saiu quando chega a notícia da meta.
+    let mut c = nova();
+    assert!(c.pedir(em(Ultrapassagem, 34_000)));
+    assert_eq!(
+        clips(c.push(seg5(35_000))),
+        [(Ultrapassagem, 20_000, 40_000)]
+    );
+    assert!(c.pedir(em(Chegada, 39_500)));
+    assert_eq!(clips(c.push(seg5(40_000))), [(Chegada, 25_000, 45_000)]);
+    // Com a chegada feita, outra vez o mesmo instante não dá outro clip.
+    assert!(!c.pedir(em(Chegada, 39_600)));
+    assert!(!c.pedir(em(TipoMomento::VoltaRecorde, 39_500)));
+    // Uma fila de ultrapassagens até à meta: esticar mais cortava a primeira, e a chegada tem
+    // um clip dela.
+    let mut c = nova();
+    assert!(c.pedir(em(Ultrapassagem, 32_000)));
+    assert!(!c.pedir(em(Ultrapassagem, 35_000)));
+    assert!(!c.pedir(em(Ultrapassagem, 37_000)));
+    assert!(c.pedir(em(Chegada, 39_500)));
+    // E com os pedidos todos ocupados também.
+    let mut c = nova();
+    for i in 0..MAX_PEDIDOS as u64 {
+        assert!(c.pedir(em(Ultrapassagem, 40_000 + i * 10_000)));
+    }
+    assert!(!c.pedir(em(Ultrapassagem, 100_000)));
+    assert!(c.pedir(em(Chegada, 100_000)));
+}
+
+/// Os clips de umas ultrapassagens, pedidas 5 s depois de cada uma, com os pedaços a acabar em
+/// `fase_ms` e de 5 em 5 s daí para a frente.
+fn clips_das_ultrapassagens(perfil: Perfil, fase_ms: u64, passagens: &[u64]) -> Vec<(u64, u64)> {
+    let mut c = Clipper::new(perfil);
+    let mut por_pedir = passagens.iter().copied().peekable();
+    let mut feitos = Vec::new();
+    for i in 0..24 {
+        let inicio = fase_ms + i * 5_000;
+        while let Some(quando_ms) = por_pedir.next_if(|p| p + 5_000 <= inicio + 5_000) {
+            c.pedir(Momento {
+                tipo: TipoMomento::Ultrapassagem,
+                quando_ms,
+            });
+        }
+        feitos.extend(c.push(seg(inicio, inicio + 5_000, pedaco_mp4(30, 10, SPS))));
+    }
+    feitos
+        .into_iter()
+        .map(|r| match r {
+            Resultado::Pronto(c) => (c.de_ms, c.ate_ms),
+            Resultado::Falhou { .. } => panic!("{r:?}"),
+        })
+        .collect()
+}
+
+/// Cada ultrapassagem vê-se inteira num clip, com os segundos depois, mesmo que o clip da
+/// anterior já tenha saído.
+#[test]
+fn duas_ultrapassagens_seguidas_veem_se_as_duas() {
+    for perfil in [Perfil::normal(), Perfil::leve()] {
+        for fase in (0..5_000).step_by(250) {
+            for entre in (0..=9_000).step_by(250) {
+                for quantas in [2, 5] {
+                    let passagens: Vec<_> = (0..quantas).map(|i| 50_000 + i * entre).collect();
+                    let clips = clips_das_ultrapassagens(perfil, fase, &passagens);
+                    for p in &passagens {
+                        assert!(
+                            clips
+                                .iter()
+                                .any(|(de, ate)| { de + 7_000 <= *p && p + MIN_DEPOIS_MS <= *ate }),
+                            "{p} ms, {entre} ms entre elas, fase {fase}: {clips:?}"
+                        );
+                    }
+                    // A duração que a Política de Privacidade diz.
+                    assert!(
+                        clips
+                            .iter()
+                            .all(|(de, ate)| (15_000..=25_000).contains(&(ate - de))),
+                        "{clips:?}"
+                    );
+                    // Coladas, continuam a ser um clip só.
+                    if (quantas - 1) * entre <= 3_000 {
+                        assert_eq!(clips.len(), 1, "{entre} ms, fase {fase}: {clips:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A captura parou e já não vem mais vídeo: outro clip só repetia o que já saiu.
+#[test]
+fn sem_mais_video_a_segunda_ultrapassagem_nao_repete_o_clip() {
+    let (g, fonte) = Gravador::sem_captura(Perfil::leve()).unwrap();
+    for i in 0..4 {
+        assert!(fonte.enviar(seg5(i * 5_000)));
+    }
+    fonte.fim(None);
+    for quando_ms in [17_000, 18_500] {
+        g.momento(Momento {
+            tipo: TipoMomento::Ultrapassagem,
+            quando_ms,
+        });
+    }
+    let ev = g.parar();
+    let clips = ev.iter().filter(|e| matches!(e, Evento::Clip(_))).count();
+    assert_eq!(clips, 1, "{ev:?}");
+    assert!(ev.contains(&Evento::SemClipNovo(TipoMomento::Ultrapassagem)));
+}
+
+/// Um clip esticado com o débito verdadeiro passa dos 10 MB e perde o princípio: o primeiro
+/// momento fica lá, com a aproximação.
+#[test]
+fn um_clip_esticado_nao_perde_o_primeiro_momento() {
+    for perfil in [Perfil::normal(), Perfil::leve()] {
+        let bytes = u64::from(perfil.bitrate) / 8 * perfil.segmento_ms / 1_000;
+        let mp4 = pedaco_mp4(150, bytes as usize / 150, SPS);
+        for quando_ms in (20_000..25_000).step_by(500) {
+            let mut c = Clipper::new(perfil);
+            let mut clips = Vec::new();
+            for i in 0..8 {
+                let inicio = i * 5_000;
+                clips.extend(c.push(seg(inicio, inicio + 5_000, mp4.clone())));
+                if i == 4 {
+                    for mais in [0, 2_800, 5_000] {
+                        c.pedir(Momento {
+                            tipo: TipoMomento::Ultrapassagem,
+                            quando_ms: quando_ms + mais,
+                        });
+                    }
+                }
+            }
+            let [Resultado::Pronto(clip)] = &clips[..] else {
+                panic!("{}", clips.len())
+            };
+            assert!(
+                clip.de_ms + 7_000 <= quando_ms,
+                "{quando_ms}: {}",
+                clip.de_ms
+            );
+            assert!(clip.ate_ms >= quando_ms + 8_000);
+            assert!(clip.mp4.len() as u64 <= MAX_CLIP_BYTES);
+        }
+    }
 }
 
 #[test]
@@ -729,6 +930,21 @@ fn nunca_se_abre_o_processo_de_outro_programa() {
 fn nomes_dos_ficheiros() {
     // 21/12/2026 14:05:09 UTC
     let t = 1_797_861_909;
+    // Os nomes vão para a base de dados: não mudam.
+    let slugs = TipoMomento::TODOS.map(TipoMomento::slug);
+    assert_eq!(
+        slugs,
+        [
+            "chegada",
+            "ultrapassagem",
+            "desafio-semanal",
+            "volta-recorde",
+            "melhor-curva"
+        ]
+    );
+    for tipo in TipoMomento::TODOS {
+        assert_eq!(tipo_do_ficheiro(&ficheiro(t, tipo)), Some(tipo));
+    }
     let n = ficheiro(t, TipoMomento::VoltaRecorde);
     assert_eq!(n, "20261221-140509-volta-recorde.mp4");
     assert!(e_ficheiro_valido(&n));
@@ -786,6 +1002,11 @@ fn o_pior_caso_de_cada_perfil_cabe_num_clip() {
         // E quando a volta chega à app: até ~20 s depois da meta (com 30 s de anel, o modo
         // leve nunca gravava uma volta que chegasse aos 20 s).
         assert!(p.max_atras_ms() >= crate::VOLTA_CHEGA_ATE_MS, "{p:?}");
+        // As ultrapassagens chegam muito antes.
+        assert!(
+            p.max_atras_ms() >= crate::ULTRAPASSAGEM_CHEGA_ATE_MS + 10_000,
+            "{p:?}"
+        );
         assert!(
             p.anel_max_bytes >= u64::from(p.bitrate) / 8 * p.anel_ms / 1000,
             "{p:?}"
@@ -829,11 +1050,12 @@ fn clip_diz_os_pedacos_que_usou_mesmo_com_o_ultimo_estragado() {
 
 // ---------- momentos ----------
 
-use crate::momentos::{CurvaResumo, Detetor, MAX_POR_SESSAO, VoltaResumo};
+use crate::momentos::{CurvaResumo, Detetor, MAX_POR_SESSAO, TipoSessao, VoltaResumo};
 
 fn volta(sessao: u32, tempo_ms: u32) -> VoltaResumo {
     VoltaResumo {
         sessao,
+        tipo: TipoSessao::Livre,
         condicao: "seco".into(),
         conta: true,
         tempo_ms,
@@ -981,6 +1203,161 @@ fn o_teto_conta_clips_e_nao_momentos() {
     d.perdeu_se();
     let m = d.volta(&volta(1, 80_000), 2_000_000, 13_000, |_| true);
     assert_eq!(tipos(&m), vec![TipoMomento::VoltaRecorde]);
+}
+
+/// Numa corrida contam as ultrapassagens e a chegada: as voltas só com o desafio semanal, ou num
+/// jogo em que não se veem as ultrapassagens (e aí nunca a melhor curva).
+#[test]
+fn numa_corrida_as_voltas_nao_dao_clips() {
+    let da = |tipo, desafio| {
+        let mut d = Detetor::new();
+        let mut v = volta(1, 90_000);
+        (v.tipo, v.desafio) = (tipo, desafio);
+        v.curvas = vec![CurvaResumo {
+            curva: 9,
+            delta_ms: Some(-400),
+            saida_antes_do_fim_ms: Some(3_000),
+        }];
+        let _ = d.volta(&v, 100_000, 13_000, |_| true);
+        let primeira = d.sem_clip();
+        v.tempo_ms = 89_000;
+        let m = tipos(&d.volta(&v, 190_000, 13_000, |_| true));
+        v.conta = false;
+        let _ = d.volta(&v, 290_000, 13_000, |_| true);
+        (primeira, m, d.sem_clip())
+    };
+    use TipoMomento::{DesafioSemanal, VoltaRecorde};
+    assert_eq!(
+        da(TipoSessao::Corrida, false),
+        (Some(SemClip::Corrida), vec![], Some(SemClip::Corrida))
+    );
+    assert_eq!(da(TipoSessao::Corrida, true).1, [DesafioSemanal]);
+    assert_eq!(
+        da(TipoSessao::CorridaSemUltrapassagens, false),
+        (
+            Some(SemClip::PrimeiraVolta),
+            vec![VoltaRecorde],
+            Some(SemClip::NaoConta)
+        )
+    );
+    let (primeira, m, _) = da(TipoSessao::Livre, false);
+    assert_eq!(primeira, None, "a melhor curva");
+    assert_eq!(m, [VoltaRecorde]);
+}
+
+/// Uma corrida com o detetor e o anel verdadeiros: duas ultrapassagens coladas são um clip e
+/// contam como um, e com o teto cheio a chegada grava-se na mesma.
+#[test]
+fn ultrapassagens_ate_ao_teto_e_a_chegada_na_mesma() {
+    use TipoMomento::{Chegada, Ultrapassagem};
+    let mut d = Detetor::new();
+    let mut c = Clipper::new(Perfil::normal());
+    let mut feitos = Vec::new();
+    let mut gravado = 0;
+    let mut dar = |d: &mut Detetor, tipo, quando_ms: u64| {
+        let atraso = if tipo == Chegada { 0 } else { 5_000 };
+        while gravado + 5_000 <= quando_ms + atraso {
+            feitos.extend(c.push(seg5(gravado)));
+            gravado += 5_000;
+        }
+        let m = Momento { tipo, quando_ms };
+        let sim = d.momento(1, &m, |_| true);
+        if sim && !c.pedir(m) {
+            d.perdeu_se();
+        }
+        (sim, d.sem_clip(), feitos.len())
+    };
+    // Duas coladas, de 30 em 30 s, até ao teto.
+    let n = u64::from(MAX_POR_SESSAO);
+    for i in 0..n {
+        for t in [0, 1_500] {
+            let (sim, porque, _) = dar(&mut d, Ultrapassagem, 60_000 + i * 30_000 + t);
+            // Com 10 pedidos, já não se pergunta se a seguinte se juntava.
+            assert_eq!(sim, i + 1 < n || t == 0, "{i} {t}");
+            assert_eq!(porque, (!sim).then_some(SemClip::Teto));
+        }
+    }
+    let (sim, porque, clips) = dar(&mut d, Ultrapassagem, 500_000);
+    assert_eq!((sim, porque), (false, Some(SemClip::Teto)));
+    assert_eq!(clips, MAX_POR_SESSAO as usize, "um por cada par");
+    // Uma volta fechada no meio não muda nada.
+    let mut v = volta(1, 80_000);
+    v.tipo = TipoSessao::Corrida;
+    assert!(d.volta(&v, 510_000, 13_000, |_| true).is_empty());
+    assert!(dar(&mut d, Chegada, 600_000).0);
+    for i in 0..3 {
+        feitos.extend(c.push(seg5(600_000 + i * 5_000)));
+    }
+    assert_eq!(feitos.len(), MAX_POR_SESSAO as usize + 1);
+    let Some(Resultado::Pronto(ultimo)) = feitos.last() else {
+        panic!("{feitos:?}")
+    };
+    assert_eq!(ultimo.momento.tipo, Chegada);
+    assert!(ultimo.de_ms <= 588_000 && ultimo.ate_ms >= 603_000);
+}
+
+/// Numa corrida, o primeiro momento pode chegar antes da primeira volta: é ele que diz que a
+/// sessão é outra.
+#[test]
+fn cada_sessao_tem_o_seu_teto() {
+    let mut d = Detetor::new();
+    let m = Momento {
+        tipo: TipoMomento::Ultrapassagem,
+        quando_ms: 100_000,
+    };
+    for sessao in [1, 2] {
+        let sim = (0..30).filter(|_| d.momento(sessao, &m, |_| true)).count();
+        assert_eq!(sim, MAX_POR_SESSAO as usize, "sessão {sessao}");
+    }
+}
+
+#[test]
+fn uma_corrida_sem_ultrapassagens_tem_a_chegada() {
+    let mut d = Detetor::new();
+    let mut v = volta(1, 90_000);
+    v.tipo = TipoSessao::Corrida;
+    for i in 0..5 {
+        v.tempo_ms -= 500;
+        assert!(
+            d.volta(&v, 100_000 + i * 90_000, 13_000, |_| true)
+                .is_empty()
+        );
+        assert_eq!(d.sem_clip(), Some(SemClip::Corrida));
+    }
+    let m = Momento {
+        tipo: TipoMomento::Chegada,
+        quando_ms: 600_000,
+    };
+    // Sem vídeo dela (os clips acabaram de se ligar), diz-se.
+    assert!(!d.momento(1, &m, |_| false));
+    assert_eq!(d.sem_clip(), Some(SemClip::SemVideo));
+    assert!(d.momento(1, &m, |_| true));
+    assert_eq!(d.sem_clip(), None);
+}
+
+/// Um pedido que se junta a outro clip diz-se à app, para não gastar o teto.
+#[test]
+fn o_gravador_diz_quando_um_pedido_nao_da_outro_clip() {
+    let (g, fonte) = Gravador::sem_captura(Perfil::leve()).unwrap();
+    for quando_ms in [2_000, 4_000] {
+        g.momento(Momento {
+            tipo: TipoMomento::Ultrapassagem,
+            quando_ms,
+        });
+    }
+    assert!(fonte.enviar(seg5(0)));
+    assert!(fonte.enviar(seg5(5_000)));
+    let ev = g.parar();
+    assert!(
+        matches!(
+            &ev[..],
+            [
+                Evento::SemClipNovo(TipoMomento::Ultrapassagem),
+                Evento::Clip(Resultado::Pronto(_))
+            ]
+        ),
+        "{ev:?}"
+    );
 }
 
 #[test]
@@ -1417,6 +1794,12 @@ fn o_ultimo_clip_fica_a_vista_ate_haver_outro_ou_um_problema() {
         assert_eq!(normal.depois_de(None), normal);
         assert_eq!(normal.depois_de(Some(clip)), clip);
         assert_eq!(normal.depois_de(Some(Ultimo::SemImagem)), Ultimo::SemImagem);
+    }
+    // Numa corrida, "ainda sem clips" só se diz enquanto não aconteceu nada.
+    let corrida = Ultimo::Sem(SemClip::Corrida);
+    assert_eq!(corrida.depois_de(None), corrida);
+    for antes in [clip, Ultimo::Sem(SemClip::Teto), Ultimo::Perdido] {
+        assert_eq!(corrida.depois_de(Some(antes)), antes);
     }
     for problema in [
         Ultimo::Sem(SemClip::SemVideo),
