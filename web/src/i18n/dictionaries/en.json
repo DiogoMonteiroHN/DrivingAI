@@ -643,7 +643,7 @@
           "setup_mais": "There were {n} more setup changes.",
           "setup_mais_1": "There was 1 more setup change.",
           "setup_valor": "The last setup of the session had {campo} at {x}.",
-          "dano_asa_frente": "The car ended up with front wing damage.",
+          "dano_asa_frente": "There was front wing damage.",
           "assinalou": "During the session we noticed this, {frase}.",
           "assinalou_so": "{frase}.",
           "combinado": "In this debrief we've already agreed on this, {texto}.",

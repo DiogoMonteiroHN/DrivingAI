@@ -643,7 +643,7 @@
           "setup_mais": "Hubo otros {n} cambios de reglaje.",
           "setup_mais_1": "Hubo otro cambio de reglaje.",
           "setup_valor": "El último reglaje de la sesión llevaba {campo} en {x}.",
-          "dano_asa_frente": "El coche quedó con el alerón delantero dañado.",
+          "dano_asa_frente": "Hubo daños en el alerón delantero.",
           "assinalou": "Durante la sesión vimos esto, {frase}.",
           "assinalou_so": "{frase}.",
           "combinado": "En este debrief ya acordamos esto, {texto}.",

@@ -14,7 +14,7 @@ import {
 import type { ContextoDebrief } from "./debrief-contexto.ts";
 import {
   aplanar, comConsumo, compostoConhecido, curto, type Facto, type FactosEquipa, limiteDeRitmo, MIN_PERDA_MS, naParagem, NOME_EN, nomeCampo,
-  POUCAS_VOLTAS, voltasLimpas,
+  POUCAS_VOLTAS, setupsDoPiloto, voltasLimpas,
 } from "./equipa-factos.ts";
 import { ESPECIALISTAS, type IdEspecialista } from "./equipa-sessao.ts";
 import type { LinguaConversa } from "./conversa-tipos.ts";
@@ -395,7 +395,7 @@ export function valoresChamada(d: DadosConversa, t: TextosConversa): ValorConver
   }
 
   // O último setup com valores, só os campos que têm nome na língua do piloto.
-  const setup = [...(leituras.setups ?? [])].sort((a, b) => b.numero - a.numero).map((x) => aplanar(x.setup)).find((x) => Object.keys(x).length > 0) ?? {};
+  const setup = [...setupsDoPiloto(leituras.setups ?? [], d.sessao)].sort((a, b) => b.numero - a.numero).map((x) => aplanar(x.setup)).find((x) => Object.keys(x).length > 0) ?? {};
   for (const [campo, x] of Object.entries(setup)) {
     if (campo !== "combustivel" && campo.split(".").every((p) => Object.hasOwn(t.campos, p))) {
       por(`setup_${campo}`, "setup_valor", { campo: campoDito(campo, t), x: valorSetup(campo, x, sep) }, "setup");
