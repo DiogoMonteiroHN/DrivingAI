@@ -10,6 +10,7 @@ mod diretor;
 mod especialistas;
 mod justo;
 mod meta;
+mod momentos;
 mod radio;
 
 const LEN: f32 = 4000.0;

@@ -21,6 +21,9 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta A (produto: agente, cloud, site)
 
 - Clips: gravar as ultrapassagens e a chegada à meta em corrida, a pedido do Diogo (app, função `clips`, migração `20261220063000` e site) — ramo `passo/clips-ultrapassagens`, para a versão a seguir à 0.2.3 (26/12)
+- Conselho de travagem sem placas inventadas: a app dizia "placa dos 50" a contar do sítio onde o piloto começa a virar, sem saber onde estão as placas; passa a dizer só "X metros mais cedo/mais tarde" (Conta A) — ramo `passo/travagem-sem-placas`, para a versão a seguir à 0.2.3 (26/12)
+- Conselhos do engenheiro em corrida, por curva e reta (prioridades do stint, pedidos por voz, bateria, pneus, combustível, repartição e diferencial), com voz gravada e voz gerada na hora: levantamento feito, desenho em curso (Conta A) — ainda sem ramo (26/12)
+- Agente do debrief mais útil, por voz e por escrito: saber da bateria, do combustível, dos pneus e do setup da sessão, resumir a corrida e dizer o que otimizar primeiro (Conta A) — ramo `passo/agente-mais-util`, só site e servidor (26/12)
 - "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
 
 ## Conta B (línguas, vozes, marketing)

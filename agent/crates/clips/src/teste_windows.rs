@@ -132,6 +132,7 @@ fn clip_a_serio_no_windows() {
         g.eventos().into_iter().next().map(|e| match e {
             Evento::Clip(r) => r,
             Evento::CapturaParou(e) => panic!("a captura parou: {e:?}"),
+            Evento::SemClipNovo(t) => panic!("o pedido foi recusado: {t:?}"),
         })
     });
     let clip = match clip {

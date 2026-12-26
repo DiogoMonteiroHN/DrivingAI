@@ -33,13 +33,7 @@ pub fn e_ficheiro_valido(nome: &str) -> bool {
         return false;
     }
     let slug = &base[16..];
-    [
-        TipoMomento::VoltaRecorde,
-        TipoMomento::MelhorCurva,
-        TipoMomento::DesafioSemanal,
-    ]
-    .iter()
-    .any(|t| t.slug() == slug)
+    TipoMomento::TODOS.iter().any(|t| t.slug() == slug)
 }
 
 /// O momento de um nome de ficheiro nosso.
@@ -48,13 +42,7 @@ pub fn tipo_do_ficheiro(nome: &str) -> Option<TipoMomento> {
         return None;
     }
     let slug = &nome[16..nome.len() - 4];
-    [
-        TipoMomento::VoltaRecorde,
-        TipoMomento::MelhorCurva,
-        TipoMomento::DesafioSemanal,
-    ]
-    .into_iter()
-    .find(|t| t.slug() == slug)
+    TipoMomento::TODOS.into_iter().find(|t| t.slug() == slug)
 }
 
 /// Quando foi gravado um clip nosso, em RFC 3339 UTC (`2026-12-21T14:05:09Z`), lido do

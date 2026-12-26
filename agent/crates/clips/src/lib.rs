@@ -51,6 +51,11 @@ pub const MAX_CLIP_MS: u64 = 30_000;
 /// ainda ter o "antes" do momento nessa altura (ver [`Perfil::max_atras_ms`]).
 pub const VOLTA_CHEGA_ATE_MS: u64 = 22_000;
 
+/// O mesmo para uma ultrapassagem: os 5 s em que o piloto tem de ficar à frente (`CONFIRMA_S` em
+/// `drivingai-pipeline`), com folga para o resto (a thread dos clips pode estar uns segundos a
+/// ler a placa gráfica). A chegada à meta sabe-se logo.
+pub const ULTRAPASSAGEM_CHEGA_ATE_MS: u64 = 10_000;
+
 /// Um clip com menos débito do que isto (kbit/s) quase não tem imagem: um momento é sempre com
 /// o carro a andar, e o débito pedido ao codificador é de 2500 ou 3500. Medido com o x264 no
 /// mesmo débito: preto 13, uma imagem parada com detalhe 180. ⚠️ Por confirmar com os
@@ -92,7 +97,7 @@ pub enum Modo {
     /// PC normal ou forte: ≈ 3,5 Mbit/s, anel de 40 s, todos os momentos.
     Normal,
     /// PC fraco (o piloto ligou-os à mão): ≈ 2,5 Mbit/s, anel de 40 s, só os momentos
-    /// principais (volta recorde e desafio semanal).
+    /// principais (todos menos a melhor curva).
     Leve,
 }
 
@@ -167,6 +172,10 @@ impl Perfil {
 /// Que momento originou o clip (escolhido pela telemetria; passo 1.14, parte 2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TipoMomento {
+    /// O piloto cruzou a meta com a corrida acabada.
+    Chegada,
+    /// O piloto passou outro carro em pista, numa corrida.
+    Ultrapassagem,
     /// Volta mais rápida da sessão.
     VoltaRecorde,
     /// Melhor passagem numa curva.
@@ -176,9 +185,19 @@ pub enum TipoMomento {
 }
 
 impl TipoMomento {
+    pub const TODOS: [Self; 5] = [
+        Self::Chegada,
+        Self::Ultrapassagem,
+        Self::DesafioSemanal,
+        Self::VoltaRecorde,
+        Self::MelhorCurva,
+    ];
+
     /// Nome curto, estável, para ficheiros e para a base de dados (só `a-z` e `-`).
     pub const fn slug(self) -> &'static str {
         match self {
+            Self::Chegada => "chegada",
+            Self::Ultrapassagem => "ultrapassagem",
             Self::VoltaRecorde => "volta-recorde",
             Self::MelhorCurva => "melhor-curva",
             Self::DesafioSemanal => "desafio-semanal",
@@ -187,7 +206,23 @@ impl TipoMomento {
 
     /// Momentos que também se gravam no modo leve.
     pub const fn no_modo_leve(self) -> bool {
-        matches!(self, Self::VoltaRecorde | Self::DesafioSemanal)
+        !matches!(self, Self::MelhorCurva)
+    }
+
+    /// Num clip com vários momentos, fica o nome do mais importante (o maior).
+    pub const fn importancia(self) -> u8 {
+        match self {
+            Self::Chegada => 4,
+            Self::Ultrapassagem => 3,
+            Self::DesafioSemanal => 2,
+            Self::VoltaRecorde => 1,
+            Self::MelhorCurva => 0,
+        }
+    }
+
+    /// Momentos de uma corrida, que chegam um a um (os outros vêm com a volta fechada).
+    pub const fn da_corrida(self) -> bool {
+        matches!(self, Self::Chegada | Self::Ultrapassagem)
     }
 }
 

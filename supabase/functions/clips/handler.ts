@@ -10,7 +10,8 @@
 // - {acao: "confirmar", id} → {ok: true}
 
 export const MAX_CLIP = 10 * 1024 * 1024;
-export const MOMENTOS = ["volta-recorde", "melhor-curva", "desafio-semanal"] as const;
+/** Os momentos que a base de dados aceita (`clips_momento_check` e `reservar_clip_servidor`). */
+export const MOMENTOS = ["volta-recorde", "melhor-curva", "desafio-semanal", "ultrapassagem", "chegada"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type ErroReserva = "cheio" | "grande" | "dados" | "muitos" | "limite";
