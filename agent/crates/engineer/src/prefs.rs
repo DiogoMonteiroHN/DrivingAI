@@ -12,7 +12,7 @@ pub enum CallTiming {
     /// Logo à saída da curva, sobre o que acabou de acontecer.
     #[default]
     AfterCorner,
-    /// Na volta seguinte, antes de chegar à curva ("na curva 4, trava nos 100").
+    /// Na volta seguinte, antes de chegar à curva ("a seguir, curva 4: trava 15 metros mais cedo").
     BeforeCorner,
 }
 
@@ -82,6 +82,11 @@ impl DrivingMode {
 
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.id() == id)
+    }
+
+    /// Corrida, defesa e a poupar: o piloto tem mais em que pensar do que a volta perfeita.
+    pub fn is_busy(self) -> bool {
+        !matches!(self, DrivingMode::Qualifying | DrivingMode::Attack)
     }
 
     /// Este problema vale um conselho neste modo?
@@ -298,10 +303,10 @@ impl DriverPrefs {
             Detail::Normal => 2,
             Detail::Full => 4,
         };
-        // Em corrida, defesa e a poupar, o piloto tem mais em que pensar: um a menos.
-        match self.mode {
-            DrivingMode::Qualifying | DrivingMode::Attack => n,
-            _ => n.saturating_sub(1).max(1),
+        if self.mode.is_busy() {
+            n.saturating_sub(1).max(1)
+        } else {
+            n
         }
     }
 

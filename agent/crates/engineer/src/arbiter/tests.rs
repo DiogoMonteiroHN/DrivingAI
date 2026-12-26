@@ -149,7 +149,7 @@ fn corner_zones() {
         min_speed_kmh: 90.0,
         apex_gear: 2,
         brake_m: 420.0,
-        turn_in_m: 460.0,
+        braked: true,
         throttle_m: 560.0,
         window_m: (370.0, 660.0),
     };
@@ -167,9 +167,11 @@ fn coach_calls_become_messages() {
         loss_ms: 300.0,
         text: "Curva 4: trava nos 100.".into(),
         before_m: Some(1_600.0),
+        later_m: Some(40.0),
     };
     let m = Message::from_call(call, 1_000);
     assert_eq!(m.before_m, Some(1_600.0));
+    assert_eq!(m.later_m, Some(40.0));
     assert_eq!(m.key, "corner.4");
     assert_eq!(m.priority, Priority::Normal);
     assert_eq!(m.expires_ms, 1_000 + CORNER_TIP_TTL_MS);
@@ -478,4 +480,25 @@ fn information_that_can_wait_stays_out_of_the_traffic() {
     assert_eq!(said(a.poll(st(3_000), &p)).as_deref(), Some("conselho"));
     assert_eq!(a.poll(st(CALM_MS - 1), &p), None);
     assert_eq!(said(a.poll(st(CALM_MS), &p)).as_deref(), Some("distancia"));
+}
+
+/// Com um carro logo à frente, travar mais tarde era bater-lhe: espera. O resto diz-se.
+#[test]
+fn braking_later_waits_while_there_is_a_car_close_ahead() {
+    let p = DriverPrefs::default();
+    let atras = |now_ms| DrivingState {
+        close_ahead: true,
+        ..st(now_ms)
+    };
+    let tarde = |key: &str| Message {
+        later_m: Some(40.0),
+        ..msg(key, Topic::Braking, Priority::Normal, 0)
+    };
+    let mut a = Arbiter::new();
+    a.push(tarde("corner.1"), &p);
+    a.push(msg("corner.2", Topic::Braking, Priority::Normal, 1), &p);
+    assert_eq!(said(a.poll(atras(100), &p)).as_deref(), Some("corner.2"));
+    a.finished_speaking(1_000);
+    assert_eq!(a.poll(atras(4_000), &p), None);
+    assert_eq!(said(a.poll(st(4_100), &p)).as_deref(), Some("corner.1"));
 }

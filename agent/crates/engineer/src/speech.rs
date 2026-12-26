@@ -1,12 +1,11 @@
 //! Das frases do engenheiro para os pedaços de voz gravados (passo 7).
 //!
-//! O engenheiro escreve frases curtas com números ("Curva 1: estás a travar na placa dos
-//! 100. Trava nos 50."). A voz não as lê com um TTS genérico: junta pedaços gravados da
-//! biblioteca (`agent/voice/<língua>/`), cada um com um id que é o mesmo em todas as
-//! línguas (`corner.1`, `brake.current.100`, `brake.target.50`). Este módulo converte a
-//! frase nesses ids. Se alguma parte não tiver pedaço conhecido, devolve `None` e a voz
-//! diz a frase inteira com a voz gerada na hora (nunca meia frase gravada e meia gerada). Em
-//! pista só se diz o que está todo gravado ([`Recorded`]).
+//! O engenheiro escreve frases curtas com números ("Curva 1: trava 15 metros mais tarde."). A voz
+//! não as lê com um TTS genérico: junta pedaços gravados da biblioteca
+//! (`agent/voice/<língua>/`), cada um com um id que é o mesmo em todas as línguas (`corner.1`,
+//! `brake.later.15`). Este módulo converte a frase nesses ids. Se alguma parte não tiver pedaço
+//! conhecido, devolve `None` e a voz diz a frase inteira com a voz gerada na hora (nunca meia
+//! frase gravada e meia gerada). Em pista só se diz o que está todo gravado ([`Recorded`]).
 
 use std::sync::Arc;
 
@@ -388,6 +387,7 @@ fn corner_body(rest: &str) -> Option<Vec<String>> {
             format!("duel.gain.{tenths}"),
         ]);
     }
+    // As placas ainda não se dizem (ver `corners::message`): as frases estão gravadas, por usar.
     // Duas frases: placa onde travou + placa onde travar.
     for (start, id) in [
         ("estás a travar na placa dos ", "brake.current"),
@@ -434,7 +434,8 @@ fn corner_body(rest: &str) -> Option<Vec<String>> {
     brief(rest)
 }
 
-/// Briefing: "trava nos 100, em 3.ª, 125 km/h no meio." (a placa e a mudança são opcionais).
+/// Briefing: "em 3.ª, 125 km/h no meio." (a mudança é opcional; "trava nos 100," no início está
+/// gravado, mas ainda não se diz).
 fn brief(rest: &str) -> Option<Vec<String>> {
     let body = rest.strip_suffix(" km/h no meio.")?;
     let mut parts: Vec<&str> = body.split(", ").collect();
@@ -538,13 +539,13 @@ mod tests {
     fn every_engineer_phrase_maps_to_pieces() {
         use crate::corners::message;
         use crate::{Corner, Finding, corner_brief};
-        let corner = |n: u8, brake_m: f32, v: f32, g: i8| Corner {
+        let corner = |n: u8, v: f32, g: i8| Corner {
             number: n,
             apex_m: 1_050.0,
             min_speed_kmh: v,
             apex_gear: g,
-            brake_m,
-            turn_in_m: 1_000.0,
+            brake_m: 900.0,
+            braked: true,
             throttle_m: 1_150.0,
             window_m: (800.0, 1_200.0),
         };
@@ -557,39 +558,33 @@ mod tests {
         for n in [1u8, 7, 15, 30] {
             for v in (50..=330).step_by(7) {
                 let v = v as f32 + 0.4;
-                for g in 1i8..=8 {
-                    for before in [12.0f32, 48.0, 55.0, 97.0, 104.0, 150.0, 166.0, 203.0, 240.0] {
-                        add("briefing", corner_brief(&corner(n, 1_000.0 - before, v, g)));
-                    }
+                for g in 0i8..=8 {
+                    add("briefing", corner_brief(&corner(n, v, g)));
                 }
-                let tgt = corner(n, 900.0, v, 3);
-                let mine = corner(n, 880.0, v - 9.7, 3);
+                let tgt = corner(n, v, 3);
+                let mine = corner(n, v - 9.7, 3);
                 add(
                     "velocidade",
                     message(&tgt, &mine, Some(&Finding::SlowApex { by_kmh: 9.7 })),
                 );
             }
             for by in [5.0f32, 12.0, 37.0, 66.0, 98.0] {
-                let tgt = corner(n, 900.0, 100.0, 3);
-                for mine_brake in [850.0f32, 870.0, 899.0, 905.0, 930.0, 950.0] {
-                    let mine = corner(n, mine_brake, 100.0, 3);
-                    add(
-                        "travar mais tarde",
-                        message(&tgt, &mine, Some(&Finding::BrakesEarly { by_m: by })),
-                    );
-                    add(
-                        "travar mais cedo",
-                        message(&tgt, &mine, Some(&Finding::BrakesLate { by_m: by })),
-                    );
-                }
-                let c = corner(n, 900.0, 100.0, 3);
+                let c = corner(n, 100.0, 3);
+                add(
+                    "travar mais tarde",
+                    message(&c, &c, Some(&Finding::BrakesEarly { by_m: by })),
+                );
+                add(
+                    "travar mais cedo",
+                    message(&c, &c, Some(&Finding::BrakesLate { by_m: by })),
+                );
                 add(
                     "acelerar",
                     message(&c, &c, Some(&Finding::LateThrottle { by_m: by })),
                 );
             }
             for g in 1i8..=8 {
-                let c = corner(n, 900.0, 100.0, g);
+                let c = corner(n, 100.0, g);
                 add(
                     "mudança",
                     message(
@@ -602,23 +597,42 @@ mod tests {
                     ),
                 );
             }
-            let c = corner(n, 900.0, 100.0, 3);
+            let c = corner(n, 100.0, 3);
             add("linha", message(&c, &c, None));
         }
+        // Também ditas antes da curva, na volta seguinte.
         let before: Vec<String> = texts
             .iter()
-            .filter(|t| t.contains("estás a travar"))
-            .map(|t| {
-                t.replacen("Curva ", "A seguir, curva ", 1).replacen(
-                    "estás a travar",
-                    "da última vez travaste",
-                    1,
-                )
-            })
+            .filter(|t| !t.ends_with(" km/h no meio."))
+            .map(|t| t.replacen("Curva ", "A seguir, curva ", 1))
             .collect();
         texts.extend(before);
-        let missing: Vec<&String> = texts.iter().filter(|t| pieces(t).is_none()).collect();
-        assert!(missing.is_empty(), "frases sem pedaços: {missing:#?}");
+        let mut ids = std::collections::BTreeSet::new();
+        for t in &texts {
+            ids.extend(pieces(t).unwrap_or_else(|| panic!("sem pedaços: {t}")));
+        }
+        // Nada de placas nem de distância até à curva, enquanto nenhuma pista tiver as posições
+        // reais das placas (ver `corners::message`).
+        for ate_a_curva in [
+            "brake.current.",
+            "brake.last.",
+            "brake.target.",
+            "brake.near.",
+            "brief.brake.",
+        ] {
+            let ditas: Vec<_> = ids.iter().filter(|i| i.starts_with(ate_a_curva)).collect();
+            assert!(ditas.is_empty(), "{ditas:?}");
+        }
+        // E está tudo gravado nas 4 línguas: o pedaço no manifesto e o `.ogg` no disco.
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let m = std::fs::read_to_string(voz.join(lingua).join("manifest.json")).unwrap();
+            for id in &ids {
+                assert!(m.contains(&format!("\"{id}\": {{")), "{id} em {lingua}");
+                let som = voz.join(lingua).join(format!("{id}.ogg"));
+                assert!(som.is_file(), "{}", som.display());
+            }
+        }
         // Cada tipo apareceu muitas vezes (não só "perdes tempo").
         for kind in [
             "briefing",
@@ -632,19 +646,6 @@ mod tests {
             assert!(
                 by_kind.get(kind).copied().unwrap_or(0) >= 4,
                 "{kind}: {by_kind:?}"
-            );
-        }
-        for want in [
-            "metros mais cedo.",
-            "acelera a fundo",
-            "perto da placa dos",
-            "Trava nos",
-            "trava a ",
-            "trava nos ",
-        ] {
-            assert!(
-                texts.iter().any(|t| t.contains(want)),
-                "nenhuma frase com «{want}»"
             );
         }
     }

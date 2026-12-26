@@ -8,8 +8,10 @@ mod cenas;
 mod cruzamentos;
 mod diretor;
 mod especialistas;
+mod justo;
 mod meta;
 mod momentos;
+mod mudancas;
 mod radio;
 
 const LEN: f32 = 4000.0;
@@ -190,7 +192,7 @@ fn the_engineer_speaks_about_the_slow_corner_on_the_next_straight() {
     let (_, said) = run(&[TRACK, slow]);
     let c1 = said
         .iter()
-        .filter(|(_, t)| t.starts_with("Curva 1: estás a travar"))
+        .filter(|(_, t)| t == "Curva 1: trava 15 metros mais tarde.")
         .count();
     assert_eq!(
         c1, 1,
@@ -467,9 +469,7 @@ fn after_a_flashback_into_the_previous_lap_old_advice_is_not_repeated() {
         }
     }
     assert!(
-        after
-            .iter()
-            .all(|t| !t.starts_with("Curva 1: estás a travar")),
+        after.iter().all(|t| !t.starts_with("Curva 1: trava ")),
         "não repete o que já disse sobre a curva 1: {after:?}"
     );
     assert_eq!(
@@ -689,6 +689,7 @@ fn other_buttons_and_another_action_do_nothing() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        passou: false,
         topic: None,
     });
     assert!(p.set_talk_action(2));
@@ -848,6 +849,7 @@ fn the_newest_button_events_are_kept() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        passou: false,
         topic: None,
     });
     let mut t = 0;
@@ -3829,6 +3831,7 @@ fn the_same_button_on_both_sources_counts_once() {
         corner: None,
         text: "olá".into(),
         conversa: false,
+        passou: false,
         topic: None,
     });
     p.set_talk_source(TalkSource::Wheel);

@@ -415,11 +415,12 @@ fn a_late_start_is_not_a_stopped_car_on_a_restart_nor_before_the_lights() {
     }
 }
 
-/// Com um carro ao lado, não se diz como fazer a curva ("Trava nos 50."), mesmo que ele já lá
-/// estivesse quando o conselho chegou. Se ele se for embora a tempo, diz-se; senão, caduca.
+/// Com um carro ao lado, não se diz como fazer a curva ("trava 15 metros mais tarde."), mesmo que
+/// ele já lá estivesse quando o conselho chegou. Se ele se for embora a tempo, diz-se; senão,
+/// caduca.
 #[test]
 fn corner_advice_waits_while_a_car_is_alongside() {
-    const CONSELHO: &str = "Curva 5: estás a travar na placa dos 100. Trava nos 50.";
+    const CONSELHO: &str = "Curva 5: trava 15 metros mais tarde.";
     let com_carro_ate = |sai: f32| {
         let mut b = Luta::nova();
         b.ate(10.0);

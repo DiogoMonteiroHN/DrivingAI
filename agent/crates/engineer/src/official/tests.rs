@@ -14,7 +14,7 @@ fn zone(number: u8, apex_m: f32) -> Corner {
         min_speed_kmh: 100.0,
         apex_gear: 3,
         brake_m: apex_m - 100.0,
-        turn_in_m: apex_m - 40.0,
+        braked: true,
         throttle_m: apex_m + 50.0,
         window_m: (apex_m - 150.0, apex_m + 150.0),
     }

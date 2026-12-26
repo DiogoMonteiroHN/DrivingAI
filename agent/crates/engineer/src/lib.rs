@@ -34,8 +34,8 @@ mod zones;
 
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
 pub use corners::{
-    Corner, CornerAdvice, CornerMetric, Finding, board_phrase, compare, corner_brief,
-    detect_corners, lap_measures, lap_metrics, renumber_like,
+    Corner, CornerAdvice, CornerMetric, Finding, compare, corner_brief, detect_corners,
+    lap_measures, lap_metrics, renumber_like,
 };
 pub use duel::{duel_call, mate_gains};
 pub use fatigue::{fatigue_call, in_rhythm, off_track_call};
@@ -48,7 +48,7 @@ pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
 pub use stint::{Gap, LapStart, Stint, StintCall};
 pub use summary::{
-    RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
+    LapFacts, RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,
 };
 pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus, TeamSummary};

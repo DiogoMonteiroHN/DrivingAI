@@ -266,13 +266,16 @@ fn the_session_summary_measures_the_chicane_where_the_session_does() {
     v.push(volta(6, LONGE_MELHOR, 0.0, 88_000));
     let r = crate::summary::session_summary(
         &v,
-        &[],
+        &crate::summary::LapFacts {
+            conditions: &[],
+            fair: &|_, _, _, a| Some(a),
+        },
         &fixed,
         true,
         false,
         crate::lingua::Lingua::PtPt,
         &|m| Some(m.into()),
     );
-    let dica = "Curva 1: trava 40 metros mais tarde.";
+    let dica = "Curva 1: trava 15 metros mais tarde.";
     assert!(r.iter().any(|t| t == dica), "{r:?}");
 }

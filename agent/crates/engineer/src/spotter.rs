@@ -329,6 +329,22 @@ pub struct CarLap {
     pub sector: u8,
 }
 
+/// A menos de tantos segundos do carro da frente, o piloto trava por causa dele.
+pub const CLOSE_AHEAD_S: f32 = 1.0;
+
+/// Há um carro em pista logo à frente do piloto, a menos de [`CLOSE_AHEAD_S`] à velocidade
+/// `speed_ms` (m/s) a que ele vai? Conta quem lá está, mesmo que seja para dobrar.
+pub fn close_ahead(player: usize, laps: &[CarLap], track_length_m: f32, speed_ms: f32) -> bool {
+    let Some(me) = laps.get(player) else {
+        return false;
+    };
+    laps.iter().enumerate().any(|(i, l)| {
+        // Sem pista ou sem distância isto dá NaN, que não está em intervalo nenhum.
+        let ahead_m = (l.lap_distance_m - me.lap_distance_m).rem_euclid(track_length_m);
+        i != player && l.active && !l.in_pits && (0.0..=speed_ms * CLOSE_AHEAD_S).contains(&ahead_m)
+    })
+}
+
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
@@ -1194,6 +1210,15 @@ impl Spotter {
     /// Há uma amarela (ou Safety Car): "Pista livre." que ainda espere já não é verdade.
     pub fn track_is_yellow(&self) -> bool {
         self.safety_car || self.yellow.contains(&true)
+    }
+
+    /// Há uma amarela no setor onde fica este sítio (m na volta)? Quem lá passa abranda por
+    /// obrigação. Sem se saber onde começam os setores, não.
+    pub fn yellow_at(&self, d: f32) -> bool {
+        let [Some(s2), Some(s3)] = self.sector_start_m else {
+            return false;
+        };
+        d.is_finite() && self.yellow[usize::from(d >= s2) + usize::from(d >= s3)]
     }
 
     /// "Pista livre." não se chegou a dizer: as amarelas que o piloto ouviu continuam por
