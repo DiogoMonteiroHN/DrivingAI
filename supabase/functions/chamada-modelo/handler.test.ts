@@ -640,10 +640,25 @@ test("decisões: referências trocadas, número só se o piloto o disse, no máx
   const b = await responder(eventos("", [["registar_decisao", { tipo: "treino", texto: "10 voltas com os médios" }]]), "Faço dez voltas de treino.");
   assert.deepEqual(b.m.base.ultima().decisoes, [{ tipo: "treino", texto: "10 voltas com os médios (dito por ti)" }]);
   assert.equal(b.dito, "Fica registado.");
-  const c = await responder(eventos("Certo.", Array(5).fill(["registar_decisao", { tipo: "nota", texto: "Travar mais cedo" }])));
+  const c = await responder(eventos("Certo.", ["Travar mais cedo", "Poupar os médios", "Rever a asa", "Parar mais tarde", "Treinar partidas"].map((texto) => ["registar_decisao", { tipo: "nota", texto }])));
   assert.equal(c.m.base.ultima().decisoes.length, 3);
   // Decisão que cai, sem texto: não se diz que ficou registada.
   assert.equal((await responder(eventos("", [["registar_decisao", { tipo: "alvo", texto: "Fazer 1:29" }]]))).dito, FRASES["pt-PT"].sem_numero);
+});
+
+test("decisões: a mesma duas vezes na mesma resposta conta uma", async (t) => {
+  calar(t);
+  const uma: Ferramenta = ["registar_decisao", { tipo: "treino", texto: "Travar mais tarde." }];
+  const m = mundo();
+  await responder(eventos("Fica combinado.", [uma, uma, ["registar_decisao", { tipo: "nota", texto: "Travar mais tarde." }]]), "Boa, faço isso.", m);
+  assert.deepEqual(m.base.ultima().decisoes, [{ tipo: "treino", texto: "Travar mais tarde." }, { tipo: "nota", texto: "Travar mais tarde." }]);
+});
+
+test("a frase de espera é da ElevenLabs: dita pela IA, cai; sozinha, é como se ela não tivesse respondido", async (t) => {
+  calar(t);
+  assert.equal((await responder(eventos("Deixa-me ver. Os travões aguentaram bem."))).dito, "Os travões aguentaram bem.");
+  assert.equal((await responder(eventos("Deixa-me ver os travões. Aguentaram bem."))).dito, "Deixa-me ver os travões. Aguentaram bem.");
+  assert.equal((await responder(eventos("Deixa-me ver."))).dito, FRASES["pt-PT"].falha);
 });
 
 test("despedida do piloto: dita em content e end_call só com o motivo", async (t) => {

@@ -62,9 +62,10 @@ export function juntarFalas(falas: string[]): string | null {
  *  interrompida aí). */
 export function semEspera(ouvido: string): string {
   const t = ouvido.trim();
+  const cortado = t.replace(/(?:\.{2,}|…)$/u, "").trimEnd();
   for (const e of Object.values(ESPERA)) {
     if (t.startsWith(e)) return t.slice(e.length).trimStart();
-    if (t && e.startsWith(t)) return "";
+    if (cortado && e.startsWith(cortado)) return "";
   }
   return ouvido;
 }

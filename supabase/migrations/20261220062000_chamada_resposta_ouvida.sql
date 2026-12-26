@@ -1,10 +1,10 @@
--- Conversa por voz: fica registada a resposta que o piloto ouviu (docs/CHAMADA.md, 1.3 e [?19]).
+-- Conversa por voz: fica registada a resposta que o piloto ouviu (docs/CHAMADA.md, 1.2 e [?19]).
 --
 -- A ElevenLabs faz às vezes dois pedidos para a mesma fala, o segundo já com as palavras corrigidas, e diz a resposta do
 -- primeiro (visto a 26/12/2026). A base dava por dita a do último: o histórico que ia à IA, as decisões e o debrief ficavam
 -- com uma resposta que ninguém ouviu, e o engenheiro repetia o que já tinha dito.
 -- Agora guarda-se também a resposta de um pedido substituído, e o que a ElevenLabs diz que se ouviu decide qual delas vale.
--- As quatro funções da secção 2 são as de 20261220059000, só com essa parte a mais.
+-- As cinco funções da secção 2 são as de 20261220059000, só com essa parte a mais.
 
 -- ---------------------------------------------------------------------------------------
 -- 1. A peça nova (interna: ninguém a chama de fora)
@@ -37,7 +37,7 @@ begin
      where m.chamada_id = c.id and m.id in (select (f.j ->> 'mensagem')::bigint from jsonb_array_elements(u.frases) f (j));
     delete from public.debrief_decisoes d
      where d.id in (select max(x.id) from jsonb_array_elements(u.decisoes) with ordinality e (j, i)
-                    join public.debrief_decisoes x on x.session_id = c.session_id and x.created_at >= c.fim
+                    join public.debrief_decisoes x on x.session_id = c.session_id and x.created_at >= c.criada_em
                                                   and x.tipo = e.j ->> 'tipo' and x.texto = e.j ->> 'texto'
                     group by e.i);
   end if;
@@ -50,6 +50,7 @@ begin
   end if;
   update public.chamada_turnos x
      set tipo = s.tipo, frases = u.frases, ouvidas = u.ouvidas, decisoes = s.decisoes, fim = s.fim, ouvido = p_ouvido,
+         pedido_em = s.pedido_em,
          feito_em = coalesce(x.feito_em, now()), estado = case x.estado when 'em_curso' then 'feito' else x.estado end
    where x.id = u.id;
   return true;
@@ -282,11 +283,11 @@ begin
         perform public.chamada_decisoes_no_debrief(c, v_decisoes);
       end if;
       update public.chamada_turnos x set feito_em = now(), tipo = p_tipo, frases = t.frases, ouvidas = t.ouvidas, decisoes = v_decisoes where x.id = t.id;
-      -- Se já só se esperava por ela, acerta-se agora, para a reserva não ficar presa até à ronda. Sem esperar pelo
-      -- trinco: quem o tem pode estar à espera desta linha (e então, se for o aviso do fim, acerta ele).
-      if pg_try_advisory_xact_lock(hashtextextended('chamada', 0)) then
-        perform public.acertar_chamada(c.id);
-      end if;
+    end if;
+    -- Se já só se esperava por ela, acerta-se agora, para a reserva não ficar presa até à ronda. Sem esperar pelo
+    -- trinco: quem o tem pode estar à espera desta linha (e então, se for o aviso do fim, acerta ele).
+    if pg_try_advisory_xact_lock(hashtextextended('chamada', 0)) then
+      perform public.acertar_chamada(c.id);
     end if;
     return jsonb_build_object('guardado', false, 'motivo', 'terminada');
   elsif t.estado <> 'em_curso' then
@@ -397,7 +398,7 @@ begin
      order by x.ordem desc limit 1;
   end if;
   -- Não é a de nenhum: pode ser a de um pedido que o último substituiu.
-  if a.id is null and v_tem_letras and not v_mesma and v_ouvidas is null and public.chamada_troca_resposta(c, u.id, v_resposta) then
+  if a.id is null and v_tem_letras and v_ouvidas is null and public.chamada_troca_resposta(c, u.id, v_resposta) then
     select * into u from public.chamada_turnos x where x.id = u.id;
     v_ouvidas := public.frases_ouvidas(u.frases, v_resposta);
   end if;
@@ -451,4 +452,52 @@ begin
     update public.chamada_turnos x set frases = public.chamada_resposta_no_debrief(c, x)
      where x.conversa_id = p_conversa and x.lugares is not null and x.ouvidas > 0 and not x.frases @? '$[*].mensagem';
   end if;
+end $$;
+
+create or replace function public.liquidar_conversa(p_conversa text, p_segundos int, p_custo_usd numeric, p_ouvido text,
+  p_fala text default null, p_antes text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  c public.debrief_chamadas;
+  v public.chamada_conversas;
+begin
+  if p_segundos is null or p_segundos not between 0 and 3600 or p_custo_usd not between 0 and 50
+     or length(p_fala) > 1000 then
+    raise exception 'acerto inválido' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('chamada', 0));
+  select * into c from public.debrief_chamadas x
+   where x.id = (select y.chamada_id from public.chamada_conversas y where y.conversa_id = p_conversa) for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'motivo', 'desconhecida');
+  end if;
+  select * into v from public.chamada_conversas x where x.conversa_id = p_conversa;
+  if v.estado = 'liquidada' then
+    return jsonb_build_object('ok', true, 'repetida', true, 'estado', public.acertar_chamada(c.id));
+  end if;
+  update public.chamada_conversas x
+     set estado = 'liquidada', segundos = p_segundos,
+         -- Sem custo da ElevenLabs, calcula-se (nunca fica nulo: isso é a falta de resposta em 24 h).
+         custo_usd = coalesce(p_custo_usd, p_segundos / 60.0 * (select p.eur_por_minuto_chamada from public.custos_precos p)
+                                           * (select k.usd_por_eur from public.chamada_config k))
+   where x.conversa_id = p_conversa;
+  if p_custo_usd is null then
+    update public.debrief_chamadas x set estimado = true where x.id = c.id;
+  end if;
+
+  perform public.fim_da_conversa(c, p_conversa, p_ouvido, p_fala, p_antes);
+
+  -- Se a última coisa que ele ouviu, inteira, foi uma despedida que ainda não tinha fechado a chamada (era a de um pedido
+  -- substituído, ou a ligação caiu a meio dela), fecha-a agora. Só na conversa que está viva: a outra já foi retomada.
+  if v.estado = 'ativa' then
+    perform public.fechar_chamada(c.id, x.fim) from (select y.* from public.chamada_turnos y
+      where y.conversa_id = p_conversa and y.estado <> 'substituido' order by y.ordem desc limit 1) x
+     where x.fim is not null and x.ouvidas = jsonb_array_length(x.frases);
+  end if;
+  -- Ainda aberta: se houve pedidos há pouco, o piloto pode estar a retomar.
+  if (select max(coalesce(x.ultima_em, x.criada_em)) from public.chamada_conversas x where x.chamada_id = c.id)
+     <= now() - interval '2 minutes' then
+    perform public.fechar_chamada(c.id, 'caiu');
+  end if;
+  return jsonb_build_object('ok', true, 'repetida', false, 'estado', public.acertar_chamada(c.id));
 end $$;

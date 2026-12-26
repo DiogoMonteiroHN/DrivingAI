@@ -729,6 +729,11 @@ begin
     ('velho terminar liquidar novo', 'Os médios aguentaram bem. Notaste isso?', inteira, 'Poupar os médios.'),
     ('velho terminar novo liquidar', 'Os médios aguentaram bem. Notaste isso?', inteira, 'Poupar os médios.'),
     ('novo terminar velho liquidar', 'Os médios aguentaram bem. Notaste isso?', inteira, 'Poupar os médios.'),
+    ('terminar liquidar velho novo', 'Os médios aguentaram bem. Notaste isso?', inteira, 'Poupar os médios.'),
+    -- E a seguir diz outra coisa, que começa pelas mesmas palavras da pergunta, ou é só essas.
+    ('velho novo terminar continuou', 'Os médios aguentaram bem. Notaste isso?', inteira || ', ["piloto", null, "Os médios aguentaram? No fim, não."]', 'Poupar os médios.'),
+    ('velho novo continuou terminar', 'Os médios aguentaram bem. Notaste isso?', inteira || ', ["piloto", null, "Os médios aguentaram? No fim, não."]', 'Poupar os médios.'),
+    ('velho novo terminar repetiu', 'Os médios aguentaram bem. Notaste isso?', inteira || ', ["piloto", null, "Os médios aguentaram?"]', 'Poupar os médios.'),
     -- Disse a do segundo, ou não se reconhece: fica como estava.
     ('velho novo ouviu terminar', 'Fica registado.', ', ["engenheiro", null, "Fica registado."], ["piloto", null, "Sim."]', 'Rever a asa.'),
     ('velho novo ouviu terminar', 'Outra coisa.', ', ["engenheiro", null, "Fica registado."], ["piloto", null, "Sim."]', 'Rever a asa.'),
@@ -762,6 +767,8 @@ begin
             -- Entretanto escreveu no debrief: o que entrar depois fica antes disto.
             insert into public.debrief_mensagens (session_id, user_id, papel, texto) values (sb, b, 'piloto', 'Agora por escrito.');
           when 'liquidar' then perform public.liquidar_conversa(k, 60, 0.08, null, null, caso.ouviu);
+          when 'continuou' then perform public.liquidar_conversa(k, 60, 0.08, null, 'Os médios aguentaram? No fim, não.', caso.ouviu);
+          when 'repetiu' then perform public.liquidar_conversa(k, 60, 0.08, null, 'Os médios aguentaram?', caso.ouviu);
           when 'cortada' then perform public.liquidar_conversa(k, 60, 0.08, caso.ouviu, null, caso.ouviu);
           when 'apagar' then
             delete from public.debrief_mensagens m where m.session_id = sb;
@@ -777,6 +784,8 @@ begin
         select string_agg(d.texto, ' | ' order by d.id) into decidiu from public.debrief_decisoes d where d.session_id = sb and d.created_at >= now();
         assert decidiu = caso.decisao, caso.passos || ' / ' || caso.ouviu || ': ' || coalesce(decidiu, '-');
       end if;
+      -- Nada fica à espera da ronda.
+      assert (pg_temp.c(ch)).estado = case when caso.passos ~ 'ouviu' then 'terminada' else 'liquidada' end, caso.passos || ': ' || (pg_temp.c(ch)).estado;
       assert (select count(*) from public.debrief_decisoes d where d.session_id = sb and d.created_at < now()) = 1, caso.passos || ': tirou uma decisão de outro debrief';
       raise exception 'desfazer' using errcode = 'UNDO0';
     exception when sqlstate 'UNDO0' then null;
@@ -792,6 +801,49 @@ begin
     perform pg_temp.diz(novo, jsonb_build_array(pg_temp.frase('Os médios aguentaram bem.'), pg_temp.frase('E os travões?')), null, d_calada);
     r := pg_temp.turno(k, 4, 'Sim.', 'Os médios aguentaram bem.');
     assert r #>> '{historico,-1,decisoes,0,texto}' = 'Rever a asa.', r::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- A despedida que ele ouviu era a do primeiro: a chamada fecha com a transcrição, sem esperar pela ronda.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    velho := pg_temp.turno(k, 2, 'Até amanha', abre);
+    novo := pg_temp.turno(k, 2, 'Até amanhã.', abre);
+    perform pg_temp.diz(velho, jsonb_build_array(pg_temp.frase('Bom treino.')), 'despedida');
+    perform pg_temp.diz(novo, calada);
+    assert (pg_temp.c(ch)).estado = 'aberta';
+    perform public.liquidar_conversa(k, 60, 0.08, null, null, 'Bom treino.');
+    assert ((pg_temp.c(ch)).estado, (pg_temp.c(ch)).motivo_fim) = ('liquidada', 'despedida'), (pg_temp.c(ch))::text;
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+  -- Mas o aviso atrasado de uma conversa que já se retomou não fecha a nova.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    velho := pg_temp.turno(k, 2, 'Até amanha', abre);
+    novo := pg_temp.turno(k, 2, 'Até amanhã.', abre);
+    perform pg_temp.diz(velho, jsonb_build_array(pg_temp.frase('Bom treino.')), 'despedida');
+    perform pg_temp.diz(novo, calada);
+    assert public.ligar_conversa(ch, 'conv_sintetica0031') = '{"ok": true}';
+    perform public.liquidar_conversa(k, 60, 0.08, null, null, 'Bom treino.');
+    assert (pg_temp.c(ch)).estado = 'aberta', 'fechou a conversa retomada';
+    raise exception 'desfazer' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then null;
+  end;
+
+  -- O aviso do último minuto ia na segunda, e ele ouviu a primeira: vai na seguinte.
+  begin
+    ch := pg_temp.abre(b, sb, k);
+    update public.debrief_chamadas x set prazo = now() + interval '63 seconds' where x.id = ch;
+    velho := pg_temp.turno(k, 2, 'Os remédios aguentaram?', abre);
+    update public.debrief_chamadas x set prazo = now() + interval '60 seconds' where x.id = ch;
+    update public.chamada_turnos x set pedido_em = x.pedido_em - interval '3 seconds' where x.chamada_id = ch;
+    novo := pg_temp.turno(k, 2, 'Os médios aguentaram?', abre);
+    assert velho ->> 'avisar_fim' = 'false' and novo ->> 'avisar_fim' = 'true';
+    perform pg_temp.diz(velho, dita);
+    perform pg_temp.diz(novo, calada);
+    assert pg_temp.turno(k, 4, 'Sim.', 'Os médios aguentaram bem. Notaste isso?') ->> 'avisar_fim' = 'true', 'o aviso perdeu-se';
     raise exception 'desfazer' using errcode = 'UNDO0';
   exception when sqlstate 'UNDO0' then null;
   end;

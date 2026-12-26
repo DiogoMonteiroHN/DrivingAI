@@ -114,6 +114,8 @@ test("lerPedido: a frase de espera da ElevenLabs não faz parte da resposta", ()
   // Só no princípio, e só se for ela.
   assert.equal(ouvido("Deixa-me ver os travões."), "Deixa-me ver os travões.");
   assert.equal(ouvido("Certo. Deixa-me ver."), "Certo. Deixa-me ver.");
+  assert.equal(ouvido("Deixa-me..."), "");
+  assert.equal(ouvido("Deixa-me ver…"), "");
   assert.equal(ouvido("Deixa"), "", "pode ser da resposta, mas com menos de uma frase conta como não ouvida: dá no mesmo");
   assert.equal(ouvido(""), "");
 });
@@ -413,7 +415,7 @@ test("instruções: as proibições de segurança continuam lá, e há sempre o 
       /if nobody has said what the car does, ask only that/, /suggest ONE change, in one direction, without a number/, /only ask which one, once/,
       // O que fica combinado.
       /do not say it is agreed, and register nothing, until they answer/, /leave it out of what you say and tell them where to check it/, /never "repeat what you did"/, /only one the driver has just said/,
-      /unless they ask: after an "ok", say something new/, /in the same reply, unless already registered/,
+      /the opening included, unless they ask\./, /\(an "ok" to a suggestion counts\)/, /If they also say goodbye, pick one and register it/, /never what the fact says/, /in the same reply, unless already registered/,
     ]) assert.match(i, regra, l);
   }
 });

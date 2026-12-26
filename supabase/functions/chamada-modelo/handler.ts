@@ -10,7 +10,7 @@
 // Nos registos só entram códigos de erro e tempos, nunca falas, valores, ids ou segredos.
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
-import { lerAte } from "../_shared/chamada-elevenlabs.ts";
+import { lerAte, semEspera } from "../_shared/chamada-elevenlabs.ts";
 import { FRASES } from "../_shared/chamada-frases.ts";
 import {
   type Bruta,
@@ -32,6 +32,7 @@ import {
   CABECALHO_LINGUA,
   CONVERSA_ENSAIO,
   type Decisao,
+  ESPERA,
   type FimServidor,
   type Frase,
   ID_CONVERSA,
@@ -232,10 +233,13 @@ async function responder(x: Contexto, d: Deps, saida: Saida): Promise<Fim> {
 /** Uma despedida fixa vai com o end_call; a da IA já se disse como as outras frases. */
 const comMensagem = (reason: FimServidor, frases: Frase[]): Fim => ({ reason, message: frases.map((f) => f.falado).join(" ") });
 
+const soPalavras = (texto: string) => texto.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 /** Verifica e diz as frases de uma resposta, até 8 e `maximo` caracteres, cada uma só uma vez. Só
  *  fala um especialista por resposta e, seguidas, só três frases; o resto sai na voz do engenheiro. */
 function narrador(r: Regras, dizer: (f: Frase) => void, maximo: number): (brutas: Bruta[]) => void {
-  const ouvidas = new Set<string>();
+  // A frase de espera é só da ElevenLabs: dita pela IA, tirava-se do que o piloto ouviu e a resposta não se reconhecia.
+  const ouvidas = new Set(Object.values(ESPERA).map(soPalavras));
   let quem: string | null = null;
   let seguidas = 0;
   let n = 0;
@@ -245,7 +249,7 @@ function narrador(r: Regras, dizer: (f: Frase) => void, maximo: number): (brutas
       const e = quemFala(b.etiqueta, r.participantes);
       const dele = e === (quem ?? e) && seguidas < LIMITES.frasesSeguidas;
       for (const f of verificarFrase(dele ? b : { ...b, etiqueta: null }, r)) {
-        const palavras = f.texto.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+        const palavras = soPalavras(f.texto);
         if (ouvidas.has(palavras)) continue;
         ouvidas.add(palavras);
         quem ??= e;
@@ -268,7 +272,7 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, { ditas, dizer }: S
   const corta = cortador();
   const falar = narrador(t, dizer, LIMITES.caracteresPorResposta);
   const ferramentas = new Map<number, { nome: string; json: string }>();
-  let houveTexto = false;
+  let texto = "";
   let recebidos = 0;
   let paragem: string | null = null;
 
@@ -303,7 +307,7 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, { ditas, dizer }: S
         clearTimeout(semTexto);
         semTexto = setTimeout(parar, d.prazos.semTexto);
         if (e.delta.type === "text_delta") {
-          houveTexto ||= e.delta.text.trim() !== "";
+          texto += e.delta.text;
           recebidos += e.delta.text.length;
           falar(corta.juntar(e.delta.text));
         } else if (e.delta.type === "input_json_delta") {
@@ -349,11 +353,11 @@ async function perguntar(t: TurnoNovo, x: Contexto, d: Deps, { ditas, dizer }: S
     } catch { /* cai a decisão */ }
     const falas = [...t.historico.map((h) => h.piloto), x.piloto].filter((p) => p !== null).slice(-3);
     const decisao = verificarDecisao(entrada, t, falas);
-    if (decisao) r.decisoes.push(decisao);
+    if (decisao && !r.decisoes.some((x) => x.tipo === decisao.tipo && x.texto === decisao.texto)) r.decisoes.push(decisao);
   }
   if (ditas.length || r.fim) return r;
   if (r.decisoes.length) dizer(fixa(frases.registado));
-  else if (houveTexto || ferramentas.size) dizer(fixa(frases.sem_numero));
+  else if (semEspera(texto).trim() || ferramentas.size) dizer(fixa(frases.sem_numero));
   else return falhou();
   return r;
 }
