@@ -4,9 +4,12 @@
  *  assinalar" (há dados e nada a dizer) é diferente de "sem dados". Funções puras (node --test). */
 import { mediana } from "./debrief.ts";
 import { temperaturaDaSessao } from "./biblioteca.ts";
+import { type ChaveCarro, factosCarro, type LinhaCarro } from "./carro-factos.ts";
+import { curvasMedidas, voltaMaisRapida, MIN_PERDA_MS } from "./curva-ganhar.ts";
 import { ESPECIALISTAS, frase, type IdEspecialista, type LinhaEquipa } from "./equipa-sessao.ts";
+import { type CarroDaVolta, gastoNaVolta, porRoda } from "./extras-ecra.ts";
 import { numerosOficiais } from "./mapa.ts";
-import { segundosSemSinal, type Sep, tempoVolta } from "./tempos.ts";
+import { diferencaDita, medidaDita, segundosSemSinal, type Sep, tempoVolta } from "./tempos.ts";
 import { SALTO_M, semSaltos } from "./travagens.ts";
 
 export type Facto = {
@@ -23,12 +26,15 @@ export type ChaveFacto =
   | "melhor_volta" | "sem_valida" | "curva_perde" | "curva_varia_travagem" | "curva_varia_vmin" | "ritmo_stint"
   | "contactos" | "penalizacoes" | "saidas_pista" | "voltas_anuladas"
   | "desgaste" | "desgaste_sem_composto" | "combustivel" | "paragem" | "mudou_pneus" | "temp_pista"
-  | "chuva_prevista" | "chuva_aviso" | "setup_mudou" | "setup_mudou_entre" | "setup_mais" | "dano_asa_frente" | "assinalou";
+  | "chuva_prevista" | "chuva_aviso" | "setup_mudou" | "setup_mudou_entre" | "setup_mais" | "dano_asa_frente" | "assinalou"
+  | ChaveCarro;
 export type FactosEquipa = { factos: Facto[]; semNada: IdEspecialista[]; semDados: IdEspecialista[] };
 
 export type VoltaFactos = {
   numero: number; tempo_ms: number | null; valida: boolean; s1_ms?: number | null; s3_ms?: number | null;
   corner_metrics?: { curva: number; delta_ms: number | null; travagem_m?: number | null; vmin_kmh?: number | null }[] | null;
+  /** Onde o jogo a anulou (m desde a meta; 0 = já começou anulada), se se sabe. */
+  anulada_m?: number | null;
 };
 export type ResumoSessao = { contactos: number; penalizacoes: number; saidas_pista: number; voltas_apagadas: number; terminou?: boolean | null };
 export type ConsumoFactos = { numero: number; combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
@@ -46,17 +52,20 @@ export type LeiturasEquipa = {
   /** Dos extras: o maior dano da asa da frente no início ou no fim de uma volta (%), e a última volta
    *  que os tem. `null`: não se sabe. */
   asaFrente?: { danoPct: number; ate: number } | null;
+  /** Os extras de cada volta: combustível, bateria, pneus e travões. `undefined`: não se leram, ou o piloto
+   *  ainda não aceitou um texto que diga que vão para a IA (`carroPodeIr`). */
+  linhasCarro?: LinhaCarro[];
 };
 export type DadosEquipa = LeiturasEquipa & {
   jogo: string; tipo_sessao: string; condicoes: unknown; voltas: VoltaFactos[];
   /** As frases do engenheiro na língua de quem lê (lib/frases-voz). */
   frases: Record<string, string>;
+  /** Os factos das retas (`factosRetas`), que vêm dos ficheiros das voltas: só o debrief os lê. */
+  retas?: Facto[];
 };
 
 /** Menos voltas do que isto é pouco: diz-se sempre "só N voltas medidas". */
 export const POUCAS_VOLTAS = 3;
-/** Com menos de 20 ms a página já mostra a curva como "igual" (tabela curva a curva). */
-export const MIN_PERDA_MS = 20;
 /** Tempo perdido no fim de uma volta e no início da seguinte para dizer que foi aí a paragem. */
 const PERDA_PARAGEM_MS = 12_000;
 /** E o que uma paragem perde de cada lado da meta (entrada e saída das boxes): um despiste perde-o
@@ -107,7 +116,7 @@ const DANO_ASA_PCT = 20;
 const numero = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 /** O 0 não é uma medida da condução: é o desgaste ou o combustível desligados no jogo. */
 const medida = (x: unknown, max: number): x is number => numero(x) && x > 0 && x <= max;
-const eCorrida = (d: DadosEquipa) => d.tipo_sessao === "corrida" || d.tipo_sessao === "sprint";
+export const eCorrida = (d: { tipo_sessao: string }) => d.tipo_sessao === "corrida" || d.tipo_sessao === "sprint";
 /** O que a app recebe de cada jogo (agent/crates/telemetry-*): só o F1 25 manda danos, previsão do
  *  tempo e pneus com nome; o LMU não manda contactos nem penalizações. Quem não podia ver nada
  *  fica "sem dados", nunca "sem nada a assinalar"; um jogo que não esteja aqui também. */
@@ -116,6 +125,8 @@ const VE: Record<string, readonly IdEspecialista[]> = {
   acc: ["spotter", "diretor"],
   iracing: ["spotter", "diretor"],
 };
+/** O jogo diz os contactos e as penalizações: zero é mesmo nenhum. */
+export const veIncidentes = (jogo: string) => (["spotter", "diretor"] as const).every((id) => VE[jogo]?.includes(id));
 const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 export function factosEquipa(dados: DadosEquipa): FactosEquipa {
@@ -134,14 +145,27 @@ export function factosEquipa(dados: DadosEquipa): FactosEquipa {
   if (r && r.saidas_pista > 0) junta("diretor", "saidas_pista", { n: r.saidas_pista }, null, 2);
   // Não são todas erros do piloto: a volta de saída das boxes e a do flashback também não contam.
   const anuladas = voltas.filter((v) => !v.valida).length || (r?.voltas_apagadas ?? 0);
-  if (anuladas > 0) junta("diretor", "voltas_anuladas", { n: anuladas }, null, 2);
-  pneusEEnergia(d, junta);
+  // As que o jogo cortou durante a volta: dessas sabe-se onde foi, e é lá que se pode fazer alguma coisa.
+  const cortadas = voltas.filter((v) => !v.valida && numero(v.anulada_m) && v.anulada_m > 0).length;
+  if (anuladas > 0) junta("diretor", "voltas_anuladas", { n: anuladas, ...(cortadas ? { cortadas } : {}) }, null, 2);
   if (eCorrida(d)) paragens(d, voltas, junta);
   // Com chuva a pista muda de volta para volta: nem a variação nem o ritmo são só do piloto.
-  if (!podeTerChovido(d)) {
-    const limpas = voltasLimpas(d.consumo, voltas, factos);
+  const seco = !podeTerChovido(d);
+  const limpas = voltasLimpas(d.consumo, voltas, factos);
+  curvaQuePerde(voltas, limpas, naParagem(factos), junta);
+  pneusEEnergia(d, limpas, junta);
+  if (seco) {
     variacao(d, limpas, junta);
     ritmoStint(d, limpas, junta);
+  }
+  // No contrarrelógio o jogo não gasta nada. Uma volta desfeita pode ter deixado cá a linha dela.
+  const existe = new Set(voltas.map((v) => v.numero));
+  const carro = d.tipo_sessao === "contra-relogio" ? [] : (d.linhasCarro ?? []).filter((l) => existe.has(l.numero));
+  if (carro.length > 0) {
+    factos.push(...factosCarro({
+      linhas: carro, limpas: new Set(limpas.map((v) => v.numero)), ultima: voltas.at(-1)!.numero, corrida: eCorrida(d), terminou: r?.terminou === true, seco,
+      setupKg: aplanar(d.setups?.find((s) => s.numero === 1)?.setup).combustivel ?? null,
+    }), ...(d.retas ?? []).filter((f) => seco || f.chave !== "reta_tempo"));
   }
 
   const temp = temperaturaDaSessao(d.condicoes);
@@ -205,7 +229,7 @@ function semFactos(id: IdEspecialista, d: DadosEquipa): "nada" | "dados" | null 
       return d.resumo === undefined ? null : d.resumo ? nada : "dados";
     case "pneus":
       // Medidas de vários pneus sem nome: há dados, mas não uma média que se possa dizer.
-      return d.consumo === undefined || desgastes(d).size > 0 ? null : semCarro;
+      return d.consumo === undefined || consumoMedido(d).some((l) => medida(l.desgaste_pct, MAX_PCT)) ? null : semCarro;
     case "energia":
       return d.consumo === undefined ? null : semCarro;
     case "setup":
@@ -224,25 +248,16 @@ function semFactos(id: IdEspecialista, d: DadosEquipa): "nada" | "dados" | null 
 }
 
 function performance(voltas: VoltaFactos[], junta: Junta) {
-  const comTempo = voltas.filter((v) => v.valida && numero(v.tempo_ms) && v.tempo_ms > 0);
-  if (comTempo.length > 0) {
-    // Empate: a primeira a fazer o tempo, como na página.
-    const m = comTempo.reduce((a, v) => (v.tempo_ms! < a.tempo_ms! ? v : a));
-    junta("performance", "melhor_volta", { volta: m.numero, ms: m.tempo_ms! }, comTempo.length, 3);
-  } else {
-    const n = voltas.filter((v) => numero(v.tempo_ms) && v.tempo_ms > 0).length;
-    if (n > 0) junta("performance", "sem_valida", { n }, null, 3);
-  }
-  // A curva com a maior perda mediana nas voltas válidas (a mesma conta do debrief).
-  const porCurva = new Map<number, number[]>();
-  for (const m of voltas.filter((v) => v.valida).flatMap((v) => v.corner_metrics ?? [])) {
-    if (numero(m.delta_ms)) porCurva.set(m.curva, [...(porCurva.get(m.curva) ?? []), m.delta_ms]);
-  }
-  const pior = [...porCurva]
-    .filter(([, ds]) => ds.length >= POUCAS_VOLTAS)
-    .map(([curva, ds]) => ({ curva, ms: mediana(ds)!, n: ds.length }))
-    .sort((a, b) => b.ms - a.ms || a.curva - b.curva)[0];
-  if (pior && pior.ms >= MIN_PERDA_MS) junta("performance", "curva_perde", { curva: pior.curva, ms: pior.ms }, pior.n, 3);
+  const cronometradas = voltas.filter(temTempo);
+  const m = voltaMaisRapida(voltas);
+  if (m) junta("performance", "melhor_volta", { volta: m.numero, ms: m.tempo_ms }, cronometradas.filter((v) => v.valida).length, 3);
+  else if (cronometradas.length > 0) junta("performance", "sem_valida", { n: cronometradas.length }, null, 3);
+}
+
+/** A curva que mais lhe custa (a mesma conta do debrief escrito e da conversa). */
+function curvaQuePerde(voltas: VoltaFactos[], limpas: VoltaFactos[], parou: (n: number) => boolean, junta: Junta) {
+  const [pior] = curvasMedidas(voltas, limpas, parou).filter((c) => c.n >= POUCAS_VOLTAS).sort((a, b) => b.ms - a.ms || a.curva - b.curva);
+  if (pior && pior.ms >= MIN_PERDA_MS) junta("performance", "curva_perde", { curva: pior.curva, ms: pior.ms, ...(pior.ateAli ? { ateAli: 1 } : {}) }, pior.n, 3);
 }
 
 /** As voltas em que se sabe que o piloto passou pelas boxes para trocar de pneus. */
@@ -339,24 +354,45 @@ export const compostoConhecido = (jogo: string, c: number | null): c is number =
 const consumoMedido = (d: DadosEquipa) =>
   d.tipo_sessao === "contra-relogio" ? [] : [...(d.consumo ?? [])].sort((a, b) => a.numero - b.numero);
 
-/** O desgaste medido, por composto (null = o jogo não o disse). */
-function desgastes(d: DadosEquipa): Map<number | null, number[]> {
-  const grupos = new Map<number | null, number[]>();
-  for (const l of consumoMedido(d)) {
-    if (medida(l.desgaste_pct, MAX_PCT)) grupos.set(l.composto, [...(grupos.get(l.composto) ?? []), l.desgaste_pct]);
-  }
-  return grupos;
+/** O que o pneu mais gasto perdeu numa volta; null se não se mediram os quatro. */
+function gastoDoPior(c: CarroDaVolta): number | null {
+  // As duas pela mesma ordem das rodas (a do ecrã), que não é a do jogo.
+  const [gasto, fim] = [gastoNaVolta(c), porRoda(c.fim?.desg)];
+  return gasto && fim && fim.every(numero) ? gasto[fim.indexOf(Math.max(...fim))] : null;
 }
 
-function pneusEEnergia(d: DadosEquipa, junta: Junta) {
-  const grupos = desgastes(d);
+/** O que cada volta gastou de pneus (por composto; null = o jogo não o disse) e de combustível. As linhas do
+ *  carro têm todas as voltas; o consumo que a app guarda à parte falha em muitas, e só vale onde elas não
+ *  chegam. */
+function gastos(d: DadosEquipa, limpas: VoltaFactos[]): { desgaste: Map<number | null, number[]>; kg: number[] } {
+  const contam = new Set(limpas.map((v) => v.numero));
+  const carros = d.tipo_sessao === "contra-relogio" ? [] : (d.linhasCarro ?? []).filter((l) => contam.has(l.numero) && !l.carro.boxes).map((l) => l.carro);
+  const por = (xs: { composto: number | null; pct: number | null }[]) => {
+    const grupos = new Map<number | null, number[]>();
+    for (const { composto, pct } of xs) if (medida(pct, MAX_PCT)) grupos.set(composto, [...(grupos.get(composto) ?? []), pct]);
+    return grupos;
+  };
+  const medido = consumoMedido(d);
+  const chegam = (carro: number[] = [], guardado: number[] = []) => (carro.length >= Math.min(POUCAS_VOLTAS, guardado.length) ? carro : guardado);
+  const doCarro = por(carros.map((c) => ({ composto: c.fim?.comp ?? null, pct: gastoDoPior(c) })));
+  const guardado = por(medido.map((l) => ({ composto: l.composto, pct: l.desgaste_pct })));
+  return {
+    desgaste: new Map([...new Set([...guardado.keys(), ...doCarro.keys()])].map((c) => [c, chegam(doCarro.get(c), guardado.get(c))])),
+    kg: chegam(
+      carros.map((c) => (c.ini?.comb_kg ?? NaN) - (c.fim?.comb_kg ?? NaN)).filter((x) => medida(x, MAX_KG)),
+      medido.map((l) => l.combustivel_kg).filter((x) => medida(x, MAX_KG)),
+    ),
+  };
+}
+
+function pneusEEnergia(d: DadosEquipa, limpas: VoltaFactos[], junta: Junta) {
+  const { desgaste: grupos, kg } = gastos(d, limpas);
   const semNome = [...grupos.keys()].filter((c) => !compostoConhecido(d.jogo, c)).length;
   for (const [c, xs] of grupos) {
     if (compostoConhecido(d.jogo, c)) junta("pneus", "desgaste", { composto: c, pct: media(xs) }, xs.length, 2);
     // Vários pneus sem nome: nem se misturam numa média nem se dizem sem se saber qual é qual.
     else if (semNome === 1) junta("pneus", "desgaste_sem_composto", { pct: media(xs) }, xs.length, 2);
   }
-  const kg = consumoMedido(d).map((l) => l.combustivel_kg).filter((x) => medida(x, MAX_KG));
   if (kg.length > 0) junta("energia", "combustivel", { kg: media(kg) }, kg.length, 2);
 }
 
@@ -399,7 +435,7 @@ const minutosDeChuva = (l: LinhaEquipa): number | null => {
   return null;
 };
 /** Há sinal de que choveu: pneus de chuva, a condição da sessão ou uma frase da própria app. */
-const choveu = (d: DadosEquipa, l: LinhaEquipa | undefined) =>
+const choveu = (d: Pick<DadosEquipa, "consumo" | "jogo" | "condicoes">, l: LinhaEquipa | undefined) =>
   d.consumo === undefined
   || (d.jogo === "f1-25" && d.consumo.some((c) => c.composto !== null && DE_CHUVA.has(c.composto)))
   || /chuva/.test(JSON.stringify(d.condicoes ?? null))
@@ -408,7 +444,7 @@ const choveu = (d: DadosEquipa, l: LinhaEquipa | undefined) =>
 /** Pode ter chovido: houve sinal disso ou não se sabe. A meteorologia da app só fala de chuva e grava
  *  uma frase ou duas: com qualquer uma, mesmo só uma previsão (que pode ter tapado um "Começa a
  *  chover."), já não se dá a pista por seca. Sem a equipa gravada também não. */
-const podeTerChovido = (d: DadosEquipa) => !d.equipa || d.equipa.some((l) => l.id === "meteorologia") || choveu(d, undefined);
+export const podeTerChovido = (d: Pick<DadosEquipa, "equipa" | "consumo" | "jogo" | "condicoes">) => !d.equipa || d.equipa.some((l) => l.id === "meteorologia") || choveu(d, undefined);
 
 /** O que nenhum F1 muda durante a corrida, nem na paragem (a asa da frente, os pneus, a repartição da
  *  travagem e o diferencial mudam). */
@@ -458,16 +494,30 @@ export type TextosFactos = {
   /** `conta.estilo.compostos` (com os nomes do cartão por cima) e `biblioteca.nomesValores`. */
   compostos: Record<string, string>;
   campos: Record<string, string>;
+  /** Para as listas ("1, 3 e 4"): o código da língua (`HTML_LANG`). */
+  lingua: string;
 };
 export const nomeCampo = (campo: string, campos: Record<string, string>) =>
   campo.split(".").map((p) => campos[p] ?? p).join(", ");
 /** Número curto, sem zeros a mais: 24.5 → "24,5", 54 → "54". */
 export const curto = (x: number, sep: Sep) => String(Math.round(x * 100) / 100).replace(".", sep);
 
+/** Mais voltas do que isto não se dizem uma a uma. */
+const MAX_LISTA = 6;
+/** O texto de um facto: alguns dizem-se de outra maneira conforme o número. */
+function textoDe({ chave, valores: { n, total, ateAli } }: Facto): string {
+  if (chave === "combustivel_sobra" && n === 0) return "combustivel_justo";
+  if (chave === "bateria_vazia" && Number(n) > MAX_LISTA) return "bateria_vazia_muitas";
+  if (chave === "reta_vazia" && n === total) return "reta_vazia_todas";
+  return chave === "curva_perde" && ateAli ? "curva_perde_ate_ali" : chave;
+}
+
+const umaCasa = (x: unknown, sep: Sep) => (numero(x) ? medidaDita(x, sep) ?? "0" : "");
+
 /** O facto numa frase, na língua de quem lê. */
 export function fraseFacto(f: Facto, t: TextosFactos, sep: Sep): string {
   const v = f.valores;
-  const n = f.medidas ?? (typeof v.n === "number" ? v.n : null);
+  const n = typeof v.n === "number" ? v.n : f.medidas;
   const medidas = f.medidas === null ? ""
     : (f.medidas === 1 ? t.factos.medidas_1 : f.medidas < POUCAS_VOLTAS ? t.factos.medidas_poucas : t.factos.medidas).replace("{n}", String(f.medidas));
   const composto = (x: unknown) => t.compostos[String(x)] ?? String(x);
@@ -480,8 +530,19 @@ export function fraseFacto(f: Facto, t: TextosFactos, sep: Sep): string {
     composto: composto(v.composto), pneu: composto(v.composto).toLowerCase(), a: composto(v.a).toLowerCase(), b: composto(v.b).toLowerCase(),
     de: numero(v.de) ? curto(v.de, sep) : "", ate: String(v.ate ?? ""), para: numero(v.para) ? curto(v.para, sep) : "",
     campo: typeof v.campo === "string" ? nomeCampo(v.campo, t.campos) : "",
+    // Os do carro: já arredondados para o ouvido, porque a conversa por voz diz a mesma frase.
+    total: String(v.total ?? ""), chega: String(v.chega ?? ""), partiu: String(v.partiu ?? ""),
+    cento: numero(v.pct) ? String(Math.round(v.pct)) : "", sobra: umaCasa(v.kg, sep), gasto: umaCasa(v.gasto, sep), ganho: umaCasa(v.ganho, sep),
+    mais: umaCasa(v.mais, sep), menos: umaCasa(v.menos, sep), ds: numero(v.ms) ? diferencaDita(v.ms, sep) ?? "" : "",
+    roda: t.factos[`roda_${v.roda}`] ?? "", lado: t.factos[`lado_${v.lado}`] ?? "",
+    voltas: new Intl.ListFormat(t.lingua, { type: "conjunction" }).format(String(v.voltas ?? "").split(",")),
   };
-  const modelo = (n === 1 ? t.factos[`${f.chave}_1`] : undefined) ?? t.factos[f.chave];
+  // Uma reta diz-se pelas curvas; estes dois textos entram a meio dos outros.
+  const reta = (chave: string) => (t.factos[chave] ?? "").replace("{de}", pecas.de).replace("{ate}", pecas.ate);
+  pecas.reta = reta(v.meta ? "reta_na" : "reta_entre");
+  pecas.fim = reta(v.meta ? "reta_ao_fim" : "reta_a_travagem");
+  const chave = textoDe(f);
+  const modelo = (n === 1 ? t.factos[`${chave}_1`] : undefined) ?? t.factos[chave];
   return modelo.replace(/\{(\w+)\}/g, (tudo, k: string) => pecas[k] ?? tudo);
 }
 
@@ -492,45 +553,65 @@ export const NOME_EN: Record<IdEspecialista, string> = {
 const COMPOSTO_EN: Record<string, string> = {
   7: "inters", 8: "wets", 15: "wets", 16: "softs", 17: "mediums", 18: "hards", 19: "super softs", 20: "softs", 21: "mediums", 22: "hards",
 };
-const vezes = (n: number | string, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+export const vezes = (n: number | string, um: string, varios: string) => `${n === 0 ? "no" : n} ${n === 1 ? um : varios}`;
+const RODA_EN: Record<string, string> = { te: "rear left", td: "rear right", fe: "front left", fd: "front right" };
+
+/** Um facto em inglês, para a IA. */
+export function factoEmIngles(f: Facto, campos: Record<string, string> = {}): string {
+  const v = f.valores;
+  const laps = f.medidas === null ? "" : ` (${vezes(f.medidas, "lap", "laps")} measured${f.medidas < POUCAS_VOLTAS ? ", too few to be sure" : ""})`;
+  switch (f.chave) {
+    case "melhor_volta": return `best valid lap ${v.volta}, ${tempoVolta(Number(v.ms))}`;
+    case "sem_valida": return `${vezes(v.n, "timed lap", "timed laps")}, none valid`;
+    case "curva_perde": return `most time usually lost at T${v.curva}, median +${v.ms} ms vs ${v.ateAli ? "the reference lap" : "their own best lap"}${laps}`;
+    case "curva_varia_travagem": return `braking (or lift) point changed most from one lap to the next at T${v.curva}, by about ${v.m} m${laps}`;
+    case "curva_varia_vmin": return `minimum speed changed most from one lap to the next at T${v.curva}, by about ${v.kmh} km/h${laps}`;
+    case "contactos": return `${vezes(v.n, "contact", "contacts")}`;
+    case "penalizacoes": return `${vezes(v.n, "penalty", "penalties")}, reason not recorded`;
+    case "saidas_pista": return `${vezes(v.n, "off-track", "off-tracks")}`;
+    case "voltas_anuladas": return `${vezes(v.n, "lap", "laps")} did not count (can include out laps and flashbacks, so not always a mistake)`;
+    case "desgaste": return `${COMPOSTO_EN[String(v.composto)] ?? "tyres"} wear ${Number(v.pct).toFixed(2)}% per lap on the most worn tyre${laps}`;
+    case "desgaste_sem_composto": return `wear ${Number(v.pct).toFixed(2)}% per lap on the most worn tyre${laps}`;
+    case "ritmo_stint": return `on one set of ${COMPOSTO_EN[String(v.composto)]}, laps ${v.de} to ${v.ate}, pace dropped about ${v.ms} ms per lap${laps}; burning fuel makes the car faster, so the tyres may have lost more than this (traffic unknown)`;
+    case "combustivel": return `fuel ${Number(v.kg).toFixed(3)} kg per lap${laps}`;
+    case "paragem": return `pit stop between laps ${v.de} and ${v.ate}, ${COMPOSTO_EN[String(v.a)]} to ${COMPOSTO_EN[String(v.b)]}`;
+    case "mudou_pneus": return `changed from ${COMPOSTO_EN[String(v.a)]} to ${COMPOSTO_EN[String(v.b)]} somewhere between laps ${v.de} and ${v.ate}`;
+    case "temp_pista": return `track ${v.c} °C`;
+    case "chuva_prevista": return `rain was forecast ${v.min} min ahead; whether it came was not recorded`;
+    case "chuva_aviso": return `rain was forecast ${v.min} min ahead`;
+    case "setup_mudou": return `${nomeCampo(String(v.campo), campos)} ${curto(Number(v.de), ".")} to ${curto(Number(v.para), ".")} on lap ${v.volta}`;
+    case "setup_mudou_entre": return `${nomeCampo(String(v.campo), campos)} ${curto(Number(v.de), ".")} to ${curto(Number(v.para), ".")} somewhere between laps ${v.antes} and ${v.volta}`;
+    case "setup_mais": return `${v.n} more setup changes`;
+    case "dano_asa_frente": return "front wing damage, cause and moment not recorded";
+    case "combustivel_sobra":
+      return `finished with ${umaCasa(v.kg, ".")} kg of fuel, ${v.n === 0 ? "less than a lap uses" : `enough for ${vezes(v.n, "more lap", "more laps")}`}${laps}`;
+    case "combustivel_partida": return `for the same race in the dry, ${v.chega} kg of fuel at the start would have been enough instead of ${v.partiu}, with a lap in hand${laps}`;
+    case "bateria_vazia": return `battery almost empty at the line on ${v.n} of ${v.total} laps measured${Number(v.n) > MAX_LISTA ? "" : ` (laps ${String(v.voltas).split(",").join(", ")})`}`;
+    case "bateria_meta": return `battery at the line on a typical lap: ${v.pct}% of the most it held there this session${laps}`;
+    case "bateria_volta": return `battery on a typical lap: ${umaCasa(v.gasto, ".")} MJ spent, ${umaCasa(v.ganho, ".")} MJ recovered${laps}`;
+    case "bateria_fim": return `finished the race with the battery at ${v.pct}% of the most it held at the line`;
+    case "reta_gasta": return `battery drops most ${v.meta ? "on the main straight" : `between T${v.de} and T${v.ate}`}, by ${v.pct}% of the most it held${laps}`;
+    case "reta_vazia": return `almost no battery left ${v.meta ? "at the end of the main straight" : `into the braking for T${v.ate}`} on ${v.n === v.total ? `all ${v.n}` : `${v.n} of the ${v.total}`} laps looked at`;
+    case "reta_tempo":
+      return `on the laps that used more battery ${v.meta ? "on the main straight" : `between T${v.de} and T${v.ate}`} they were ${v.ms} ms quicker there${laps}, a tow is not seen`;
+    case "pneus_paragem": case "pneus_fim":
+      return `most worn tyre at the ${f.chave === "pneus_fim" ? "end" : "stop"}: ${RODA_EN[String(v.roda)]}, ${v.pct}% after ${v.n} laps on that set`;
+    case "pneus_lado":
+      return `${v.lado === "esquerda" ? "left" : "right"} tyres wore more, ${umaCasa(v.mais, ".")}% per lap against ${umaCasa(v.menos, ".")}% on the other side${laps}, the track decides which side`;
+    case "pneu_quente": return `${RODA_EN[String(v.roda)]} tyre almost always the hottest, ${v.c} °C on a typical lap${laps}, whether that is too much is not known`;
+    case "travao_quente": return `${RODA_EN[String(v.roda)]} brake almost always hotter than the one on the other side, by about ${v.c} °C${laps}`;
+    case "assinalou": return `flagged during the session: "${v.frase}"`;
+  }
+}
 
 /** Os factos em texto compacto para o engenheiro (inglês, como o resto do contexto). Vazio se
  *  não há factos: sem dados da equipa, o debrief é o de sempre. */
 export function factosParaModelo(e: FactosEquipa, campos: Record<string, string> = {}): string {
   if (e.factos.length === 0) return "";
-  const um = (f: Facto): string => {
-    const v = f.valores;
-    const laps = f.medidas === null ? "" : ` (${vezes(f.medidas, "lap", "laps")} measured${f.medidas < POUCAS_VOLTAS ? ", too few to be sure" : ""})`;
-    switch (f.chave) {
-      case "melhor_volta": return `best valid lap ${v.volta}, ${tempoVolta(Number(v.ms))}`;
-      case "sem_valida": return `${vezes(v.n, "timed lap", "timed laps")}, none valid`;
-      case "curva_perde": return `most time usually lost at T${v.curva}, median +${v.ms} ms vs the reference lap${laps}`;
-      case "curva_varia_travagem": return `braking (or lift) point changed most from one lap to the next at T${v.curva}, by about ${v.m} m${laps}`;
-      case "curva_varia_vmin": return `minimum speed changed most from one lap to the next at T${v.curva}, by about ${v.kmh} km/h${laps}`;
-      case "contactos": return `${vezes(v.n, "contact", "contacts")}`;
-      case "penalizacoes": return `${vezes(v.n, "penalty", "penalties")}, reason not recorded`;
-      case "saidas_pista": return `${vezes(v.n, "off-track", "off-tracks")}`;
-      case "voltas_anuladas": return `${vezes(v.n, "lap", "laps")} did not count (can include out laps and flashbacks, so not always a mistake)`;
-      case "desgaste": return `${COMPOSTO_EN[String(v.composto)] ?? "tyres"} wear ${Number(v.pct).toFixed(2)}% per lap on the most worn tyre${laps}`;
-      case "desgaste_sem_composto": return `wear ${Number(v.pct).toFixed(2)}% per lap on the most worn tyre${laps}`;
-      case "ritmo_stint": return `on one set of ${COMPOSTO_EN[String(v.composto)]}, laps ${v.de} to ${v.ate}, pace dropped about ${v.ms} ms per lap${laps}; burning fuel makes the car faster, so the tyres may have lost more than this (traffic unknown)`;
-      case "combustivel": return `fuel ${Number(v.kg).toFixed(3)} kg per lap${laps}`;
-      case "paragem": return `pit stop between laps ${v.de} and ${v.ate}, ${COMPOSTO_EN[String(v.a)]} to ${COMPOSTO_EN[String(v.b)]}`;
-      case "mudou_pneus": return `changed from ${COMPOSTO_EN[String(v.a)]} to ${COMPOSTO_EN[String(v.b)]} somewhere between laps ${v.de} and ${v.ate}`;
-      case "temp_pista": return `track ${v.c} °C`;
-      case "chuva_prevista": return `rain was forecast ${v.min} min ahead; whether it came was not recorded`;
-      case "chuva_aviso": return `rain was forecast ${v.min} min ahead`;
-      case "setup_mudou": return `${nomeCampo(String(v.campo), campos)} ${curto(Number(v.de), ".")} to ${curto(Number(v.para), ".")} on lap ${v.volta}`;
-      case "setup_mudou_entre": return `${nomeCampo(String(v.campo), campos)} ${curto(Number(v.de), ".")} to ${curto(Number(v.para), ".")} somewhere between laps ${v.antes} and ${v.volta}`;
-      case "setup_mais": return `${v.n} more setup changes`;
-      case "dano_asa_frente": return "front wing damage, cause and moment not recorded";
-      case "assinalou": return `flagged during the session: "${v.frase}"`;
-    }
-  };
   const nomes = (ids: IdEspecialista[]) => ids.map((i) => NOME_EN[i]).join(", ");
   const linhas = ESPECIALISTAS.flatMap((id) => {
     const meus = e.factos.filter((f) => f.especialista === id);
-    return meus.length ? [`${NOME_EN[id]}: ${meus.map(um).join("; ")}.`] : [];
+    return meus.length ? [`${NOME_EN[id]}: ${meus.map((f) => factoEmIngles(f, campos)).join("; ")}.`] : [];
   });
   return [
     "Team facts (what each specialist of the driver's team measured or recorded in this session):",

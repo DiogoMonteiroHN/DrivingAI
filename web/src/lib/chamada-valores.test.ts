@@ -5,31 +5,34 @@ import { ESPECIALISTAS as DO_SERVIDOR, GRUPO_VOZ as GRUPO_SERVIDOR, LIMITES, REF
 import { cortador, verificarFrase } from "../../../supabase/functions/_shared/chamada-regras.ts";
 import { textoFalado } from "../../../supabase/functions/voz/falado.ts";
 import {
-  aberturaChamada, type DadosConversa, diferencaDita, diferencasNaCurva, escolherParticipantes, GRUPO_VOZ, MAX_ABERTURA, MAX_CORPO, MAX_NOTAS,
-  MAX_PARTICIPANTES, MAX_TEXTO_VALOR, MAX_VALORES, medidaDita, montarConversa, notasChamada, passagensComparaveis, setorDito, tempoDito, type TextosConversa, valoresChamada,
-  type ValorConversa,
+  aberturaChamada, type DadosConversa, escolherParticipantes, GRUPO_VOZ, MAX_ABERTURA, MAX_CORPO, MAX_NOTAS, MAX_PARTICIPANTES, MAX_TEXTO_VALOR, MAX_VALORES,
+  montarConversa, notasChamada, setorDito, tempoDito, type TextosConversa, valoresChamada, type ValorConversa,
 } from "./chamada-valores.ts";
 import type { LinguaConversa } from "./conversa-tipos.ts";
+import { diferencasNaCurva, passagensComparaveis } from "./curva-ganhar.ts";
 import type { SessaoDebrief, VoltaDebrief } from "./debrief.ts";
-import { dicionario, frases, leiturasMonza, monza } from "./equipa-exemplo.ts";
-import { factosEquipa, type LeiturasEquipa, voltasLimpas } from "./equipa-factos.ts";
+import { corridaExemplo, dicionario, frases, leiturasExemplo, leiturasMonza, monza } from "./equipa-exemplo.ts";
+import { type Facto, factosEquipa, type LeiturasEquipa, voltasLimpas } from "./equipa-factos.ts";
 import { ESPECIALISTAS, type IdEspecialista } from "./equipa-sessao.ts";
+import { planoSessao } from "./prioridades.ts";
+import { diferencaDita, medidaDita } from "./tempos.ts";
 
 const LINGUAS: [string, LinguaConversa, "," | "."][] = [["pt", "pt-PT", ","], ["br", "pt-BR", ","], ["es", "es-ES", ","], ["en", "en-GB", "."]];
 const textos = ([caminho, lingua, sep]: (typeof LINGUAS)[number]): TextosConversa => {
   const d = dicionario(caminho);
   return {
-    ...d.conta.sessoes.conversaDados, compostos: { ...d.conta.estilo.compostos, ...d.conta.sessoes.equipa.compostos },
+    ...d.conta.sessoes.conversaDados, factos: d.conta.sessoes.equipa.factos, compostos: { ...d.conta.estilo.compostos, ...d.conta.sessoes.equipa.compostos },
     campos: d.biblioteca.nomesValores, lingua, sep,
   };
 };
 const PT = textos(LINGUAS[0]);
 const VAZIAS: LeiturasEquipa = { equipa: null, resumo: null, consumo: [], setups: [], extras: false };
-function dados(sessao: SessaoDebrief, leituras: LeiturasEquipa = VAZIAS, mais: Partial<DadosConversa> = {}, lingua: string = "pt-PT"): DadosConversa {
-  const equipa = factosEquipa({ jogo: sessao.jogo, tipo_sessao: sessao.tipo_sessao, condicoes: sessao.condicoes, voltas: sessao.laps, frases: frases(lingua), ...leituras });
+function dados(sessao: SessaoDebrief, leituras: LeiturasEquipa = VAZIAS, mais: Partial<DadosConversa> = {}, lingua: string = "pt-PT", retas?: Facto[]): DadosConversa {
+  const equipa = factosEquipa({ jogo: sessao.jogo, tipo_sessao: sessao.tipo_sessao, condicoes: sessao.condicoes, voltas: sessao.laps, frases: frases(lingua), retas, ...leituras });
   return {
     sessao, mensagens: [], decisoes: [], ...mais,
-    contexto: { contexto: "", equipa, pista: "Monza", voltas: sessao.laps, leituras, anteriores: [], programas: "", aChegar: false, ...mais.contexto },
+    contexto: { contexto: "", equipa, pista: "Monza", voltas: sessao.laps, leituras, anteriores: [], programas: "", aChegar: false,
+      plano: planoSessao({ ...sessao, voltas: sessao.laps, leituras, factos: equipa.factos }), ...mais.contexto },
   };
 }
 const volta = (numero: number, tempo_ms: number | null, mais: Partial<VoltaDebrief> = {}): VoltaDebrief =>
@@ -43,6 +46,15 @@ const LONGA = com(Array.from({ length: 70 }, (_, i) => volta(i + 1, 90_000 + ((i
   valida: i % 9 !== 4, anulada_m: i % 9 === 4 ? 1500 : null, s1_ms: 30_000 + i, s2_ms: 30_000 + ((i * 7) % 90), s3_ms: 30_000 + ((i * 11) % 70),
   corner_metrics: Array.from({ length: 27 }, (_, c) => ({ curva: c + 1, travagem_m: 100 * c + 40, vmin_kmh: 90 + c + (i % 7), aceleracao_m: 100 * c + 90 + (i % 23), delta_ms: i === 0 ? null : ((i * 13 + c * 29) % 300) - 120 })),
 })));
+
+/** O que os ficheiros das voltas dão: numa reta entre curvas (`meta` 0) ou na da meta (1). */
+const retas = (meta: 0 | 1): Facto[] => ([["reta_gasta", { pct: 42 }], ["reta_tempo", { ms: 70 }], ["reta_vazia", { n: 5, total: 7 }]] as const)
+  .map(([chave, v]) => ({ especialista: "energia", chave, valores: { de: 2, ate: 3, meta, ...v }, medidas: 7, importancia: 2 }));
+/** A corrida longa com os dados do carro em todas as voltas: uma paragem de 14 em 14. */
+const CARRO_LONGA: LeiturasEquipa = {
+  ...leiturasMonza, extras: true,
+  linhasCarro: LONGA.laps.map(({ numero }) => ({ numero, carro: leiturasExemplo.linhasCarro![(numero - 1) % 14].carro })),
+};
 
 /** Corrida sintética, seca e com os números oficiais: na curva 3 o piloto varia a travagem (ou, com
  *  `minima`, a velocidade mínima) e perde ritmo de volta para volta no mesmo jogo de pneus. */
@@ -89,7 +101,9 @@ for (const l of LINGUAS) {
   test(`${lingua}: cada valor passa pelas regras do servidor, diz o assunto e lê-se sem algarismos`, () => {
     const cheia = dados(LONGA, { ...leiturasMonza, resumo: { contactos: 1, penalizacoes: 1, saidas_pista: 3, voltas_apagadas: 0 } }, {}, lingua);
     for (const d of [dados(monza, leiturasMonza, {}, lingua), cheia, dados(com([volta(1, 80_000)]), VAZIAS, {}, lingua),
-      dados(...variada(), {}, lingua), dados(...variada(true), {}, lingua)]) {
+      dados(...variada(), {}, lingua), dados(...variada(true), {}, lingua),
+      dados(corridaExemplo, leiturasExemplo, {}, lingua, retas(0)), dados(corridaExemplo, { ...leiturasExemplo, resumo: { contactos: 0, penalizacoes: 1, saidas_pista: 0, voltas_apagadas: 0 } }, {}, lingua, retas(1)),
+      dados(LONGA, CARRO_LONGA, {}, lingua)]) {
       const vs = valoresChamada(d, t);
       assert.ok(vs.length > 2 && vs.length <= LIMITES.valores);
       // Se dois textos fossem iguais, algum não dizia de que é o número.
@@ -98,13 +112,13 @@ for (const l of LINGUAS) {
       for (const v of vs) {
         assert.match(v.ref, REF);
         assert.ok(v.texto.length <= LIMITES.valorTexto && !/[{}[\]<>()"“”]|: |undefined|NaN|null|—|\s{2}|[.!?…]{2}/.test(v.texto), v.texto);
-        // Um facto é uma frase inteira; um nome entra a meio de uma.
+        // Um facto é uma frase inteira; um nome entra a meio de uma ("19 kg de combustível" começa pelo número).
         const nome = v.ref.endsWith("_nome");
-        assert.match(v.texto, nome ? /^\p{Ll}.*[\p{L}\d]$/u : /^[¿¡]?\p{Lu}.*[.!?]$/u, v.ref);
+        assert.match(v.texto, nome ? /^[\p{Ll}\d].*[\p{L}\d]$/u : /^[¿¡]?\p{Lu}.*[.!?]$/u, v.ref);
         const quem = v.especialista;
         const ditas = verificarFrase({ fonte: `[[${v.ref}]].`, etiqueta: quem }, { valores: vs, participantes: quem ? [quem] : [], lingua });
         assert.deepEqual(ditas.map((f) => [f.texto, f.especialista]), [[nome ? `${v.texto}.` : v.texto, quem]], v.ref);
-        assert.doesNotMatch(textoFalado(v.texto, lingua), /[\d%°/+]|(?<![\p{L}'])(?:km|kg|min|s|m)(?!\p{L})/u, `${v.texto} → ${textoFalado(v.texto, lingua)}`);
+        assert.doesNotMatch(textoFalado(v.texto, lingua), /[\d%°/+]|(?<![\p{L}'])(?:km|kg|min|s|m|MJ)(?!\p{L})/u, `${v.texto} → ${textoFalado(v.texto, lingua)}`);
       }
     }
   });
@@ -117,10 +131,12 @@ for (const l of LINGUAS) {
     const base: Record<string, string> = {
       volta: "240", curva: "27", setor: "3", n: "240", tempo: `1:31${t.sep}4`, s: x3, m: "120", v: "120", km: "13.4", pct: x3, pa: x3, pb: x3, kg: x3, c: "55", min: "60",
       de: "240", ate: "241", antes: "240", para: "22.5 psi", x: "22.5 psi", curvas: "25, 26, 27", composto, poucas, campo: maior(Object.values(t.setup)), texto: "x".repeat(110), frase: "x",
+      p: "6", voltas: [101, 120, 140, 160, 180, 200].join(", ") + " e 1", fe: x3, tr: x3, rep: x3, dif: "100",
     };
     const ganhar = Object.entries(t.valores).filter(([k]) => k.startsWith("ganhar_")).map(([, v]) => v.replace("{x}", "120"));
     for (const [chave, modelo] of Object.entries(t.valores)) {
-      const [a, b] = chave.startsWith("curva_ganhar") ? [maior(ganhar), maior(ganhar)] : [composto, composto];
+      const [a, b] = chave.startsWith("curva_ganhar") ? [maior(ganhar), maior(ganhar)]
+        : chave === "corrida_incidentes" ? ["inc_contactos", "inc_penalizacoes"].map((k) => t.valores[k].replace("{n}", "240")) : [composto, composto];
       const texto = modelo.replace(/\{(\w+)\}/g, (_, k: string) => {
         const p = { ...base, a, b }[k];
         assert.ok(p !== undefined, `${chave}: falta {${k}}`);
@@ -396,14 +412,15 @@ test("Monza: os valores são os medidos e as contas batem certo", () => {
   assert.equal(v.melhor_volta, "O teu melhor tempo foi 1:24,0, na volta 13.");
   assert.equal(v.melhor_volta_exata, "Ao milésimo, a tua melhor volta foi 1:24,000.");
   assert.equal(v.melhor_volta_nome, "tua volta de 1:24,0");
-  assert.equal(v.onde_ganhar, "Onde costumas perder mais é na curva 8, 0,1 s por volta.");
+  assert.equal(v.onde_ganhar, "Onde costumas perder mais é na curva 1, 0,2 s por volta.");
   assert.equal(v.volta_tipica, "Numa volta típica fazes 1:26,5.");
   assert.equal(v.melhor_face_tipica, "A tua melhor volta foi 2,5 s mais rápida do que a tua volta típica.");
   assert.equal(v.volta_12_face_melhor, "A volta 12 foi 1,4 s mais lenta do que a tua melhor.");
   assert.equal(v.desgaste_medios, "Os médios gastam-se 3,3% por volta no pneu que mais sofre, mas só com 2 voltas medidas.");
   assert.equal(v.desgaste_macios_face_medios, "Os macios gastam-se mais depressa do que os médios, 5,5% por volta contra 3,3%, mas com poucas voltas medidas.");
-  assert.equal(v.curva_8, "Na curva 8 costumas perder 0,1 s por volta.");
-  assert.equal(v.curvas_piores_somadas, "Juntas, as curvas 4, 8 e 11 costumam custar-te 0,3 s por volta.");
+  assert.equal(v.curva_8, "Na curva 8 costumas ganhar 0,4 s à tua melhor volta.");
+  assert.equal(v.curva_melhor, "É na curva 8 que andas melhor, costumas ganhar lá 0,4 s à tua melhor volta.");
+  assert.equal(v.curvas_piores_somadas, "Juntas, as curvas 1 e 7 costumam custar-te 0,2 s por volta.");
   assert.equal(v.paragem, "Paraste nas boxes entre as voltas 10 e 11 e trocaste os médios pelos macios.");
   assert.equal(v.setup_asa_frente_mudou, "Na volta 11 mudaste a asa da frente, de 4 para 5.");
   assert.equal(v.setup_asa_frente, "O último setup da sessão tinha a asa da frente em 5.");
@@ -573,6 +590,117 @@ test("uma corrida longa: até 250 valores e 64 KB, e o mais importante nunca fic
   assert.ok(valoresChamada(comprida, { ...PT, valores: { ...PT.valores, volta_dif: `${"€".repeat(100)} {volta} {s}` } }).length <= MAX_VALORES);
 });
 
+test("a corrida longa com os dados do carro continua a caber, e o que é da corrida e do carro está lá", () => {
+  const c = montarConversa(dados(LONGA, CARRO_LONGA, {}, "pt-PT", retas(0)), PT)!;
+  const corpo = new TextEncoder().encode(JSON.stringify(c)).length;
+  assert.ok(c.valores.length <= MAX_VALORES && corpo < LIMITES.corpoChamada && c.notas.length <= LIMITES.notas, `${c.valores.length} valores, ${corpo} bytes`);
+  const v = de(c.valores);
+  for (const r of ["corrida_incidentes", "setup_corrida", "bateria_vazia", "reta_gasta", "reta_vazia", "pneu_quente", "melhor_volta", "curva_27_nome"]) assert.ok(v[r], r);
+  // Tudo o que as notas mandam dizer existe.
+  for (const linha of c.notas.split("\n").filter((x) => /^(Summary|Went well|\d\.)/.test(x))) {
+    for (const r of linha.split(" The time")[0].split(" How much")[0].match(/\b[a-z]+(?:_[a-z\d]+)+\b/g) ?? []) assert.ok(v[r], `${r}: ${linha}`);
+  }
+});
+
+test("a corrida e o carro: as frases, quem as diz, e o que as notas mandam fazer com elas", () => {
+  const d = dados(corridaExemplo, leiturasExemplo, {}, "pt-PT", retas(0));
+  const vs = valoresChamada(d, PT);
+  const v = de(vs);
+  assert.deepEqual(vs.slice(0, 6).map((x) => x.ref), ["onde_ganhar", "curva_2_ganhar", "corrida_resumo", "corrida_incidentes", "corrida_partes", "setup_corrida"]);
+  assert.equal(v.corrida_resumo, "Fizeste 14 voltas com uma paragem, no fim da volta 6.");
+  assert.equal(v.corrida_incidentes, "Tiveste 4 contactos e nenhuma penalização.");
+  assert.equal(v.corrida_partes, "Depois da paragem a tua volta típica foi 0,4 s mais rápida do que antes, já com pneus mais frescos e menos combustível.");
+  assert.equal(v.setup_corrida, "Correste com a asa da frente em 31, a de trás em 22, a repartição da travagem em 54 e o diferencial a acelerar em 45.");
+  const mexeu = [...leiturasExemplo.setups!.slice(1), { numero: 1, setup: { ...(leiturasExemplo.setups![0].setup as object), diferencial_acelerar: 50 } }];
+  assert.match(de(valoresChamada(dados(corridaExemplo, { ...leiturasExemplo, setups: mexeu }), PT)).setup_corrida, /^No fim tinhas a asa da frente em 31, .* em 45\.$/);
+  assert.equal(v.combustivel_partida, "Para uma corrida igual chegavam 19 kg à partida em vez de 24, com uma volta de margem.");
+  assert.equal(v.reta_vazia, "Chegaste quase sem bateria à travagem da curva 3, em 5 das 7 voltas que vimos.");
+  const quem = Object.fromEntries(vs.map((x) => [x.ref, x.especialista]));
+  assert.deepEqual([quem.corrida_resumo, quem.bateria_vazia, quem.pneus_fim, quem.travao_quente], [null, "energia", "pneus", "sistemas"]);
+  const c = montarConversa(d, PT)!;
+  assert.ok(c.participantes.includes("energia"));
+  assert.match(c.notas, /\nSummary: corrida_incidentes\.\nWent well: corrida_partes, setor_1_na_melhor_volta\.\nOnly if they ask: corrida_resumo, setup_corrida\.\nPriorities:\n1\. Fuel at the start: combustivel_partida, then combustivel_sobra\. [^\n]* start with combustivel_partida_nome, and put it in the decision too\./);
+  assert.match(c.notas, /\n2\. Battery: reta_vazia, then reta_gasta\. [^\n]*\n3\. Driving: onde_ganhar, then curva_2_ganhar\. /);
+  assert.equal(v.combustivel_partida_nome, "19 kg de combustível");
+  assert.match(c.notas, /\nSetup in this game \(/);
+  assert.match(c.notas, /never of a capacity/);
+  // Abre pela primeira prioridade, a mesma das notas: a curva daqui vale pouco. Sem ela, pelo que houver.
+  assert.match(c.abertura, /\[\[melhor_volta\]\]\. \[\[combustivel_partida\]\]\. Pegamos por aí\?$/);
+  assert.match(c.abertura, /o combustível[^.]*a bateria/, "quem viu o combustível viu a bateria: apresentam-se os dois");
+  assert.match(aberturaChamada(vs.filter((x) => x.ref !== "onde_ganhar"), [], PT), /\[\[melhor_volta\]\]\. \[\[combustivel_partida\]\]/);
+});
+
+test("os incidentes: primeiro o que houve, e nunca 'tiveste nenhum'", () => {
+  const dito = (contactos: number, penalizacoes: number, l = LINGUAS[0]) =>
+    de(valoresChamada(dados(corridaExemplo, { ...leiturasExemplo, resumo: { ...leiturasExemplo.resumo!, contactos, penalizacoes } }, {}, l[1]), textos(l))).corrida_incidentes;
+  assert.equal(dito(0, 1), "Tiveste 1 penalização e nenhum contacto.");
+  assert.equal(dito(0, 0), "Não tiveste contactos nem penalizações.");
+  assert.equal(dito(2, 1), "Tiveste 2 contactos e 1 penalização.");
+  // Em inglês "You had no contacts" está certo; nas outras três, não.
+  for (const l of LINGUAS.slice(0, 3)) for (const [c, p] of [[0, 3], [0, 0], [1, 0]]) assert.doesNotMatch(dito(c, p, l), /^(Tiveste|Você teve|Tuviste) (nenhum|ning[úu]n)/i, l[1]);
+});
+
+test("numa corrida que não se viu acabar, as notas dizem-no e o número de voltas não entra", () => {
+  const c = (terminou: boolean | null) => montarConversa(dados(corridaExemplo, { ...leiturasExemplo, resumo: { ...leiturasExemplo.resumo!, terminou } }), PT)!;
+  assert.match(c(false).notas, /\nThe race was not finished, or the app did not see it finish: [^\n]+\nSummary: voltas, corrida_incidentes\./);
+  assert.match(c(null).notas, /\nWhether the race was finished was not recorded: never say it was\.\n/);
+  for (const t of [false, null]) {
+    const v = de(c(t).valores);
+    assert.deepEqual([v.corrida_resumo, v.combustivel_partida, v.combustivel_partida_nome], [undefined, undefined, undefined]);
+    assert.equal(v.voltas, "Nesta sessão ficaram gravadas 14 voltas.");
+  }
+});
+
+test("uma curva que a melhor volta não mediu: a comparação é com a melhor até ali, e a frase di-lo", () => {
+  // Na volta 8, a melhor, a curva 4 ficou por medir.
+  const s = { ...corridaExemplo, laps: corridaExemplo.laps.map((v) => (v.numero === 8 ? { ...v, corner_metrics: v.corner_metrics!.filter((c) => c.curva !== 4) } : v)) };
+  const v = de(valoresChamada(dados(s, leiturasExemplo), PT));
+  assert.equal(v.curva_4, "Na curva 4 costumas ganhar 0,04 s à melhor volta que já tinhas feito.");
+  assert.equal(v.curva_melhor, undefined, "não passa por ser a melhor: a volta com que se compara era mais lenta");
+  // Sem nenhuma curva medida na melhor volta, é a que há, com a frase que o diz.
+  const nua = { ...corridaExemplo, laps: corridaExemplo.laps.map((v) => (v.numero === 8 ? { ...v, corner_metrics: null } : v)) };
+  assert.equal(de(valoresChamada(dados(nua, leiturasExemplo), PT)).curva_melhor, "É na curva 4 que andas melhor, costumas ganhar lá 0,04 s à melhor volta que já tinhas feito.");
+  assert.equal(v.curva_1, "Na curva 1 costumas fazer quase o mesmo tempo que na tua melhor volta.");
+});
+
+test("notas cheias: as últimas falas têm lugar, e o que sai primeiro são as decisões antigas", () => {
+  const anteriores = Array.from({ length: 10 }, (_, i) => ({ tipo: "nota", texto: `decisão ${i} ${"y".repeat(300)}`, created_at: "2026-01-01T00:00:00Z", condicoes: null }));
+  const programas = Array.from({ length: 28 }, (_, i) => `- programa ${i} ${"z".repeat(85)}`).join("\n");
+  const mensagens = Array.from({ length: 30 }, (_, i) => ({ papel: (i % 2 ? "engenheiro" : "piloto") as "engenheiro" | "piloto", texto: `fala ${i} ${"w".repeat(240)}` }));
+  const com = (m: typeof mensagens) => notasChamada(dados(corridaExemplo, leiturasExemplo, { mensagens: m, contexto: { anteriores, programas } as unknown as DadosConversa["contexto"] }), valoresChamada(dados(corridaExemplo, leiturasExemplo), PT));
+  const n = com(mensagens);
+  assert.ok(n.length <= LIMITES.notas, String(n.length));
+  const falas = n.split("The debrief so far")[1].match(/fala \d+/g)!;
+  assert.ok(falas.length >= 10 && falas.at(-1) === "fala 29", falas.join());
+  assert.match(n, /decisão 0 [^]*decisão 2 /, "ficam as mais recentes");
+  assert.doesNotMatch(n, /decisão 9 /);
+  // Sem conversa ainda, o lugar é todo do que se combinou e dos programas.
+  assert.ok(com([]).split("decisão").length > n.split("decisão").length);
+});
+
+test("sem os dados do carro: nada deles nos valores nem nas notas, e o resto da conversa igual", () => {
+  const refs = (l: LeiturasEquipa, r?: Facto[]) => valoresChamada(dados(corridaExemplo, l, {}, "pt-PT", r), PT);
+  const sem = { ...leiturasExemplo, linhasCarro: undefined };
+  const DO_CARRO = /^(combustivel_(sobra|partida)|bateria_|reta_|pneus_|pneu_quente|travao_quente)/;
+  // Mesmo que alguém passasse factos das retas, sem as linhas não entram.
+  assert.deepEqual(refs(sem, retas(0)), refs(leiturasExemplo, retas(0)).filter((v) => !DO_CARRO.test(v.ref)));
+  const n = montarConversa(dados(corridaExemplo, sem), PT)!.notas;
+  assert.doesNotMatch(n, /bateria_|combustivel_partida|never of a capacity/);
+  assert.doesNotMatch(montarConversa(dados(corridaExemplo, sem), PT)!.abertura, /bateria/);
+  assert.match(n, /tyre temperatures[^\n]* on the Car tab/);
+  assert.match(n, /\nPriorities:\n1\. Driving: /);
+  // Nos outros jogos não se diz onde se muda o setup.
+  assert.doesNotMatch(montarConversa(dados({ ...corridaExemplo, jogo: "acc" }, { ...sem, extras: false }), PT)!.notas, /Setup in this game/);
+});
+
+test("a posição, os outros pilotos e a volta de cada contacto: diz-se que não se tem, em todas as sessões", () => {
+  for (const d of [dados(corridaExemplo, leiturasExemplo), dados(monza, leiturasMonza), dados(com([volta(1, 80_000)]))]) {
+    assert.match(notasChamada(d, []), /Never in the sheet: the driver's position, other drivers' data, and on which lap each contact or penalty happened\. Say you do not have it/);
+  }
+  // Com os do carro, as temperaturas já não estão todas de fora.
+  assert.doesNotMatch(notasChamada(dados(corridaExemplo, leiturasExemplo), []), /tyre temperatures/);
+});
+
 test("participantes: só quem tem importante a dizer, um por voz", () => {
   const facto = (especialista: IdEspecialista, importancia: 1 | 2 | 3) => ({ especialista, chave: "assinalou" as const, valores: { frase: especialista }, medidas: null, importancia });
   const valores = ESPECIALISTAS.map((e) => ({ ref: e, texto: e, especialista: e }));
@@ -623,7 +751,7 @@ test("notas: o que não ficou medido e a conversa até aqui, com quem falou", ()
   const n = notasChamada(d, valoresChamada(d, PT));
   assert.match(n, /Track: Monza\./);
   assert.match(n, /never give their cause/);
-  assert.match(n, /always against the driver's own best valid lap [^\n]*never against other drivers/);
+  assert.match(n, /always against the driver's own laps, never other drivers\. [^\n]*curvas_piores_somadas\) is their clean laps against their best lap of the session; in one lap [^\n]*best lap up to then/);
   assert.match(n, /curva_…_ganhar: [^\n]*not proven to be the cause/);
   assert.match(n, /rounded for the ear[^\n]*melhor_volta_exata, only if the driver asks/);
   assert.match(n, /\nYou: Resumo\.\nDriver: o carro foge de frente\ntyres specialist: Vi desgaste\.$/);
@@ -651,8 +779,9 @@ test("a abertura de quem já falou desta sessão não repete o começo", () => {
   const d = dados(monza, leiturasMonza);
   const vs = valoresChamada(d, PT);
   const sem = vs.filter((v) => v.ref !== "onde_ganhar");
-  assert.equal(aberturaChamada(vs, ["pneus"], PT, true), "Olá outra vez. [[onde_ganhar]]. Pegamos por aí?");
-  assert.equal(aberturaChamada(sem, ["pneus"], PT, true), "Olá outra vez. Por onde queres pegar?");
+  assert.equal(aberturaChamada(vs, ["pneus"], PT, undefined, true), "Olá outra vez. [[onde_ganhar]]. Pegamos por aí?");
+  assert.equal(aberturaChamada(sem, ["pneus"], PT, undefined, true), "Olá outra vez. Por onde queres pegar?");
+  assert.equal(aberturaChamada(vs, ["pneus"], PT, "desgaste_medios", true), "Olá outra vez. [[desgaste_medios]]. Pegamos por aí?", "pega na primeira prioridade");
   assert.equal(aberturaChamada(sem, [], PT), "Olá. [[melhor_volta]]. [[penalizacoes]]. Como é que te correu?");
   assert.equal(aberturaChamada(vs, ["pneus"], PT), "Olá. Tenho aqui quem viu os pneus. [[melhor_volta]]. [[onde_ganhar]]. Pegamos por aí?");
 });

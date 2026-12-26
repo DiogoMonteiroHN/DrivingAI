@@ -452,7 +452,7 @@ voz começar sem esperar pela seguinte. `id` = `lm-<turno>`, ou `lm-0` quando a 
 - Falha (erro, recusa, 7 s sem texto ou 15 s no total, nada dito ainda): 1.ª → "Perdi a ligação aos dados, repete.", `p_tipo = 'falha'`; com `falhas ≥ 1` → despedida e `p_fim = 'falhas'`. Se já se disse alguma frase, acaba ali e guarda-se como resposta normal.
 - `guardar_turno` corre **antes** de enviar o `[DONE]`. Se a ElevenLabs fechar a ligação a meio, a IA **não** se aborta: acaba a resposta (no máximo 300 tokens) e guarda-se inteira, com `p_ouvidas` = as frases que saíram (`EdgeRuntime.waitUntil`). Assim, o mesmo pedido repetido recebe-a por `repetir`, e os tokens contam sempre. Se a API não chegou a dar a conta final dos tokens, a saída estima-se por cima: 1 por cada 3 caracteres recebidos.
 - Base em baixo: `end_call` com a despedida fixa de `falhas` (200). Depois de autenticado, nunca 5xx: não está documentado o que a ElevenLabs faz com um erro.
-- Conversa `ensaio`: não toca na base; usa uma ficha sintética, com factos e nomes, escrita no `handler.ts`.
+- Conversa `ensaio`: não toca na base; usa uma ficha sintética, com factos, nomes e os blocos das notas (6.2), escrita no `handler.ts`: perguntar-lhe "como foi a minha corrida?" e "o que posso melhorar?" mostra se a IA segue a ordem, sem gastar voz.
 
 **Regras de cada frase** (`verificarFrase`), depois de cortar por pontuação final e por etiqueta. De cada uma saem zero, uma ou mais frases:
 1. Etiqueta desconhecida, de quem não é participante, ou 2.º especialista na mesma resposta → a frase sai na voz do engenheiro. 4.ª frase seguida do mesmo especialista → voz do engenheiro (contam só as que se disseram).
@@ -600,19 +600,28 @@ SDK `npm:@anthropic-ai/sdk@1.23.0` (o do `setup-engenheiro`; manda a chave em `A
 | `strict: true` com `additionalProperties: false`; valida-se o input na mesma; só se executa com `stop_reason = "tool_use"` | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use> |
 
 **O que as instruções pedem** (em inglês, com exemplos na língua da conversa; um teste passa cada exemplo pelas regras de 2.2). Têm no máximo 8 500 caracteres,
-sem a ficha nem as notas, e o teste confirma-o com todas as equipas: antes de juntar uma regra, ver se já lá está outra que diga o mesmo.
+sem a ficha nem as notas, e o teste confirma-o com todas as equipas. **Estão cheias** (8 474 no pior caso, em pt-PT, a 26/12/2026): para juntar uma regra é preciso cortar outra, nunca subir o limite. O que só
+interessa a um jogo ou a uma sessão vai nas notas (6.2), não aqui.
+- **"Como foi a minha corrida?"** e outras perguntas gerais: um facto do bloco `Summary` das notas, um do `Went well`, a primeira das `Priorities`, e pergunta se se começa por aí. É a única resposta com mais de dois factos (três).
+- **"O que posso melhorar?"**: a primeira das `Priorities` de que ainda não se falou, o que fazer na próxima vez, e oferece a seguinte. A ordem é a que o código calculou; a IA não junta prioridades dela (di-lo a primeira linha do bloco).
+- **"E no carro?"**: a primeira prioridade que seja do carro (combustível, bateria, pneus), mesmo que haja uma de condução antes. Se não houver nenhuma, pergunta o que o carro faz.
+- **Sem juízos sem facto** ("sólida", "boa corrida"), nem na primeira frase, a da reação.
+- **O que não ficou gravado** (posição, outros pilotos) diz-se em poucas palavras, com o facto mais próximo a seguir: "o que me faltou para ganhar?" → a primeira prioridade.
+- **Nunca se promete tempo:** quanto mais rápido se fica, só se o facto o disser.
 - **Respostas curtas:** um facto, dois no máximo, e só um se já trouxer dois números; o resto fica para quando o piloto perguntar. Uma primeira frase de duas a cinco palavras, a reagir ao que ele disse (sai para a voz enquanto o resto se escreve), nunca a mesma duas vezes. Tom de rádio: "olha" e outras muletas podem entrar, mas a variar. Pergunta no fim só quando ajuda.
 - **O que já se ouviu não se repete,** nem a abertura. A quem só pergunta se o ouvem, responde "Estou, diz." e deixa-o falar. Se o piloto falar antes da abertura, ouve-a na mesma (é a base que o decide).
 - Um facto vai sozinho, com ponto a seguir (`[[ref]].`). Os nomes, no meio das frases.
 - **Palavras que contam como número** ("ambos", "os dois", "duas vezes", "um par de voltas", a "segunda" da caixa): fazem cair a frase, por isso dizem-se as coisas uma a uma ("os macios e depois os médios") ou "umas voltas".
-- **Nunca um beco sem saída:** a quem pergunta como ganhar tempo, o facto `curva_…_ganhar` (o que ele próprio fez de diferente quando essa curva lhe saiu melhor), para repetir como experiência. Se já o ouviu, **uma só coisa** desse facto para treinar, e como se percebe que foi demais (sair largo ou a traseira a fugir). Sem esse facto, um treino concreto. Onde travar: que escolha uma referência, a repita e só depois a mude, pouco. "Porquê?": vê-se onde, não porquê, e pergunta-se o que sentiu. Sim ou não: primeiro a resposta, só desta sessão.
-- **Setup:** sem se saber o que o carro faz, pergunta só isso. Depois (ou se já está no debrief), uma mudança, num sentido e sem número, para comparar com o mesmo combustível e pneus, e o que se deve sentir se ajudar.
-- **Se o piloto duvida** de que costuma perder numa curva: algumas voltas podem ter corrido bem, mas a habitual perde. Uma volta como exemplo, no máximo, e voltar a ver depois da próxima sessão. Nada de juntar factos para ter razão.
+- **Nunca um beco sem saída:** a quem pergunta como ganhar tempo, o facto `curva_…_ganhar` (o que ele próprio fez de diferente quando essa curva lhe saiu melhor), para repetir como experiência. A seguir, **uma só coisa** desse facto para treinar, e como se percebe que foi demais (sair largo ou a traseira a fugir). Sem esse facto, um treino concreto. Onde travar: que escolha uma referência, a repita e só depois a mude, pouco. "Porquê?": vê-se onde, não porquê, e pergunta-se o que sentiu. Sim ou não: primeiro a resposta, só desta sessão.
+- **Setup:** sem se saber o que o carro faz e em que parte da curva, pergunta só isso. Depois, uma mudança, num sentido e sem número, para comparar com o mesmo combustível e pneus, e o que se deve sentir se ajudar. Qual, e se se faz ao volante, na paragem ou na garagem, di-lo o bloco `Setup in this game` das notas; sem ele (outros jogos), não se diz onde.
+- **Se o piloto duvida** de que costuma perder numa curva: algumas voltas podem ter corrido bem, mas a habitual perde.
 - Nunca como causa: "quando a curva te sai bem fazes isto" sim, "perdes por causa disto" não.
 - **Uma pergunta do assunto de um especialista que está na conversa é ele que a responde,** logo com o facto, sem ninguém o anunciar. Chamá-lo ("Pneus, diz lá.") é a exceção. Com a Performance na conversa, é ela que diz os `curva_…_ganhar` (também nos exemplos), e só isso: o que treinar, as perguntas, o que se combina e a despedida são do engenheiro.
 - **O que fica combinado diz-se em voz alta,** com a curva, e regista-se na mesma resposta. Um número que o piloto disse não se repete (a frase caía): diz-se onde o confirmar, no debrief. Se o que ele aceitou pode ser mais do que uma coisa, só se pergunta qual, sem dizer que está combinado nem registar. O texto diz o que fazer, nunca "repetir o que fizeste": lê-se na sessão seguinte.
 - As palavras do piloto vêm de reconhecimento de voz: uma que não faça sentido lê-se como a de corridas que soa parecido, sem pedir para repetir nem falar do erro.
 - Continuam proibidos: escrever números, dar pontos de travagem, causas, certezas de setup e sair do papel.
+
+O debrief escrito (`instrucoes` em `web/src/lib/debrief.ts`) segue as mesmas regras com o mesmo bloco, que lhe chega pelo contexto da sessão, com as frases em inglês em vez das referências. Lá a IA pode escrever números, mas só os dos dados, e nunca os metros de uma travagem: são contados desde a meta e só servem para comparar voltas.
 
 `stop_reason: "refusal"` (HTTP 200) conta como falha. Nada de `fallbacks`: nenhum outro modelo responde em vez deste.
 `Uso` = `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`, por esta ordem.
@@ -689,6 +698,21 @@ comportam a sério: isso é a secção 5.
 | `[?20]` | se a despedida de `max_conversation_duration_message` se ouve até ao fim | só se diz se o nosso prazo falhar |
 | `[?21]` | se a transcrição traz a última fala do piloto quando ele desliga logo a seguir, e quanto tempo depois chega | se não vier, o ecrã diz qual foi a frase que se perdeu |
 | `[?22]` | se `asr.keywords` ajuda em português europeu, e se há um máximo de palavras (a especificação não o diz) | tirar palavras da lista, ou deixá-la vazia: as instruções já pedem à IA que leia os erros |
+| `[?23]` | se a IA segue a ordem do resumo e das prioridades, e se deixa de fazer juízos sem facto | o ensaio por texto (Super Admin → Conversa por voz), que não gasta voz; afinar `instrucoes()` e as notas |
+
+**Por confirmar no F1 25, com o jogo aberto** (é o que as notas dizem à IA sobre onde se muda cada coisa; se o piloto disser que o jogo não deixa, a IA acredita nele):
+
+| Onde | O quê | Em que nos baseamos |
+|---|---|---|
+| Ao volante, em corrida | repartição da travagem e diferencial a acelerar | [SimRacingSetup](https://simracingsetup.com/ea-sports-f1/f1-25-brake-bias-and-differential/), que também diz que o diferencial sem acelerar não muda em corrida. Não é uma fonte oficial |
+| Ao volante, em corrida | energia da bateria | os modos e o botão existem ([EA](https://www.ea.com/en/games/f1/f1-25/news/f1-25-2026-season-pack-tips-and-tricks)). **Por confirmar:** o que cada modo faz ao gasto |
+| Na paragem | pneus | é o que se escolhe na paragem; não há fonte lida |
+| Na paragem | asa da frente | **por confirmar:** o site já o assume (`equipa-factos.ts`), sem fonte oficial |
+| Na garagem, entre saídas (qualificação, treino, contrarrelógio) | asa da frente | **por confirmar:** é o que dizem `rules/f1/2026.yaml` e `rules/games/f1-25.yaml`, este ainda com `confirmado: false` |
+| Só na garagem | asa de trás, diferencial sem acelerar, suspensão, barras, alturas, camber, convergência, pressão dos travões e dos pneus | **por confirmar** peça a peça |
+| Com parc fermé | tudo o que é só da garagem fecha desde o começo da qualificação: muda-se no treino | **por confirmar** no jogo; as regras do repositório dizem-no |
+| Antes da corrida | combustível à partida | **por confirmar** se ainda se muda com parc fermé |
+| Que peça responde à queixa | frente a fugir a acelerar → menos diferencial a acelerar; lento nas retas → menos asa | conhecimento geral, sem fonte lida: **por confirmar** na pista |
 
 ---
 
@@ -713,7 +737,7 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - `GET ?chamada=` e `religar` só respondem na página da **sessão dessa conversa**: noutra sessão, ou com o id de outro piloto, 400 `pedido`. `fechar` aceita qualquer conversa do próprio piloto (é assim que se termina a que ficou aberta noutra sessão).
 - Limite por minuto e por piloto: 120 leituras, 10 aberturas e, à parte, 60 fechos (429 `tentativas`). É por processo do site: trava um programa a repetir, não um ataque a sério.
 - `ligar` e `religar` pedem a versão atual dos Termos (`VERSAO_LEGAL`), como as páginas da conta; sem ela, 401 `sessao`. `fechar` e as leituras passam sempre.
-- O que não vem nos valores (temperaturas dos pneus, travões, outros carros) vai escrito nas notas. Depende dos extras da volta (`lap_extras`, app 0.2.3):
+- O que não vem nos valores (a posição, os outros carros, em que volta foi cada contacto e, a quem não aceitou o texto de 6.2, as temperaturas) vai escrito nas notas. Depende dos extras da volta (`lap_extras`, app 0.2.3):
   - a sessão tem-nos: o engenheiro diz que não os tem ali e que estão no separador Carro;
   - não os tem, mas ainda podem chegar (F1 25 e menos de 14 dias, `podemChegar`; só entram depois de o piloto aceitar o texto novo): diz que ainda não os tem. Nunca que não foram medidos, nem que vão chegar. O mesmo no debrief escrito (`montarContexto`);
   - não se conseguiu ler: só que não os tem;
@@ -735,8 +759,36 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 - **O ritmo com um pneu e com outro** é o desta sessão, e a frase di-lo. As notas avisam a IA de que não mostra qual é o melhor: foram usados com combustível e em momentos diferentes.
 - **O sítio onde se trava fica de fora** (são metros desde a meta e há leituras más). Só se diz quantos metros mais cedo ou mais tarde o piloto trava nas passagens mais rápidas, e quanto isso varia.
 - Vão no máximo 3 especialistas, um por voz, e só quem tem alguma coisa importante a dizer. Um que não vai pode ser citado, mas fala o engenheiro.
-- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. O tempo perdido ou ganho nas curvas mede-se face à referência do piloto; a frase diz só "costumas perder", e são as notas que explicam a referência à IA.
-- A abertura cumprimenta, diz quem mais está, um ou dois factos, e pergunta se se começa por aí; sem uma curva onde ganhar, pergunta como correu. Se já há mensagens no debrief, cumprimenta, diz onde o piloto costuma perder mais (se houver esse facto) e pergunta por onde pegar.
+- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. **Quanto uma curva costuma custar** é uma conta só (`curvasMedidas`, em `web/src/lib/curva-ganhar.ts`), a mesma no cartão "A tua equipa", no debrief escrito e na conversa: a mediana das voltas limpas contra o que a melhor volta da sessão fez nessa curva. A perda que a app grava é contra a melhor volta **até ali**, que vai mudando: quem melhorava uma curva a meio da corrida ficava com ela perto de zero, e era logo a que mais lhe custava. Onde não se sabe o que a melhor volta lá fez (não ficou medida, ou há menos de três voltas limpas), fica a perda gravada, a frase di-lo ("à melhor volta que já tinhas feito", "à tua volta de referência") e essa curva não passa por ser a melhor. O que se diz de **uma** volta (`volta_…_perdeu`) continua a ser contra a melhor até ali.
+- A abertura cumprimenta, diz quem mais está (com a energia, também "a bateria", se houver o que dizer dela), a melhor volta e a primeira prioridade, e pergunta se se começa por aí. Nunca propõe começar pelas penalizações, pelas voltas cortadas ou pelos contactos: dessas pergunta-se o que aconteceu. Sem nada por onde começar, diz o que houver e pergunta como correu. Se já há mensagens no debrief, vai direita à primeira prioridade.
+- **O carro** (F1 25, app 0.2.3 ou mais nova): combustível que sobrou e com quanto podia ter partido, bateria na meta e por reta, desgaste e temperatura por roda, travões. Vem de `lap_extras` e de até 8 ficheiros da sessão, lidos ao mesmo tempo e com prazo de 2 s; sem eles, fica o resto. Só o carro do piloto: os blocos dos outros carros nunca se leem. As contas e os limites estão em `web/src/lib/carro-factos.ts` e `retas.ts`.
+  - O que se tira dos ficheiros guarda-se 5 minutos na memória do processo do site, por piloto e sessão, e só se vieram todos: o debrief escrito não os abre outra vez a cada mensagem. O que o piloto aceitou lê-se sempre antes: sem isso não se chega ao que está guardado.
+  - A percentagem da bateria é face ao máximo que o carro teve nesta sessão: na meta, o que lá teve; nas retas, o que teve ao longo da pista. A capacidade não se sabe.
+  - "Gastar mais bateria nesta reta deu tempo" só se diz de uma reta sem curvas lá dentro: se alguma volta mediu lá uma curva, ou se falta um número oficial entre as duas, o tempo mudava por se ter travado ou não.
+  - O desgaste e o combustível por volta saem destas linhas, que têm todas as voltas; os de `lap_consumo` só servem onde elas não chegam (outros jogos, sessões antigas, quem não aceitou).
+  - `combustivel_partida_nome` ("19 kg de combustível") é o número do facto em forma de nome, para caber numa sugestão e **ficar escrito na decisão**.
+  - **Só para quem aceitou:** a Política de Privacidade diz desde a versão 2026-12-27 que estes números vão para a Anthropic e, na voz, para a ElevenLabs (sim do Diogo a 26/12/2026; nenhum jurista a leu ainda). `CARRO_NA_IA_DESDE` (`web/src/legal/tipos.ts`) guarda essa versão e `carroPodeIr` só deixa passar os de quem a aceitou, ou uma mais nova; perfil por ler ou versão antiga = não vai nada, nem para a IA nem para o cartão "A tua equipa". Um teste impede de a preencher sem o texto certo nas 4 línguas. Se for preciso desligar: `null`.
+- **As prioridades** (`web/src/lib/prioridades.ts`) calcula-as o código, nunca a IA: no máximo três, de áreas diferentes, por esta ordem:
+  1. as penalizações e, fora da corrida, as voltas que o jogo cortou a meio (com o sítio);
+  2. o que tem tempo medido, do maior para o menor, a partir de 0,1 s por volta;
+  3. o que não o tem (combustível, bateria), pela parte das voltas em que se viu;
+  4. o que se mediu e é menos do que 0,1 s;
+  5. os contactos, porque o jogo não diz em que volta foram nem de quem foi a culpa.
+
+  São **escolhas nossas, por afinar com pilotos**, e não medidas: os 0,1 s por volta; duas voltas de combustível a mais (para lá da de margem) para ele ser assunto; um quinto das voltas, para a bateria e para as voltas cortadas.
+- **As notas** levam estes blocos, em inglês. Os quatro primeiros nomes são os que as instruções citam (mudar um é mudar os dois lados):
+
+| Bloco | O que traz |
+|---|---|
+| `Summary:` | as referências do resumo: numa corrida, os incidentes e o dano na asa; nas outras sessões, a volta ideal e as voltas que não contaram. Sem nada disso, as voltas e a melhor face à típica |
+| `Went well:` | o que correu bem, com prova, a partir de 0,1 s (a segunda parte mais rápida, a melhor curva), e um setor da melhor volta |
+| `Priorities:` | por ordem: a área, as referências, se o tempo está medido e o que fazer na próxima vez. Acaba com o que fazer quando já se disseram todas: perguntar qual leva para a próxima sessão, ou sugerir um programa |
+| `Setup in this game` | só no F1 25: por sintoma, o que mudar, em que sentido, onde se muda e o que se sente se for demais. Muda com a sessão: na corrida a asa da frente é na paragem; nas outras, na garagem entre saídas. A quem já disse em que parte da curva é não se pergunta outra vez |
+| `Only if they ask:` | o que ele já sabe: quantas voltas e paragens (`corrida_resumo`) e com que setup correu |
+| Uma linha antes do `Summary:` | só numa corrida que não se viu acabar (`terminou` falso ou por saber). Aí não há `corrida_resumo`: as voltas gravadas podem não ser as da corrida |
+| `Asked how to save tyres:` | conselho **geral** para os pneus de trás e da frente, e as notas mandam dizer que não foi medido aqui |
+
+- **Notas cheias** (12 000 caracteres): guardam-se 3 000 para as últimas falas. Saem primeiro as decisões de outros dias, das mais antigas para as mais novas (ficam três), e depois os programas.
 - Os textos em es, en-GB e pt-BR não foram revistos por um falante.
 
 ### 6.3 O ecrã
@@ -768,7 +820,7 @@ terminar com uma frase por responder, continuar por escrito, acertar os minutos 
 Os passos `conversa-fim`, `conversa-sem-rede` e `conversa-rascunho` provam o fim da conversa (com a última frase que chega depois e a que não chega), a falta de rede e o texto por enviar.
 
 A 25/12/2026 houve a primeira conversa a sério, em pt-PT e num computador: ligação, som nos dois sentidos, fim pelo botão, minutos e custo acertados.
-Foi dela que saíram os factos em frases inteiras e as instruções de agora.
+Foi dela que saíram os factos em frases inteiras. O resumo, as prioridades e o resto do carro são de 26/12/2026: até aí o engenheiro quase só falava de tempos e de curvas.
 
 **Por provar:** o adaptador do SDK só se testa a sério à mão, porque nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`, que o `next.config.ts` recusa
-na Vercel). Ficam por ver uma conversa com estas instruções novas, o Safari, o iPhone e o Android, e as outras três línguas.
+na Vercel). Ficam por ver uma conversa com estas instruções novas (`[?23]`), quanto demora a abrir com os ficheiros das voltas, onde se muda cada coisa no F1 25 (secção 5), o Safari, o iPhone e o Android, e as outras três línguas.

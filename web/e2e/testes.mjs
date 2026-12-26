@@ -10,6 +10,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
+// A versão do aviso que o site pede agora: escrita aqui à mão ficava para trás quando o texto mudava.
+import { AVISO_CONVERSA } from "../src/lib/conversa-tipos.ts";
 import { ficheiroExtras, linhaDoCarro, quadro, seguraMudanca } from "./extras-sinteticos.mjs";
 import { abrirNuvem, CHAVE_ELEVENLABS, CHAVE_IA_PAINEL } from "./nuvem.mjs";
 import { ficheiro, mapa, simular } from "./volta-sintetica.mjs";
@@ -569,7 +571,7 @@ await passo("especialistas", "A tua equipa: uma frase medida por especialista, j
   await abrir(pa, `/pt/conta/sessoes/${id}`);
   const texto = (await cartao.innerText()).replace(/\s+/g, " ");
   for (const f of [
-    "Melhor volta: a 13, em 1:24,000 (entre 11 voltas válidas com tempo).", "A curva 8 é onde costumas perder mais tempo", "4 contactos.", "2 penalizações; o motivo não ficou gravado. 1 saída de pista.",
+    "Melhor volta: a 13, em 1:24,000 (entre 11 voltas válidas com tempo).", "A curva 1 é onde costumas perder mais tempo: 0,170 s por volta face à tua melhor volta", "4 contactos.", "2 penalizações; o motivo não ficou gravado. 1 saída de pista.",
     "Médios: 3,25% de desgaste por volta no pneu mais gasto (só 2 voltas medidas).", "Macios: 5,50%", "1,345 kg de combustível por volta (8 voltas medidas).",
     "Paragem entre as voltas 10 e 11: de médios para macios.", "Chuva prevista a 10 min; não ficou gravado se chegou.",
     "Repartição da travagem: de 55 para 56 na volta 2.", "Dano na asa da frente.",
@@ -764,7 +766,7 @@ await passo("conversa", "Falar com o engenheiro: aviso, conversa, especialista, 
   await fase("parada");
   await painel.getByRole("button", { name: "Começar a falar" }).click();
   await fase("aberta");
-  verifica(JSON.stringify(srv.pedidos) === JSON.stringify([{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }]), `pedido errado: ${JSON.stringify(srv.pedidos)}`);
+  verifica(JSON.stringify(srv.pedidos) === JSON.stringify([{ acao: "ligar", lingua: "pt-PT", aviso: AVISO_CONVERSA }]), `pedido errado: ${JSON.stringify(srv.pedidos)}`);
   await sdk({ tipo: "som", falando: true });
   await sdk({ tipo: "fala", papel: "engenheiro", texto: "Boas. A tua melhor volta foi a três, em um vinte e dois quatro cinco cinco." });
   verifica((await fio()).at(-1).includes("um vinte e dois"), "a fala não apareceu logo");
@@ -1685,7 +1687,7 @@ if (!TEM_CONVERSA) await passo("conversa-sem-migracao", "Sem a migração da con
       verifica(await cartao.count() === 1 && !/Falar com o engenheiro/.test(await cartao.innerText()), `sem a migração: ${q || "página normal"}`);
     }
     igual(await rota(p, sessaoA), { status: 200, corpo: DESLIGADA }, "GET");
-    igual((await rota(p, sessaoA, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" } })).corpo.ok, false, "ligar");
+    igual((await rota(p, sessaoA, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: AVISO_CONVERSA } })).corpo.ok, false, "ligar");
     igual(await rota(p, sessaoA, { q: `?chamada=${CHAMADA}` }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "GET ?chamada");
     nuvem.guiaoEscrito.push({ resposta: "A tua melhor foi a volta 3. Como a sentiste?", decisoes: [] }, { resposta: "Então fica combinado.", decisoes: [{ tipo: "treino", texto: "Repetir a volta 3." }] });
     await cartao.getByRole("button", { name: "Começar o debrief" }).click();
@@ -1809,7 +1811,7 @@ async function conversaVerdadeira(nuvem) {
   verifica(abertura.texto.includes("um minuto e vinte e quatro segundos, na volta treze"), `a abertura não diz a melhor volta: ${abertura.texto}`);
   verifica(nuvem.pedidosIA.length === 1, "a abertura gastou IA");
   // No ecrã, a frase do servidor, com o número como a página o mostra.
-  await cartao.getByText(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /).waitFor({ timeout: 15_000 });
+  await cartao.getByText(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 1, /).waitFor({ timeout: 15_000 });
   await calar();
 
   // Um especialista, com o número medido: a frase dele vai inteira, sem o que a IA pôs antes. O número
@@ -1888,7 +1890,7 @@ async function conversaVerdadeira(nuvem) {
   const guardadas = async () => await rest(token, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=papel,especialista,texto,origem,chamada_id&order=id`);
   const linhas = await guardadas();
   FALAS[0][2] = linhas[0].texto;
-  verifica(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
+  verifica(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 1, /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
   igual(linhas.map((m) => [m.papel, m.especialista, m.texto]), FALAS, "falas guardadas");
   verifica(linhas.every((m) => m.origem === "voz" && m.chamada_id === chamada), "as falas não dizem que foram por voz");
   igual((await fio()).map((x) => limpo(x.replace(/ ?Ouvir$/, ""))), antes, `o debrief não ficou como a conversa (era ${JSON.stringify(antes)})`);
@@ -1926,7 +1928,7 @@ async function conversaVerdadeira(nuvem) {
   const [{ termos_versao: aceite }] = await rest(token, "GET", `profiles?id=eq.${user.id}&select=termos_versao`);
   await comTermos("2020-01-01");
   const semSessao = { status: 401, corpo: { ok: false, erro: "sessao" } };
-  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }, { acao: "religar", chamada }]) igual(await rota(p, sessao, { corpo }), semSessao, `${corpo.acao} sem os Termos novos`);
+  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: AVISO_CONVERSA }, { acao: "religar", chamada }]) igual(await rota(p, sessao, { corpo }), semSessao, `${corpo.acao} sem os Termos novos`);
   igual(await rota(p, sessao, { corpo: { acao: "fechar", chamada } }), { status: 200, corpo: { ok: true } }, "fechar sem os Termos novos");
   await comTermos(aceite);
 
@@ -1936,7 +1938,7 @@ async function conversaVerdadeira(nuvem) {
   await fase("aberta");
   const c3 = await doBilhete();
   await dizer(c3, null);
-  await temNoFio("Engenheiro Olá outra vez. Onde costumas perder mais é na curva 8, 0,1 s por volta. Pegamos por aí?");
+  await temNoFio("Engenheiro Olá outra vez. Onde costumas perder mais é na curva 1, 0,2 s por volta. Pegamos por aí?");
   nuvem.guiao.push({ texto: "Bom trabalho, até à próxima.", ferramentas: [["terminar_conversa", {}]] });
   const adeus = await dizer(c3, "Obrigado, até amanhã.");
   igual(adeus.fim?.reason, "despedida", "despedida");
@@ -1954,7 +1956,7 @@ async function conversaVerdadeira(nuvem) {
     await abrir(pb, `/pt/conta/sessoes/${doB}`);
     verifica(!/Falar com o engenheiro/.test(await pb.locator("main").innerText()), "o piloto B vê o botão");
     igual(await rota(pb, doB), { status: 200, corpo: DESLIGADA }, "o piloto B");
-    igual(await rota(pb, doB, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" } }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "o piloto B a ligar");
+    igual(await rota(pb, doB, { corpo: { acao: "ligar", lingua: "pt-PT", aviso: AVISO_CONVERSA } }), { status: 503, corpo: { ok: false, erro: "desligada" } }, "o piloto B a ligar");
   };
   await semNada();
   igual(await rota(pb, doB, { q: `?chamada=${chamada}` }), alheia, "a conversa de A vista por B");
@@ -2158,7 +2160,7 @@ await passo("dois-passos-paginas", "Dois passos: sem os fatores no cookie, nenhu
   c.igual("voz do debrief", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/voz?m=${mensagemVoz}`), [403, "2fa"]);
   c.igual("conversa por voz: pode falar?", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/conversa`), [401, "sessao"]);
   c.igual("conversa por voz: até onde ia", await rota(`/pt/conta/sessoes/${sessaoA}/debrief/conversa?chamada=${CHAMADA}`), [401, "sessao"]);
-  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: "2026-12-24" }, { acao: "religar", chamada: CHAMADA }, { acao: "fechar", chamada: CHAMADA }]) {
+  for (const corpo of [{ acao: "ligar", lingua: "pt-PT", aviso: AVISO_CONVERSA }, { acao: "religar", chamada: CHAMADA }, { acao: "fechar", chamada: CHAMADA }]) {
     const r = await falso.request.post(`${SITE}/pt/conta/sessoes/${sessaoA}/debrief/conversa`, { data: corpo, headers: { Origin: SITE, "sec-fetch-site": "same-origin" } });
     c.igual(`conversa por voz: ${corpo.acao}`, [r.status(), (await r.json()).erro], [401, "sessao"]);
   }

@@ -60,7 +60,7 @@ function dependencias(): Deps {
       ]);
       if (!s || !debrief) return "falhou";
       return montarConversa({ sessao: s, contexto: await montarContexto(supabase, piloto.id, sessao, s, dep), ...debrief }, {
-        ...dic.conta.sessoes.conversaDados,
+        ...dic.conta.sessoes.conversaDados, factos: dic.conta.sessoes.equipa.factos,
         compostos: { ...dic.conta.estilo.compostos, ...dic.conta.sessoes.equipa.compostos },
         campos: dic.biblioteca.nomesValores, lingua, sep: SEP_DECIMAL[lang],
       });

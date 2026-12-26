@@ -5,7 +5,9 @@ import { br } from "./br.ts";
 import { en } from "./en.ts";
 import { es } from "./es.ts";
 import { pt } from "./pt.ts";
-import { CAMPO_VERSAO, camposEmFalta, CAMPOS_EMPRESA, preencher, type TextosLegais, VERSAO_LEGAL, viuVersaoAtual } from "./tipos.ts";
+import {
+  CAMPO_VERSAO, camposEmFalta, CAMPOS_EMPRESA, CARRO_NA_IA_DESDE, carroPodeIr, preencher, type TextosLegais, VERSAO_LEGAL, viuVersaoAtual,
+} from "./tipos.ts";
 
 const TODAS: Record<string, TextosLegais> = { pt, br, es, en };
 
@@ -83,5 +85,36 @@ test("os dados do carro estão na Política de Privacidade das 4 línguas, como 
     assert.doesNotMatch(JSON.stringify(t.privacidade) + t.mudou, /outros carros|demás coches|other cars/i, `parte B em ${l}`);
     // Quem volta a aceitar lê uma frase a dizer o que mudou.
     assert.match(t.mudou, /^[^.]{40,170}\.$/, `o que mudou em ${l}: ${t.mudou.length}`);
+  }
+});
+
+test("os números do carro só vão para a IA de quem aceitou o texto que o diz", () => {
+  const desde = "2027-02-01";
+  for (const v of [desde, "2027-02-02"]) assert.ok(carroPodeIr(v, desde), v);
+  // Uma versão antiga, nenhuma, ou um perfil que não se conseguiu ler: não vão.
+  for (const v of ["2027-01-31", "", null, undefined]) assert.ok(!carroPodeIr(v, desde), String(v));
+  // Sem um texto que o diga, não vão para ninguém.
+  assert.ok(!carroPodeIr("2099-01-01", null));
+});
+
+test("o interruptor dos números do carro anda com a Política de Privacidade das 4 línguas", () => {
+  // Secção 4: o ponto da Anthropic tem de falar do carro, e o dos colegas não pode dizer que só o piloto os vê.
+  const CARRO = /teu carro|seu carro|tu coche|your car/;
+  const SO_ELE = /\) só tu os vês\.$|\), só você vê\.$|\) solo los ves tú\.$|\) is visible only to you\.$/;
+  for (const [l, t] of Object.entries(TODAS)) {
+    const quemVe = (t.privacidade.secoes[3].p as (string | string[])[]).flat();
+    const anthropic = quemVe.filter((x) => x.startsWith("Anthropic: "));
+    assert.equal(anthropic.length, 1, l);
+    if (CARRO_NA_IA_DESDE === null) {
+      assert.match(quemVe[1], SO_ELE, l);
+      continue;
+    }
+    assert.match(anthropic[0], CARRO, l);
+    assert.doesNotMatch(quemVe[1], SO_ELE, l);
+  }
+  if (CARRO_NA_IA_DESDE !== null) {
+    assert.equal(new Date(`${CARRO_NA_IA_DESDE}T00:00:00Z`).toISOString().slice(0, 10), CARRO_NA_IA_DESDE, "não é uma data");
+    assert.ok(CARRO_NA_IA_DESDE > "2026-12-26", "a 2026-12-26 diz que só o piloto vê os dados do carro");
+    assert.ok(CARRO_NA_IA_DESDE <= VERSAO_LEGAL, `pede-se ${CARRO_NA_IA_DESDE} e o site dá a aceitar ${VERSAO_LEGAL}`);
   }
 });

@@ -34,11 +34,13 @@
    está assim no código (função `apagar-conta` e a base de dados). Hoje o site não tem botão para apagar uma
    sessão; se um dia tiver, os ficheiros das voltas têm de sair com ela (ver «O que o código já garante»).
 4. **Secção 6 (Os teus direitos):** não muda. Já saem em «Exportar os meus dados».
-5. **`VERSAO_LEGAL`** em `web/src/legal/tipos.ts`: 2026-12-26. Se o texto só for publicado noutro dia, pode ficar esta data ou
-   passar a uma mais nova; a do servidor (`extras_versao_minima()`, na migração `20261220058000`) nunca pode ser maior
-   do que ela, e um teste guarda isso.
-6. **O ecrã de aceitar** diz numa frase o que mudou (`mudou`, em cada ficheiro de língua): «O que mudou: a app passa a
-   guardar também os dados do teu carro em cada volta (motor, pneus, travões, bateria e danos), que só tu vês.»
+5. **`VERSAO_LEGAL`** em `web/src/legal/tipos.ts`: 2026-12-26 quando saiu a parte A; hoje é 2026-12-27, a que também diz que
+   alguns números do carro vão para a IA. Se o texto só for publicado noutro dia, pode ficar a data ou passar a uma mais
+   nova; a do servidor (`extras_versao_minima()`, na migração `20261220058000`) nunca pode ser maior do que ela, e um teste
+   guarda isso.
+6. **O ecrã de aceitar** diz numa frase o que mudou (`mudou`, em cada ficheiro de língua). Junta esta mudança e a da IA,
+   porque quem aceitou uma versão anterior à 2026-12-26 ainda não leu nenhuma das duas: «O que mudou: a app guarda os dados do
+   teu carro em cada volta (só tu os vês) e o engenheiro de IA do debrief recebe alguns números calculados a partir deles.»
 
 ## Português (PT)
 
@@ -54,7 +56,7 @@
 
 > Os dados do teu carro (motor, pneus, travões, bateria e danos) e os dos outros carros só tu os vês.
 
-(Só com a parte A: «Os dados do teu carro (motor, pneus, travões, bateria e danos) só tu os vês.»)
+(Só com a parte A: «Os dados do teu carro (motor, pneus, travões, bateria e danos) só tu os vês; para o debrief, alguns números já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.»)
 
 ## Português (BR)
 
@@ -70,7 +72,7 @@
 
 > Os dados do seu carro (motor, pneus, freios, bateria e danos) e os dos outros carros, só você vê.
 
-(Só com a parte A: «Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê.»)
+(Só com a parte A: «Os dados do seu carro (motor, pneus, freios, bateria e danos), só você vê; para o debrief, alguns números já calculados a partir deles vão para a Anthropic e, na voz, para a ElevenLabs.»)
 
 ## Espanhol (ES)
 
@@ -86,7 +88,7 @@
 
 > Los datos de tu coche (motor, neumáticos, frenos, batería y daños) y los de los demás coches solo los ves tú.
 
-(Solo con la parte A: «Los datos de tu coche (motor, neumáticos, frenos, batería y daños) solo los ves tú.»)
+(Solo con la parte A: «Los datos de tu coche (motor, neumáticos, frenos, batería y daños) solo los ves tú; para el debrief, algunos números ya calculados a partir de ellos van a Anthropic y, en la voz, a ElevenLabs.»)
 
 ## Inglês (EN)
 
@@ -102,7 +104,7 @@
 
 > Your car's data (engine, tyres, brakes, battery and damage) and the other cars' data are visible only to you.
 
-(Só com a parte A: «Your car's data (engine, tyres, brakes, battery and damage) is visible only to you.»)
+(Só com a parte A: «Your car's data (engine, tyres, brakes, battery and damage) is visible only to you; for the debrief, some figures worked out from it go to Anthropic and, for the voice, to ElevenLabs.»)
 
 ## O que um jurista tem de confirmar
 
@@ -139,8 +141,11 @@
   lá recusa-os com «mais tarde» e ficam no PC; depois de aceitar, seguem sozinhos em 2 minutos, no máximo, sem
   reabrir a app. Ler, exportar e apagar o que já lá está não dependem disto, e as voltas normais também não.
 - Os extras são só do dono da sessão: nem os colegas de equipa nem quem vê uma volta aberta os leem.
-- Não vão para a Anthropic, para a ElevenLabs nem para outro prestador além de onde já estão as sessões
-  (Supabase e Vercel).
+- Os ficheiros das voltas não vão para a Anthropic, para a ElevenLabs nem para outro prestador além de onde já estão as
+  sessões (Supabase e Vercel). Desde a versão 2026-12-27 (sim do Diogo a 26/12/2026; nenhum jurista a leu ainda), alguns
+  **números já calculados** do carro do piloto (combustível, bateria, pneus, travões e setup) vão para a Anthropic, para o
+  debrief, e, na voz, para a ElevenLabs. Só os de quem aceitou essa versão (`carroPodeIr` em `web/src/legal/tipos.ts`), e
+  nunca os dos outros carros.
 - A base de dados recusa qualquer chave que não esteja no contrato, e recusa o piloto e o número de um carro
   que não seja da IA.
 - Desligado o interruptor: o servidor recusa o quadro logo; o traçado dos rivais deixa de ser enviado pela app em
