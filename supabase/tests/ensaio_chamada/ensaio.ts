@@ -149,9 +149,9 @@ test("Super Admin: configurar tudo, aplicar o agente e só depois se consegue li
   assert.equal((await site(1, pedido(1))).corpo.erro, "desligada", "ligada, mas só para o Super Admin");
   assert.equal(await definir({ so_admin: false }), undefined);
 
-  nuvem.guiao.push({ texto: "Os pneus aguentaram. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus>" });
+  nuvem.guiao.push({ texto: "<Pneus>[[desgaste_medios]]. Sentiste isso?</Pneus>" });
   const e = (await admin({ acao: "ensaio_texto", lingua: "pt-PT", texto: "Como foram os pneus?" })).corpo;
-  assert.equal(e.resposta, "Os pneus aguentaram. <Pneus>Vi o desgaste, médios: dois vírgula um por cento por volta.</Pneus>");
+  assert.equal(e.resposta, "<Pneus>Os médios gastam-se dois vírgula um por cento por volta.</Pneus> <Pneus>Sentiste isso?</Pneus>");
   assert.equal(await ler("select count(*) from public.chamada_turnos"), 0, "o ensaio de texto não escreve");
 });
 
@@ -164,10 +164,10 @@ test("uma conversa inteira: abertura, seis respostas, um especialista, uma decis
   assert.deepEqual(await c.falar(), { pedacos: ABERTURA, fim: null });
   assert.equal(nuvem.pedidosIA.length, ia, "a abertura não gasta IA");
 
-  // 1. Passa a palavra ao especialista.
-  nuvem.guiao.push({ texto: "Passo aos pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Notaste isso no fim?" });
+  // 1. Responde o especialista (os valores deste ensaio são nomes: entram a meio da frase).
+  nuvem.guiao.push({ texto: "Boa, os pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Notaste isso no fim?" });
   assert.deepEqual((await c.falar("Sim, vamos aos pneus.")).pedacos,
-    ["Passo aos pneus. ", "<Pneus>Vi o desgaste, médios: dois vírgula um por cento por volta.</Pneus> ", "Notaste isso no fim? "]);
+    ["Boa, os pneus. ", "<Pneus>Vi o desgaste, médios: dois vírgula um por cento por volta.</Pneus> ", "Notaste isso no fim? "]);
 
   // 2. O piloto ainda não tinha acabado: a ElevenLabs larga a primeira resposta e pede outra.
   const larga = porta();
@@ -186,7 +186,7 @@ test("uma conversa inteira: abertura, seis respostas, um especialista, uma decis
   assert.deepEqual([pedida.model, pedida.thinking, pedida.stream, "temperature" in pedida], ["claude-sonnet-5-5", { type: "between_tools" }, true, false]);
   assert.deepEqual(pedida.messages.slice(0, -1).map((m: { content: string }) => m.content), [
     "(A conversa começou.)", "Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?", "Sim, vamos aos pneus.",
-    "Passo aos pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Notaste isso no fim?",
+    "Boa, os pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Notaste isso no fim?",
     "Sim, perdi aderência nas últimas voltas.", "Isso bate certo com o que vimos.",
   ], "à IA vai só o que o piloto ouviu");
   assert.ok(!/Sintético|ensaio_|@exemplo|00000000-|conv_/.test(JSON.stringify(pedida)), "sem nome, e-mail nem ids");
@@ -217,7 +217,7 @@ test("uma conversa inteira: abertura, seis respostas, um especialista, uma decis
   const conversa = [
     ["engenheiro", null, "Olá. A tua melhor foi a volta 7: 1:31,400. Começamos pelos pneus?"],
     ["piloto", null, "Sim, vamos aos pneus."],
-    ["engenheiro", null, "Passo aos pneus."],
+    ["engenheiro", null, "Boa, os pneus."],
     ["engenheiro", "pneus", "Vi o desgaste, médios: 2,1% por volta."],
     ["engenheiro", null, "Notaste isso no fim?"],
     ["piloto", null, "Sim, perdi aderência nas últimas voltas."],
@@ -296,7 +296,8 @@ test("IA em baixo: pede para repetir; à segunda despede-se, termina e acerta", 
 
 test("o aviso final nunca chega: a ronda pergunta à ElevenLabs e acerta, com o que o piloto ouviu", async () => {
   const { r, c } = await ligar(5);
-  await c.falar();
+  // O piloto fala antes do engenheiro: ouve a abertura na mesma, sem gastar IA.
+  assert.deepEqual(await c.falar("Olá, estás-me a ouvir?"), { pedacos: ABERTURA, fim: null });
   nuvem.guiao.push({ texto: "Fica combinado. Até à próxima.", ferramentas: [["terminar_conversa", {}]] });
   await c.falar("Por hoje chega.");
   assert.equal(await ronda(), true);

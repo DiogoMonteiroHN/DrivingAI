@@ -8,10 +8,31 @@ import {
   CABECALHO_CONVERSA, CABECALHO_LINGUA, type ConfigServidor, ESPECIALISTAS, ETIQUETA, GRUPO_VOZ, type Lingua,
 } from "./chamada-tipos.ts";
 
-/** O código da língua na ElevenLabs e a frase de espera (dita se a resposta tardar 2,5 s). Só entram
- *  as línguas com o código confirmado; as outras juntam-se aqui quando abrirem. */
-const POR_LINGUA: Partial<Record<Lingua, { codigo: string; espera: string }>> = {
-  "pt-PT": { codigo: "pt", espera: "Deixa-me ver." },
+type DaLingua = {
+  /** O código da língua na ElevenLabs. */
+  codigo: string;
+  /** Dita se a resposta tardar 2,5 s. */
+  espera: string;
+  /** Palavras de corridas que o reconhecimento de voz costuma trocar por outras. */
+  corridas: string[];
+  /** O que diz quem só está a ouvir: não interrompe o engenheiro. "Sim" e "não" são respostas, e
+   *  ficam de fora. */
+  a_ouvir: string[];
+};
+
+/** Só entram as línguas com o código confirmado; as outras juntam-se aqui quando abrirem. */
+const POR_LINGUA: Partial<Record<Lingua, DaLingua>> = {
+  "pt-PT": {
+    codigo: "pt",
+    espera: "Deixa-me ver.",
+    corridas: [
+      "melhorar", "ganhar tempo", "perder tempo", "volta", "melhor volta", "volta de qualificação", "curva", "reta", "setor", "chicane",
+      "travagem", "travar mais tarde", "travar mais cedo", "travões", "acelerador", "a fundo", "trajetória", "corretor", "aderência",
+      "pneus", "macios", "médios", "duros", "intermédios", "desgaste", "subviragem", "sobreviragem", "traseira", "frente",
+      "asa", "diferencial", "suspensão", "setup", "boxes", "paragem", "combustível", "penalização", "safety car",
+    ],
+    a_ouvir: ["ok", "okay", "pois", "hum", "hum hum", "aham", "certo", "claro"],
+  },
 };
 
 /** Já se sabe configurar o agente desta língua, e as vozes dela estão escolhidas? */
@@ -28,6 +49,7 @@ export function configAgente(p: { lingua: Lingua; config: ConfigServidor; base: 
   return {
     name: `LapsMate debrief ${lingua}`,
     conversation_config: {
+      asr: { keywords: l.corridas },
       agent: {
         language: l.codigo,
         first_message: "",
@@ -57,7 +79,11 @@ export function configAgente(p: { lingua: Lingua; config: ConfigServidor; base: 
       },
       turn: {
         turn_timeout: 25,
-        initial_wait_time: 1,
+        // Quem abre é o engenheiro, e já. Não é 0: podia contar como "por definir" e esperar os 25 s.
+        initial_wait_time: 0.1,
+        interruption_ignore_terms: l.a_ouvir,
+        // Só a nossa lista: a deles pode trazer o "sim".
+        merge_with_default_ignore_terms: false,
         // Quem trata do silêncio é o nosso código (três vezes 25 s, mais o que se diz). Isto é só rede.
         silence_end_call_timeout: 150,
         speculative_turn: false,

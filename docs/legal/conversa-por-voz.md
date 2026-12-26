@@ -222,7 +222,7 @@ Os textos em pt-BR, es-ES e en-GB ainda não foram lidos por um falante.
 
 | | O que não se prova com o nosso código | Como se confirma |
 |---|---|---|
-| **[confirmar 1]** | que a ElevenLabs não grava mesmo o som. O agente é criado com a gravação desligada, mas nunca houve uma conversa a sério | na primeira conversa do Diogo, ver na conta da ElevenLabs que ela não tem áudio |
+| **[confirmar 1]** | que a ElevenLabs não grava mesmo o som. O agente é criado com a gravação desligada, e já houve uma conversa a sério (25/12/2026), mas foi apagada antes de se ver se tinha áudio | logo a seguir à próxima conversa do Diogo, ver na conta da ElevenLabs que ela não tem áudio |
 | **[confirmar 2]** | que a conversa escrita desaparece mesmo ao fim de 1 dia, e se ficam cópias de segurança ou registos do lado deles. Até lá os textos 3 e 6 e o aviso só dizem o que pedimos | a mesma conversa, no dia seguinte; e o contrato de tratamento de dados da ElevenLabs |
 | **[confirmar 3]** | quanto tempo a Anthropic guarda o texto, e onde | o contrato e a política deles. Vale também para o debrief escrito, que já está no ar |
 | **[confirmar 4]** | em que países a ElevenLabs trata a voz, e que empresas usa por baixo | o contrato e a lista de subcontratantes deles. O endereço a que o browser se liga é `livekit.rtc.elevenlabs.io` |

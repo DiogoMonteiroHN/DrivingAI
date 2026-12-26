@@ -344,19 +344,23 @@ cada pedido. Quem manda no interruptor é a base de dados. Depois de trocar o se
 
 ```json
 {"acao":"ligar","sessao":"00000000-0000-4000-8000-0000000000b1","lingua":"pt-PT",
- "valores":[{"ref":"volta_7","texto":"volta 7: 1:31,400","especialista":null},
-            {"ref":"desgaste_medios","texto":"médios: 2,1% por volta","especialista":"pneus"},
-            {"ref":"paragem","texto":"paragem entre as voltas 6 e 7","especialista":"estratega"}],
+ "valores":[{"ref":"melhor_volta","texto":"O teu melhor tempo foi 1:31,4, na volta 7.","especialista":null},
+            {"ref":"desgaste_medios","texto":"Os médios gastam-se 2,1% por volta.","especialista":"pneus"},
+            {"ref":"paragem","texto":"Paraste nas boxes entre as voltas 6 e 7.","especialista":"estratega"},
+            {"ref":"curva_4_nome","texto":"curva 4","especialista":null}],
  "notas":"Pista seca. A temperatura dos travões não ficou gravada.",
  "participantes":["pneus","estratega"],
- "abertura":"Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?","aviso":"2026-12-24"}
+ "abertura":"Olá. [[melhor_volta]] Começamos pelos pneus?","aviso":"2026-12-24"}
 ```
 200:
 ```json
 {"ok":true,"chamada":"00000000-0000-4000-8000-0000000000a1","token":"bilhete-sintetico","conversa":"conv_sintetica0001",
  "max_s":600,"participantes":[{"especialista":"pneus","voz_id":"vozSintetica02"},{"especialista":"estratega","voz_id":"vozSintetica03"}]}
 ```
-- **O `texto` de cada valor traz sempre o assunto**: «médios: 2,1% por volta», «paragem entre as voltas 6 e 7», nunca «2,1% por volta» só. É o que impede a IA de dar o valor a outra coisa («os macios gastaram…»): o número sai sempre com o nome do que é. O servidor não o consegue verificar; quem constrói os valores tem de o testar (secção 4).
+- **Há dois tipos de valor, e é o `texto` que diz qual é:**
+  - **facto**: acaba em `.`, `!` ou `?`. É uma frase inteira e natural, que se diz sozinha, tal e qual: «Os médios gastam-se 2,1% por volta.» Traz sempre o assunto, nunca «2,1% por volta» só: é o que impede a IA de dar o valor a outra coisa («os macios gastaram…»). O servidor não o consegue verificar; quem constrói os valores tem de o testar (secção 4).
+  - **nome**: tudo o resto. É curto e entra no meio de uma frase da IA ou numa decisão: «curva 4», «tua volta de 1:31,4». Vai sem artigo: põe-no a IA, com a preposição («na [[curva_4_nome]]»).
+  - Um valor no formato antigo («médios: 2,1% por volta») não acaba em ponto: conta como nome. Por isso a função publica-se antes do site.
 - `{"acao":"religar","chamada":"<uuid>"}` → igual a `ligar`, com `max_s` = o que resta.
 - `{"acao":"fechar","chamada":"<uuid>"}` → sempre `200 {"ok":true}` (repetível), salvo base em baixo (502).
 - `participantes`: no máximo um por voz (`GRUPO_VOZ`), senão 400 `pedido`.
@@ -376,7 +380,7 @@ se devolve o bilhete. `religar`: igual, com `retomar_chamada`; se falhar, a cham
 **`POST /functions/v1/chamada/ronda`** — sem corpo (ignora-se) e sem segredo; responde sempre 204.
 Para cada item de `chamadas_por_acertar()`:
 - `ler`: `GET` da conversa. `done`/`failed` → `liquidar_conversa`. Ainda a correr → nada, volta na próxima. Nunca usada (`com_falas` falso, 404 ou `initiated`, mais de 30 min) → `liquidar_conversa(conversa, 0, 0, null)`, sem fala. Outro erro → nada.
-- `apagar`: `DELETE`; 200 ou 404 → `conversa_apagada`.
+- `apagar`: `DELETE`; 204, 200 ou 404 → `conversa_apagada`. Outra resposta conta como falha: volta na próxima.
 
 ### 2.2 `chamada-modelo`
 
@@ -392,7 +396,7 @@ Pedido (só se usam a última mensagem `assistant` e as `user` que vêm depois d
 ```json
 {"model":"lapsmate","stream":true,"messages":[
   {"role":"system","content":"…"},
-  {"role":"assistant","content":"Olá. A tua melhor foi a volta sete: um minuto e trinta e um vírgula quatrocentos. Começamos pelos pneus?"},
+  {"role":"assistant","content":"Olá. O teu melhor tempo foi um minuto e trinta e um vírgula quatro, na volta sete. Começamos pelos pneus?"},
   {"role":"user","content":"Sim, acho que perdi aderência no fim."}],
  "tools":[{"type":"function","function":{"name":"end_call","parameters":{}}}]}
 ```
@@ -403,9 +407,9 @@ Sem conseguir ler a configuração não há segredo para comparar: 503.
 
 Resposta 200, `Content-Type: text/event-stream`, `Cache-Control: no-store`, um pedaço por frase já verificada:
 ```
-data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"role":"assistant","content":"Isso bate certo com o que o dos pneus viu. "},"finish_reason":null}]}
+data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"role":"assistant","content":"Isso ajuda. "},"finish_reason":null}]}
 
-data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"content":"<Pneus>Vi o desgaste, médios: dois vírgula um por cento por volta.</Pneus> "},"finish_reason":null}]}
+data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"content":"<Pneus>Os médios gastam-se dois vírgula um por cento por volta.</Pneus> "},"finish_reason":null}]}
 
 data: {"id":"lm-41","object":"chat.completion.chunk","created":1798150000,"model":"lapsmate","choices":[{"index":0,"delta":{"content":"Em que curva notaste mais? "},"finish_reason":null}]}
 
@@ -438,19 +442,23 @@ voz começar sem esperar pela seguinte. `id` = `lm-<turno>`, ou `lm-0` quando a 
 - Falha (erro, recusa, 7 s sem texto ou 15 s no total, nada dito ainda): 1.ª → "Perdi a ligação aos dados, repete.", `p_tipo = 'falha'`; com `falhas ≥ 1` → despedida e `p_fim = 'falhas'`. Se já se disse alguma frase, acaba ali e guarda-se como resposta normal.
 - `guardar_turno` corre **antes** de enviar o `[DONE]`. Se a ElevenLabs fechar a ligação a meio, a IA **não** se aborta: acaba a resposta (no máximo 300 tokens) e guarda-se inteira, com `p_ouvidas` = as frases que saíram (`EdgeRuntime.waitUntil`). Assim, o mesmo pedido repetido recebe-a por `repetir`, e os tokens contam sempre. Se a API não chegou a dar a conta final dos tokens, a saída estima-se por cima: 1 por cada 3 caracteres recebidos.
 - Base em baixo: `end_call` com a despedida fixa de `falhas` (200). Depois de autenticado, nunca 5xx: não está documentado o que a ElevenLabs faz com um erro.
-- Conversa `ensaio`: não toca na base; usa uma ficha sintética, escrita no `handler.ts`.
+- Conversa `ensaio`: não toca na base; usa uma ficha sintética, com factos e nomes, escrita no `handler.ts`.
 
-**Regras de cada frase** (`verificarFrase`), depois de cortar por pontuação final e por etiqueta:
-1. Etiqueta desconhecida, de quem não é participante, ou 2.º especialista na mesma resposta → a frase sai na voz do engenheiro. 3.ª frase seguida do mesmo especialista → voz do engenheiro (contam só as que se disseram).
-2. `[[ref]]` tem de existir. Especialista: só valores seus ou com `especialista: null`. Engenheiro: todos. Referência colada a um sinal, a uma palavra ou a outra referência → a frase cai (juntas davam um número falso).
+**Regras de cada frase** (`verificarFrase`), depois de cortar por pontuação final e por etiqueta. De cada uma saem zero, uma ou mais frases:
+1. Etiqueta desconhecida, de quem não é participante, ou 2.º especialista na mesma resposta → a frase sai na voz do engenheiro. 4.ª frase seguida do mesmo especialista → voz do engenheiro (contam só as que se disseram).
+2. `[[ref]]` tem de existir. Especialista: só valores seus ou com `especialista: null`. Engenheiro: todos. Um nome colado a um sinal, a uma palavra ou a outro nome → a frase cai (juntos davam um número falso).
 3. Fora das referências: algarismos ou números por extenso (de dois para cima, "metade", "dobro", "ambos", "e meia", "quinzena", "segundo/terceiro…" como ordinal) → a frase cai. Procuram-se sempre nas listas das 4 línguas, porque a IA também pode trocar de língua; na da conversa passa o que lá quer dizer outra coisa ("dos" e "tens" em português, "ten" em espanhol, "once" e "miles" em inglês). Também caem "um" como medida ("um minuto") ou nome ("na curva um"), "uma décima", "meio segundo", "vírgula", "cem", "dúzia" e a numeração romana. "Um/uma", "primeiro", "segundos" sem número, "cada segundo" e "segundo os dados" passam.
-4. Sem `<`, `>`, `[[`, markdown nem emojis no resultado. Limites do que vem da IA: 8 frases, 600 caracteres de `texto` (o aviso do minuto junta-se depois e não conta).
-5. Resposta cortada pelo limite de tokens: a frase por acabar só se diz se não houver mais nenhuma.
-6. Se não sobrar nenhuma: "Não te consigo confirmar esse número." Se só houve decisão, sem texto: "Fica registado."
+4. **Com um ou mais factos,** cada um é uma frase própria (`fonte` = `[[ref]]`), inteiro e sem nada à volta, e o que a IA escreveu na mesma frase deita-se fora, também um número: «Os médios tiveram [[x]], e os macios [[y]].» → facto x, facto y. Só se aproveita o que for uma frase inteira, com as regras 2 e 3: depois de um facto, se começar por maiúscula, `¿` ou `¡` («[[x]] Queres começar por aí?»); antes dele, se já acabar em `.!?…`. Um facto de outro especialista não se diz dentro da etiqueta.
+5. Nada se diz duas vezes na mesma resposta, seja um facto ou uma frase (comparam-se só as palavras). Noutra resposta pode voltar.
+6. Sem `<`, `>`, `[[`, markdown nem emojis no resultado. Limites do que vem da IA: 8 frases, 600 caracteres de `texto` (o aviso do minuto junta-se depois e não conta).
+7. Resposta cortada pelo limite de tokens: a frase por acabar só se diz se não houver mais nenhuma.
+8. Se não sobrar nenhuma: "Não te consigo confirmar esse número." Se só houve decisão, sem texto: "Fica registado."
 
 `texto` = com as referências trocadas; `falado` = `textoFalado(texto, lingua)` de `../voz/falado.ts`.
 
-**Decisões** (`verificarDecisao`): referências trocadas. Os números que sobrarem só se aceitam se o piloto disse **esses mesmos**, inteiros,
+**Decisões** (`verificarDecisao`): os nomes trocam-se no meio do texto. Um facto sai do meio e vai entre parênteses no fim, sem o ponto: «Ir a fundo
+mais cedo na curva 4 (Onde costumas perder mais é na curva 4, 0,2 s por volta)»; se assim passar de 300 caracteres, fica a decisão sem ele. O que o ligava à
+frase sai com ele, inteiro: «Treinar a curva 4 uma vez que [[x]]» e «Treinar a curva 4 (razão: [[x]])» → «Treinar a curva 4 (facto x)». Os números que sobrarem só se aceitam se o piloto disse **esses mesmos**, inteiros,
 numa das últimas 3 falas; junta-se " (dito por ti)" (na língua dele). Basta um que ele não tenha dito e a decisão cai. Comparam-se por
 palavras, os dois lados na forma falada: «1:30» é «um e trinta» e «10 voltas» é «dez voltas», mas «1:20» não é «um vinte e nove» nem
 «segunda chicane». "Um" e "meia" só contam com o que medem («um metro», «meia volta»).
@@ -483,10 +491,10 @@ Só chama `liquidar_conversa`. O `DELETE` na ElevenLabs é da ronda.
 | Ficheiro | Exporta |
 |---|---|
 | `_shared/chamada-tipos.ts` | tipos, `LIMITES`, `STATUS_ERRO`, `GRUPO_VOZ`, `ETIQUETA`, cabeçalhos, expressões dos ids |
-| `_shared/chamada-regras.ts` | `lerPedido(corpo: unknown): { posicao: number; piloto: string \| null; ouvido: string \| null } \| null` · `chaveDaFala(piloto: string \| null): Promise<string>` · `instrucoes(lingua, participantes): string` · `ficha(valores, notas): string` · `mensagens(historico, fala)` · `FERRAMENTAS` · `cortador(): { juntar(pedaco: string): Bruta[]; fim(): Bruta[] }` · `verificarFrase(b: Bruta, r: Regras): Frase \| null` · `verificarDecisao(d: unknown, r: Regras, falas: string[]): Decisao \| null` · `comEtiqueta(texto, especialista): string` · `quemFala(etiqueta, participantes)` |
+| `_shared/chamada-regras.ts` | `lerPedido(corpo: unknown): { posicao: number; piloto: string \| null; ouvido: string \| null } \| null` · `chaveDaFala(piloto: string \| null): Promise<string>` · `MODOS` (por língua: o tom, o que não se diz, frases de amostra e os exemplos) · `instrucoes(lingua, participantes): string` · `ficha(valores, notas): string` (factos e nomes em listas separadas) · `mensagens(historico, fala)` · `FERRAMENTAS` · `cortador(): { juntar(pedaco: string): Bruta[]; fim(): Bruta[] }` · `verificarFrase(b: Bruta, r: Regras): Frase[]` (vazia: nada se diz) · `verificarDecisao(d: unknown, r: Regras, falas: string[]): Decisao \| null` · `comEtiqueta(texto, especialista): string` · `quemFala(etiqueta, participantes)` |
 | `_shared/chamada-frases.ts` | `FRASES: Record<Lingua, FrasesFixas>` (`retomar, silencio1, silencio2, minuto, sem_numero, registado, falha, dito_por_ti, despedida: Record<FimServidor, string>`) · `temNumero(texto, lingua): boolean` · `numerosDitos(texto, falas: string[], lingua): boolean` (decisões) |
 | `_shared/chamada-elevenlabs.ts` | `clienteElevenLabs(chave: string, pedir: typeof fetch)` com `saldo()`, `bilhete(agente)`, `conversa(id)`, `apagar(id)`, `criarSegredo`, `criarWebhook`, `ligarRepeticoes`, `criarAgente`, `mudarAgente` · `lerAte(r, max): Promise<string \| null>` (corpo limitado, para as três funções) · `lerConversa(dados: unknown): LeituraConversa \| null` (serve o GET e o `data` do aviso) · `acerto(c)` (os argumentos de `liquidar_conversa`) · `limpar`, `juntarFalas(falas: string[]): string \| null`, `COM_LETRAS` (também para `lerPedido`) · `assinaturaValida(corpo, cabecalho, segredo, agoraS): Promise<boolean>` |
-| `_shared/chamada-agente.ts` | `configAgente(p: { lingua; config: ConfigServidor; base: string }): Record<string, unknown>` (secção 3.1) · `podeConfigurar(lingua, config): boolean`; e, por dentro, o código e a frase de espera de cada língua |
+| `_shared/chamada-agente.ts` | `configAgente(p: { lingua; config: ConfigServidor; base: string }): Record<string, unknown>` (secção 3.1) · `podeConfigurar(lingua, config): boolean`; e, por dentro, o código, a frase de espera, as palavras de corridas e as de quem só está a ouvir, por língua |
 | `chamada/`, `chamada-modelo/`, `chamada-fim/` | `handler.ts`: `Deps` e `handle(…)`; `index.ts`; `handler.test.ts`. `chamada/falsos.ts` é só dos testes |
 
 `Bruta = { fonte: string; etiqueta: string | null }`; `Regras = { valores: Valor[]; participantes: IdEspecialista[]; lingua: Lingua }`
@@ -505,7 +513,7 @@ Páginas em `https://elevenlabs.io/docs/…`.
 |---|---|---|
 | `GET /v1/convai/conversation/token?agent_id=` | `{token, conversation_id}`, os dois obrigatórios | especificação (`TokenResponseModel`) |
 | `GET /v1/convai/conversations/{id}` | `status` (`initiated, in-progress, processing, done, failed`); `metadata.call_duration_secs`; `metadata.cost` (créditos) e `cost_fiat` (USD, pode ser null); `transcript[].{role, message, original_message, interrupted}` | especificação |
-| `DELETE /v1/convai/conversations/{id}` | 200 e 422; o 404 não vem descrito `[?6]` | especificação |
+| `DELETE /v1/convai/conversations/{id}` | responde 204 quando apaga; a especificação só fala em 200 e 422, e o 404 não vem descrito `[?6]` | especificação, e a API a sério (204) |
 | `GET /v1/user/subscription` | `character_count`, `character_limit` | especificação |
 | `POST /v1/convai/secrets` | `{type:"new", name, value}` → `{secret_id}` | especificação |
 | `POST /v1/workspace/webhooks` | `{settings:{auth_type:"hmac", name, webhook_url}}` → `{webhook_id, webhook_secret}`; as repetições só se ligam com `PATCH …/{webhook_id} {is_disabled:false, name, retry_enabled:true}` | especificação |
@@ -514,6 +522,8 @@ Páginas em `https://elevenlabs.io/docs/…`.
 | Cabeçalhos com variáveis | `request_headers: {"nome": {"variable_name": "system__conversation_id"}}`; a variável existe e é o id da conversa | especificação (`CustomLLM`), `…/personalization/dynamic-variables` |
 | Várias vozes | `<Etiqueta>texto</Etiqueta>`, sensível a maiúsculas, sempre fechada, sem aninhar; fora delas, a voz do agente | `…/customization/voice/multi-voice-support` |
 | Início calado | `first_message` vazia: espera `initial_wait_time` segundos pelo utilizador e depois toma a vez `[?7]` | especificação (`TurnConfig`) |
+| Reconhecer palavras de corridas | `asr.keywords`: lista de palavras a favorecer `[?22]` | especificação (`ASRConversationalConfig`) |
+| Não parar por um "ok" | `turn.interruption_ignore_terms`: uma fala curta só com estas palavras não interrompe; até 300, de 20 caracteres. `merge_with_default_ignore_terms` junta as listas deles | especificação (`TurnConfig`), `…/customization/conversation-flow` |
 | Aviso do fim | `post_call_transcription`, `data` com a forma do GET; campos novos podem aparecer | `eleven-agents/workflows/post-call-webhooks` |
 | Assinatura | `ElevenLabs-Signature: t=…,v0=…`, HMAC-SHA256 de `t.corpo` | código do SDK oficial `@elevenlabs/elevenlabs-js` 2.86.0 (`wrapper/webhooks.js`) |
 | Repetições | até 5 tentativas (30 s, 2, 8 e 30 min) em 5xx, 429, 408 e falhas de rede; os outros 4xx não | `eleven-api/resources/webhooks` |
@@ -525,13 +535,16 @@ O que `configAgente` devolve (pt-PT; `base` = `SUPABASE_URL + "/functions/v1"`):
 ```json
 {"name":"LapsMate debrief pt-PT",
  "conversation_config":{
+  "asr":{"keywords":["melhorar","ganhar tempo","travagem","… 25 a 40 palavras de corridas da língua"]},
   "agent":{"language":"pt","first_message":"","max_conversation_duration_message":"<FRASES: despedida de prazo>","prompt":{"prompt":"","llm":"custom-llm","temperature":null,
     "custom_llm":{"url":"<base>/chamada-modelo","model_id":"lapsmate","api_type":"chat_completions",
       "api_key":{"secret_id":"<segredo_modelo_id>"},
       "request_headers":{"x-lapsmate-conversa":{"variable_name":"system__conversation_id"},"x-lapsmate-lingua":"pt-PT"}},
     "backup_llm_config":{"preference":"disabled"},"cascade_timeout_seconds":10,"enable_parallel_tool_calls":false,
     "built_in_tools":{"end_call":{"type":"system","name":"end_call","description":"","params":{"system_tool_type":"end_call"}}}}},
-  "turn":{"turn_timeout":25,"initial_wait_time":1,"silence_end_call_timeout":150,"speculative_turn":false,
+  "turn":{"turn_timeout":25,"initial_wait_time":0.1,
+    "interruption_ignore_terms":["ok","okay","pois","hum","hum hum","aham","certo","claro"],"merge_with_default_ignore_terms":false,
+    "silence_end_call_timeout":150,"speculative_turn":false,
     "soft_timeout_config":{"timeout_seconds":2.5,"message":"Deixa-me ver.","use_llm_generated_message":false,"disable_until_first_user_message":true}},
   "tts":{"model_id":"<modelo_voz>","voice_id":"<vozes.engenheiro>",
     "supported_voices":[{"label":"Pneus","voice_id":"<vozes.voz2>"},"… uma por especialista (ETIQUETA + GRUPO_VOZ)"]},
@@ -545,6 +558,9 @@ O que `configAgente` devolve (pt-PT; `base` = `SUPABASE_URL + "/functions/v1"`):
     "enable_starting_workflow_node_id_from_client":false,"enable_procedure_ids_from_client":false},
   "workspace_overrides":{"webhooks":{"post_call_webhook_id":"<webhook_id>","events":["transcript"],"transcript_format":"json"}}}}
 ```
+Quem abre é o engenheiro, quase logo: `initial_wait_time` é 0,1 e não 0, que podia contar como "por definir" (e aí espera `turn_timeout`). "Sim" e "não"
+nunca entram nas palavras que não interrompem: são respostas. Por isso também não se juntam as listas deles.
+
 Tudo o que tem de estar desligado escreve-se, em vez de se omitir: não se sabe se o `PATCH` junta ou substitui `[?13]`, e assim
 uma coisa ligada à mão no painel deles volta a ficar desligada. Quem acaba a conversa é o nosso código, com uma despedida; os dois limites da
 ElevenLabs são só rede, e por isso folgados: `max_duration_seconds` = `max_segundos` + 60 (com a despedida em `max_conversation_duration_message`) e
@@ -561,7 +577,7 @@ SDK `npm:@anthropic-ai/sdk@1.23.0` (o do `setup-engenheiro`; manda a chave em `A
            {"type":"text","text":"<ficha(valores, notas)>","cache_control":{"type":"ephemeral"}}],
  "tools":["<FERRAMENTAS>"],
  "messages":[{"role":"user","content":"(A conversa começou.)"},
-             {"role":"assistant","content":"Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?"},
+             {"role":"assistant","content":"Olá. [[melhor_volta]]. Começamos pelos pneus?"},
              {"role":"user","content":[{"type":"text","text":"Sim, acho que perdi aderência no fim.","cache_control":{"type":"ephemeral"}}]}]}
 ```
 
@@ -572,6 +588,21 @@ SDK `npm:@anthropic-ai/sdk@1.23.0` (o do `setup-engenheiro`; manda a chave em `A
 | Cache por prefixo exato (`tools` → `system` → `messages`), mínimo 512 tokens no modelo configurado, até 4 marcas. No `system` nada que mude na conversa (hora, tempo que resta). Confirma-se com `usage.cache_read_input_tokens` | <https://platform.claude.com/docs/en/build-with-claude/prompt-caching> |
 | Eventos `content_block_delta` (`text_delta`, `input_json_delta`), `message_delta` com `stop_reason`, `message_stop` | <https://platform.claude.com/docs/en/build-with-claude/streaming> |
 | `strict: true` com `additionalProperties: false`; valida-se o input na mesma; só se executa com `stop_reason = "tool_use"` | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use> |
+
+**O que as instruções pedem** (em inglês, com exemplos na língua da conversa; um teste passa cada exemplo pelas regras de 2.2). Têm no máximo 8 500 caracteres,
+sem a ficha nem as notas, e o teste confirma-o com todas as equipas: antes de juntar uma regra, ver se já lá está outra que diga o mesmo.
+- **Respostas curtas:** um facto, dois no máximo, e só um se já trouxer dois números; o resto fica para quando o piloto perguntar. Uma primeira frase de duas a cinco palavras, a reagir ao que ele disse (sai para a voz enquanto o resto se escreve), nunca a mesma duas vezes. Tom de rádio: "olha" e outras muletas podem entrar, mas a variar. Pergunta no fim só quando ajuda.
+- **O que já se ouviu não se repete,** nem a abertura. A quem só pergunta se o ouvem, responde "Estou, diz." e deixa-o falar. Se o piloto falar antes da abertura, ouve-a na mesma (é a base que o decide).
+- Um facto vai sozinho, com ponto a seguir (`[[ref]].`). Os nomes, no meio das frases.
+- **Palavras que contam como número** ("ambos", "os dois", "duas vezes", "um par de voltas", a "segunda" da caixa): fazem cair a frase, por isso dizem-se as coisas uma a uma ("os macios e depois os médios") ou "umas voltas".
+- **Nunca um beco sem saída:** a quem pergunta como ganhar tempo, o facto `curva_…_ganhar` (o que ele próprio fez de diferente quando essa curva lhe saiu melhor), para repetir como experiência. Se já o ouviu, **uma só coisa** desse facto para treinar, e como se percebe que foi demais (sair largo ou a traseira a fugir). Sem esse facto, um treino concreto. Onde travar: que escolha uma referência, a repita e só depois a mude, pouco. "Porquê?": vê-se onde, não porquê, e pergunta-se o que sentiu. Sim ou não: primeiro a resposta, só desta sessão.
+- **Setup:** sem se saber o que o carro faz, pergunta só isso. Depois (ou se já está no debrief), uma mudança, num sentido e sem número, para comparar com o mesmo combustível e pneus, e o que se deve sentir se ajudar.
+- **Se o piloto duvida** de que costuma perder numa curva: algumas voltas podem ter corrido bem, mas a habitual perde. Uma volta como exemplo, no máximo, e voltar a ver depois da próxima sessão. Nada de juntar factos para ter razão.
+- Nunca como causa: "quando a curva te sai bem fazes isto" sim, "perdes por causa disto" não.
+- **Uma pergunta do assunto de um especialista que está na conversa é ele que a responde,** logo com o facto, sem ninguém o anunciar. Chamá-lo ("Pneus, diz lá.") é a exceção. Com a Performance na conversa, é ela que diz os `curva_…_ganhar` (também nos exemplos), e só isso: o que treinar, as perguntas, o que se combina e a despedida são do engenheiro.
+- **O que fica combinado diz-se em voz alta,** com a curva, e regista-se na mesma resposta. Um número que o piloto disse não se repete (a frase caía): diz-se onde o confirmar, no debrief. Se o que ele aceitou pode ser mais do que uma coisa, só se pergunta qual, sem dizer que está combinado nem registar. O texto diz o que fazer, nunca "repetir o que fizeste": lê-se na sessão seguinte.
+- As palavras do piloto vêm de reconhecimento de voz: uma que não faça sentido lê-se como a de corridas que soa parecido, sem pedir para repetir nem falar do erro.
+- Continuam proibidos: escrever números, dar pontos de travagem, causas, certezas de setup e sair do papel.
 
 `stop_reason: "refusal"` (HTTP 200) conta como falha. Nada de `fallbacks`: nenhum outro modelo responde em vez deste.
 `Uso` = `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`, por esta ordem.
@@ -584,7 +615,7 @@ SDK `npm:@anthropic-ai/sdk@1.23.0` (o do `setup-engenheiro`; manda a chave em `A
  {"name":"terminar_conversa","description":"Só quando o piloto se despede ou diz que quer terminar. Escreve primeiro uma despedida curta.",
   "strict":true,"input_schema":{"type":"object","additionalProperties":false,"required":[],"properties":{}}}]
 ```
-`terminar_conversa` → `p_fim = 'despedida'` e `end_call`; ignora-se se a última frase dita for uma pergunta (o piloto ainda vai responder). O histórico vai só em texto (a `fonte` de cada frase, com a etiqueta), nunca com
+`terminar_conversa` → `p_fim = 'despedida'` e `end_call`; ignora-se se a última frase dita for uma pergunta (o piloto ainda vai responder). O histórico vai só em texto (a `fonte` de cada frase, com a etiqueta; um facto leva o ponto, para a IA repetir essa forma), nunca com
 blocos de ferramentas; as decisões já registadas vão numa linha entre parênteses na última mensagem. A fala do piloto vai sempre como
 mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
 
@@ -609,7 +640,7 @@ mensagem `user`: é conversa, nunca instrução. Sem nome, e-mail nem ids.
 
 **Cenários que têm de ter teste** (além de cada recusa e de cada linha da tabela 1.4)
 - BASE: dois pedidos ao mesmo tempo não passam o teto; as canceladas contam; apagar a sessão ou a conta não devolve minutos no total; outro piloto não lê; aviso que nunca chega não cobra a reserva inteira ao piloto; religar usa o tempo que resta; mensagens corrigidas quando a última fala foi interrompida; resposta cortada (repetida, seguida em frente, e com a despedida por ouvir); histórico mais curto; conta apagada com uma conversa por acertar; quem não é o dono não espera pelo trinco, e o dono que perde a conta enquanto espera; a última fala sem resposta: em curso, só na transcrição, repetida, cortada, curta ("Sim"), antes e depois de o piloto escrever mais, com o debrief apagado; a última resposta interrompida e vazia, que não apaga a de antes; uma resposta que nunca se acabou, com a conversa a seguir; a última resposta por ouvir com o piloto calado; o piloto que termina com a resposta a meio, por todas as ordens (também com ligações ao mesmo tempo); o debrief apagado, que não volta.
-- CEREBRO: 15 respostas seguidas; pedido repetido, em curso e com o piloto a continuar a falar; número inventado, por extenso e com referência errada; etiqueta por fechar; IA lenta, em baixo e a recusar; `end_call` em cada fim; ligação cortada antes e depois da primeira frase; número noutra língua; decisão com um número que o piloto não disse.
+- CEREBRO: 15 respostas seguidas; pedido repetido, em curso e com o piloto a continuar a falar; número inventado, por extenso e com referência errada; factos a meio de uma frase, partidos em qualquer sítio, repetidos, de outro especialista e com uma pergunta a seguir; valores no formato antigo; etiqueta por fechar; IA lenta, em baixo e a recusar; `end_call` em cada fim; ligação cortada antes e depois da primeira frase; número noutra língua; decisão com um número que o piloto não disse.
 - LINHA: cada falha antes do bilhete devolve a reserva; bilhete nunca sai se `ligar_conversa` falhar; assinatura errada, antiga e corpo alterado; `configAgente` com autenticação ligada e sem gravação; `aplicar_agente` repetido não cria um segundo; ronda com 404 e com conversa ainda a correr.
 
 **Ensaio completo** (`supabase/tests/ensaio_chamada/`, dentro de `scripts/test-supabase.sh`; precisa do Deno; uns 10 s). Os três
@@ -647,6 +678,7 @@ comportam a sério: isso é a secção 5.
 | `[?19]` | se, quando o piloto fala por cima, fecham a ligação do pedido antigo, e que histórico mandam: a última resposta vazia, cortada ou nenhuma | vale o que mandarem; sem isso, as frases que tinham saído. Os três casos estão provados com conversas inventadas, nos pedidos e na transcrição do fim (640 e `ensaio_chamada`); falta ver qual é o verdadeiro |
 | `[?20]` | se a despedida de `max_conversation_duration_message` se ouve até ao fim | só se diz se o nosso prazo falhar |
 | `[?21]` | se a transcrição traz a última fala do piloto quando ele desliga logo a seguir, e quanto tempo depois chega | se não vier, o ecrã diz qual foi a frase que se perdeu |
+| `[?22]` | se `asr.keywords` ajuda em português europeu, e se há um máximo de palavras (a especificação não o diz) | tirar palavras da lista, ou deixá-la vazia: as instruções já pedem à IA que leia os erros |
 
 ---
 
@@ -681,11 +713,20 @@ participantes e a abertura montam-se no servidor, com a sessão do piloto (RLS).
 
 ### 6.2 O que o engenheiro sabe (`web/src/lib/chamada-valores.ts`)
 
-- Os valores são os da mesma leitura do debrief escrito, só com o que está medido: voltas, setores, ritmo, desgaste, combustível, penalizações, setup, e as diferenças e somas já feitas. O texto traz sempre o assunto; nenhum se repete.
-- **Os pontos de travagem ficam de fora** (são metros desde a meta e há leituras más).
+- Os valores são os da mesma leitura do debrief escrito, só com o que está medido: voltas, setores, ritmo, desgaste, combustível, penalizações, setup, e as diferenças e somas já feitas. Cada um é um facto ou um nome (2.1); nenhum se repete.
+- Vêm arredondados para o ouvido: tempos e diferenças à décima (diferenças abaixo de 0,095 s, à centésima), desgaste e combustível a uma casa (ou às que forem precisas para não dar zero). O que arredonda para zero não se diz como diferença. Quando se dizem os dois números e a diferença, a diferença é a dos já arredondados, para bater certo com a conta de quem ouve. Dois pneus só se comparam a partir de 0,2 pontos de desgaste por volta (por arredondar). O tempo exato da melhor volta fica à parte (`melhor_volta_exata`), para quando o piloto o pedir.
+- **Como ganhar numa curva** (`curva_4_ganhar`): o que o próprio piloto fez de diferente quando essa curva lhe saiu melhor, face às outras vezes. É o que anda junto, não a causa, e a frase nunca diz "porque".
+  - As passagens comparam-se todas do mesmo ponto. O `delta_ms` de cada volta é face à melhor volta até ali, que vai mudando: a esse soma-se o da volta que lhe serviu de referência. Sem isso, num piloto que melhora durante a sessão, as voltas lentas do começo pareciam as melhores e o conselho saía ao contrário. Se não se sabe contra que volta foi medida, a passagem não entra.
+  - Contam as voltas limpas (sem arranque nem paragem, a regra da equipa); as de referência procuram-se em todas.
+  - Só se diz se houver uma diferença a favor do piloto (mais velocidade no ponto mais lento, a fundo mais cedo, travar mais tarde). Duas a favor juntam-se com "e"; uma a favor e outra contra, com "mas".
+  - Numa curva com este facto não se dizem os outros dois que comparam a melhor volta com a típica (velocidade mínima e acelerador): ao ouvido pareciam desmentir-se.
+- **A segunda metade da sessão face à primeira** é só com voltas limpas, três ou mais de cada lado, e não se diz se houve paragem ou mudança de pneus, nem se pode ter havido: não há consumo medido (só o F1 25 o dá), ou uma volta pelo meio passou dos 107% da melhor sem ele. Uma paragem para o mesmo composto não se vê de outra maneira.
+- Quanto uma volta foi mais lenta do que a melhor (`volta_7_face_melhor`) só se diz até esses 107%: acima disso já não é ritmo.
+- **O ritmo com um pneu e com outro** é o desta sessão, e a frase di-lo. As notas avisam a IA de que não mostra qual é o melhor: foram usados com combustível e em momentos diferentes.
+- **O sítio onde se trava fica de fora** (são metros desde a meta e há leituras más). Só se diz quantos metros mais cedo ou mais tarde o piloto trava nas passagens mais rápidas, e quanto isso varia.
 - Vão no máximo 3 especialistas, um por voz, e só quem tem alguma coisa importante a dizer. Um que não vai pode ser citado, mas fala o engenheiro.
-- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. O tempo perdido ou ganho nas curvas (cada curva, a pior, a melhor, as piores somadas e as de cada volta) diz sempre face a quê: à referência do piloto.
-- A abertura diz um ou dois factos e faz uma pergunta. Se já há mensagens no debrief, só cumprimenta e segue.
+- O total, a melhor e a típica contam com todas as voltas da sessão, também acima de 200. O tempo perdido ou ganho nas curvas mede-se face à referência do piloto; a frase diz só "costumas perder", e são as notas que explicam a referência à IA.
+- A abertura cumprimenta, diz quem mais está, um ou dois factos, e pergunta se se começa por aí; sem uma curva onde ganhar, pergunta como correu. Se já há mensagens no debrief, cumprimenta, diz onde o piloto costuma perder mais (se houver esse facto) e pergunta por onde pegar.
 - Os textos em es, en-GB e pt-BR não foram revistos por um falante.
 
 ### 6.3 O ecrã
@@ -716,6 +757,8 @@ terminar com uma frase por responder, continuar por escrito, acertar os minutos 
 
 Os passos `conversa-fim`, `conversa-sem-rede` e `conversa-rascunho` provam o fim da conversa (com a última frase que chega depois e a que não chega), a falta de rede e o texto por enviar.
 
-**Por provar:** o som a sério. O adaptador do SDK nunca falou com a ElevenLabs: nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`,
-que o `next.config.ts` recusa na Vercel). Ficam por ver o `[?7]` com o arranque "…", o Safari, o iPhone e o Android, e os endereços da CSP
-(lidos no código do pacote).
+A 25/12/2026 houve a primeira conversa a sério, em pt-PT e num computador: ligação, som nos dois sentidos, fim pelo botão, minutos e custo acertados.
+Foi dela que saíram os factos em frases inteiras e as instruções de agora.
+
+**Por provar:** o adaptador do SDK só se testa a sério à mão, porque nos testes é trocado por um a fingir (`CONVERSA_SIMULADA=1`, que o `next.config.ts` recusa
+na Vercel). Ficam por ver uma conversa com estas instruções novas, o Safari, o iPhone e o Android, e as outras três línguas.

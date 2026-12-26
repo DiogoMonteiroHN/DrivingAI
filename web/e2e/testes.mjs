@@ -1767,7 +1767,7 @@ async function conversaVerdadeira(nuvem) {
   await abrir(p, "/pt/admin/conversa?passo=ensaio");
   nuvem.guiao.push({ texto: "Os pneus aguentaram. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus>" });
   await p.getByRole("button", { name: "Perguntar" }).click();
-  await p.locator("#passo-ensaio p", { hasText: /^Pneus: Vi o desgaste, médios: / }).waitFor({ timeout: 20_000 });
+  await p.locator("#passo-ensaio p", { hasText: /^Pneus: Os médios gastam/ }).waitFor({ timeout: 20_000 });
   await captura(p, "conversa-admin-ensaio");
   await abrir(p, "/pt/admin/conversa");
   await guardar("Ligar só para mim", "ligada");
@@ -1806,18 +1806,19 @@ async function conversaVerdadeira(nuvem) {
 
   const c1 = await doBilhete();
   const abertura = await dizer(c1, null);
-  verifica(abertura.texto.includes("volta treze: um minuto e vinte e quatro"), `a abertura não diz a melhor volta: ${abertura.texto}`);
+  verifica(abertura.texto.includes("um minuto e vinte e quatro segundos, na volta treze"), `a abertura não diz a melhor volta: ${abertura.texto}`);
   verifica(nuvem.pedidosIA.length === 1, "a abertura gastou IA");
   // No ecrã, a frase do servidor, com o número como a página o mostra.
-  await cartao.getByText(/^Olá\. A tua melhor foi a volta 13: 1:24,000\. /).waitFor({ timeout: 15_000 });
+  await cartao.getByText(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /).waitFor({ timeout: 15_000 });
   await calar();
 
-  // Um especialista, com o número medido; e a IA inventa outro, que não chega a ninguém.
+  // Um especialista, com o número medido: a frase dele vai inteira, sem o que a IA pôs antes. O número
+  // que ela inventa a seguir não chega a ninguém.
   nuvem.guiao.push({ texto: "Passo aos pneus. <Pneus>Vi o desgaste, [[desgaste_medios]].</Pneus> Perdeste nove décimos por volta. Sentiste isso?" });
   const pneus = await dizer(c1, "Como foram os médios?");
-  verifica(pneus.texto.includes("três vírgula vinte e cinco por cento") && !/nove/.test(pneus.texto), `a resposta falada não é a medida: ${pneus.texto}`);
+  verifica(pneus.texto.includes("três vírgula três por cento") && !/nove/.test(pneus.texto), `a resposta falada não é a medida: ${pneus.texto}`);
   await painel.getByText("A falar: Pneus").waitFor();
-  await temNoFio("Pneus Vi o desgaste, médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas.");
+  await temNoFio("Pneus Os médios gastam-se 3,3% por volta no pneu que mais sofre, mas só com 2 voltas medidas.");
   verifica(!/nove décimos/.test((await fio()).join()), "um número inventado chegou ao ecrã");
   await cartao.screenshot({ path: path.join(RES, "conversa-verdadeira-especialista.png") });
   await calar();
@@ -1847,8 +1848,8 @@ async function conversaVerdadeira(nuvem) {
   // O diretor está nesta conversa; o estratega não, e por isso não fala com voz própria.
   nuvem.guiao.push({ texto: "<Diretor>Contei [[penalizacoes]].</Diretor> <Estratega>Eu via a [[paragem]].</Estratega>" });
   await dizer(c2, "E as penalizações?");
-  await temNoFio("Diretor desportivo Contei 2 penalizações.");
-  await temNoFio("Engenheiro Eu via a paragem entre as voltas 10 e 11, de médios para macios.");
+  await temNoFio("Diretor desportivo Tiveste 2 penalizações.");
+  await temNoFio("Engenheiro Paraste nas boxes entre as voltas 10 e 11 e trocaste os médios pelos macios.");
   await calar();
   const [{ id: chamada }] = await rest(token, "GET", "debrief_chamadas?select=id,estado&estado=eq.aberta");
 
@@ -1873,7 +1874,7 @@ async function conversaVerdadeira(nuvem) {
     ["engenheiro", null, null],
     ["piloto", null, "Como foram os médios?"],
     ["engenheiro", null, "Passo aos pneus."],
-    ["engenheiro", "pneus", "Vi o desgaste, médios: 3,25% de desgaste por volta no pneu mais gasto, só 2 voltas medidas."],
+    ["engenheiro", "pneus", "Os médios gastam-se 3,3% por volta no pneu que mais sofre, mas só com 2 voltas medidas."],
     ["engenheiro", null, "Sentiste isso?"],
     ["piloto", null, "Senti, a traseira fugia."],
     ["engenheiro", null, "Percebo."],
@@ -1881,13 +1882,13 @@ async function conversaVerdadeira(nuvem) {
     ["engenheiro", null, "Combinado, fica para a próxima corrida."],
     ["engenheiro", null, "Estou de volta. Continuamos onde ficámos?"],
     ["piloto", null, "E as penalizações?"],
-    ["engenheiro", "diretor", "Contei 2 penalizações."],
-    ["engenheiro", null, "Eu via a paragem entre as voltas 10 e 11, de médios para macios."],
+    ["engenheiro", "diretor", "Tiveste 2 penalizações."],
+    ["engenheiro", null, "Paraste nas boxes entre as voltas 10 e 11 e trocaste os médios pelos macios."],
   ];
   const guardadas = async () => await rest(token, "GET", `debrief_mensagens?session_id=eq.${sessao}&select=papel,especialista,texto,origem,chamada_id&order=id`);
   const linhas = await guardadas();
   FALAS[0][2] = linhas[0].texto;
-  verifica(/^Olá\. A tua melhor foi a volta 13: 1:24,000\. /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
+  verifica(/^Olá\. Tenho aqui quem viu [^.]+\. O teu melhor tempo foi 1:24,0, na volta 13\. Onde costumas perder mais é na curva 8, /.test(linhas[0].texto), `abertura guardada: ${linhas[0].texto}`);
   igual(linhas.map((m) => [m.papel, m.especialista, m.texto]), FALAS, "falas guardadas");
   verifica(linhas.every((m) => m.origem === "voz" && m.chamada_id === chamada), "as falas não dizem que foram por voz");
   igual((await fio()).map((x) => limpo(x.replace(/ ?Ouvir$/, ""))), antes, `o debrief não ficou como a conversa (era ${JSON.stringify(antes)})`);
@@ -1903,7 +1904,7 @@ async function conversaVerdadeira(nuvem) {
   await cartao.getByText("Por escrito: os médios gastaram 3,25% por volta.").waitFor({ timeout: 15_000 });
   igual((await guardadas()).slice(-2).map((m) => [m.papel, m.texto, m.origem]), [["piloto", "Repete-me o desgaste, por favor.", "texto"], ["engenheiro", "Por escrito: os médios gastaram 3,25% por volta.", "texto"]], "escrito");
   const escrito = JSON.stringify(nuvem.escritos.at(-1).messages);
-  for (const t of ["Senti, a traseira fugia.", "de médios para macios"]) verifica(escrito.includes(t), `o debrief escrito não sabe do que se falou: ${t}`);
+  for (const t of ["Senti, a traseira fugia.", "trocaste os médios pelos macios"]) verifica(escrito.includes(t), `o debrief escrito não sabe do que se falou: ${t}`);
 
   // 6. O aviso final da ElevenLabs, das duas ligações: os minutos ficam pelos que se falaram, e a última
   // frase entra no debrief antes do que já se escreveu depois dela.
@@ -1929,13 +1930,13 @@ async function conversaVerdadeira(nuvem) {
   igual(await rota(p, sessao, { corpo: { acao: "fechar", chamada } }), { status: 200, corpo: { ok: true } }, "fechar sem os Termos novos");
   await comTermos(aceite);
 
-  // 7. Outra conversa: segue de onde ficou, e acaba quando o piloto se despede.
+  // 7. Outra conversa: vai direita ao que há a ganhar, e acaba quando o piloto se despede.
   await abrir(p, `${pagina}?falar=1`);
   await painel.getByRole("button", { name: "Começar a falar" }).click();
   await fase("aberta");
   const c3 = await doBilhete();
   await dizer(c3, null);
-  await temNoFio("Engenheiro Olá outra vez. Seguimos de onde ficámos. O que queres ver agora?");
+  await temNoFio("Engenheiro Olá outra vez. Onde costumas perder mais é na curva 8, 0,1 s por volta. Pegamos por aí?");
   nuvem.guiao.push({ texto: "Bom trabalho, até à próxima.", ferramentas: [["terminar_conversa", {}]] });
   const adeus = await dizer(c3, "Obrigado, até amanhã.");
   igual(adeus.fim?.reason, "despedida", "despedida");
@@ -1987,7 +1988,7 @@ async function conversaVerdadeira(nuvem) {
   for (const x of [PILOTO_A.nome_publico, PILOTO_A.email, user.id, sessao, chamada, c1.id]) verifica(!pedidosIA.includes(x), "a IA recebeu um nome ou um id");
   const { access_token } = await sessaoDosCookies(ctxA);
   const proibido = {
-    "uma fala": /traseira fugia|Vou jantar|Como foram os médios|Repete-me o desgaste|Seguimos de onde|Estou de volta/,
+    "uma fala": /traseira fugia|Vou jantar|Como foram os médios|Repete-me o desgaste|Pegamos por aí|Estou de volta/,
     "um segredo": new RegExp([CHAVE_ELEVENLABS, CHAVE_IA_PAINEL, SR, process.env.E2E_SITE_SERVIDOR_TOKEN, access_token, ...nuvem.segredos.values(), ...[...nuvem.webhooks.values()].map((w) => w.segredo)].join("|")),
     "um bilhete": /bilhete-sintetico/,
   };

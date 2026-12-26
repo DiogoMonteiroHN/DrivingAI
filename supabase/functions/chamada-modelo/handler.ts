@@ -232,9 +232,10 @@ async function responder(x: Contexto, d: Deps, saida: Saida): Promise<Fim> {
 /** Uma despedida fixa vai com o end_call; a da IA já se disse como as outras frases. */
 const comMensagem = (reason: FimServidor, frases: Frase[]): Fim => ({ reason, message: frases.map((f) => f.falado).join(" ") });
 
-/** Verifica e diz as frases de uma resposta, até 8 e `maximo` caracteres. Só fala um especialista
- *  por resposta e, seguidas, só duas frases; o resto sai na voz do engenheiro. */
+/** Verifica e diz as frases de uma resposta, até 8 e `maximo` caracteres, cada uma só uma vez. Só
+ *  fala um especialista por resposta e, seguidas, só três frases; o resto sai na voz do engenheiro. */
 function narrador(r: Regras, dizer: (f: Frase) => void, maximo: number): (brutas: Bruta[]) => void {
+  const ouvidas = new Set<string>();
   let quem: string | null = null;
   let seguidas = 0;
   let n = 0;
@@ -242,14 +243,17 @@ function narrador(r: Regras, dizer: (f: Frase) => void, maximo: number): (brutas
   return (brutas) => {
     for (const b of brutas) {
       const e = quemFala(b.etiqueta, r.participantes);
-      const dele = e === (quem ?? e) && seguidas < 2;
-      const f = verificarFrase(dele ? b : { ...b, etiqueta: null }, r);
-      if (!f) continue;
-      quem ??= e;
-      seguidas = e ? seguidas + 1 : 0;
-      caracteres += f.texto.length;
-      if (++n > LIMITES.frasesPorResposta || caracteres > maximo) continue;
-      dizer(f);
+      const dele = e === (quem ?? e) && seguidas < LIMITES.frasesSeguidas;
+      for (const f of verificarFrase(dele ? b : { ...b, etiqueta: null }, r)) {
+        const palavras = f.texto.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+        if (ouvidas.has(palavras)) continue;
+        ouvidas.add(palavras);
+        quem ??= e;
+        seguidas = e ? seguidas + 1 : 0;
+        caracteres += f.texto.length;
+        if (++n > LIMITES.frasesPorResposta || caracteres > maximo) continue;
+        dizer(seguidas > LIMITES.frasesSeguidas ? { ...f, especialista: null } : f);
+      }
     }
   };
 }
@@ -368,14 +372,21 @@ function turnoDeEnsaio(lingua: Lingua, piloto: string | null): TurnoNovo {
     silencios: 0,
     participantes: ["pneus", "estratega"],
     valores: [
-      { ref: "volta_7", texto: "volta 7: 1:31,400", especialista: null },
-      { ref: "voltas", texto: "12 voltas", especialista: null },
-      { ref: "curva_pior", texto: "curva 4: +0,210 s", especialista: null },
-      { ref: "desgaste_medios", texto: "médios: 2,1% por volta", especialista: "pneus" },
-      { ref: "paragem", texto: "paragem entre as voltas 6 e 7, de médios para duros", especialista: "estratega" },
+      { ref: "melhor_volta", texto: "O teu melhor tempo foi 1:31,4, na volta 7.", especialista: null },
+      { ref: "onde_ganhar", texto: "Onde costumas perder mais é na curva 4, 0,2 s por volta.", especialista: "performance" },
+      {
+        ref: "curva_4_ganhar",
+        texto: "Quando a curva 4 te sai melhor, levas mais 5 km/h no ponto mais lento e vais a fundo 9 m mais cedo.",
+        especialista: "performance",
+      },
+      { ref: "desgaste_medios", texto: "Os médios gastam-se 2,1% por volta.", especialista: "pneus" },
+      { ref: "paragem", texto: "Paraste nas boxes entre as voltas 6 e 7 e trocaste os médios pelos duros.", especialista: "estratega" },
+      { ref: "voltas", texto: "Fizeste 12 voltas que contaram.", especialista: null },
+      { ref: "melhor_volta_nome", texto: "tua volta de 1:31,4", especialista: null },
+      { ref: "curva_4_nome", texto: "curva 4", especialista: null },
     ],
     notas: "Dados de ensaio, inventados. Pista seca. A temperatura dos travões não ficou gravada.",
-    abertura: "Olá. A tua melhor foi a [[volta_7]]. Começamos pelos pneus?",
+    abertura: "Olá. [[melhor_volta]] [[onde_ganhar]] Pegamos por aí?",
     historico: [],
   };
 }

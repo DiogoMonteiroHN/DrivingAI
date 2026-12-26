@@ -140,9 +140,11 @@ test("cliente: endereços, métodos e chave no cabeçalho", async () => {
 });
 
 test("cliente: apagar e ler; 404 é 'não existe', o resto é falha", async () => {
+  await cliente(() => new Response(null, { status: 204 })).api.apagar(CONVERSA);
   await cliente(json({})).api.apagar(CONVERSA);
   await cliente(json({}, 404)).api.apagar(CONVERSA);
   await assert.rejects(cliente(json({}, 500)).api.apagar(CONVERSA), /^Error: elevenlabs 500$/);
+  await assert.rejects(cliente(json({}, 202)).api.apagar(CONVERSA), /^Error: elevenlabs 202$/);
   assert.equal(await cliente(json({}, 404)).api.conversa(CONVERSA), null);
   assert.equal((await cliente(json(LIDA)).api.conversa(CONVERSA))?.segundos, 312);
   await assert.rejects(cliente(json({}, 429)).api.conversa(CONVERSA), /elevenlabs 429/);

@@ -383,7 +383,7 @@ export default async function ConversaAdmin({ params, searchParams }: PageProps<
       </PassoCartao>
 
       <PassoCartao passo="vozes" titulo="Escolher as vozes" estado={feito("vozes")} aberto={aberto}>
-        <p>Escolhe quatro vozes diferentes: a do engenheiro e três para os especialistas, quando ele lhes passa a palavra.</p>
+        <p>Escolhe quatro vozes diferentes: a do engenheiro e três para os especialistas, que respondem eles próprios quando a pergunta é do assunto deles.</p>
         <Suspense fallback={<p className="text-texto-2">A ler as vozes da conta…</p>}><VozesPorLingua supabase={supabase} lang={lang} estado={e} /></Suspense>
       </PassoCartao>
 

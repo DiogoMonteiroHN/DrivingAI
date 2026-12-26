@@ -502,8 +502,9 @@ test("ronda: um bilhete que ninguém usou devolve a reserva ao fim de 30 minutos
 test("ronda: apaga na ElevenLabs e só marca se ficou mesmo apagada", async (t) => {
   registos(t);
   const APAGAR = { ...LER, acao: "apagar" } as const;
-  for (const [status, apagada] of [[200, true], [404, true], [500, false], [422, false]] as const) {
-    const { b, el } = await ronda([APAGAR], { el: { [`DELETE /v1/convai/conversations/${CONVERSA}`]: { status } } });
+  for (const [status, apagada] of [[204, true], [200, true], [404, true], [500, false], [422, false]] as const) {
+    const responde = () => Promise.resolve(new Response(status === 204 ? null : "{}", { status }));
+    const { b, el } = await ronda([APAGAR], { el: { [`DELETE /v1/convai/conversations/${CONVERSA}`]: responde } });
     assert.deepEqual(el.linhas(), [`DELETE /v1/convai/conversations/${CONVERSA}`]);
     assert.equal(b.conversas.get(CONVERSA)!.apagada, apagada);
   }

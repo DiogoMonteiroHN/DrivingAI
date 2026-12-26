@@ -307,17 +307,20 @@ Precisa da app 0.2.3, da conta ligada e do servidor com a migração. Antes de t
   - **ainda dizem "F1 2026" sem o confirmar**, porque o que o site lê da base de dados não traz a marca e juntá-la pede uma migração: voltas abertas, biblioteca de setups, classificações, página do piloto e a lista de avaliações do Super Admin. No desafio semanal e nos campeonatos o nome é o da categoria pedida, mas uma sessão antiga de F2 pode ter contado como F1;
   - ver com voltas reais as frases, os troços juntos e as curvas feitas a fundo.
 
-## Conversa por voz com o engenheiro (no ar desde 25/12/2026, #473): desligada, à espera dos passos do Diogo
+## Conversa por voz com o engenheiro (no ar desde 25/12/2026, #473): ligada só para o Super Admin
 
 O piloto carrega em "Falar com o engenheiro" no debrief, o microfone abre e conversam seguido; pode interromper, escrever a meio e continuar por escrito.
-Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). Está desligada, só para o Super Admin e com 15 minutos por mês para todos: nenhum piloto vê nada de novo.
+Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). Está ligada só para o Super Admin e com 15 minutos por mês para todos: nenhum piloto vê nada de novo.
 
 - **Publicado a 25/12/2026 (passos 1, 1b, 2 e 3 da ordem mais abaixo, conferidos um a um):**
   - migração `059000` às 21:09 e `060000` às 21:21 (UTC), com o texto exato dos ficheiros: funções, permissões, RLS e ronda como nas tabelas; zero tabelas do piloto sem a regra dos dois passos;
   - funções `apagar-conta` (`verify_jwt` ligado), `chamada-fim`, `chamada-modelo` e `chamada` (desligado): lidas de volta, todos os ficheiros iguais aos do repositório; as respostas da tabela do passo 2 batem certo;
   - site no ar, sem erros nos registos da Vercel; a ronda dos 5 minutos corre sem falhas.
-- **Falta:** os passos do Diogo (4), a primeira conversa a sério (5), os textos legais (6) e abrir aos pilotos (7). Nunca se falou com o agente verdadeiro da LapsMate: o som a sério está por provar.
-- **Créditos da ElevenLabs:** o saldo vê-se em Super Admin → Conversa por voz. Abaixo da reserva (6 000) ninguém começa outra conversa. Quantos créditos gasta um minuto ainda não está medido: ver na primeira conversa.
+- **Feito pelo Diogo a 25/12/2026:** os passos (4) e a primeira conversa a sério (5): 95 segundos, 0,14 €, bem fechada e apagada na ElevenLabs. As respostas ouviam-se 2,5 a 3,4 s depois de o piloto se calar.
+- **Afinado depois dela** (`passo/conversa-natural`): cada dado medido é uma frase inteira, arredondada para o ouvido, e o que a IA escreve à volta não se diz; o que o piloto faz de diferente quando uma curva lhe sai melhor (com as perdas de cada volta na mesma base); especialistas sem anúncio; palavras de corridas no reconhecimento de voz; abertura que começa pela curva onde costuma perder mais. Precisa de "Aplicar o agente" outra vez no Super Admin. Ensaiado por texto com dados inventados; falta ouvi-lo.
+- **Falta:** uma conversa com a versão afinada, os textos legais (6) e abrir aos pilotos (7).
+- **Limites aceites do conselho por curva:** o site não sabe que volta foi atrás do Safety Car, e quando a pista muda de seco para molhado só contam as voltas até aí (a base guarda a condição do começo da sessão, não a de cada volta).
+- **Créditos da ElevenLabs:** o saldo vê-se em Super Admin → Conversa por voz. Abaixo da reserva (6 000) ninguém começa outra conversa. Um minuto gastou cerca de 436 créditos na primeira conversa.
 - **O que entrou no `main` com a #473:** a base de dados (`20261220059000_chamada_debrief`), as funções `chamada`, `chamada-modelo` e `chamada-fim`, o ecrã no debrief, a página
   Super Admin → Conversa por voz, os gastos em Custos e Métricas, os textos nas 4 línguas e, por baixo, o ramo da 0.2.3 (`passo/app-0.2.3-voz`, `8ba24fa5`, PR 468), que já traz o `main` (`14e9c13b`, com os dois passos da conta). A app não muda: a pasta `agent/` é igual à da 0.2.3.
   Os ramos `passo/chamada*` e os outros `passo/conversa-*` já não se usam.
@@ -336,7 +339,7 @@ Contrato completo em [`CHAMADA.md`](CHAMADA.md) (o lado do site na secção 6). 
   As outras funções da base de dados da conversa não se chamam com a sessão do piloto: ou são só do servidor, ou do Super Admin, que já pede os dois passos.
 - **Provado** com a base de dados, as funções e o site verdadeiros, e a ElevenLabs, a IA e o som a fingir (`scripts/e2e.sh`, passo `conversa-verdadeira`). O site também funciona sem esta migração
   (`E2E_MIGRACOES_ATE=20261220058000`): o debrief escrito continua, o botão não aparece e a página do Super Admin diz que falta a base de dados.
-- **Por provar:** o som a sério, no computador e no telemóvel, e as dúvidas da secção 5 do contrato. Só uma conversa verdadeira as responde.
+- **Por provar:** a conversa no telemóvel e nas outras três línguas, e as dúvidas da secção 5 do contrato que a primeira conversa não respondeu.
 - **A esclarecer:** em duas provas locais do ecrã (24 e 25/12) o browser tentou ligar-se ao servidor de voz da ElevenLabs com um bilhete inventado e foi recusado (401). Não levou chaves nem dados de ninguém. Confirmar na conta que não ficou lá nada.
   Desviar o nome no Chromium (`--host-resolver-rules`) não chega: usar só a voz a fingir do repositório.
 - **Fica para passos próprios:**

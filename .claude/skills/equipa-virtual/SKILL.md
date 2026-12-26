@@ -7,7 +7,7 @@ description: Arquitetura da "equipa virtual" — uma só voz em pista (o engenhe
 
 Como numa equipa real de F1: **só o engenheiro de corrida fala com o piloto**. Os especialistas trabalham em silêncio e entregam-lhe mensagens candidatas.
 
-**Exceção: o debrief por voz.** Em pista fala só o engenheiro, sempre. No debrief por voz, depois da sessão, os especialistas falam com voz própria, mas só quando ele lhes passa a palavra (ver `docs/CHAMADA.md`).
+**Exceção: o debrief por voz.** Em pista fala só o engenheiro, sempre. No debrief por voz, depois da sessão, quem conduz é ele, mas o especialista que está na conversa responde, com voz própria, às perguntas do seu assunto, logo com o facto e sem ninguém o anunciar (ver `docs/CHAMADA.md`).
 
 ## Especialistas
 | Especialista | Responsabilidade | Corre em |
