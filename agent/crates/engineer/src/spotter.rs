@@ -329,6 +329,22 @@ pub struct CarLap {
     pub sector: u8,
 }
 
+/// A menos de tantos segundos do carro da frente, o piloto trava por causa dele.
+pub const CLOSE_AHEAD_S: f32 = 1.0;
+
+/// Há um carro em pista logo à frente do piloto, a menos de [`CLOSE_AHEAD_S`] à velocidade
+/// `speed_ms` (m/s) a que ele vai? Conta quem lá está, mesmo que seja para dobrar.
+pub fn close_ahead(player: usize, laps: &[CarLap], track_length_m: f32, speed_ms: f32) -> bool {
+    let Some(me) = laps.get(player) else {
+        return false;
+    };
+    laps.iter().enumerate().any(|(i, l)| {
+        // Sem pista ou sem distância isto dá NaN, que não está em intervalo nenhum.
+        let ahead_m = (l.lap_distance_m - me.lap_distance_m).rem_euclid(track_length_m);
+        i != player && l.active && !l.in_pits && (0.0..=speed_ms * CLOSE_AHEAD_S).contains(&ahead_m)
+    })
+}
+
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

@@ -8,6 +8,7 @@ mod cenas;
 mod cruzamentos;
 mod diretor;
 mod especialistas;
+mod justo;
 mod meta;
 mod radio;
 
@@ -189,7 +190,7 @@ fn the_engineer_speaks_about_the_slow_corner_on_the_next_straight() {
     let (_, said) = run(&[TRACK, slow]);
     let c1 = said
         .iter()
-        .filter(|(_, t)| t.starts_with("Curva 1: estás a travar"))
+        .filter(|(_, t)| t == "Curva 1: trava 15 metros mais tarde.")
         .count();
     assert_eq!(
         c1, 1,
@@ -466,9 +467,7 @@ fn after_a_flashback_into_the_previous_lap_old_advice_is_not_repeated() {
         }
     }
     assert!(
-        after
-            .iter()
-            .all(|t| !t.starts_with("Curva 1: estás a travar")),
+        after.iter().all(|t| !t.starts_with("Curva 1: trava ")),
         "não repete o que já disse sobre a curva 1: {after:?}"
     );
     assert_eq!(

@@ -12,7 +12,7 @@ pub enum CallTiming {
     /// Logo à saída da curva, sobre o que acabou de acontecer.
     #[default]
     AfterCorner,
-    /// Na volta seguinte, antes de chegar à curva ("na curva 4, trava nos 100").
+    /// Na volta seguinte, antes de chegar à curva ("a seguir, curva 4: trava 15 metros mais cedo").
     BeforeCorner,
 }
 

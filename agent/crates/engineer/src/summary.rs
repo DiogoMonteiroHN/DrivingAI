@@ -1,5 +1,5 @@
 //! Resumo por voz no fim da sessão (PLANO §4.18): voltas, melhor volta, volta ideal, o que
-//! correu bem, as 3 coisas a melhorar (curva e placa/velocidade) e o objetivo para a próxima sessão.
+//! correu bem, as 3 coisas a melhorar (curva e metros/velocidade) e o objetivo para a próxima sessão.
 //!
 //! Só com dados medidos: a melhor volta e a volta ideal usam só voltas válidas, completas,
 //! sem boxes e com o tempo oficial do jogo (nunca um tempo estimado).
@@ -186,7 +186,7 @@ fn ideal_ms(oficiais: &[&Lap]) -> Option<u32> {
 
 /// As curvas onde se perdeu mais tempo nas voltas recentes, face à melhor volta. O
 /// conselho é o da volta mais recente que perde nessa curva (o hábito de agora, não um
-/// erro isolado). Só conselhos com um problema concreto (placa, velocidade, mudança).
+/// erro isolado). Só conselhos com um problema concreto (travagem, velocidade, mudança).
 fn top_tips(oficiais: &[&Lap], best: &Lap, corners: &[Corner]) -> Vec<CornerAdvice> {
     let recentes = oficiais
         .iter()
@@ -1520,6 +1520,38 @@ mod translated_tips_tests {
                 }
             }
             eprintln!("{lingua}: {:?}", &r[i..i + 3]);
+        }
+    }
+
+    /// O resumo do fim também só diz a diferença para a melhor volta do piloto (e, para travar
+    /// mais tarde, 15 m de cada vez): nada de placas em nenhuma língua.
+    #[test]
+    fn braking_tips_say_only_the_gap_in_every_language() {
+        let mut cedo = track();
+        cedo[0].decel = 22.0;
+        let laps = [
+            make_lap(1, &cedo),
+            make_lap(2, &cedo),
+            make_lap(3, &track()),
+        ];
+        for (l, dica) in [
+            (Lingua::PtPt, "Curva 1: trava 15 metros mais tarde."),
+            (Lingua::PtBr, "Curva um, freia quinze metros mais tarde."),
+            (Lingua::EsEs, "Curva uno, frena quince metros más tarde."),
+            (Lingua::EnGb, "Turn one, brake fifteen metres later."),
+        ] {
+            let t = textos(l.code());
+            let get = |id: &str| t.get(id).cloned();
+            let tr = |m: &str| crate::speech::advice_in(m, l, false, &get);
+            let r = session_summary(&laps, &[], &[], true, false, l, &tr);
+            assert!(r.iter().any(|x| x == dica), "{r:?}");
+            for x in &r {
+                let x = x.to_lowercase();
+                assert!(
+                    !["placa", "cartel", "board"].iter().any(|p| x.contains(p)),
+                    "{r:?}"
+                );
+            }
         }
     }
 }

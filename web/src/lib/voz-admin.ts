@@ -2,16 +2,17 @@ import "server-only";
 import { type CodigoLingua, REGISTO_LINGUAS } from "@/i18n/linguas";
 import type { ClienteConfirmado } from "./supabase-cliente";
 
-/** As línguas da voz (as do registo, `i18n/linguas.ts`) e a frase de comparação de cada uma
- *  (a mesma que a Conta B grava em web/public/vozes/amostras/<língua>.ogg, a partir da
- *  biblioteca), para ouvir as duas vozes lado a lado no Super Admin. */
+/** As línguas da voz (as do registo, `i18n/linguas.ts`) e a frase de comparação de cada uma,
+ *  para ouvir as duas vozes lado a lado no Super Admin. É a que se ouve em
+ *  web/public/vozes/amostras/<língua>.ogg, montada com os pedaços já gravados
+ *  (`scripts/voz/montar.py --lingua <língua> --saida <ficheiro> corner.3 brake.later.15`). */
 export const LINGUAS_VOZ: readonly CodigoLingua[] = REGISTO_LINGUAS.map((l) => l.codigo);
 export type LinguaVoz = CodigoLingua;
 export const FRASE_AMOSTRA: Record<LinguaVoz, string> = {
-  "pt-PT": "Curva 3: estás a travar na placa dos 100. Trava nos 50.",
-  "pt-BR": "Curva 3: você está freando na placa de 100. Freia na placa de 50.",
-  "es-ES": "Curva 3: estás frenando en el cartel de 100. Frena en el de 50.",
-  "en-GB": "Turn 3: you're braking at the 100 board. Brake at the 50.",
+  "pt-PT": "Curva 3: trava 15 metros mais tarde.",
+  "pt-BR": "Curva 3: freia 15 metros mais tarde.",
+  "es-ES": "Curva 3: frena 15 metros más tarde.",
+  "en-GB": "Turn 3: brake 15 metres later.",
 };
 
 export type VozInfo = { id: string; nome: string; etiquetas: string };

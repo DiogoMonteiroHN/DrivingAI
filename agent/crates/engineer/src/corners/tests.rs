@@ -17,7 +17,7 @@ fn finds_the_three_corners_in_order() {
         );
         assert!((got.min_speed_kmh - want.vmin_kmh).abs() < 3.0);
         assert_eq!(got.apex_gear, want.gear);
-        assert!(got.brake_m < got.turn_in_m && got.turn_in_m <= got.apex_m);
+        assert!(got.brake_m < got.apex_m);
         assert!(got.throttle_m > got.apex_m);
         assert!(got.window_m.0 < got.brake_m && got.window_m.1 > got.throttle_m);
     }
@@ -27,24 +27,39 @@ fn finds_the_three_corners_in_order() {
     );
 }
 
-#[test]
-fn braking_early_is_told_with_the_boards() {
-    let reference = make_lap(1, &track());
-    // Volta 2: na curva 1 trava com menos força, logo começa a travar mais cedo.
+/// Uma volta que trava para a curva 1 a `travagem` m do ponto mais lento e começa a virar o
+/// volante a `volante` m dele.
+fn a_travar_e_a_virar(n: u8, travagem: f32, volante: f32) -> Lap {
     let mut t = track();
-    t[0].decel = 22.0;
-    let lap = make_lap(2, &t);
+    let vmin = t[0].vmin_kmh / 3.6;
+    t[0].decel = (VMAX * VMAX - vmin * vmin) / (2.0 * travagem);
+    let l = make_lap(n, &t);
+    let mut s = l.samples().to_vec();
+    for x in &mut s {
+        if (t[0].apex - volante..=t[0].apex).contains(&x.distance_m) {
+            x.steer = 0.4;
+        }
+    }
+    Lap::new(n, l.time_ms, true, LEN, s)
+}
+
+/// O piloto vira cedo, ainda a travar: a referência trava a 100 m do ponto mais lento e vira a
+/// 50; a volta trava a 150. Contados até ao volante, eram os "50" e os "100" que se diziam
+/// ("Trava nos 50."), com a placa verdadeira noutro sítio qualquer. Só se diz a diferença.
+#[test]
+fn turning_in_early_never_becomes_a_board() {
+    let reference = a_travar_e_a_virar(1, 100.0, 50.0);
     let corners = detect_corners(&reference);
-    let advice = compare(&lap, &reference, &corners, 50.0);
-    assert_eq!(advice[0].corner, 1, "{advice:?}");
-    assert!(advice[0].loss_ms > 100.0);
-    assert!(matches!(advice[0].findings[0], Finding::BrakesEarly { by_m } if by_m > 50.0));
-    let msg = &advice[0].message;
-    assert!(msg.starts_with("Curva 1: estás a travar "), "{msg}");
-    assert!(msg.contains("Trava "), "{msg}");
+    let lap = a_travar_e_a_virar(2, 150.0, 50.0);
+    let a = &compare(&lap, &reference, &corners, 50.0)[0];
     assert!(
-        !msg.contains("mais tarde"),
-        "a travagem diz-se com distância: {msg}"
+        matches!(a.findings[0], Finding::BrakesEarly { by_m } if (by_m - 50.0).abs() < 3.0),
+        "{a:?}"
+    );
+    assert_eq!(a.message, "Curva 1: trava 15 metros mais tarde.");
+    assert_eq!(
+        corner_brief(&corners[0]),
+        "Curva 1: em 2.ª, 90 km/h no meio."
     );
 }
 
@@ -90,17 +105,23 @@ fn wrong_gear_is_reported() {
 }
 
 #[test]
-fn boards_and_brief() {
-    assert_eq!(board_phrase(148.0).unwrap(), "na placa dos 150");
-    assert_eq!(board_phrase(104.0).unwrap(), "na placa dos 100");
-    assert_eq!(board_phrase(176.0).unwrap(), "a 180 metros");
-    assert_eq!(board_phrase(-5.0), None);
-    assert_eq!(board_phrase(f32::NAN), None);
-    assert_eq!(board_phrase(420.0), None);
-    let c = detect_corners(&make_lap(1, &track()));
-    let b = corner_brief(&c[0]);
-    assert!(b.starts_with("Curva 1: trava "), "{b}");
-    assert!(b.contains(", em 2.ª") && b.contains("90 km/h"), "{b}");
+fn the_brief_is_the_gear_and_the_speed() {
+    let brief: Vec<String> = detect_corners(&make_lap(1, &track()))
+        .iter()
+        .map(corner_brief)
+        .collect();
+    assert_eq!(
+        brief,
+        [
+            "Curva 1: em 2.ª, 90 km/h no meio.",
+            "Curva 2: em 4.ª, 160 km/h no meio.",
+            "Curva 3: em 3.ª, 120 km/h no meio.",
+        ]
+    );
+    // Sem a mudança (ponto morto, ou o jogo não a disse): só a velocidade.
+    let (mut c, _) = pair(0.0, 0.0, 0.0);
+    c.apex_gear = 0;
+    assert_eq!(corner_brief(&c), "Curva 1: 100 km/h no meio.");
 }
 
 #[test]
@@ -171,42 +192,23 @@ fn close_corners_are_measured_on_their_own_apex() {
     }
 }
 
+/// Travar mais tarde é o conselho perigoso: 15 m de cada vez, por maior que seja a diferença.
+/// Mais cedo diz-se a diferença toda.
 #[test]
-fn board_message_never_contradicts_itself() {
-    let target = Corner {
-        number: 3,
-        apex_m: 500.0,
-        min_speed_kmh: 100.0,
-        apex_gear: 3,
-        brake_m: 300.0,
-        turn_in_m: 400.0,
-        throttle_m: 600.0,
-        window_m: (250.0, 700.0),
+fn braking_later_is_told_fifteen_metres_at_a_time() {
+    let told = |gap: f32| {
+        // Travar tarde só é um problema com o carro também mais lento no meio.
+        let (mine, target) = pair(gap, if gap > 0.0 { -10.0 } else { 0.0 }, 0.0);
+        message(&target, &mine, findings(&mine, &target).first())
     };
-    for (brake, turn) in [
-        (282.0, 400.0),
-        (260.0, 360.0),
-        (250.0, 400.0),
-        (100.0, 400.0),
-    ] {
-        let mine = Corner {
-            brake_m: brake,
-            turn_in_m: turn,
-            ..target
-        };
-        let f = findings(&mine, &target);
-        let msg = message(&target, &mine, f.first());
-        assert!(!msg.contains("dos 100. Trava nos 100"), "{msg}");
-        assert!(
-            !msg.contains(" a 0 metros") && !msg.contains(" 0 metros"),
-            "{msg}"
+    for gap in [16.0, 20.0, 40.0, 75.0, 100.0] {
+        assert_eq!(told(-gap), "Curva 1: trava 15 metros mais tarde.", "{gap}");
+    }
+    for (gap, metres) in [(16.0, 15), (20.0, 20), (40.0, 40), (100.0, 100)] {
+        assert_eq!(
+            told(gap),
+            format!("Curva 1: trava {metres} metros mais cedo.")
         );
-        if brake <= 285.0 {
-            assert!(
-                msg.contains("mais tarde") || msg.contains("Trava nos 100"),
-                "{msg}"
-            );
-        }
     }
 }
 
@@ -390,7 +392,7 @@ fn pair(brake: f32, vmin: f32, throttle: f32) -> (Corner, Corner) {
         min_speed_kmh: 100.0,
         apex_gear: 3,
         brake_m: 900.0,
-        turn_in_m: 1_000.0,
+        braked: true,
         throttle_m: 1_150.0,
         window_m: (850.0, 1_250.0),
     };
@@ -551,4 +553,57 @@ fn a_slow_point_that_is_only_the_way_down_is_not_the_corner() {
     }
     let l = Lap::new(1, l.time_ms, true, LEN, s);
     assert_eq!(measure_like(&l, &r).unwrap().apex_m, real.apex_m);
+}
+
+/// Quem só levanta o pé larga o acelerador muito antes de onde travaria: não é travar cedo. A
+/// referência trava para a curva 2 e o piloto levanta o pé 51 m antes, sem tocar no travão (e ao
+/// contrário).
+#[test]
+fn lifting_is_never_compared_with_braking() {
+    let volta = |n: u8, decel: f32, trava: bool| {
+        let mut t = track();
+        t[1].decel = decel;
+        let l = make_lap(n, &t);
+        let mut s = l.samples().to_vec();
+        for x in &mut s {
+            if !trava && (1_500.0..=1_800.0).contains(&x.distance_m) {
+                x.brake = 0.0;
+            }
+        }
+        Lap::new(n, l.time_ms, true, LEN, s)
+    };
+    let da_curva_2 = |lap: &Lap, reference: &Lap| {
+        let corners = detect_corners(reference);
+        compare(lap, reference, &corners, 0.0)
+            .into_iter()
+            .find(|a| a.corner == 2)
+            .expect("perde tempo na curva 2")
+    };
+    let referencia = volta(1, 40.0, true);
+    let a = da_curva_2(&volta(2, 22.0, true), &referencia);
+    assert!(
+        matches!(a.findings[..], [Finding::BrakesEarly { by_m }] if (by_m - 51.0).abs() < 3.0),
+        "{a:?}"
+    );
+    for (lap, reference) in [
+        (volta(2, 22.0, false), referencia),
+        (volta(2, 22.0, true), volta(1, 40.0, false)),
+        // Nenhum dos dois trava: "trava mais tarde" não quer dizer nada.
+        (volta(2, 22.0, false), volta(1, 40.0, false)),
+    ] {
+        let a = da_curva_2(&lap, &reference);
+        assert_eq!(a.findings, [], "{a:?}");
+        assert!(!a.message.contains("trava"), "{a:?}");
+    }
+    // Tarde: igual. Passa ao problema seguinte.
+    let (mut mine, target) = pair(40.0, -10.0, 0.0);
+    assert!(matches!(
+        findings(&mine, &target)[..],
+        [Finding::BrakesLate { .. }, Finding::SlowApex { .. }]
+    ));
+    mine.braked = false;
+    assert!(matches!(
+        findings(&mine, &target)[..],
+        [Finding::SlowApex { .. }]
+    ));
 }

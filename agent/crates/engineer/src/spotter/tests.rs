@@ -988,3 +988,34 @@ fn broken_sectors_and_flashbacks_are_safe() {
         [CAR_STOPPED]
     );
 }
+
+#[test]
+fn a_car_close_ahead_is_less_than_a_second_away_on_track() {
+    let len = 4_000.0;
+    let em = |lap_distance_m: f32| CarLap {
+        active: true,
+        lap_distance_m,
+        ..Default::default()
+    };
+    // A 60 m/s: até 60 m à frente.
+    let perto = |eu: f32, outro: CarLap| close_ahead(0, &[em(eu), outro], len, 60.0);
+    assert!(perto(1_000.0, em(1_012.0)) && perto(1_000.0, em(1_060.0)));
+    assert!(
+        !perto(1_000.0, em(1_061.0)) && !perto(1_000.0, em(990.0)),
+        "longe, ou atrás"
+    );
+    assert!(perto(3_980.0, em(20.0)), "do outro lado da meta");
+    let nas_boxes = CarLap {
+        in_pits: true,
+        ..em(1_012.0)
+    };
+    let fora = CarLap {
+        active: false,
+        ..em(1_012.0)
+    };
+    assert!(!perto(1_000.0, nas_boxes) && !perto(1_000.0, fora));
+    assert!(!perto(1_000.0, em(f32::NAN)) && !perto(f32::NAN, em(1_012.0)));
+    assert!(!close_ahead(0, &[em(1_000.0)], len, 60.0), "sozinho");
+    assert!(!close_ahead(9, &[em(1_000.0)], len, 60.0) && !close_ahead(0, &[], len, 60.0));
+    assert!(!close_ahead(0, &[em(1_000.0), em(1_012.0)], 0.0, 60.0));
+}

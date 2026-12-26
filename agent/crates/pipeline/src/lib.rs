@@ -10,14 +10,15 @@
 use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
-use drivingai_engineer::car_health::{CarHealth, FuelNow, HealthCall};
+use drivingai_engineer::arbiter::CORNER_KEY;
+use drivingai_engineer::car_health::{CarChange, CarForm, CarHealth, FuelNow, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::live::too_late_for;
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::spotter::{
     BLUE_KEY, CHEQUERED_KEY, COMING_IN_KEY, CarLap, CarPose, GRID_ROLL_MS, RED_KEY, Radio,
-    SIDE_KEY, SpotCall, Spotter, TRACK_CLEAR_KEY, YELLOW_KEYS,
+    SIDE_KEY, SpotCall, Spotter, TRACK_CLEAR_KEY, YELLOW_KEYS, close_ahead,
 };
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
@@ -97,6 +98,10 @@ pub struct Pipeline {
     /// Condição (seco, chuva…) de cada volta fechada, para escolher outra referência
     /// quando um flashback apaga a atual.
     lap_condition: Vec<(u8, Condition)>,
+    /// O carro ao passar a meta em cada volta (F1 25), para o comparar com o de agora.
+    carro_nas_voltas: Vec<(u8, CarForm)>,
+    /// Há um carro logo à frente do piloto.
+    logo_atras: bool,
     /// Trajetória da volta em curso: (distância, x, z).
     path: Vec<PathPoint>,
     path_lap: Option<u8>,
@@ -453,6 +458,34 @@ fn setores_da_volta(lap: &drivingai_core::Lap, lidos: Option<(u8, u32, u32)>) ->
     (s3 > 0).then_some([s1, s2, s3])
 }
 
+/// O que interessa do estado e dos danos do carro para saber o que se lhe pode pedir.
+fn forma_do_carro(
+    st: &drivingai_telemetry_f1::CarStatus,
+    d: Option<&drivingai_telemetry_f1::CarDamage>,
+) -> CarForm {
+    CarForm {
+        compound: st.visual_tyre_compound,
+        wear_pct: d.and_then(pneu_mais_gasto),
+        damage_pct: d.map_or([0; 5], |d| {
+            [
+                d.front_left_wing_damage,
+                d.front_right_wing_damage,
+                d.rear_wing_damage,
+                d.floor_damage,
+                d.diffuser_damage,
+            ]
+        }),
+    }
+}
+
+/// O desgaste (%) do pneu mais gasto; `None` se algum não for um número entre 0 e 100.
+fn pneu_mais_gasto(d: &drivingai_telemetry_f1::CarDamage) -> Option<f32> {
+    let w = d.tyres_wear;
+    w.iter()
+        .all(|x| (0.0..=100.0).contains(x))
+        .then(|| w.iter().copied().fold(0.0, f32::max))
+}
+
 /// Limites plausíveis do consumo de uma volta (os mesmos da tabela `lap_consumo`).
 const MAX_COMBUSTIVEL_KG: f32 = 10.0;
 const MAX_DESGASTE_PCT: f32 = 25.0;
@@ -639,6 +672,8 @@ impl Pipeline {
             said: Vec::new(),
             generation: 0,
             lap_condition: Vec::new(),
+            carro_nas_voltas: Vec::new(),
+            logo_atras: false,
             path: Vec::new(),
             path_lap: None,
             summary_key: None,
@@ -1027,6 +1062,9 @@ impl Pipeline {
                         self.setores = None;
                     }
                     let len = self.tracker.track_length_m().unwrap_or(0.0);
+                    // No contrarrelógio os outros carros são fantasmas.
+                    self.logo_atras = self.session_kind != SessionKind::TimeTrial
+                        && close_ahead(i, &self.spot_laps, len, f32::from(self.garagem.2) / 3.6);
                     let reference = self.coach.reference();
                     let ref_speed = |d: f32| {
                         reference
@@ -1044,6 +1082,7 @@ impl Pipeline {
                     let nas_boxes = l.cars[i].pit_status != 0 || l.cars[i].driver_status == 0;
                     if self.estava_nas_boxes && !nas_boxes {
                         self.say_target(now_ms);
+                        self.coach.out_of_pits();
                     }
                     self.estava_nas_boxes = nas_boxes;
                     let volta = l.cars[i].current_lap_num;
@@ -1376,9 +1415,16 @@ impl Pipeline {
         }
         if matches!(packet, Packet::LapData(_)) {
             let (neutra, boxes) = (self.pista_neutra(), self.corrida.in_pits);
+            if self.coach.set_car(self.carro_mudou()) {
+                // Os que esperavam pela vez eram para o carro de há pouco.
+                self.arbiter.withdraw(|m| m.key.starts_with(CORNER_KEY));
+            }
             let amostras = self.tracker.current_samples();
             if let Some(s) = amostras.last().filter(|_| neutra || boxes) {
                 self.coach.not_racing(s.distance_m);
+            }
+            if let Some(s) = amostras.last().filter(|_| self.logo_atras) {
+                self.coach.close_behind(s.distance_m);
             }
             let calls = self.coach.on_progress(amostras, &self.prefs);
             if neutra {
@@ -1426,6 +1472,7 @@ impl Pipeline {
                     // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
                     driver_talking: self.ptt.blocks_engineer(),
                     alongside: self.spotter.alongside(),
+                    close_ahead: self.logo_atras,
                 },
                 &self.prefs,
             )
@@ -1461,7 +1508,10 @@ impl Pipeline {
                 self.conditions.bandeira_ouvida();
             }
             self.speaking_topic = learn_topic;
-            let corner = m.key.strip_prefix("corner.").and_then(|n| n.parse().ok());
+            let corner = m.key.strip_prefix(CORNER_KEY).and_then(|n| n.parse().ok());
+            if let (Some(n), Some(gap), false) = (corner, m.later_m, m.is_repeat()) {
+                self.coach.later_said(n, gap);
+            }
             self.speaking_until_ms = now_ms + MS_PER_CHAR * text.chars().count() as u64;
             if self.said.len() >= MAX_SAID {
                 self.said.drain(..MAX_SAID / 10);
@@ -1814,6 +1864,27 @@ impl Pipeline {
             .map(|(_, st, d)| (st, d))
     }
 
+    /// O carro de agora comparado com o da volta de referência. Sem o estado do carro (os outros
+    /// jogos não o dão) não se sabe, e conta como o mesmo.
+    fn carro_mudou(&self) -> CarChange {
+        let na_volta = |n: u8| {
+            let carro = self.carro_nas_voltas.iter().find(|(v, _)| *v == n);
+            carro.map(|(_, c)| *c)
+        };
+        let referencia = self.coach.reference().and_then(|r| {
+            let fim = na_volta(r.number)?;
+            // Acabar a volta anterior é começar esta.
+            let inicio = na_volta(r.number.wrapping_sub(1)).unwrap_or(fim);
+            Some(fim.over_a_lap(&inicio))
+        });
+        let agora = self
+            .car_status()
+            .map(|st| forma_do_carro(st, self.car_damage()));
+        agora
+            .zip(referencia)
+            .map_or(CarChange::Same, |(a, r)| a.change_since(&r))
+    }
+
     /// Consumo da volta que fechou (combustível e desgaste entre as duas passagens pela meta) e
     /// guarda o fim dela como início da seguinte. Só com o estado do carro desta sessão, uma
     /// volta sem boxes nem flashbacks, o início medido para esta mesma volta e valores
@@ -1826,12 +1897,7 @@ impl Pipeline {
                 combustivel_kg: st.fuel_in_tank,
                 composto: st.visual_tyre_compound,
                 idade: st.tyres_age_laps,
-                desgaste: d.and_then(|d| {
-                    d.tyres_wear
-                        .iter()
-                        .all(|x| x.is_finite() && (0.0..=100.0).contains(x))
-                        .then(|| d.tyres_wear.iter().copied().fold(0.0_f32, f32::max))
-                }),
+                desgaste: d.as_ref().and_then(pneu_mais_gasto),
             })
         } else {
             None
@@ -1879,9 +1945,7 @@ impl Pipeline {
         // Um valor que não é número entre 0 e 100 estraga a medida: sem desgaste na grelha.
         let wear_pct = self
             .car_damage()
-            .map(|d| d.tyres_wear)
-            .filter(|w| w.iter().all(|x| x.is_finite() && (0.0..=100.0).contains(x)))
-            .map(|w| w.iter().copied().fold(0.0_f32, f32::max))
+            .and_then(pneu_mais_gasto)
             .unwrap_or(f32::NAN);
         info.start_tyre = Some(drivingai_engineer::StartTyre {
             compound: st.visual_tyre_compound,
@@ -2052,6 +2116,11 @@ impl Pipeline {
 
     /// O tracker fechou uma volta: fica à espera (ver `held_lap`) e o engenheiro comenta-a.
     fn lap_closed(&mut self, lap: Lap, now_ms: u64) {
+        if let Some((st, d)) = self.car_at_the_line(lap.number) {
+            self.carro_nas_voltas.retain(|(n, _)| *n != lap.number);
+            let carro = forma_do_carro(&st, d.as_ref());
+            self.carro_nas_voltas.push((lap.number, carro));
+        }
         self.note_off_track(&lap);
         self.learn_wear(&lap);
         let consumo = self.lap_consumption(&lap);
@@ -2890,6 +2959,8 @@ impl Pipeline {
         self.speaking_topic = None;
         self.said.clear();
         self.lap_condition.clear();
+        self.carro_nas_voltas.clear();
+        self.logo_atras = false;
         self.corrida = drivingai_engineer::RaceNow::default();
         self.seguir_plano = drivingai_engineer::RaceFollow::new();
         self.setup = None;
@@ -3078,6 +3149,7 @@ impl Pipeline {
         // Se a referência (de agora ou de outra condição) era uma volta apagada, passa para a
         // melhor que sobra nessa condição; sem nenhuma, fica sem referência até haver outra.
         self.lap_condition.retain(|&(n, _)| lap_before(n, lap));
+        self.carro_nas_voltas.retain(|&(n, _)| lap_before(n, lap));
         self.sem_medidas.retain(|&(n, _)| lap_before(n, lap));
         for condition in self.coach.forget_laps_from(lap) {
             let best = self

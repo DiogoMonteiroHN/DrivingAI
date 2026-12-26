@@ -3,6 +3,7 @@
 
 use drivingai_core::{Lap, Sample};
 
+use crate::car_health::CarChange;
 use crate::corners::{Corner, CornerAdvice, Finding, advise, compare, corner_brief};
 use crate::official::{OfficialCorner, number_corners};
 use crate::prefs::{CallTiming, DriverPrefs, Topic};
@@ -16,6 +17,12 @@ pub const MIN_LOSS_MS: f32 = 80.0;
 pub const BEFORE_CORNER_M: f32 = 350.0;
 /// Até tantos metros antes da travagem se pode começar a dizê-lo: mais perto já não há tempo.
 pub const BEFORE_CORNER_MIN_M: f32 = 100.0;
+
+/// Quantas vezes se diz "trava mais tarde" numa curva sem a diferença baixar: à terceira, o piloto
+/// não pode ou não quer, e a frase só tirava o lugar a outro conselho.
+const LATER_TRIES: u8 = 2;
+/// Quanto (m) tem de baixar para contar como melhoria.
+const LATER_GAIN_M: f32 = 5.0;
 
 /// O carro está em `d` (m, numa volta de `len` metros): já é tarde para começar a dizer o
 /// conselho de uma curva que se trava em `brake_m` (perto demais, ou já passou).
@@ -71,6 +78,9 @@ pub struct Call {
     /// Para dizer antes da curva: onde ela se trava (m na volta). Mais tarde já não serve
     /// ([`too_late_for`]).
     pub before_m: Option<f32>,
+    /// É "trava mais tarde": a diferença medida (m), que a frase corta. Não se diz com um carro
+    /// logo à frente, e conta para não insistir ([`LiveCoach::later_said`]).
+    pub later_m: Option<f32>,
 }
 
 #[derive(Debug, Default)]
@@ -96,6 +106,14 @@ pub struct LiveCoach {
     calls_this_lap: usize,
     /// Até onde (m) se andou devagar de propósito nesta volta ([`Self::not_racing`]).
     slow_until: f32,
+    /// Até onde (m) se foi logo atrás de outro carro nesta volta ([`Self::close_behind`]).
+    close_until: Option<f32>,
+    /// As curvas desta volta que se travaram assim.
+    followed: Vec<u8>,
+    /// O carro de agora comparado com o da volta de referência ([`Self::set_car`]).
+    car: CarChange,
+    /// "Trava mais tarde" já ditos em cada curva: (vezes sem melhorar, diferença em m).
+    later: BTreeMap<u8, (u8, f32)>,
     recorded: Recorded,
 }
 
@@ -128,6 +146,7 @@ impl LiveCoach {
             self.others.insert(self.condition, (r, corners, zones));
         }
         self.condition = c;
+        self.later.clear();
         match self.others.remove(&c) {
             Some((r, corners, zones)) => {
                 self.reference = Some(r);
@@ -267,6 +286,7 @@ impl LiveCoach {
         self.corners = self.number(zones.corners());
         self.zones = zones;
         self.reference = Some(lap);
+        self.later.clear();
         self.said_before = vec![false; self.corners.len()];
         self.next = 0;
         self.calls_this_lap = 0;
@@ -293,16 +313,81 @@ impl LiveCoach {
         self.slow_until = d;
     }
 
+    /// A `d` metros da volta há um carro logo à frente ([`crate::spotter::close_ahead`]): trava-se
+    /// mais cedo de propósito, e nas curvas que se travam assim não se manda travar mais tarde.
+    /// Chama-se antes de [`Self::on_progress`], enquanto durar.
+    pub fn close_behind(&mut self, d: f32) {
+        self.close_until = Some(d);
+    }
+
+    /// O carro mudou desde a volta de referência ([`crate::car_health::CarForm::change_since`]):
+    /// não se pede ao piloto o que só aquele carro dava. Devolve se ficou pior agora.
+    pub fn set_car(&mut self, car: CarChange) -> bool {
+        std::mem::replace(&mut self.car, car) < car
+    }
+
+    /// O piloto ouviu "trava mais tarde" na curva `corner`, com `by_m` metros de diferença.
+    pub fn later_said(&mut self, corner: u8, by_m: f32) {
+        let (times, gap) = self.later.entry(corner).or_insert((0, by_m));
+        if by_m <= *gap - LATER_GAIN_M {
+            (*times, *gap) = (0, by_m);
+        }
+        *times = times.saturating_add(1);
+    }
+
+    /// Saiu das boxes: outros pneus, outro carro. Volta a poder dizer-se o que o piloto não seguia.
+    pub fn out_of_pits(&mut self) {
+        self.later.clear();
+    }
+
+    /// Havia um carro logo à frente quando se travou para esta curva, nesta volta? (Os 100 m antes
+    /// da janela são os mesmos onde [`crate::corners::measure_like_samples`] procura a travagem.)
+    fn followed_in(&self, c: &Corner) -> bool {
+        self.close_until.is_some_and(|m| m >= c.window_m.0 - 100.0)
+    }
+
+    /// Já se disse que chegue "trava mais tarde" nesta curva, e a diferença não baixou.
+    fn insists(&self, corner: u8, by_m: f32) -> bool {
+        self.later
+            .get(&corner)
+            .is_some_and(|&(times, gap)| times >= LATER_TRIES && by_m > gap - LATER_GAIN_M)
+    }
+
+    /// O conselho só com o que é justo pedir ao piloto, ou `None` se não sobra nada. `close`: a
+    /// curva travou-se, ou vai travar-se, com um carro logo à frente.
+    ///
+    /// Travar mais tarde é o conselho perigoso: não se diz se os pneus travam pior do que na volta
+    /// de referência. Com o carro partido também não se pede mais velocidade nem mais acelerador.
+    fn fair(&self, mut a: CornerAdvice, close: bool) -> Option<CornerAdvice> {
+        if a.findings.is_empty() {
+            return (self.car != CarChange::Broken).then_some(a);
+        }
+        let fair = |f: &Finding| match f {
+            Finding::BrakesEarly { by_m } => {
+                self.car == CarChange::Same && !close && !self.insists(a.corner, *by_m)
+            }
+            Finding::SlowApex { .. } | Finding::LateThrottle { .. } => {
+                self.car != CarChange::Broken
+            }
+            Finding::BrakesLate { .. } | Finding::Gear { .. } => true,
+        };
+        let left = a.findings.into_iter().zip(a.messages);
+        (a.findings, a.messages) = left.filter(|(f, _)| fair(f)).unzip();
+        a.message.clone_from(a.messages.first()?);
+        Some(a)
+    }
+
     /// Fechou uma volta feita, em parte, atrás do Safety Car: não ensina nada (nem referência,
     /// nem onde se trava) e não há nada a dizer sobre ela.
     pub fn on_slow_lap(&mut self) {
         self.forget_tips();
+        self.followed.clear();
         self.next = 0;
         self.calls_this_lap = 0;
         self.said_before.iter_mut().for_each(|s| *s = false);
     }
 
-    /// Briefing antes de sair: placa, mudança e velocidade de cada curva.
+    /// Briefing antes de sair: mudança e velocidade de cada curva.
     pub fn briefing(&self) -> Vec<String> {
         self.corners.iter().map(corner_brief).collect()
     }
@@ -311,13 +396,18 @@ impl LiveCoach {
     /// (as curvas onde mais se perdeu), já filtrado pelas preferências. De uma volta com
     /// passagem pelas boxes não se diz nada: há limitador.
     pub fn on_lap_closed(&mut self, lap: &Lap, prefs: &DriverPrefs) -> Vec<Call> {
+        let mut followed = std::mem::take(&mut self.followed);
+        let left = self.corners.iter().skip(self.next);
+        followed.extend(left.filter(|c| self.followed_in(c)).map(|c| c.number));
         // Curvas que ficaram por avaliar durante a volta (ex.: a última antes da meta).
         if prefs.timing == CallTiming::BeforeCorner
             && !lap.pit
             && let Some(r) = &self.reference
         {
             for c in self.corners.iter().skip(self.next) {
-                if let Some(a) = advise(lap.samples(), r, c, MIN_LOSS_MS) {
+                if let Some(a) = advise(lap.samples(), r, c, MIN_LOSS_MS)
+                    .and_then(|a| self.fair(a, followed.contains(&c.number)))
+                {
                     self.pending_before.retain(|p| p.corner != a.corner);
                     self.pending_before.push(before_phrase(a));
                 }
@@ -332,12 +422,20 @@ impl LiveCoach {
             }
             _ => Vec::new(),
         };
+        let summary: Vec<CornerAdvice> = summary
+            .into_iter()
+            .filter_map(|a| {
+                let close = followed.contains(&a.corner);
+                self.fair(a, close)
+            })
+            .collect();
         if lap.is_complete() && !lap.pit && self.zones.on_lap(lap) {
             // Outra volta confirmou que esta curva agora se faz de outra maneira.
             let zones = std::mem::take(&mut self.zones);
             self.corners = self.number(zones.corners());
             self.zones = zones;
             self.said_before = vec![false; self.corners.len()];
+            self.later.clear();
         }
         if self.is_better(lap) {
             self.install(lap.clone(), true);
@@ -385,6 +483,7 @@ impl LiveCoach {
         if d < self.slow_until {
             self.slow_until = 0.0;
         }
+        self.close_until = self.close_until.filter(|&m| m <= d);
         // Flashback: volta para trás nas curvas já avaliadas.
         while self.next > 0
             && self
@@ -413,6 +512,7 @@ impl LiveCoach {
                 {
                     let a = self.pending_before.remove(pos);
                     if self.calls_this_lap < prefs.max_corner_calls_per_lap()
+                        && let Some(a) = self.fair(a, self.close_until == Some(d))
                         && let Some(call) = to_call(a, prefs, &self.recorded)
                     {
                         self.calls_this_lap += 1;
@@ -434,7 +534,14 @@ impl LiveCoach {
             if c.window_m.0 < self.slow_until {
                 continue;
             }
-            let Some(a) = advise(samples, reference, c, MIN_LOSS_MS) else {
+            let close = self.followed_in(c);
+            self.followed.retain(|n| *n != c.number);
+            if close {
+                self.followed.push(c.number);
+            }
+            let Some(a) =
+                advise(samples, reference, c, MIN_LOSS_MS).and_then(|a| self.fair(a, close))
+            else {
                 continue;
             };
             match prefs.timing {
@@ -493,6 +600,7 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<
             loss_ms: a.loss_ms,
             text: a.message,
             before_m: None,
+            later_m: None,
         });
     }
     let (f, text) = a.findings.iter().zip(a.messages).find(|(f, text)| {
@@ -504,18 +612,19 @@ fn to_call(a: CornerAdvice, prefs: &DriverPrefs, recorded: &Recorded) -> Option<
         loss_ms: a.loss_ms,
         text,
         before_m: None,
+        later_m: match f {
+            Finding::BrakesEarly { by_m } => Some(*by_m),
+            _ => None,
+        },
     })
 }
 
-/// "Curva 1: estás a travar…" passa a "Na curva 1, …" para ser dito antes de lá chegar.
+/// "Curva 1: trava…" passa a "A seguir, curva 1: trava…" para ser dito antes de lá chegar.
 pub(crate) fn before_phrase(mut a: CornerAdvice) -> CornerAdvice {
     let prefix = format!("Curva {}: ", a.corner);
     let n = a.corner;
     let convert = |m: &str| match m.strip_prefix(&prefix) {
-        Some(rest) => format!(
-            "A seguir, curva {n}: {}",
-            rest.replacen("estás a travar", "da última vez travaste", 1)
-        ),
+        Some(rest) => format!("A seguir, curva {n}: {rest}"),
         None => m.to_string(),
     };
     a.message = convert(&a.message);

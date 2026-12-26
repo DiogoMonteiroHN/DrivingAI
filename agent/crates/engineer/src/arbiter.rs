@@ -12,7 +12,8 @@
 //!   que só valia naquele instante não volta: [`Message::only_now`]). O que é importante (uma
 //!   penalização, a chuva, a asa partida) volta as vezes que for preciso, enquanto não caducar;
 //! - a informação que pode esperar não se mete no meio de avisos de segurança;
-//! - com um carro ao lado, um conselho de curva não começa: espera que ele saia, ou caduca.
+//! - com um carro ao lado, um conselho de curva não começa: espera que ele saia, ou caduca. Com um
+//!   logo à frente, só o de travar mais tarde.
 
 use crate::corners::Corner;
 use crate::live::Call;
@@ -58,6 +59,8 @@ pub struct Message {
     urgent: bool,
     /// Conselho para dizer **antes** de uma curva: a distância na volta (m) onde ela se trava.
     pub before_m: Option<f32>,
+    /// Conselho de travar mais tarde: a diferença medida (m) para a referência.
+    pub later_m: Option<f32>,
     /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez, a não ser que seja
     /// [`Priority::High`]).
     cut: bool,
@@ -84,6 +87,7 @@ impl Message {
             only_now: false,
             urgent: false,
             before_m: None,
+            later_m: None,
             cut: false,
         }
     }
@@ -129,6 +133,7 @@ impl Message {
     pub fn from_call(call: Call, now_ms: u64) -> Self {
         Message {
             before_m: call.before_m,
+            later_m: call.later_m,
             ..Message::new(
                 format!("{CORNER_KEY}{}", call.corner),
                 call.topic,
@@ -155,6 +160,8 @@ pub struct DrivingState {
     /// Há um carro ao lado ([`crate::spotter::Spotter::alongside`]): não é altura para travar
     /// noutro sítio.
     pub alongside: bool,
+    /// Há um carro logo à frente ([`crate::spotter::close_ahead`]): travar mais tarde era bater-lhe.
+    pub close_ahead: bool,
 }
 
 /// O que o árbitro manda fazer.
@@ -389,6 +396,7 @@ impl Arbiter {
             .enumerate()
             .filter(|(_, m)| calm || m.priority != Priority::Low)
             .filter(|(_, m)| !(s.alongside && m.key.starts_with(CORNER_KEY)))
+            .filter(|(_, m)| !(s.close_ahead && m.later_m.is_some()))
             .min_by(|(_, a), (_, b)| {
                 a.priority
                     .cmp(&b.priority)

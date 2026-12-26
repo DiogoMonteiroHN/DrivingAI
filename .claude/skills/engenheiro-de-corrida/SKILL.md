@@ -22,15 +22,17 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 - Aprender sozinho = propor ao piloto, nunca mudar às escondidas.
 
 ## Condições (chuva, sol, temperatura)
-- Referências (volta, placas, mudança, velocidade por curva) guardadas **por condição**: seco quente / seco fresco / chuva fraca / chuva forte. Nunca comparar chuva com seco.
+- Referências (volta, travagem, mudança, velocidade por curva) guardadas **por condição**: seco quente / seco fresco / chuva fraca / chuva forte. Nunca comparar chuva com seco.
 - Pacote Session do F1 25: `weather` (0 limpo … 3 chuva fraca, 4 chuva forte, 5 tempestade), temperaturas da pista e do ar, previsão. Mudança de condição a meio da sessão → avisar antes e trocar de referência.
-- Chuva: travar mais cedo (dito pelas placas), evitar zebras/linhas pintadas, aceleração suave; pista a secar → linha seca e momento de trocar de pneus. Calor: patinagem e temperatura dos pneus/travões. Frio: pneus a aquecer na primeira volta.
+- Chuva: travar mais cedo, evitar zebras/linhas pintadas, aceleração suave; pista a secar → linha seca e momento de trocar de pneus. Calor: patinagem e temperatura dos pneus/travões. Frio: pneus a aquecer na primeira volta.
 
 ## Quando falar
 - **Por defeito** nunca a meio de uma curva: fila de mensagens com prioridade, faladas nas retas ou zonas calmas (detetadas pela posição na volta). É **preferência do piloto** (`DriverPrefs::speak_in_corners`): se ele quiser, fala também nas curvas. A ordem da fila (segurança à frente) mantém-se.
 - No máximo 1 mensagem por setor, salvo alertas críticos (pneu furado, dano, bandeira).
-- Frases curtas, concretas, com número. **Travagem sempre referida às placas de distância da pista** (200, 150, 100, 50 m), que os pilotos veem: "Curva 1: estás a travar na placa dos 150. Trava nos 100." — nunca "trava mais tarde" sem distância.
-- Cada pista tem guardadas as posições das placas de travagem (distância na volta de cada placa antes de cada curva), medidas a partir da telemetria e confirmadas; onde não houver placa, usar uma referência visível (início do corretor, ponte, marca no chão) ou metros até à curva.
+- Frases curtas, concretas, com número. **Travagem: só a diferença para a volta de referência do próprio piloto**, em metros: "Curva 1: trava 20 metros mais cedo." — nunca "trava mais tarde" sem metros.
+- **Placas de distância (200, 150, 100, 50 m): não se dizem** enquanto a pista não tiver as posições delas medidas e confirmadas (hoje nenhuma tem). Também não se diz a distância até à curva. Contá-la a partir de onde o piloto vira o volante mandava travar "nos 50" onde a placa era a dos 100 (`corners::message`).
+- **"Trava mais tarde" é o conselho perigoso:** no máximo 15 metros de cada vez. Não se diz se o carro trava pior do que na volta de referência (outro composto, pneus bem mais gastos, dano, intermédios com a pista molhada), nem com um carro logo à frente (na travagem ou na hora de falar), nem mais de duas vezes sem a diferença baixar; passa-se ao problema seguinte (`LiveCoach::fair`). Só se compara travagem com travagem, nunca com levantar o pé.
+- Quando houver posições de placas confirmadas para uma pista (a distância na volta de cada placa antes de cada curva), as frases das placas já estão gravadas nas 4 línguas; onde não houver placa, uma referência visível e confirmada (início do corretor, ponte, marca no chão).
 
 ## Modos
 | Modo | Foco |
@@ -42,8 +44,8 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 | Atacar / Defender | linhas para ultrapassar / proteger o interior |
 
 ## Mudança e velocidade por curva
-- Para cada curva, o engenheiro sabe a placa de travagem, a **mudança** e a **velocidade mínima** alvo (da melhor volta do piloto ajustada à volta-alvo, ou de pilotos do mesmo nível).
-- Iniciantes: dizer as três coisas juntas e simples — "Curva 1: trava nos 100, em 3.ª, a 118 no meio." Avançados: só o que está diferente.
+- Para cada curva, o engenheiro sabe a **mudança** e a **velocidade mínima** alvo (da melhor volta do piloto ajustada à volta-alvo, ou de pilotos do mesmo nível).
+- Iniciantes: dizer as duas coisas juntas e simples — "Curva 1: em 3.ª, 120 km/h no meio." (a placa junta-se quando estiver confirmada). Avançados: só o que está diferente.
 
 ## Energia (híbridos)
 - Acompanhar a bateria (Car Status: `ersStoreEnergy`, `ersDeployMode`, recuperado MGU-K, gasto por volta) por microsetor.

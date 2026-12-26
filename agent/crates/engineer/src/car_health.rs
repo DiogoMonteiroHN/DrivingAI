@@ -38,6 +38,12 @@ pub const WING_FIXED_PCT: u8 = 5;
 pub const FUEL_MARGIN_LAPS: f32 = 0.3;
 /// "Poupa combustível" não se repete antes de tantas voltas.
 pub const FUEL_REPEAT_LAPS: u8 = 3;
+/// Desgaste (pontos %) a mais do que na volta de referência a partir do qual os pneus já não dão o
+/// que davam. ⚠️ Primeira estimativa, por confirmar com dados do jogo.
+pub const WORSE_WEAR_PCT: f32 = 20.0;
+/// Dano (pontos %) a mais numa peça a partir do qual o carro já não é o da volta de referência.
+/// ⚠️ Primeira estimativa, por confirmar com dados do jogo.
+pub const WORSE_DAMAGE_PCT: u8 = 10;
 /// Voltas medidas para o consumo (as mais recentes), e quantas são precisas.
 const FUEL_SAMPLES: usize = 3;
 const FUEL_MIN_SAMPLES: usize = 2;
@@ -99,6 +105,63 @@ struct FuelLap {
     lap: u8,
     start_kg: Option<f32>,
     odd: bool,
+}
+
+/// O que no carro muda o que ele trava e o que agarra nas curvas.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CarForm {
+    /// Composto visual dos pneus (0: não se sabe).
+    pub compound: u8,
+    /// Desgaste (%) do pneu mais gasto.
+    pub wear_pct: Option<f32>,
+    /// Dano (%) na asa da frente (esquerda e direita), na asa de trás, no fundo e no difusor.
+    pub damage_pct: [u8; 5],
+}
+
+/// O carro de agora comparado com o da volta de referência.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum CarChange {
+    /// Faz o mesmo (ou não se sabe).
+    #[default]
+    Same,
+    /// Trava pior: pneus bem mais gastos, ou outro composto.
+    Tyres,
+    /// Já não agarra o que agarrava: dano novo, pneus gastos, ou pneus de chuva em vez de secos
+    /// (também com a pista ainda molhada e sem chover).
+    Broken,
+}
+
+impl CarForm {
+    pub fn change_since(&self, then: &Self) -> CarChange {
+        // Intermédios e chuva.
+        let wet = |c: u8| matches!(c, 7 | 8);
+        let other = self.compound != 0 && then.compound != 0 && self.compound != then.compound;
+        let wear = self
+            .wear_pct
+            .filter(|w| then.wear_pct.is_some_and(|t| *w >= t + WORSE_WEAR_PCT));
+        let damaged = self
+            .damage_pct
+            .iter()
+            .zip(then.damage_pct)
+            .any(|(&now, then)| now >= then.saturating_add(WORSE_DAMAGE_PCT));
+        if damaged
+            || other && wet(self.compound) != wet(then.compound)
+            || wear.is_some_and(|w| w >= WORN_PCT)
+        {
+            CarChange::Broken
+        } else if other || wear.is_some() {
+            CarChange::Tyres
+        } else {
+            CarChange::Same
+        }
+    }
+
+    /// O carro com que se fez uma volta, a partir de como a acabou e de como a começou: se bateu a
+    /// meio dela, conta o dano que tinha antes.
+    pub fn over_a_lap(self, start: &Self) -> Self {
+        let damage_pct = std::array::from_fn(|i| self.damage_pct[i].min(start.damage_pct[i]));
+        Self { damage_pct, ..self }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -446,5 +509,69 @@ mod tests {
             assert!(cat.contains(&line), "{line}");
             assert_eq!(crate::speech::pieces(text).unwrap(), [id]);
         }
+    }
+
+    #[test]
+    fn a_car_only_changes_with_other_tyres_more_wear_or_new_damage() {
+        use CarChange::{Broken, Same, Tyres};
+        let then = CarForm {
+            compound: 17,
+            wear_pct: Some(10.0),
+            damage_pct: [0, 0, 0, 5, 0],
+        };
+        let com = |muda: &dyn Fn(&mut CarForm)| {
+            let mut c = then;
+            muda(&mut c);
+            c.change_since(&then)
+        };
+        assert_eq!(com(&|_| ()), Same);
+        for (composto, muda) in [
+            (0, Same),
+            (18, Tyres),
+            (16, Tyres),
+            (7, Broken),
+            (8, Broken),
+        ] {
+            assert_eq!(com(&|c| c.compound = composto), muda, "{composto}");
+        }
+        for (desgaste, muda) in [
+            (Some(29.0), Same),
+            (Some(30.0), Tyres),
+            (Some(59.0), Tyres),
+            (Some(60.0), Broken),
+            (Some(2.0), Same),
+            (None, Same),
+        ] {
+            assert_eq!(com(&|c| c.wear_pct = desgaste), muda, "{desgaste:?}");
+        }
+        // Uma peça chega; o que já estava estragado na volta de referência não conta.
+        for (peca, dano, muda) in [
+            (3, 14, Same),
+            (3, 15, Broken),
+            (1, 80, Broken),
+            (3, 0, Same),
+        ] {
+            assert_eq!(com(&|c| c.damage_pct[peca] = dano), muda, "{peca} {dano}");
+        }
+        // Já gastos na volta de referência: são os mesmos.
+        let gastos = CarForm {
+            wear_pct: Some(62.0),
+            ..then
+        };
+        assert_eq!(gastos.change_since(&gastos), Same);
+    }
+
+    #[test]
+    fn damage_at_the_end_of_a_lap_is_not_the_damage_it_was_driven_with() {
+        let wing = |left: u8| CarForm {
+            compound: 16,
+            wear_pct: Some(4.0),
+            damage_pct: [left, 0, 0, 0, 0],
+        };
+        // Bateu na última curva da volta de referência: o resto dela foi com a asa inteira.
+        let then = wing(80).over_a_lap(&wing(0));
+        assert_eq!(then, wing(0));
+        assert_eq!(wing(80).change_since(&then), CarChange::Broken);
+        assert_eq!(wing(80).change_since(&wing(80)), CarChange::Same);
     }
 }

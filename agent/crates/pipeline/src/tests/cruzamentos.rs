@@ -21,8 +21,8 @@
 //! Uma bandeira ou Safety Car que se está a dizer quando chega o flashback acaba de se dizer, se é
 //! de antes do momento para onde se voltou; até ao pacote das voltas, que diz qual é, não se começa
 //! a dizer nada. Um "repete" sobre os carros ao lado responde com o que há agora. Com um carro ao
-//! lado, os conselhos de curva ficam à espera. Um pacote fora de ordem não é um flashback (ver
-//! `cenas`).
+//! lado, os conselhos de curva ficam à espera; com um logo à frente, só o de travar mais tarde (ver
+//! `justo`). Um pacote fora de ordem não é um flashback (ver `cenas`).
 
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;

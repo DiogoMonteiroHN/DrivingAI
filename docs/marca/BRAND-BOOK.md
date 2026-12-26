@@ -121,7 +121,7 @@ Todas são gratuitas (Google Fonts, licença OFL) e ficam alojadas no nosso serv
 
 ## 8. Voz e tom
 - **Português de Portugal** como base; PT-BR, ES e EN com o mesmo tom (não traduzir à letra).
-- Frases curtas. Números concretos. Travagens em **metros, pelas placas** ("trava na placa dos 100").
+- Frases curtas. Números concretos. Travagens em **metros, face à melhor volta do piloto** ("trava 20 metros mais cedo"). Placas ("trava na placa dos 100") só quando a pista tiver as posições delas confirmadas; hoje nenhuma tem.
 - Tratar o piloto por "tu" (PT-PT); "você" (PT-BR), "tú" (ES-ES) e "you" (EN-GB), como no [glossário](../localizacao/glossario-corrida.md), que também fixa os termos do produto em cada língua. Sem palavrões, sem gritos, sem pontos de exclamação seguidos.
 - Marketing sem números inventados nem testemunhos falsos: `[N]` e `[Testemunho real]` até haver dados.
 - Marcas de terceiros só como texto e só para o que já funciona: hoje "Compatível com o EA SPORTS F1® 25 (2026 Season Pack). Mais jogos em breve." (como no rodapé do site). Nas frases de compatibilidade e nos anúncios, outros jogos só se nomeiam quando estiverem prontos; a página de progresso pode dizer o que vem "a seguir" (PLANO §4.33). Aviso de não afiliação no rodapé.

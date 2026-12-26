@@ -91,7 +91,7 @@ Regras de escrita do produto:
 - Nunca prometer o que o produto ainda não faz: o que falta diz-se "em preparação" (ver `docs/novidades/`).
 
 ## Como escrever as frases
-- Curtas, com número, uma ideia por frase; a travagem sempre pelas placas.
+- Curtas, com número, uma ideia por frase; a travagem em metros, face à melhor volta do piloto (pelas placas só quando a pista tiver as posições delas confirmadas; hoje nenhuma tem).
 - Números **por extenso** no texto que vai para a voz (o TTS lê "16" à brasileira se não for).
 - Pedaços que se juntam: os do meio acabam em vírgula, os do fim em ponto (ver `scripts/voz/catalogo.py`).
 - Cada língua escreve-se de raiz neste glossário; não traduzir frase a frase.
