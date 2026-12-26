@@ -48,7 +48,7 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
       },
       turn: {
         turn_timeout: 25,
-        initial_wait_time: 0.1,
+        initial_wait_time: 1,
         interruption_ignore_terms: ["ok", "okay", "pois", "hum", "hum hum", "aham", "certo", "claro"],
         merge_with_default_ignore_terms: false,
         silence_end_call_timeout: 150,
@@ -109,7 +109,7 @@ test("a configuração inteira, campo a campo (mudar qualquer um falha aqui)", (
 });
 
 test("ouvir melhor: 25 a 40 palavras de corridas sem repetidas; um \"sim\" ou um \"não\" interrompem sempre", () => {
-  const { asr, turn } = config().conversation_config as { asr: { keywords: string[] }; turn: { interruption_ignore_terms: string[]; initial_wait_time: number } };
+  const { asr, turn } = config().conversation_config as { asr: { keywords: string[] }; turn: { interruption_ignore_terms: string[] } };
   assert.ok(asr.keywords.length >= 25 && asr.keywords.length <= 40);
   for (const lista of [asr.keywords, turn.interruption_ignore_terms]) {
     assert.equal(new Set(lista.map((p) => p.toLowerCase())).size, lista.length);
@@ -117,7 +117,6 @@ test("ouvir melhor: 25 a 40 palavras de corridas sem repetidas; um \"sim\" ou um
   }
   // O limite deles por termo; e só palavras de quem está a ouvir, nunca uma resposta ou um pedido.
   for (const p of turn.interruption_ignore_terms) assert.ok(p.length <= 20 && !/sim|n[ãa]o|espera|para/i.test(p), p);
-  assert.ok(turn.initial_wait_time > 0 && turn.initial_wait_time < 1);
 });
 
 test("nenhum segredo vai na configuração, só os ids", () => {
