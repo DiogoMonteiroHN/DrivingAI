@@ -28,7 +28,16 @@ export type DadosEmpresa = Partial<Record<CampoEmpresa, string>>;
  *  é a que fica guardada na conta de quem aceita, e quem tem outra volta a aceitar ao entrar.
  *  Ao mudá-la, escrever também `mudou` nas 4 línguas. O servidor só guarda os extras da volta de
  *  quem aceitou a versão de `extras_versao_minima()` (supabase/migrations) ou uma mais nova. */
-export const VERSAO_LEGAL = "2026-12-26";
+export const VERSAO_LEGAL = "2026-12-27";
+
+/** A versão dos textos que diz ao piloto que os números já calculados do carro dele (combustível,
+ *  bateria, pneus, travões) vão para a IA e para a voz (docs/CHAMADA.md, 6.2). null: nenhuma o diz,
+ *  e não vão para lado nenhum. Decisão do Diogo a 26/12/2026; nenhum jurista leu ainda o texto. */
+export const CARRO_NA_IA_DESDE: string | null = "2026-12-27";
+
+/** Quem aceitou `termos` leu que os números do carro vão para a IA? Sem versão, ou com uma antiga, não. */
+export const carroPodeIr = (termos: string | null | undefined, desde: string | null = CARRO_NA_IA_DESDE): boolean =>
+  desde !== null && !!termos && termos >= desde;
 
 /** O campo escondido dos formulários em que se aceita, com a versão que a página mostrou. */
 export const CAMPO_VERSAO = "versao_legal";

@@ -7,7 +7,7 @@ import type { IdEspecialista } from "./equipa-sessao.ts";
 
 /** A versão do aviso que o piloto lê antes de falar. Texto novo = versão nova: quem ainda tem a
  *  página antiga aberta recebe o erro `aviso` e lê-o outra vez. */
-export const AVISO_CONVERSA = "2026-12-24";
+export const AVISO_CONVERSA = "2026-12-27";
 
 export const LINGUAS_CONVERSA = ["pt-PT", "pt-BR", "es-ES", "en-GB"] as const;
 export type LinguaConversa = (typeof LINGUAS_CONVERSA)[number];

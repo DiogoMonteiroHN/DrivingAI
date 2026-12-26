@@ -177,6 +177,7 @@ const PORTUGUES: Lingua = {
     bar: ["bar", "bar", "m"],
     kpa: ["quilopascal", "quilopascais", "m"],
     nm: ["newton-metro", "newton-metros", "m"],
+    mj: ["megajoule", "megajoules", "m"],
     g: ["G", "G", "m"],
   },
   fracoes: { "1/2": "meio", "1/3": "um terço", "2/3": "dois terços", "1/4": "um quarto", "3/4": "três quartos" },
@@ -244,6 +245,7 @@ const LINGUAS: Record<string, Lingua> = {
       bar: ["bar", "bar", "m"],
       kpa: ["kilopascal", "kilopascales", "m"],
       nm: ["newton metro", "newton metros", "m"],
+      mj: ["megajulio", "megajulios", "m"],
       g: ["G", "G", "m"],
     },
     fracoes: { "1/2": "medio", "1/3": "un tercio", "2/3": "dos tercios", "1/4": "un cuarto", "3/4": "tres cuartos" },
@@ -297,6 +299,7 @@ const LINGUAS: Record<string, Lingua> = {
       bar: ["bar", "bar", "n"],
       kpa: ["kilopascal", "kilopascals", "n"],
       nm: ["newton metre", "newton metres", "n"],
+      mj: ["megajoule", "megajoules", "n"],
       g: ["G", "G", "n"],
     },
     fracoes: { "1/2": "half", "1/3": "one third", "2/3": "two thirds", "1/4": "one quarter", "3/4": "three quarters" },
@@ -393,7 +396,7 @@ const SEGUNDOS = "segundos?|seconds?|segs?|secs?|s";
 const RE_SEGUNDOS = new RegExp(`^(?:${SEGUNDOS})$`);
 /** "º" só são graus com decimais ("-3,5º"); sem elas, é a RE_ORDINAL que decide. */
 const UNIDADES = String.raw`[Kk][Mm]\/[Hh]|[Kk][Mm][Hh]|[Kk][Pp][Hh]|[Mm][Pp][Hh]|m\/s|km|cm|mm|ms|min|kg|m|h|[lL]|x|` +
-  String.raw`[Rr][Pp][Mm]|[Pp][Ss][Ii]|[Bb][Aa][Rr]|[Kk][Pp][Aa]|N[mM]|[gG]|[°º]\s?C|°|(?<=[.,]\d{1,3})º|%|${SEGUNDOS}`;
+  String.raw`[Rr][Pp][Mm]|[Pp][Ss][Ii]|[Bb][Aa][Rr]|[Kk][Pp][Aa]|N[mM]|MJ|[gG]|[°º]\s?C|°|(?<=[.,]\d{1,3})º|%|${SEGUNDOS}`;
 
 const RE_BARRA = /(?<![\p{L}\p{N}.,/:])(\d{1,4})\/(\d{1,4})(?:\/(\d{1,4}))?(?![\p{L}\p{N}/]|[.,]\d)/gu;
 const RE_SIGLAS_SEGUIDAS = /(?<=\p{L}\p{N}{1,3})[-–/](?=\p{L}{1,3}\p{N})/gu;

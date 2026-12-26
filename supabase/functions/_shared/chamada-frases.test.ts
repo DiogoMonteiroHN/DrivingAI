@@ -66,6 +66,18 @@ test("os números que escapavam: metades juntas, coletivos, partes e pares", () 
   ver(["en-GB"], false, ["Unfold it slowly.", "Miles better."]);
 });
 
+test("o meio da curva é um sítio, não um número; metade de outra coisa continua a ser", () => {
+  ver(["es-ES"], false, [
+    "¿Te pasa en la entrada, a mitad de curva o en la salida?", "¿Entrada, mitad de curva o salida?", "Deberías notar que gira mejor en mitad de la curva.",
+  ]);
+  ver(["pt-BR"], false, ["Acontece na entrada, na metade da curva ou na saída?"]);
+  ver(["es-ES"], true, [
+    "La mitad de la carrera.", "Pierdes tiempo en la mitad de las curvas.", "La mitad de curvas.", "Las mitades de la curva.",
+    "Pierdes la mitad en la curva.", "En mitad de la curva dos.", "En mitad de la curva pierdes tres décimas.",
+  ]);
+  ver(["pt-BR"], true, ["Você perde tempo na metade das curvas.", "Metade de curvas.", "Metade da corrida.", "Na metade da curva cinco."]);
+});
+
 test("português: os números por palavras, de dois para cima", () => {
   ver(DUAS_DO_PT, true, [
     "Tiveste duas penalizações.",

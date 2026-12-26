@@ -3,7 +3,7 @@ import type { TextosLegais } from "./tipos";
 // EN-GB (from the PT-PT base text). Same rules: see pt.ts.
 export const en: TextosLegais = {
   versao: "Version of {VERSAO}",
-  mudou: "What changed: the app now also stores your car's data for each lap (engine, tyres, brakes, battery and damage), which only you can see.",
+  mudou: "What changed: the app saves your car's data on every lap (only you see it) and the debrief's AI engineer receives some data worked out from it.",
   marcadores: {
     EMPRESA: "[COMPANY NAME]",
     NIF: "[TAX NUMBER]",
@@ -172,7 +172,7 @@ export const en: TextosLegais = {
         p: [
           [
             "You.",
-            "Team mates: while you're in the same team, they see your public name and the sessions, laps, telemetry, corners and progress you've done since you've been together. Never your real name. Your car's data (engine, tyres, brakes, battery and damage) is visible only to you.",
+            "Team mates: while you're in the same team, they see your public name and the sessions, laps, telemetry, corners and progress you've done since you've been together. Never your real name. Your car's data (engine, tyres, brakes, battery and damage) is visible only to you; for the debrief, some data worked out from it goes to Anthropic and, for the voice, to ElevenLabs.",
             "Signed-in users: the laps you open for study (the track, the car, the conditions, the time and that lap's telemetry: speed, pedals, steering and gears), with your public name; never the setup, the fuel, flashbacks or your other laps. You can close them at any time.",
             "Anyone, even without an account: the setups you share in the library (the setup values, game, car, track, conditions, temperature, type, lap time, ratings and copies, with your public name) and, if you make your licence public, your public name, level, points and indicators. On your public page and in the leaderboards, only what you switch on under \"Public page\" (everything is off by default): your best and/or latest lap at each track, with the conditions, the dates, your licence and your country. On the reviews page, only if you agree to it separately and after our team reads it: your public name, the stars, the comment, your improvement numbers (track, conditions and the two times) and the month of your permission. Search engines may keep copies for a while after the review leaves the website.",
             "Our admin team, only as needed to run the service, with mandatory two-step verification.",
@@ -184,8 +184,8 @@ export const en: TextosLegais = {
             "Cloudflare (Turnstile): anti-bot check on the sign-in and sign-up pages; it receives technical data from your browser.",
             "komoot (Photon): receives only the postcode and town, to validate addresses in the European Union.",
             "ViaCEP: receives only the CEP, to validate addresses in Brazil.",
-            "Anthropic: generates the debrief replies; it receives the session data, decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation, without your name or email.",
-            "ElevenLabs: generates the engineer's voice (on paid plans); it receives only the text to be spoken.",
+            "Anthropic: generates the debrief replies; it receives the session data (including data already worked out from your car: fuel, battery, tyres, brakes, damage and setup; never the lap files), decisions from earlier debriefs at the same track, the status of your training programmes (with dates) and the conversation, without your name or email.",
+            "ElevenLabs: generates the engineer's voice (on paid plans); it receives only the text to be spoken, which may include figures from the session and your car.",
             "Stripe: handles subscription payments; it receives your email, country and what you enter at checkout (name, billing address, card and your tax number, if you enter one). We never see your card number: we only keep the plan, its status, the dates and Stripe's identifiers.",
             "ifthenpay and Eupago (Multibanco and MB WAY; only the one active in your country): they receive the purchase number, the amount and, for MB WAY, the phone number you enter. As payment institutions, they are also responsible for the data they handle.",
             "Invoicing: your name, address, tax number (if you add one), email and the amount go to our invoicing software, our accountant and the Portuguese Tax Authority, as the law requires.",
