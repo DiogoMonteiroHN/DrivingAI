@@ -20,7 +20,7 @@ export async function lerLeiturasEquipa(supabase: SupabaseClient, userId: string
   const [equipa, resumo, consumo, setups, extras] = await Promise.all([
     ler(supabase.from("sessao_equipa").select("resumo").eq("session_id", sessao).maybeSingle(),
       (d) => (d ? lerEquipa((d as { resumo?: unknown }).resumo) : null)),
-    ler(supabase.from("session_summaries").select("contactos, penalizacoes, saidas_pista, voltas_apagadas")
+    ler(supabase.from("session_summaries").select("contactos, penalizacoes, saidas_pista, voltas_apagadas, terminou")
       .eq("session_id", sessao).eq("user_id", userId).maybeSingle(), (d) => d as ResumoSessao | null),
     ler(supabase.from("laps").select("numero, lap_consumo!inner(combustivel_kg, desgaste_pct, composto)")
       .eq("session_id", sessao).eq("user_id", userId), (d) =>
@@ -32,10 +32,10 @@ export async function lerLeiturasEquipa(supabase: SupabaseClient, userId: string
     // Se há, e o dano da asa da frente; um servidor ainda sem a tabela responde erro, que é "não se sabe".
     ler(supabase.from("lap_extras").select("numero, a:carro->ini->asa_fe, b:carro->ini->asa_fd, c:carro->fim->asa_fe, d:carro->fim->asa_fd")
       .eq("session_id", sessao).eq("user_id", userId), (d) => {
-      const voltas = (d ?? []) as { a?: unknown; b?: unknown; c?: unknown; d?: unknown }[];
+      const voltas = (d ?? []) as { numero: number; a?: unknown; b?: unknown; c?: unknown; d?: unknown }[];
       const danos = voltas.flatMap((v) => [v.a, v.b, v.c, v.d]).filter((x): x is number => typeof x === "number");
-      return { ha: voltas.length > 0, dano: danos.length > 0 ? Math.max(...danos) : null };
+      return { ha: voltas.length > 0, asa: danos.length > 0 ? { danoPct: Math.max(...danos), ate: Math.max(...voltas.map((v) => v.numero)) } : null };
     }),
   ]);
-  return { equipa, resumo, consumo, setups, extras: extras?.ha, danoAsaPct: extras?.dano ?? null };
+  return { equipa, resumo, consumo, setups, extras: extras?.ha, asaFrente: extras?.asa ?? null };
 }

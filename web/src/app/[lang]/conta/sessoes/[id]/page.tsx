@@ -229,7 +229,7 @@ export default async function SessaoDetalhe({ params, searchParams }: PageProps<
         {/* O setup de uma volta num ficheiro .json (2.8): só no browser, com o que já está na página. */}
         {importavel(s) && <ExportarSetup
           sessao={{ jogo: s.jogo, carro: s.carro, pista: s.pista }}
-          voltas={comSetup.map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms, setup: v.setup }))}
+          voltas={comSetup.filter((v) => !v.trocado).map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms, setup: v.setup }))}
           melhor={nMelhor}
           condicao={condicaoDaSessao(s.condicoes)}
           tipo={tipoDaSessao(s.tipo_sessao)}
@@ -275,10 +275,9 @@ type Supabase = NonNullable<Awaited<ReturnType<typeof exigirConta>>>["supabase"]
 /** Voltas válidas com tempo que têm o setup guardado (só o dono o lê), e se já foram
  *  partilhadas. Consultas à parte: se falharem (por exemplo, a tabela ainda não existe),
  *  a sessão mostra-se sem a secção de partilhar. */
-async function voltasComSetup(supabase: Supabase, voltas: Volta[], s: { jogo: string; tipo_sessao: string }): Promise<VoltaComSetup[]> {
-  const boas = voltas.filter((v) => v.valida && v.tempo_ms);
-  if (boas.length === 0) return [];
-  const ids = boas.map((v) => v.id);
+async function voltasComSetup(supabase: Supabase, voltas: Volta[], s: { jogo: string; tipo_sessao: string }): Promise<(VoltaComSetup & { trocado: boolean })[]> {
+  if (!voltas.some((v) => v.valida && v.tempo_ms)) return [];
+  const ids = voltas.map((v) => v.id);
   const [{ data: setups, error }, { data: publicos }] = await Promise.all([
     supabase.from("lap_setups").select("lap_id, setup").in("lap_id", ids),
     supabase.rpc("meus_setups_partilhados", { p_laps: ids }),
@@ -287,10 +286,13 @@ async function voltasComSetup(supabase: Supabase, voltas: Volta[], s: { jogo: st
   const temSetup = new Map(setups.map((x) => [x.lap_id as string, x.setup as unknown]));
   const meus = (publicos ?? []) as { lap_id: string; id: string }[];
   const partilhado = new Map(meus.map((x) => [x.lap_id, x.id]));
-  const lidas = boas
-    .filter((v) => temSetup.has(v.id))
-    .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null, setup: temSetup.get(v.id) }));
-  return setupsDoPiloto(lidas, s);
+  // Contam as voltas todas para saber qual é o do piloto; um que não o seja só se mostra se já estiver
+  // partilhado (para o poder retirar).
+  const lidas = voltas.filter((v) => temSetup.has(v.id)).map((v) => ({ ...v, setup: temSetup.get(v.id) }));
+  const dele = new Set(setupsDoPiloto(lidas, s).map((v) => v.id));
+  return lidas
+    .filter((v) => v.valida && v.tempo_ms && (dele.has(v.id) || partilhado.has(v.id)))
+    .map((v) => ({ numero: v.numero, tempo_ms: v.tempo_ms as number, partilhado: partilhado.get(v.id) ?? null, setup: v.setup, trocado: !dele.has(v.id) }));
 }
 
 /** A condição da sessão em texto (para saber se choveu), ou "". */

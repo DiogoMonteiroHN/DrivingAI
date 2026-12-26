@@ -30,7 +30,7 @@ export type VoltaFactos = {
   numero: number; tempo_ms: number | null; valida: boolean; s1_ms?: number | null; s3_ms?: number | null;
   corner_metrics?: { curva: number; delta_ms: number | null; travagem_m?: number | null; vmin_kmh?: number | null }[] | null;
 };
-export type ResumoSessao = { contactos: number; penalizacoes: number; saidas_pista: number; voltas_apagadas: number };
+export type ResumoSessao = { contactos: number; penalizacoes: number; saidas_pista: number; voltas_apagadas: number; terminou?: boolean | null };
 export type ConsumoFactos = { numero: number; combustivel_kg: number | null; desgaste_pct: number | null; composto: number | null };
 export type SetupFactos = { numero: number; setup: unknown };
 /** O que se lê à parte. `undefined` = a leitura falhou: desse especialista não se diz nada (nem
@@ -43,8 +43,9 @@ export type LeiturasEquipa = {
   /** A sessão tem os extras da volta (`lap_extras`, app 0.2.3): pneus, bateria, combustível e danos
    *  estão no separador Carro do modo avançado, mesmo quando daqui não sai facto nenhum. */
   extras: boolean | undefined;
-  /** O maior dano da asa da frente no início ou no fim de uma volta (%), dos extras. `null`: não se sabe. */
-  danoAsaPct?: number | null;
+  /** Dos extras: o maior dano da asa da frente no início ou no fim de uma volta (%), e a última volta
+   *  que os tem. `null`: não se sabe. */
+  asaFrente?: { danoPct: number; ate: number } | null;
 };
 export type DadosEquipa = LeiturasEquipa & {
   jogo: string; tipo_sessao: string; condicoes: unknown; voltas: VoltaFactos[];
@@ -150,9 +151,11 @@ export function factosEquipa(dados: DadosEquipa): FactosEquipa {
   for (const m of mexidas.slice(0, MAX_SETUP)) junta("setup", m.volta - m.antes > 1 ? "setup_mudou_entre" : "setup_mudou", m, null, 2);
   if (mexidas.length > MAX_SETUP) junta("setup", "setup_mais", { n: mexidas.length - MAX_SETUP }, null, 1);
 
-  // A asa partida que nenhuma volta tem no início nem no fim foi desfeita por um flashback ou
-  // reparada logo: já não é verdade que o carro ficou assim.
-  const calada = (p: string) => RUIDO.test(p) || (p === DANO_ASA && numero(d.danoAsaPct) && d.danoAsaPct < DANO_ASA_PCT);
+  // A asa partida que nenhuma volta mostra foi desfeita por um flashback: não se diz. Só com os
+  // extras até à última volta e sem abandono, que senão pode ter-se partido depois deles.
+  const asa = d.asaFrente;
+  const asaInteira = !!asa && asa.danoPct < DANO_ASA_PCT && asa.ate >= (voltas.at(-1)?.numero ?? 0) && r?.terminou !== false;
+  const calada = (p: string) => RUIDO.test(p) || (p === DANO_ASA && asaInteira);
   // O que a app guardou de cada um: a frase mais importante, ou a última se não há mais nada.
   for (const l of d.equipa ?? []) {
     const chuva = l.id === "meteorologia" ? minutosDeChuva(l) : null;
@@ -412,19 +415,17 @@ const podeTerChovido = (d: DadosEquipa) => !d.equipa || d.equipa.some((l) => l.i
 const FIXO_EM_CORRIDA = /^(asa_tras|lastro|camber_|convergencia_|suspensao_|barra_|altura_)/;
 /** Os setups sem as voltas em que o jogo mandou outro que não o do piloto (visto numa corrida do F1 25,
  *  na volta da paragem: tudo diferente, e na volta seguinte outra vez o certo). Em corrida as peças
- *  fixas são sempre as mesmas: valem as que aparecem em mais voltas (em empate, as últimas). */
+ *  fixas são sempre as mesmas: valem as que aparecem em mais voltas. Dar todas as voltas com setup.
+ *  Em empate não se sabe quais são: nenhuma. */
 export function setupsDoPiloto<T extends SetupFactos>(setups: T[], s: { jogo: string; tipo_sessao: string }): T[] {
   if (s.jogo !== "f1-25" || !(s.tipo_sessao === "corrida" || s.tipo_sessao === "sprint")) return setups;
-  const fixas = (x: SetupFactos) => JSON.stringify(Object.entries(aplanar(x.setup)).filter(([k]) => FIXO_EM_CORRIDA.test(k)).sort());
-  const vezes = new Map<string, number>();
-  for (const x of [...setups].sort((a, b) => a.numero - b.numero)) {
-    const [f, n] = [fixas(x), vezes.get(fixas(x)) ?? 0];
-    // Volta a entrar no fim: no empate ganha a que apareceu por último.
-    vezes.delete(f);
-    vezes.set(f, n + 1);
+  const grupos = new Map<string, T[]>();
+  for (const x of setups) {
+    const fixas = JSON.stringify(Object.entries(aplanar(x.setup)).filter(([k]) => FIXO_EM_CORRIDA.test(k)).sort());
+    grupos.set(fixas, [...(grupos.get(fixas) ?? []), x]);
   }
-  const certas = [...vezes].reduce<[string, number]>((a, b) => (b[1] >= a[1] ? b : a), ["", 0])[0];
-  return setups.filter((x) => fixas(x) === certas);
+  const [certos, outros] = [...grupos.values()].sort((a, b) => b.length - a.length);
+  return certos && certos.length > (outros?.length ?? 0) ? certos : [];
 }
 
 /** Os setups com valores que se leem, por volta. */

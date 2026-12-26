@@ -453,17 +453,21 @@ test("setup em corrida no F1 25: a volta em que o jogo mandou outro setup não c
   for (const o of [{ tipo_sessao: "treino" }, { tipo_sessao: "corrida", jogo: "iracing" }]) {
     assert.match(de({ ...vazia, ...o, setups: [s(1), s(2), trocado, s(4)] }, "setup"), /na volta 3/);
   }
-  // Uma de cada: não se sabe qual é a certa, por isso não se diz que mudou.
+  // Uma de cada: não se sabe qual é a certa, por isso nem se diz que mudou nem se mostra nenhuma.
   assert.equal(estado({ ...corrida, setups: [s(1), trocado] }, "setup"), "dados");
-  assert.deepEqual(setupsDoPiloto([], corrida), []);
+  assert.deepEqual([setupsDoPiloto([s(1), trocado], corrida), setupsDoPiloto([], corrida)], [[], []]);
 });
 
 test("sistemas: a asa da frente partida que nenhuma volta guarda não se diz que ficou assim", () => {
   const d: DadosEquipa = { ...vazia, extras: true, equipa: [linha("sistemas", { importante: ["damage.front_wing"], ultima: ["damage.front_wing"] })] };
   assert.equal(de(d, "sistemas"), "Dano na asa da frente.");
-  assert.equal(de({ ...d, danoAsaPct: null }, "sistemas"), "Dano na asa da frente.");
-  assert.equal(de({ ...d, danoAsaPct: 20 }, "sistemas"), "Dano na asa da frente.");
-  assert.equal(estado({ ...d, danoAsaPct: 3 }, "sistemas"), null);
+  const com = (o: Partial<DadosEquipa>) => estado({ ...d, voltas: [volta(1, 80_000), volta(2, 80_000)], ...o }, "sistemas");
+  assert.equal(com({ asaFrente: { danoPct: 3, ate: 2 } }), null);
+  // Não se sabe, há dano medido, os extras não chegam à última volta, ou o piloto abandonou: diz-se.
+  const resumo = { contactos: 0, penalizacoes: 0, saidas_pista: 0, voltas_apagadas: 0, terminou: false };
+  for (const o of [{ asaFrente: null }, { asaFrente: { danoPct: 20, ate: 2 } }, { asaFrente: { danoPct: 3, ate: 1 } }, { asaFrente: { danoPct: 3, ate: 2 }, resumo }]) {
+    assert.equal(com(o), "factos", JSON.stringify(o));
+  }
 });
 
 test("sistemas: dano, outra frase, ou nada; uma frase que o site não conhece não aparece", () => {
