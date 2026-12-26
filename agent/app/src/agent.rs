@@ -277,8 +277,9 @@ impl Agent {
     /// dela pode seguir para a cloud. As voltas ainda sem medidas por curva medem-se já: é
     /// agora que o piloto vai ver a sessão ao site, e numa em que nenhuma volta contou elas não
     /// chegavam lá antes de fechar a app. Se ele voltar à mesma sessão, as voltas novas
-    /// medem-se como sempre, com os mesmos números de curva; estas só ficam sem a diferença
-    /// para uma referência feita depois da pausa.
+    /// medem-se como sempre, com os mesmos números de curva (ver
+    /// [`Pipeline::finish_corner_metrics`]); estas só ficam sem a diferença para uma referência
+    /// feita depois da pausa.
     fn close_session(&self) {
         let mut s = self.lock();
         s.pipe.flush_closed_laps();

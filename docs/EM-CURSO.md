@@ -20,8 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Engenheiro útil em corrida, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): base comum (P0: voz a tempo, 3 frases por volta, ganchos) — ramo `passo/corrida-base`; a seguir, prioridades, pedidos por voz, bateria, pneus e combustível, um ramo cada (Conta A, 26/12)
-- "Esquecer a conta neste PC" acaba também com a sessão no servidor (só a app; a base e o site já estão no `main`, #470) — ramo `passo/pc-ligado-2fa`, para a versão a seguir à 0.2.3 (25/12)
+- Engenheiro útil em corrida, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): base comum (P0: voz a tempo, 3 frases por volta, ganchos) — ramo `passo/corrida-base`, pedido #493 aberto (a 0.2.4 já saiu; não sai numa versão sem o P1); prioridades (P1) — ramo `passo/corrida-prioridades`; a seguir, pedidos por voz, bateria, pneus e combustível, um ramo cada (Conta A, 26/12)
 
 ## Conta B (línguas, vozes, marketing)
 

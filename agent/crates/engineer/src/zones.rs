@@ -13,7 +13,9 @@
 
 use drivingai_core::Lap;
 
-use crate::corners::{Corner, SAME_APEX_M, SAME_BRAKING_GAP_M, detect_corners, measure_like};
+use crate::corners::{
+    Corner, SAME_APEX_M, SAME_BRAKING_GAP_M, detect_corners, measure_like, same_zone,
+};
 
 /// Voltas (além da de referência) a travar no mesmo sítio para ser esse o sítio do costume.
 const HABIT_LAPS: u16 = 2;
@@ -36,7 +38,7 @@ pub(crate) struct Zones {
 }
 
 /// As duas medidas são da mesma travagem da mesma curva?
-fn same_place(a: &Corner, b: &Corner) -> bool {
+pub(crate) fn same_place(a: &Corner, b: &Corner) -> bool {
     (a.apex_m - b.apex_m).abs() <= SAME_APEX_M
         && (a.brake_m - b.brake_m).abs() <= SAME_BRAKING_GAP_M
 }
@@ -86,10 +88,9 @@ impl Zones {
                 None => continue,
             };
             // O que a volta nova tem no lugar dela (a mesma travagem lida noutro sítio).
-            let inside = |a: &Corner, b: &Corner| (b.window_m.0..=b.window_m.1).contains(&a.apex_m);
             let mut instead = None;
             found.retain(|(c, h)| {
-                let here = h.is_none() && (inside(c, &old) || inside(&old, c));
+                let here = h.is_none() && same_zone(c, &old);
                 if here {
                     instead = Some(*c);
                 }

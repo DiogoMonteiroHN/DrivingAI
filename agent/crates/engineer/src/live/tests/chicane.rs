@@ -3,7 +3,7 @@
 //! segunda parte. Essa volta passa a ser a referência e não pode estragar a medida das outras.
 
 use super::*;
-use crate::corners::{CornerMetric, lap_metrics};
+use crate::corners::{CornerMetric, SAME_APEX_M, lap_metrics};
 use crate::testlaps::{speed, track};
 
 /// Onde começa a primeira travagem da chicane, em todas as voltas (m).
@@ -269,6 +269,7 @@ fn the_session_summary_measures_the_chicane_where_the_session_does() {
         &crate::summary::LapFacts {
             conditions: &[],
             fair: &|_, _, _, a| Some(a),
+            official: &[],
         },
         &fixed,
         true,
@@ -278,4 +279,311 @@ fn the_session_summary_measures_the_chicane_where_the_session_does() {
     );
     let dica = "Curva 1: trava 15 metros mais tarde.";
     assert!(r.iter().any(|t| t == dica), "{r:?}");
+}
+
+/// A chicane com um ponto lento só: na primeira parte (o resto já é a acelerar), ou na segunda,
+/// com a travagem que se lê também nela ou, se for quase seguida, na primeira. É uma zona de
+/// travagem em qualquer dos casos.
+const PRIMEIRA: Chicane = Chicane {
+    primeira: 690.0,
+    v1: 90.0,
+    meio: 110.0,
+    v2: 110.0,
+    segunda: 795.0,
+};
+const SEGUNDA: Chicane = Chicane {
+    primeira: 690.0,
+    v1: 130.0,
+    meio: 128.0,
+    v2: 90.0,
+    segunda: 755.0,
+};
+const SEGUIDA: Chicane = Chicane {
+    segunda: 740.0,
+    ..SEGUNDA
+};
+/// Com o carro a acelerar bem pelo meio: duas zonas separadas.
+const DUAS: Chicane = Chicane {
+    primeira: 690.0,
+    v1: 90.0,
+    meio: 130.0,
+    v2: 95.0,
+    segunda: 755.0,
+};
+
+/// Um treinador com a numeração oficial inventada (`true`) ou com a da app.
+fn treinador(com_numeros: bool) -> LiveCoach {
+    let mut coach = LiveCoach::new();
+    if com_numeros {
+        coach.set_official(oficiais());
+    }
+    coach
+}
+
+/// Número e ponto mais lento de cada curva da referência de agora.
+fn curvas(coach: &LiveCoach) -> Vec<(u8, f32)> {
+    let c = coach.corners().iter();
+    c.map(|c| (c.number, c.apex_m.round())).collect()
+}
+
+/// Os números das curvas da chicane (as que se fazem antes dos 1000 m).
+fn na_chicane(coach: &LiveCoach) -> Vec<u8> {
+    let c = coach.corners().iter().filter(|c| c.apex_m < 1_000.0);
+    c.map(|c| c.number).collect()
+}
+
+/// O número da curva com o ponto mais lento em `m` metros, se tiver algum.
+fn numero_em(coach: &LiveCoach, m: f32) -> Option<u8> {
+    let mut c = coach.corners().iter();
+    c.find(|c| (c.apex_m - m).abs() < 10.0).map(|c| c.number)
+}
+
+/// Os números das outras duas curvas da pista.
+fn resto(coach: &LiveCoach) -> Vec<u8> {
+    let c = coach.corners().iter().filter(|c| c.apex_m > 1_000.0);
+    c.map(|c| c.number).collect()
+}
+
+#[test]
+fn the_number_stays_when_the_slowest_point_jumps_across_the_chicane() {
+    // Cada volta é mais rápida do que a anterior e tem o ponto mais lento do outro lado.
+    for (x, y) in [
+        (PRIMEIRA, SEGUNDA),
+        (SEGUNDA, PRIMEIRA),
+        (PRIMEIRA, SEGUIDA),
+        (SEGUIDA, PRIMEIRA),
+    ] {
+        for com_numeros in [true, false] {
+            let mut coach = treinador(com_numeros);
+            let mut antes = None;
+            let mut lento = 0.0;
+            for (i, c) in [x, y, x, y].into_iter().enumerate() {
+                let l = volta(i as u8 + 1, c, 0.0, 90_000 - i as u32 * 500);
+                coach.on_lap_closed(&l, &DriverPrefs::default());
+                assert_eq!(coach.reference().unwrap().number, l.number);
+                let agora = curvas(&coach);
+                let saltou = (agora[0].1 - lento).abs();
+                assert!(saltou > 2.0 * SAME_APEX_M, "não saltou: {agora:?}");
+                lento = agora[0].1;
+                let n = (na_chicane(&coach), resto(&coach));
+                assert_eq!((n.0.len(), n.1.len()), (1, 2), "{agora:?}");
+                assert_eq!(*antes.get_or_insert(n.clone()), n, "{agora:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_confirmed_change_of_the_chicane_keeps_the_number_in_every_lap() {
+    // Oito voltas com o ponto mais lento na segunda parte, a melhor com ele na primeira, e
+    // outras como ela, que confirmam a mudança: as medidas ficam todas na mesma curva.
+    for normal in [SEGUNDA, SEGUIDA] {
+        for com_numeros in [true, false] {
+            let mut coach = treinador(com_numeros);
+            let mut voltas = sessao(normal, PRIMEIRA);
+            voltas.extend((14..=17).map(|n| volta(n, PRIMEIRA, 0.0, 88_500)));
+            let m = mede(&mut coach, &voltas);
+            assert_eq!(curvas(&coach)[0].1, 690.0, "a mudança confirmou-se");
+            let n = m[1][0].corner;
+            for (l, m) in voltas.iter().zip(&m).skip(1) {
+                let aqui = m.iter().filter(|m| m.brake_m < 1_000.0);
+                let aqui: Vec<u8> = aqui.map(|m| m.corner).collect();
+                // A que muda e a que confirma ainda se comparam com a zona de antes, e podem não
+                // dar para medir.
+                let por_medir = [10, 14].contains(&l.number) && aqui.is_empty();
+                assert!(aqui == [n] || por_medir, "volta {}: {m:?}", l.number);
+            }
+        }
+    }
+}
+
+#[test]
+fn when_the_chicane_splits_the_number_stays_where_it_was() {
+    // Uma zona só com o ponto mais lento na primeira parte (curva 1) ou na segunda (curva 2),
+    // e depois duas: a que já tinha número mantém-no, a outra leva o que sobra.
+    for (uma, onde, n) in [(PRIMEIRA, 690.0, 1), (SEGUNDA, 795.0, 2)] {
+        let mut coach = treinador(true);
+        coach.set_reference(volta(1, uma, 0.0, 90_000));
+        assert_eq!(na_chicane(&coach), [n]);
+        coach.set_reference(volta(2, DUAS, 0.0, 89_500));
+        assert_eq!(na_chicane(&coach), [1, 2], "{:?}", curvas(&coach));
+        assert_eq!(numero_em(&coach, onde), Some(n));
+        // E de duas para uma: fica com o número que esse sítio já tinha.
+        coach.set_reference(volta(3, uma, 0.0, 89_000));
+        assert_eq!(numero_em(&coach, onde), Some(n));
+        assert_eq!(resto(&coach), [3, 4]);
+    }
+    // Sem tabela, a segunda parte não tem número de sobra: fica de fora, sem empurrar as outras.
+    let mut coach = treinador(false);
+    coach.set_reference(volta(1, PRIMEIRA, 0.0, 90_000));
+    coach.set_reference(volta(2, DUAS, 0.0, 89_500));
+    assert_eq!((na_chicane(&coach), resto(&coach)), (vec![1], vec![2, 3]));
+    // De duas para uma, nada passa a chamar-se outra coisa.
+    let mut coach = treinador(false);
+    coach.set_reference(volta(1, DUAS, 0.0, 90_000));
+    coach.set_reference(volta(2, PRIMEIRA, 0.0, 89_500));
+    assert_eq!((na_chicane(&coach), resto(&coach)), (vec![1], vec![3, 4]));
+}
+
+#[test]
+fn a_place_already_called_by_a_number_never_gets_another() {
+    // As duas partes já se chamaram o mesmo quando eram uma zona só. Separadas, fica com o
+    // número a primeira que o teve; a outra fica sem número, não com um novo.
+    for (x, y, lento) in [(PRIMEIRA, SEGUNDA, 690.0), (SEGUNDA, PRIMEIRA, 795.0)] {
+        let mut coach = treinador(true);
+        coach.set_reference(volta(1, x, 0.0, 90_000));
+        let n = na_chicane(&coach);
+        coach.set_reference(volta(2, y, 0.0, 89_500));
+        assert_eq!(na_chicane(&coach), n);
+        for i in 3..6 {
+            coach.set_reference(volta(i, DUAS, 0.0, 89_000 - u32::from(i)));
+            assert_eq!(na_chicane(&coach), n);
+            assert_eq!(numero_em(&coach, lento), Some(n[0]));
+        }
+    }
+}
+
+#[test]
+fn after_a_split_the_whole_braking_goes_by_its_slowest_point() {
+    // O limite da regra (ver `renumber_like`): inteira é a curva 1; separada, a segunda parte leva
+    // a 2; inteira outra vez com o ponto mais lento nessa parte, a mesma travagem passa a ser a 2.
+    // Aqui trava-se de seguida até à segunda parte.
+    const DIRETA: Chicane = Chicane {
+        primeira: 770.0,
+        v1: 98.0,
+        meio: 98.0,
+        v2: 90.0,
+        segunda: 770.0,
+    };
+    let duas = Chicane {
+        primeira: 680.0,
+        ..DUAS
+    };
+    let trava = |coach: &LiveCoach| (coach.corners()[0].brake_m - TRAVA).abs() < 5.0;
+    let mut coach = treinador(true);
+    let voltas = [
+        (PRIMEIRA, vec![1]),
+        (duas, vec![1, 2]),
+        (DIRETA, vec![2]),
+        (DIRETA, vec![2]),
+    ];
+    for ((c, n), i) in voltas.into_iter().zip(1u8..) {
+        coach.set_reference(volta(i, c, 0.0, 90_000 - u32::from(i) * 500));
+        assert_eq!((na_chicane(&coach), resto(&coach)), (n, vec![3, 4]));
+        assert!(trava(&coach), "{:?}", coach.corners()[0]);
+    }
+    // Sem se separar pelo meio, é a 1 até ao fim.
+    let mut coach = treinador(true);
+    for (c, i) in [PRIMEIRA, DIRETA, DIRETA].into_iter().zip(1u8..) {
+        coach.set_reference(volta(i, c, 0.0, 90_000 - u32::from(i) * 500));
+        assert_eq!(na_chicane(&coach), [1]);
+        assert!(trava(&coach), "{:?}", coach.corners()[0]);
+    }
+}
+
+#[test]
+fn the_number_survives_the_rain_and_a_flashback() {
+    for com_numeros in [true, false] {
+        let mut coach = treinador(com_numeros);
+        coach.set_reference(volta(1, SEGUNDA, 0.0, 90_000));
+        let n = na_chicane(&coach);
+        // À chuva, a referência tem o ponto mais lento do outro lado.
+        coach.set_condition(Condition::LightRain);
+        coach.set_reference(volta(2, PRIMEIRA, 0.0, 99_000));
+        assert_eq!(na_chicane(&coach), n, "chuva");
+        assert_eq!(resto(&coach).len(), 2);
+        coach.set_condition(Condition::Dry);
+        assert_eq!(na_chicane(&coach), n, "seco outra vez");
+        // Um flashback apaga as duas; a que sobra para o seco também o tem do outro lado.
+        assert_eq!(coach.forget_laps_from(1).len(), 2);
+        coach.set_reference_for(Condition::Dry, volta(1, PRIMEIRA, 0.0, 91_000));
+        assert_eq!(na_chicane(&coach), n, "flashback");
+    }
+}
+
+#[test]
+fn a_corner_more_or_less_does_not_push_the_app_numbers() {
+    // Sem tabela oficial: a referência seguinte trava também aos 300 m, e a outra já não trava
+    // na curva 1. As outras curvas continuam com o número que a voz já disse.
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let mut mais = vec![spec(300.0, 200.0, 6)];
+    mais.extend(track());
+    coach.set_reference(make_lap(2, &mais));
+    let numeros = |c: &LiveCoach| c.corners().iter().map(|c| c.number).collect::<Vec<_>>();
+    assert_eq!(numeros(&coach), [1, 2, 3]);
+    assert_eq!(
+        coach.braking_zones().len(),
+        4,
+        "mas não se fala a meio dela"
+    );
+    let mut lenta = mais.clone();
+    lenta[1].decel = 22.0;
+    let ditas = drive(&mut coach, &make_lap(3, &lenta), &DriverPrefs::default());
+    assert_eq!(ditas[0].1.text, "Curva 1: trava 15 metros mais tarde.");
+    coach.set_reference(make_lap(4, &track()[1..]));
+    assert_eq!(numeros(&coach), [2, 3]);
+}
+
+#[test]
+fn a_tip_measured_at_the_other_braking_is_not_said() {
+    // O conselho guardado é da segunda travagem da chicane. Se a referência nova tiver a zona (com
+    // o mesmo número) na primeira, "trava mais tarde" já não é para ali.
+    let mut prefs = DriverPrefs::default();
+    prefs.apply_command("diz-me antes da curva");
+    let cedo = Chicane {
+        segunda: 725.0,
+        ..SEGUNDA
+    };
+    let dica = "A seguir, curva 2: trava 15 metros mais tarde.";
+    for (nova, esperado) in [(SEGUNDA, vec![dica]), (PRIMEIRA, vec![])] {
+        let mut coach = treinador(true);
+        coach.set_reference(volta(1, SEGUNDA, 0.0, 90_000));
+        let lenta = volta(2, cedo, 0.0, 91_000);
+        assert!(drive(&mut coach, &lenta, &prefs).is_empty());
+        coach.on_lap_closed(&lenta, &prefs);
+        assert!(coach.on_lap_completed(&volta(3, nova, 0.0, 89_000)));
+        assert_eq!(na_chicane(&coach), [2]);
+        let ditas = drive(&mut coach, &volta(4, nova, 0.0, 89_000), &prefs);
+        let textos: Vec<_> = ditas.iter().map(|(_, c)| c.text.as_str()).collect();
+        assert_eq!(textos, esperado);
+    }
+}
+
+#[test]
+fn the_summary_says_the_same_number_and_remembers_the_car_ahead() {
+    // A primeira referência tem o ponto mais lento na segunda parte (curva 2); a melhor volta e a
+    // que trava cedo têm-no na primeira. O resumo diz o número da sessão; se o piloto ia atrás de
+    // outro carro, não lhe manda travar mais tarde.
+    let dica = "Curva 2: trava 15 metros mais tarde.";
+    let prefs = DriverPrefs::default();
+    for atras in [false, true] {
+        let mut coach = treinador(true);
+        let v = [
+            volta(1, SEGUNDA, 0.0, 90_000),
+            volta(2, PRIMEIRA, -40.0, 91_000),
+            volta(3, PRIMEIRA, 0.0, 88_000),
+        ];
+        coach.on_lap_closed(&v[0], &prefs);
+        let fixed = coach.corners().to_vec();
+        let metros = if atras { 0.0..1_000.0 } else { 0.0..0.0 };
+        drive_behind(&mut coach, &v[1], &prefs, metros);
+        coach.on_lap_closed(&v[1], &prefs);
+        coach.on_lap_closed(&v[2], &prefs);
+        assert_eq!(numero_em(&coach, 690.0), Some(2));
+        let r = crate::summary::session_summary(
+            &v,
+            &crate::summary::LapFacts {
+                conditions: &[],
+                fair: &|l, _, c, a| coach.fair_in_lap(l.number, c, CarChange::Same, a),
+                official: coach.official(),
+            },
+            &fixed,
+            true,
+            false,
+            crate::lingua::Lingua::PtPt,
+            &|m| Some(m.into()),
+        );
+        assert_eq!(r.iter().any(|t| t == dica), !atras, "{r:?}");
+    }
 }

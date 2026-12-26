@@ -6,6 +6,8 @@
 
 use drivingai_core::{Lap, Sample};
 
+use crate::official::OfficialCorner;
+
 /// Queda mínima de velocidade (km/h) para contar como curva.
 const MIN_DROP_KMH: f32 = 20.0;
 /// Travão a partir do qual se considera que o piloto está a travar (0–1).
@@ -17,6 +19,11 @@ const THROTTLE_FULL: f32 = 0.90;
 pub(crate) const SAME_BRAKING_GAP_M: f32 = 60.0;
 /// Dois pontos mais lentos até esta distância (m) um do outro são a mesma curva.
 pub(crate) const SAME_APEX_M: f32 = 50.0;
+/// Até onde (m) da curva oficial do seu número pode ir o ponto mais lento de uma zona quando salta:
+/// as curvas de uma chicane estão a menos do que isto uma da outra.
+const JUMP_M: f32 = 150.0;
+/// Parte do troço mais comprido que dois troços têm em comum quando são a mesma zona lida inteira.
+const SAME_WINDOW: f32 = 0.8;
 /// Quanto a velocidade (km/h) pode oscilar entre os dois toques (o jogo dá-a em inteiros).
 const SAME_BRAKING_KMH: f32 = 1.0;
 /// Distância (m) para cada lado do ponto mais lento onde a velocidade já tem de ser maior.
@@ -394,31 +401,96 @@ fn measure_all(lap: &Lap, reference: Option<&Lap>, corners: &[Corner]) -> Vec<Co
         .collect()
 }
 
-/// Numeração fixa das curvas numa sessão: as curvas da referência nova recebem o número da
-/// curva fixada com o ápice mais próximo (até 50 m); as que não correspondem ficam de fora.
-pub fn renumber_like(fixed: &[Corner], current: &[Corner]) -> Vec<Corner> {
-    // Para cada curva fixada, a curva atual com o ápice mais próximo (até 50 m); nunca duas
-    // curvas com o mesmo número (ex.: chicane que a primeira referência viu como uma só).
-    let mut out: Vec<Corner> = fixed
-        .iter()
-        .filter_map(|f| {
-            let c = current
-                .iter()
-                .filter(|c| (c.apex_m - f.apex_m).abs() <= SAME_APEX_M)
-                .min_by(|a, b| {
-                    (a.apex_m - f.apex_m)
-                        .abs()
-                        .total_cmp(&(b.apex_m - f.apex_m).abs())
-                })?;
-            Some(Corner {
-                number: f.number,
-                ..*c
-            })
-        })
-        .collect();
+/// As duas medidas são da mesma zona de travagem: o ponto mais lento de uma cai no troço da
+/// outra. Numa chicane, ou numa curva comprida, salta de um lado para o outro mais de
+/// [`SAME_APEX_M`].
+pub(crate) fn same_zone(a: &Corner, b: &Corner) -> bool {
+    let inside = |a: &Corner, b: &Corner| (b.window_m.0..=b.window_m.1).contains(&a.apex_m);
+    inside(a, b) || inside(b, a)
+}
+
+/// Os dois troços são quase o mesmo: a travagem e a saída são as mesmas, por mais longe que o ponto
+/// mais lento salte (três curvas numa travagem só).
+fn same_window(a: &Corner, b: &Corner) -> bool {
+    let (a, b) = (a.window_m, b.window_m);
+    a.1.min(b.1) - a.0.max(b.0) >= SAME_WINDOW * (a.1 - a.0).max(b.1 - b.0)
+}
+
+/// O ponto mais lento de `c` está longe ([`JUMP_M`]) da curva oficial com este número. Sem tabela
+/// não se sabe.
+fn far_from(official: &[OfficialCorner], number: u8, c: &Corner) -> bool {
+    let mut it = official.iter().filter(|o| o.number == number);
+    it.any(|o| (o.at_m - c.apex_m).abs() > JUMP_M)
+}
+
+/// `c` pode levar este número ao lado destas curvas já numeradas: nenhum repetido nem fora de
+/// ordem.
+pub(crate) fn in_order(numbered: &[Corner], c: &Corner, number: u8) -> bool {
+    numbered.iter().all(|n| {
+        (n.apex_m < c.apex_m && n.number < number) || (n.apex_m > c.apex_m && n.number > number)
+    })
+}
+
+/// As zonas de agora que estão num sítio de `fixed` (para cada um, a do ponto mais lento mais
+/// próximo, até 50 m): a posição do sítio em `fixed`, a zona e a distância (m) entre os dois.
+fn at_places<'a>(fixed: &[Corner], current: &'a [Corner]) -> Vec<(usize, &'a Corner, f32)> {
+    let closest = |f: &Corner| {
+        let off = |c: &'a Corner| (c, (c.apex_m - f.apex_m).abs());
+        let near = current.iter().map(off).filter(|(_, d)| *d <= SAME_APEX_M);
+        near.min_by(|a, b| a.1.total_cmp(&b.1))
+    };
+    let places = fixed.iter().enumerate();
+    places
+        .filter_map(|(i, f)| closest(f).map(|(c, d)| (i, c, d)))
+        .collect()
+}
+
+/// As zonas de agora em sítios que ainda não tiveram número (`fixed`: os que tiveram).
+pub(crate) fn new_places(fixed: &[Corner], current: &[Corner]) -> Vec<Corner> {
+    let known = at_places(fixed, current);
+    let new = |c: &&Corner| known.iter().all(|(_, k, _)| k.apex_m != c.apex_m);
+    current.iter().filter(new).copied().collect()
+}
+
+/// Numeração fixa das curvas numa sessão: cada curva da referência nova recebe o número que já
+/// tem em `fixed`; as que não correspondem a nenhuma ficam de fora. Reconhece-se uma curva pelo
+/// ponto mais lento (até 50 m) ou, se ele saltou, por ser a mesma zona de travagem
+/// ([`same_zone`]). Nunca há dois números iguais nem fora de ordem.
+///
+/// O troço de medição acaba depois da curva e pode apanhar a seguinte: com tabela (`official`), uma
+/// zona de outro troço só leva o número se estiver perto da curva oficial dele ([`JUMP_M`]).
+///
+/// `fixed` pode ter o mesmo número em dois sítios: a zona já teve o ponto mais lento em ambos. Se
+/// passarem a ser duas curvas, fica com ele a do primeiro.
+///
+/// O que nunca muda de número é o sítio. Uma travagem que já se leu como duas curvas, cada uma com
+/// o seu, leva o da parte onde estiver o ponto mais lento quando se lê outra vez inteira: aí a
+/// mesma travagem pode ter mais de um número na sessão.
+pub fn renumber_like(
+    official: &[OfficialCorner],
+    fixed: &[Corner],
+    current: &[Corner],
+) -> Vec<Corner> {
+    let mut pairs: Vec<(u8, f32, u8, Corner)> = Vec::new();
+    for (i, c, off) in at_places(fixed, current) {
+        let number = fixed[i].number;
+        let again = fixed[..i].iter().any(|f| f.number == number);
+        pairs.push((u8::from(again), off, number, *c));
+    }
+    for c in new_places(fixed, current) {
+        let zone = fixed.iter().filter(|f| {
+            same_zone(f, &c) && (same_window(f, &c) || !far_from(official, f.number, &c))
+        });
+        pairs.extend(zone.map(|f| (2, (c.apex_m - f.apex_m).abs(), f.number, c)));
+    }
+    pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut out: Vec<Corner> = Vec::new();
+    for (_, _, number, c) in pairs {
+        if in_order(&out, &c, number) {
+            out.push(Corner { number, ..c });
+        }
+    }
     out.sort_by(|a, b| a.apex_m.total_cmp(&b.apex_m));
-    // A mesma curva atual não pode servir duas fixadas.
-    out.dedup_by(|a, b| a.apex_m == b.apex_m);
     out
 }
 

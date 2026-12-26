@@ -14,6 +14,7 @@ mod justo;
 mod meta;
 mod momentos;
 mod mudancas;
+mod numeracao;
 mod radio;
 
 const LEN: f32 = 4000.0;

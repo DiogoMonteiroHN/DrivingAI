@@ -8,13 +8,21 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
-## Próxima versão da app (0.2.4, por publicar)
+## App 0.2.5 (por publicar): engenheiro em corrida
 
-O que já está no `main` e só chega aos pilotos com a versão nova:
+**Não publicar a app só com a base (#493):** ela limita as frases por volta, mas a ajuda nova vem com as prioridades (P1). A versão sai com as duas. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
 
-- **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estão em produção** (md5 e permissões conferidos): a app nova pode sair. No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
+- **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
+  - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
+  - **Uma correção urgente à 0.2.4** sai de um ramo feito a partir da etiqueta `app-v0.2.4`, não do `main`, enquanto as prioridades não estiverem juntas.
+
+## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (publicada a 26/12/2026, #495)
+
+**Publicada a 26/12/2026 às 21:25 UTC** (`app-v0.2.4`, a partir de `5761c1a6`; assinatura aprovada pelo Diogo). Conferido: o `latest.json` diz 0.2.4 e a assinatura do instalador é válida com a chave pública da app, com a versão lá dentro. **Falta** instalá-la e usá-la numa corrida. Sem migração nem função nova. O que traz:
+
+- **Clips das ultrapassagens e da chegada à meta (#485, 26/12/2026).** Ultrapassagens só no F1 25 (os outros jogos não dão à app a posição dos outros carros); a chegada nos quatro. Regras em `PLANO.md` §4.27. A migração `20261220063000` e a função `clips` **já estavam em produção** antes de a app sair (md5 e permissões conferidos). No mesmo PR: numa corrida, o setup que o jogo manda com o carro nas boxes deixa de substituir o do piloto.
   - **Ver no jogo:** a posição muda logo na passagem? O estado passa a "terminou" na linha de meta, com vídeo que chegue para o fim do clip? O que faz o jogo com bandeira vermelha?
-  - **Depois de publicar a app:** dizer a lista completa dos momentos no site e na Política de Privacidade (hoje dizem "por exemplo").
+  - **Falta, agora que a app saiu:** dizer a lista completa dos momentos no site e na Política de Privacidade (hoje dizem "por exemplo").
 - **Travagem sem placas inventadas (#489, 26/12/2026).** A app não sabe onde estão as placas da pista e dizia "Trava nos 50" a contar do sítio onde o piloto começa a virar. Agora só diz a diferença para a melhor volta dele ("trava 12 metros mais cedo"). "Mais tarde" nunca passa de 15 m nem de duas vezes por curva.
   - **"Mais tarde" não se diz** com danos ou travões estragados, com chuva ou a pista a secar, nem com um carro logo à frente ou ao lado. Com outro composto ou pneus bem mais gastos, só com 30 m ou mais de diferença. Colado a outro carro, "leva mais velocidade" só a partir de 7 km/h. Nada sobre curvas com bandeira vermelha, no setor com amarela nem na volta de saída das boxes.
   - **Referência:** a melhor volta válida na mesma condição. Exceção: à chuva, a primeira volta com pneus de chuva passa a ser a referência; e "Carro lento à frente." usa a volta válida mais rápida quando ainda não há referência para o tempo que está.
@@ -23,6 +31,12 @@ O que já está no `main` e só chega aos pilotos com a versão nova:
   - **Pedir ao Diogo**, quando instalar a 0.2.4, para ver se tem algum tema calado sem querer.
   - **Falta (passo dos pedidos por voz, P2):** com um conselho aberto sobre o tema da queixa, largá-lo e responder "Entendido." (`complaint`, em `voice_request.rs`, ainda não é chamada).
   - **Limites:** "não me fales na travagem" e, em inglês, o pedido em forma de pergunta dão "Não percebi"; "não quero que fales nas curvas" liga a fala nas curvas (defeito antigo). Textos em pt-BR, es e en por rever por um nativo; por testar com microfone.
+
+- **A mesma travagem não muda de número (#495).** Numa chicane, a mesma travagem podia mudar de número a meio da corrida: quando a volta de referência mudava, o ponto mais lento saltava para o outro lado. Agora a travagem reconhece-se também pelo troço, e só o treinador ao vivo dá números; a voz, o mapa e as medidas usam-nos toda a sessão.
+  - **Provado só com sessões inventadas** (milhares, nas 24 pistas com tabela e sem ela); falta ver numa corrida. As sessões que já estão no site com a curva partida em duas linhas não se corrigem.
+  - **Limites:** se uma volta ler a chicane como duas curvas, a travagem lida inteira depois disso ainda pode mudar de número (3 em 1200 sessões inventadas). Sem tabela oficial (iRacing, ACC e Le Mans Ultimate), uma travagem que falte na primeira volta que conta fica sem voz e sem medidas até ao fim da sessão.
+- **"Esquecer a conta neste PC" acaba também com a sessão no servidor (#495).** Se a app se fechar logo a seguir, espera até 2 s. Sem rede, o PC esquece-se na mesma, mas pode continuar a aparecer em "Os meus PCs": tira-se lá. **Por ver no Windows.**
+- **Quem voltar à 0.2.3:** os clips de ultrapassagem e de chegada ficam na pasta, mas essa versão não os mostra nem os envia. Voltam a contar na 0.2.4.
 
 ## Agente do debrief mais útil (no ar desde 26/12/2026, #490)
 
