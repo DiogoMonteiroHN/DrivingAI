@@ -189,13 +189,16 @@ pub fn entregar(tx: &SyncSender<Entrega>, mut v: Entrega) -> bool {
 }
 
 /// A app vai fechar, a sair ou para instalar uma versão nova: a última volta segue para a fila,
-/// as preferências guardam-se e faz-se o último envio. Demora no máximo 3,3 s.
+/// as preferências guardam-se e faz-se o último envio. Quem acabou de esquecer a conta espera até
+/// 2 s, ao todo, que a sessão acabe no servidor. Demora no máximo 3,3 s.
 pub fn ao_sair(agent: &crate::agent::Agent) {
+    let fim_da_conta = std::time::Instant::now() + Duration::from_secs(2);
     A_FECHAR.store(true, Ordering::SeqCst);
     agent.flush_laps(true);
     agent.save_prefs_now();
     esperar_fila(Duration::from_millis(800));
     ultimo_envio();
+    crate::conta::esperar_terminar(fim_da_conta);
 }
 
 /// Ao fechar a app: espera (no máximo `prazo`) que as voltas entregues fiquem guardadas.

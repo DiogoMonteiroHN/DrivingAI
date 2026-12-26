@@ -5,7 +5,7 @@
 //! Uma pista sem tabela confirmada continua numerada pela ordem das travagens: melhor sem
 //! número oficial do que com um errado.
 
-use crate::corners::{Corner, renumber_like};
+use crate::corners::{Corner, in_order, new_places, renumber_like};
 
 mod table;
 
@@ -57,8 +57,10 @@ pub fn official_corners(track_id: i8, track_length_m: f32) -> Vec<OfficialCorner
 }
 
 /// Dá a cada zona de travagem (`current`) o número oficial da curva onde está o ponto mais
-/// lento. As que já têm número nesta sessão (`fixed`, até 50 m) mantêm-no. Nunca há dois
-/// números iguais nem fora de ordem, e uma zona sem curva oficial por perto fica de fora.
+/// lento. As que já têm número nesta sessão (`fixed`, ver [`renumber_like`]) mantêm-no, mesmo que
+/// o ponto mais lento já esteja mais perto de outra curva. Nunca há dois números iguais nem fora
+/// de ordem, também face às que esta volta não tem, e uma zona sem curva oficial por perto fica
+/// de fora.
 ///
 /// Sem curvas oficiais (`official` vazio), é a numeração da app: a de `fixed` ou, se ainda
 /// não houver, a ordem das travagens.
@@ -67,43 +69,41 @@ pub fn number_corners(
     fixed: &[Corner],
     current: &[Corner],
 ) -> Vec<Corner> {
-    if official.is_empty() {
-        return if fixed.is_empty() {
-            current.to_vec()
-        } else {
-            renumber_like(fixed, current)
-        };
+    if official.is_empty() && fixed.is_empty() {
+        return current.to_vec();
     }
-    let mut out = renumber_like(fixed, current);
+    let mut out = renumber_like(official, fixed, current);
+    // Um sítio que já teve número (dado agora à outra parte da chicane) não leva um diferente.
+    let mut new = new_places(fixed, current);
+    new.retain(|c| out.iter().all(|o| o.apex_m != c.apex_m));
     // Um par (zona, curva) de cada vez, do mais próximo para o mais afastado.
-    while let Some((c, number)) = best_pair(official, &out, current) {
+    while let Some((c, number)) = best_pair(official, fixed, &out, &new) {
         let i = out.partition_point(|o| o.apex_m < c.apex_m);
         out.insert(i, Corner { number, ..c });
+        new.retain(|n| n.apex_m != c.apex_m);
     }
     out
 }
 
-/// A zona ainda sem número mais próxima de uma curva oficial livre, sem trocar a ordem.
+/// A zona ainda sem número (`new`) mais próxima de uma curva oficial livre, sem trocar a ordem.
 fn best_pair(
     official: &[OfficialCorner],
+    fixed: &[Corner],
     numbered: &[Corner],
-    current: &[Corner],
+    new: &[Corner],
 ) -> Option<(Corner, u8)> {
     let mut best: Option<(f32, Corner, u8)> = None;
-    for c in current {
-        if numbered.iter().any(|n| n.apex_m == c.apex_m) {
-            continue;
-        }
+    for c in new {
         let gap = |o: &OfficialCorner| (o.at_m - c.apex_m).abs();
         let nearest = official.iter().map(gap).fold(f32::INFINITY, f32::min);
         for o in official {
             let d = gap(o);
             let max = if d <= nearest { NEAR_M } else { NEXT_BEST_M };
-            let in_order = numbered.iter().all(|n| {
-                (n.apex_m < c.apex_m && n.number < o.number)
-                    || (n.apex_m > c.apex_m && n.number > o.number)
-            });
-            if d <= max && in_order && best.is_none_or(|(b, ..)| d < b) {
+            if d <= max
+                && best.is_none_or(|(b, ..)| d < b)
+                && in_order(numbered, c, o.number)
+                && in_order(fixed, c, o.number)
+            {
                 best = Some((d, *c, o.number));
             }
         }

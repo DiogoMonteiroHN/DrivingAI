@@ -12,6 +12,7 @@
 //! - "Esquecer" ou "Cancelar" a meio ganham sempre: uma resposta que chega depois é deitada
 //!   fora (`geracao`), e a sessão que ela trazia acaba também no servidor.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -68,6 +69,17 @@ pub struct Conta {
 const ESPERAS_FALHA: [u64; 4] = [60, 120, 300, 600];
 /// Sem validade conhecida, renova a cada 45 min.
 const RENOVAR_POR_DEFEITO: Duration = Duration::from_secs(45 * 60);
+
+/// Sessões ainda a acabar no servidor (para esperar por elas ao fechar a app).
+static A_TERMINAR: AtomicUsize = AtomicUsize::new(0);
+
+/// Ao fechar a app: espera, no máximo até `fim`, que acabem no servidor as sessões que este PC
+/// esqueceu.
+pub fn esperar_terminar(fim: Instant) {
+    while A_TERMINAR.load(Ordering::SeqCst) > 0 && Instant::now() < fim {
+        thread::sleep(Duration::from_millis(20));
+    }
+}
 
 /// Endereço do site (sem "/" no fim).
 pub fn site() -> String {
@@ -181,7 +193,8 @@ impl Conta {
     fn terminar_no_servidor(&self, access_token: Option<String>, refresh_token: String) {
         let Some(cfg) = self.cfg.clone() else { return };
         let log = self.log.clone();
-        let _ = thread::Builder::new()
+        A_TERMINAR.fetch_add(1, Ordering::SeqCst);
+        let r = thread::Builder::new()
             .name("conta-terminar".into())
             .spawn(move || {
                 let https = Https::default();
@@ -195,7 +208,11 @@ impl Conta {
                         "sessão por terminar no servidor (sem rede?): tira o PC no site",
                     );
                 }
+                A_TERMINAR.fetch_sub(1, Ordering::SeqCst);
             });
+        if r.is_err() {
+            A_TERMINAR.fetch_sub(1, Ordering::SeqCst);
+        }
     }
 
     /// Guarda a sessão nova (memória sempre; cofre se der), se ninguém mudou nada entretanto. Se
@@ -427,5 +444,41 @@ impl Conta {
         }
         self.log.info("conta", "conta esquecida neste PC");
         self.vista()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quem_esquece_a_conta_e_sai_logo_espera_que_a_sessao_acabe_no_servidor() {
+        let ha_pouco = Instant::now();
+        esperar_terminar(ha_pouco + Duration::from_secs(5));
+        assert!(ha_pouco.elapsed() < Duration::from_secs(1), "nada a acabar");
+        // Um servidor que não existe: a primeira tentativa falha e a segunda é daí a 2 s.
+        let c = Conta {
+            cfg: Config::new("https://sem-servidor.invalid", "chave"),
+            cofre: Box::new(conta::CofreMemoria::default()),
+            estado: Mutex::new(Estado {
+                vista: Vista::Desligada { erro: None },
+                access_token: None,
+                refresh_token: None,
+                por_guardar: false,
+                geracao: 0,
+                piloto: None,
+                renovar_em: SystemTime::now(),
+                falhas: 0,
+            }),
+            renovando: Mutex::new(()),
+            log: Arc::new(drivingai_diag::Log::new()),
+        };
+        c.terminar_no_servidor(None, "token".into());
+        // Espera por ela, mas nunca para lá do prazo.
+        let agora = Instant::now();
+        esperar_terminar(agora + Duration::from_millis(200));
+        let espera = agora.elapsed();
+        assert!(espera >= Duration::from_millis(200), "{espera:?}");
+        assert!(espera < Duration::from_millis(1_500), "{espera:?}");
     }
 }

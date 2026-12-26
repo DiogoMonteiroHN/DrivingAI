@@ -4,11 +4,11 @@
 use drivingai_core::{Lap, Sample};
 
 use crate::car_health::CarChange;
-use crate::corners::{Corner, CornerAdvice, Finding, SAME_APEX_M, advise, compare, corner_brief};
+use crate::corners::{Corner, CornerAdvice, Finding, advise, compare, corner_brief, renumber_like};
 use crate::official::{OfficialCorner, number_corners};
 use crate::prefs::{CallTiming, DriverPrefs, DrivingMode, Topic};
 use crate::speech::Recorded;
-use crate::zones::Zones;
+use crate::zones::{Zones, same_place};
 use std::collections::BTreeMap;
 
 /// Perda mínima (ms) numa curva para valer a pena falar.
@@ -35,6 +35,10 @@ const CLOSE_SLOW_KMH: f32 = 7.0;
 /// trocar pneus de chuva por pneus de seco. O jogo não diz se ela está molhada. ⚠️ Primeira
 /// estimativa, por confirmar com dados do jogo.
 const SETTLE_LAPS: u8 = 3;
+/// Uma curva guarda mais um sítio quando o ponto mais lento fica a mais disto (m) dos que já tem.
+/// Bem menos do que os 50 m a que se reconhece um sítio: a parte de uma chicane entre dois deles
+/// não pode levar outro número.
+const PLACE_STEP_M: f32 = 25.0;
 
 /// O carro está em `d` (m, numa volta de `len` metros): já é tarde para começar a dizer o
 /// conselho de uma curva que se trava em `brake_m` (perto demais, ou já passou).
@@ -102,25 +106,25 @@ pub struct Call {
 }
 
 /// O que se passou nas curvas de uma volta que muda o que é justo dizer delas. As curvas guardam-se
-/// pelo sítio do ponto mais lento (m): os números podem mudar com a referência.
+/// pelo número, que é o mesmo em toda a sessão (o ponto mais lento pode saltar com a referência).
 #[derive(Debug, Clone, Default)]
 struct LapNotes {
     /// Travadas com outro carro logo à frente ou ao lado ([`LiveCoach::close_behind`]).
-    followed: Vec<f32>,
+    followed: Vec<u8>,
     /// Feitas devagar por obrigação ([`LiveCoach::not_racing`]): não se julgam.
-    skipped: Vec<f32>,
+    skipped: Vec<u8>,
     /// A pista ainda estava a mudar com a chuva.
     settling: bool,
 }
 
-fn marked(list: &[f32], c: &Corner) -> bool {
-    list.iter().any(|a| (a - c.apex_m).abs() <= SAME_APEX_M)
+fn marked(list: &[u8], c: &Corner) -> bool {
+    list.contains(&c.number)
 }
 
-fn mark(list: &mut Vec<f32>, c: &Corner, on: bool) {
-    list.retain(|a| (a - c.apex_m).abs() > SAME_APEX_M);
+fn mark(list: &mut Vec<u8>, c: &Corner, on: bool) {
+    list.retain(|n| *n != c.number);
     if on {
-        list.push(c.apex_m);
+        list.push(c.number);
     }
 }
 
@@ -134,7 +138,8 @@ pub struct LiveCoach {
     zones: Zones,
     /// Curvas oficiais da pista (vazio: numeração da app, pela ordem das travagens).
     official: Vec<OfficialCorner>,
-    /// Zonas já numeradas nesta sessão com números oficiais: uma zona não muda de número.
+    /// Os sítios que já tiveram número nesta sessão, pela ordem em que o tiveram: um sítio não muda
+    /// de número. Uma zona em que o ponto mais lento saltou está cá mais de uma vez.
     numbered: Vec<Corner>,
     /// Referências das outras condições, guardadas para quando o tempo voltar.
     others: BTreeMap<Condition, (Lap, Vec<Corner>, Zones)>,
@@ -317,40 +322,56 @@ impl LiveCoach {
         true
     }
 
-    /// As curvas destas travagens: com os números oficiais (uma zona que já tem número nesta
-    /// sessão mantém-no) ou, sem tabela, pela ordem.
-    fn number(&mut self, zones: &[Corner]) -> Vec<Corner> {
-        if self.official.is_empty() {
-            return zones.to_vec();
-        }
+    /// Já se sabe que números levam as curvas: a pista tem tabela, ou alguma já teve número.
+    pub fn has_numbers(&self) -> bool {
+        !self.official.is_empty() || !self.numbered.is_empty()
+    }
+
+    /// As curvas destas travagens com o número da sessão, que fica guardado: o que já tiveram ou,
+    /// se são novas, o oficial. Sem tabela, a primeira referência numera-as pela ordem e as que
+    /// só aparecem depois ficam sem número.
+    pub fn number(&mut self, zones: &[Corner]) -> Vec<Corner> {
         let corners = number_corners(&self.official, &self.numbered, zones);
         for c in &corners {
-            if !self.numbered.iter().any(|n| n.number == c.number) {
+            let mut same = self.numbered.iter().filter(|n| n.number == c.number);
+            if !same.any(|n| (n.apex_m - c.apex_m).abs() <= PLACE_STEP_M) {
                 self.numbered.push(*c);
             }
         }
         corners
     }
 
+    /// As curvas destas travagens que já têm número nesta sessão.
+    pub fn numbered(&self, zones: &[Corner]) -> Vec<Corner> {
+        renumber_like(&self.official, &self.numbered, zones)
+    }
+
+    /// Passa a ter estas zonas. Um conselho guardado só vale para a mesma travagem: se a curva
+    /// (com o mesmo número) agora se trava noutro sítio, "trava mais tarde" já não é para ali.
+    fn set_zones(&mut self, zones: Zones) {
+        let corners = self.number(zones.corners());
+        let before = std::mem::replace(&mut self.corners, corners);
+        self.zones = zones;
+        let find = |k: &[Corner], n: u8| k.iter().find(|c| c.number == n).copied();
+        self.pending_before.retain(|a| {
+            let (old, new) = (find(&before, a.corner), find(&self.corners, a.corner));
+            old.zip(new).is_some_and(|(x, y)| same_place(&x, &y))
+        });
+        self.later.clear();
+        self.said_before = vec![false; self.corners.len()];
+    }
+
     fn install(&mut self, lap: Lap, keep_pending: bool) -> bool {
         if !lap.usable() {
             return false;
         }
-        let zones = self.zones.with_reference(&lap);
-        self.corners = self.number(zones.corners());
-        self.zones = zones;
-        self.reference = Some(lap);
-        self.later.clear();
-        self.said_before = vec![false; self.corners.len()];
-        self.next = 0;
-        self.calls_this_lap = 0;
-        if keep_pending {
-            let corners = &self.corners;
-            self.pending_before
-                .retain(|a| corners.iter().any(|c| c.number == a.corner));
-        } else {
+        if !keep_pending {
             self.pending_before.clear();
         }
+        self.set_zones(self.zones.with_reference(&lap));
+        self.reference = Some(lap);
+        self.next = 0;
+        self.calls_this_lap = 0;
         true
     }
 
@@ -500,10 +521,10 @@ impl LiveCoach {
             // Só se junta: se a volta demorou a fechar, a contagem já é da seguinte, e as marcas
             // destas curvas já estão feitas.
             if self.followed_in(c) {
-                notes.followed.push(c.apex_m);
+                notes.followed.push(c.number);
             }
             if c.window_m.0 < self.slow_until {
-                notes.skipped.push(c.apex_m);
+                notes.skipped.push(c.number);
             }
         }
         // Curvas que ficaram por avaliar durante a volta (ex.: a última antes da meta).
@@ -555,10 +576,7 @@ impl LiveCoach {
         if lap.is_complete() && !lap.pit && self.zones.on_lap(lap) {
             // Outra volta confirmou que esta curva agora se faz de outra maneira.
             let zones = std::mem::take(&mut self.zones);
-            self.corners = self.number(zones.corners());
-            self.zones = zones;
-            self.said_before = vec![false; self.corners.len()];
-            self.later.clear();
+            self.set_zones(zones);
         }
         if self.is_better(lap) {
             self.install(lap.clone(), true);
