@@ -5,7 +5,7 @@
 
 import { FRASES } from "./chamada-frases.ts";
 import {
-  CABECALHO_CONVERSA, CABECALHO_LINGUA, type ConfigServidor, ESPECIALISTAS, ETIQUETA, GRUPO_VOZ, type Lingua,
+  CABECALHO_CONVERSA, CABECALHO_LINGUA, type ConfigServidor, ESPECIALISTAS, ESPERA, ETIQUETA, GRUPO_VOZ, type Lingua,
 } from "./chamada-tipos.ts";
 
 type DaLingua = {
@@ -24,7 +24,7 @@ type DaLingua = {
 const POR_LINGUA: Partial<Record<Lingua, DaLingua>> = {
   "pt-PT": {
     codigo: "pt",
-    espera: "Deixa-me ver.",
+    espera: ESPERA["pt-PT"],
     corridas: [
       "melhorar", "ganhar tempo", "perder tempo", "volta", "melhor volta", "volta de qualificação", "curva", "reta", "setor", "chicane",
       "travagem", "travar mais tarde", "travar mais cedo", "travões", "acelerador", "a fundo", "trajetória", "corretor", "aderência",

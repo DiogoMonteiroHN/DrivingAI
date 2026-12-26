@@ -58,6 +58,10 @@ test("lerConversa: a última resposta e o que o piloto disse depois dela", () =>
   // Nem uma entrada sem palavras que ninguém interrompeu.
   assert.deepEqual(ler(a("Até à próxima."), { ...a(""), tool_calls: [{}] }), [null, null, "Até à próxima."]);
   assert.deepEqual(ler(a("Diz."), u("E os travões?"), a(" … "), u("Deixa.")), [null, "E os travões? Deixa.", "Diz."]);
+  // A frase de espera não é da resposta. Sozinha, sem o interromperem, é uma fala por responder; interrompida, não ouviu mais nada.
+  assert.deepEqual(ler(a("Deixa-me ver. Os travões aguentaram.")), [null, null, "Os travões aguentaram."]);
+  assert.deepEqual(ler(a("Diz."), u("E os travões?"), a("Deixa-me ver.")), [null, "E os travões?", "Diz."]);
+  assert.deepEqual(ler(a("Diz."), u("E os travões?"), a("Deixa-me ver.", true), u("Deixa.")), ["", "Deixa.", ""]);
   // Como a base de dados a aceita: 1000 caracteres inteiros, o fim.
   assert.equal([...ler(u(`início ${"🏁".repeat(1100)}`))[1] as string].length, 1000);
 });

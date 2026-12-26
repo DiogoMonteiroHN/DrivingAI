@@ -106,6 +106,20 @@ test("lerPedido: falas seguidas do piloto contam juntas, na posição da primeir
   assert.equal(lerPedido({ messages: [a, u("Um"), { role: "assistant", content: "" }, u("Dois")] })?.ouvido, "");
 });
 
+test("lerPedido: a frase de espera da ElevenLabs não faz parte da resposta", () => {
+  const ouvido = (content: string) => lerPedido({ messages: [{ role: "assistant", content }, { role: "user", content: "Sim" }] })?.ouvido;
+  assert.equal(ouvido("Deixa-me ver. Os travões aguentaram."), "Os travões aguentaram.");
+  assert.equal(ouvido("Deixa-me ver."), "");
+  assert.equal(ouvido("Deixa-me v"), "", "interrompido a meio dela: da resposta não ouviu nada");
+  // Só no princípio, e só se for ela.
+  assert.equal(ouvido("Deixa-me ver os travões."), "Deixa-me ver os travões.");
+  assert.equal(ouvido("Certo. Deixa-me ver."), "Certo. Deixa-me ver.");
+  assert.equal(ouvido("Deixa-me..."), "");
+  assert.equal(ouvido("Deixa-me ver…"), "");
+  assert.equal(ouvido("Deixa"), "", "pode ser da resposta, mas com menos de uma frase conta como não ouvida: dá no mesmo");
+  assert.equal(ouvido(""), "");
+});
+
 test("lerPedido: o que não é um pedido", () => {
   for (const x of [null, undefined, 3, "x", [], {}, { messages: "x" }, { messages: {} }]) assert.equal(lerPedido(x), null);
   assert.deepEqual(lerPedido({ messages: [null, 3, "x", { role: 1 }] }), { posicao: 0, piloto: null, ouvido: null });
@@ -401,8 +415,14 @@ test("instruções: as proibições de segurança continuam lá, e há sempre o 
       /if nobody has said what the car does, ask only that/, /suggest ONE change, in one direction, without a number/, /only ask which one, once/,
       // O que fica combinado.
       /do not say it is agreed, and register nothing, until they answer/, /leave it out of what you say and tell them where to check it/, /never "repeat what you did"/, /only one the driver has just said/,
+      /the opening included, unless they ask\./, /\(an "ok" to a suggestion counts\)/, /If they also say goodbye, pick one and register it/, /never what the fact says/, /in the same reply, unless already registered/,
     ]) assert.match(i, regra, l);
   }
+});
+
+test("ferramentas: uma pergunta não é uma decisão, e a resposta vem primeiro", () => {
+  const { description } = FERRAMENTAS.find((f) => f.name === "registar_decisao")!;
+  assert.match(description!, /nunca uma pergunta\. Escreve sempre primeiro o que lhe dizes/);
 });
 
 test("instruções: os exemplos de cada língua passam inteiros nas regras, e começam por uma frase curta", () => {
