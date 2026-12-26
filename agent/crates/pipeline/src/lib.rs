@@ -186,9 +186,8 @@ pub struct Pipeline {
     /// O carro estava nas boxes ou na garagem no último pacote das voltas (para saber quando
     /// sai para a pista).
     estava_nas_boxes: bool,
-    /// Curvas da primeira referência da sessão: a numeração fica fixa (as referências
-    /// seguintes numeram-se por elas, pelo ápice mais próximo). Com numeração oficial, todas
-    /// as zonas já vistas na sessão.
+    /// As curvas já numeradas nesta sessão, uma por número, como foram vistas pela primeira vez.
+    /// Quem dá os números, fixos na sessão, é o treinador ([`LiveCoach::number`]).
     session_corners: Vec<drivingai_engineer::Corner>,
     /// Já fechou uma volta nesta sessão: a numeração das curvas (oficial ou da app) está
     /// decidida e guardada com a sessão, já não muda.
@@ -447,26 +446,17 @@ pub struct Consumo {
     pub composto: Option<u8>,
 }
 
-/// As curvas de uma referência com a numeração da sessão (`sessao`, que se preenche aqui): as
-/// medidas de todas as voltas, o mapa guardado e o resumo falam das mesmas curvas. Com números
-/// oficiais (`oficiais`) o treinador já os mantém: só se juntam as zonas novas.
-fn numeradas(
-    oficiais: bool,
+/// Junta às curvas da sessão (`sessao`) as que ainda lá não estão. As medidas de todas as voltas,
+/// o mapa, o resumo e a voz falam das mesmas curvas, com os números do treinador.
+fn junta_curvas(
     sessao: &mut Vec<drivingai_engineer::Corner>,
     curvas: &[drivingai_engineer::Corner],
-) -> Vec<drivingai_engineer::Corner> {
-    if !oficiais {
-        if sessao.is_empty() {
-            *sessao = curvas.to_vec();
-        }
-        return drivingai_engineer::renumber_like(sessao, curvas);
-    }
+) {
     for c in curvas {
         if !sessao.iter().any(|s| s.number == c.number) {
             sessao.push(*c);
         }
     }
-    curvas.to_vec()
 }
 
 /// As curvas da referência em vigor, com a numeração da sessão.
@@ -474,7 +464,8 @@ fn curvas_da_sessao(
     coach: &LiveCoach,
     sessao: &mut Vec<drivingai_engineer::Corner>,
 ) -> Vec<drivingai_engineer::Corner> {
-    numeradas(!coach.official().is_empty(), sessao, coach.corners())
+    junta_curvas(sessao, coach.corners());
+    coach.corners().to_vec()
 }
 
 /// Os três setores de uma volta fechada: só com o tempo oficial e os setores dessa volta.
@@ -2542,36 +2533,43 @@ impl Pipeline {
             return;
         }
         let laps = anteriores.unwrap_or(self.tracker.laps()).laps();
+        let mut so_agora = Vec::new();
         if fim && self.session_corners.is_empty() {
-            self.session_corners = laps
+            let curvas = laps
                 .iter()
                 .filter(|l| l.is_complete() && !l.pit)
                 .min_by_key(|l| l.time_ms)
                 .map(drivingai_engineer::detect_corners)
-                // Com números oficiais, também aqui: a sessão foi guardada como "oficiais".
-                .map(|c| drivingai_engineer::number_corners(self.coach.official(), &[], &c))
                 .unwrap_or_default();
+            if self.coach.has_numbers() {
+                // Com os números do treinador, que os guarda: se a sessão continuar, são estes.
+                self.session_corners = self.coach.number(&curvas);
+            } else {
+                // Sem tabela, a ordem das travagens desta volta serve só para estas medidas: ela
+                // pode ter cortado uma curva, que ficava sem voz e sem medidas até ao fim.
+                so_agora = curvas;
+            }
         }
         let mut medidas = MedidasTardias::new();
         // A última volta que saiu ainda pode desaparecer com um flashback (só no F1 25).
         let incerta = self.emitida.map(|(n, _)| n).filter(|_| !fim);
         let por_confirmar = &mut self.por_confirmar;
         let (coach, fixas) = (&self.coach, &mut self.session_corners);
-        let oficiais = !coach.official().is_empty();
         self.sem_medidas.retain(|&(n, condition)| {
             let Some(lap) = laps.iter().rev().find(|l| l.number == n) else {
                 return !fim;
             };
             let curvas = match coach.reference_for(condition) {
                 Some((r, k)) => {
-                    let curvas =
-                        drivingai_engineer::lap_metrics(lap, r, &numeradas(oficiais, fixas, k));
+                    junta_curvas(fixas, k);
+                    let curvas = drivingai_engineer::lap_metrics(lap, r, k);
                     if incerta == Some(r.number) {
                         por_confirmar.push((n, condition, curvas));
                         return false;
                     }
                     curvas
                 }
+                None if fim && fixas.is_empty() => drivingai_engineer::lap_measures(lap, &so_agora),
                 None if fim => drivingai_engineer::lap_measures(lap, fixas),
                 None => return true,
             };
@@ -2609,7 +2607,8 @@ impl Pipeline {
 
     /// A sessão acabou (ou o jogo está parado há tanto tempo que conta como acabada), ou a app
     /// vai fechar: mede as voltas que ficaram sem medidas. Não se usa numa pausa (ainda pode vir
-    /// uma volta que conte). Se a sessão continuar, a numeração das curvas não muda.
+    /// uma volta que conte). Se a sessão continuar, a numeração das curvas não muda; só numa pista
+    /// sem tabela, e se ainda nenhuma volta contou, começa na primeira que contar.
     pub fn finish_corner_metrics(&mut self) {
         self.measure_waiting(None, true);
     }
@@ -2645,10 +2644,8 @@ impl Pipeline {
             return Vec::new();
         }
         self.summary_key = Some(key);
-        if !self.coach.official().is_empty() {
-            // Números oficiais também nas zonas que só a referência mais recente tem.
-            curvas_da_sessao(&self.coach, &mut self.session_corners);
-        }
+        // Também as zonas que só a referência mais recente tem.
+        junta_curvas(&mut self.session_corners, self.coach.corners());
         // As voltas meias a seco e meias à chuva não se comparam com nenhuma.
         let condicoes: Vec<_> = self
             .lap_condition
@@ -2669,6 +2666,7 @@ impl Pipeline {
                     let carro = self.muda_desde(carro_da(l.number), melhor.number);
                     self.coach.fair_in_lap(l.number, c, carro, a)
                 },
+                official: self.coach.official(),
             },
             &self.session_corners,
             ended,
@@ -2925,13 +2923,11 @@ impl Pipeline {
         {
             return;
         }
-        // A numeração das curvas da sessão (a mesma dos conselhos); sem referência ainda,
-        // as curvas desta volta.
-        let corners = drivingai_engineer::number_corners(
-            self.coach.official(),
-            &self.session_corners,
-            &drivingai_engineer::detect_corners(lap),
-        );
+        // Só as curvas que já têm número na sessão (o mesmo dos conselhos): um dado agora podia
+        // não ser o que elas vão ter.
+        let corners = self
+            .coach
+            .numbered(&drivingai_engineer::detect_corners(lap));
         if let Some(text) = drivingai_engineer::duel_call(lap, mate, &corners) {
             self.duel_said_at = Some(lap.number);
             self.arbiter.push(
@@ -3509,24 +3505,32 @@ impl Pipeline {
                 next = d + 10.0;
             }
         }
+        // As curvas desta referência, com os números das medidas e da voz. Cada uma fica onde foi
+        // vista pela primeira vez: numa chicane o ponto mais lento salta de um lado para o outro,
+        // e o número dela ia parar em cima do da curva ao lado.
+        let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
+        let mut onde: Vec<(u8, f32)> = self
+            .session_corners
+            .iter()
+            .filter(|s| fixas.iter().any(|c| c.number == s.number))
+            .map(|s| (s.number, s.apex_m))
+            .collect();
         // Com numeração oficial vão todas as curvas da pista (também as quase a fundo, sem
         // travagem): as medidas no ponto mais lento, as outras no sítio da tabela.
-        let place = |cs: &[drivingai_engineer::Corner]| -> Vec<(u8, f32, f32)> {
-            let mut onde: Vec<(u8, f32)> = cs.iter().map(|c| (c.number, c.apex_m)).collect();
-            for o in self.coach.official() {
-                if !onde.iter().any(|(n, _)| *n == o.number) {
-                    onde.push((o.number, o.at_m));
-                }
+        for o in self.coach.official() {
+            if !onde.iter().any(|(n, _)| *n == o.number) {
+                onde.push((o.number, o.at_m));
             }
-            onde.sort_by_key(|(n, _)| *n);
-            onde.iter()
-                .filter_map(|&(n, m)| {
-                    path.iter()
-                        .min_by(|a, b| (a.0 - m).abs().total_cmp(&(b.0 - m).abs()))
-                        .map(|p| (n, p.1, p.2))
-                })
-                .collect()
-        };
+        }
+        onde.sort_by_key(|(n, _)| *n);
+        let corners: Vec<(u8, f32, f32)> = onde
+            .iter()
+            .filter_map(|&(n, m)| {
+                path.iter()
+                    .min_by(|a, b| (a.0 - m).abs().total_cmp(&(b.0 - m).abs()))
+                    .map(|p| (n, p.1, p.2))
+            })
+            .collect();
         // Traçado real (OpenStreetMap) alinhado com este contorno do jogo, por mínimos
         // quadrados (sem offsets à mão); só no F1 25, onde o id da pista é o do ficheiro.
         let real = match (self.source.game, self.track_id) {
@@ -3536,17 +3540,14 @@ impl Pipeline {
             }
             _ => Vec::new(),
         };
-        // Ao vivo: a numeração da referência atual (a mesma que a voz diz).
         self.hub.publish_map(&TrackMap {
             points: points.clone(),
-            corners: place(self.coach.corners()),
+            corners: corners.clone(),
             real,
         });
-        // Guardado com a volta: a numeração fixa da sessão (a das medidas por curva).
-        let fixas = curvas_da_sessao(&self.coach, &mut self.session_corners);
         let saved = TrackMap {
             points,
-            corners: place(&fixas),
+            corners,
             real: Vec::new(),
         };
         if let Some(h) = self.held_lap.as_mut()

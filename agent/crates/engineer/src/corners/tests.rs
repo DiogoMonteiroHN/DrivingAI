@@ -319,7 +319,7 @@ fn renumber_keeps_the_session_numbering() {
     extra.extend(track());
     let current = detect_corners(&make_lap(2, &extra));
     assert_eq!(current.len(), 4);
-    let r = renumber_like(&fixed, &current);
+    let r = renumber_like(&[], &fixed, &current);
     assert_eq!(
         r.iter().map(|c| c.number).collect::<Vec<_>>(),
         vec![1, 2, 3],
@@ -335,7 +335,7 @@ fn renumber_never_gives_two_corners_the_same_number() {
     let mut chicane = vec![spec(680.0, 95.0, 2), spec(720.0, 90.0, 2)];
     chicane.extend(track().into_iter().skip(1));
     let current = detect_corners(&make_lap(2, &chicane));
-    let r = renumber_like(&fixed, &current);
+    let r = renumber_like(&[], &fixed, &current);
     let mut nums: Vec<u8> = r.iter().map(|c| c.number).collect();
     let antes = nums.len();
     nums.dedup();

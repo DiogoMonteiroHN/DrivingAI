@@ -9,6 +9,7 @@ use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 use crate::corners::{Corner, CornerAdvice, compare, renumber_like};
 use crate::lingua::Lingua;
 use crate::live::{Condition, MIN_LOSS_MS};
+use crate::official::OfficialCorner;
 use crate::para_voz::decimas;
 use crate::zones::Zones;
 
@@ -63,6 +64,8 @@ pub struct LapFacts<'a> {
     /// comparar com nenhuma (começou a chover a meio) ficam de fora desta lista.
     pub conditions: &'a [(u8, Condition)],
     pub fair: &'a Fair<'a>,
+    /// As curvas oficiais da pista (vazio: a numeração é a da app).
+    pub official: &'a [OfficialCorner],
 }
 
 /// As frases do resumo, pela ordem em que se dizem. Vazio se não houver voltas.
@@ -140,7 +143,7 @@ pub fn session_summary(
     let corners = if fixed.is_empty() {
         detetadas
     } else {
-        renumber_like(fixed, &detetadas)
+        renumber_like(facts.official, fixed, &detetadas)
     };
     // Só os conselhos que se dizem nesta língua; a contagem vem depois.
     let tips: Vec<String> = top_tips(&oficiais, best, &corners, facts.fair)
@@ -251,6 +254,7 @@ mod tests {
         let facts = LapFacts {
             conditions,
             fair: &|_, _, _, a| Some(a),
+            official: &[],
         };
         super::session_summary(laps, &facts, fixed, ended, race, l, traduzir)
     }
@@ -272,7 +276,11 @@ mod tests {
         let conditions = [1, 2, 3].map(|n| (n, Condition::LightRain));
         let resumo = |fair: &Fair| {
             let conditions = &conditions;
-            let facts = LapFacts { conditions, fair };
+            let facts = LapFacts {
+                conditions,
+                fair,
+                official: &[],
+            };
             super::session_summary(&laps, &facts, &[], true, true, PT, &igual)
         };
         let dica = "Curva 1: trava 15 metros mais tarde.";
