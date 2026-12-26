@@ -171,6 +171,8 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-26 · [#479](https://github.com/DiogoMonteiroHN/DrivingAI/pull/479) — Conversa por voz: fica no histórico a resposta que o piloto ouviu
+- 2026-12-26 · [#478](https://github.com/DiogoMonteiroHN/DrivingAI/pull/478) — Estado: "Aplicar o agente" corrigido e função publicada
 - 2026-12-26 · [#477](https://github.com/DiogoMonteiroHN/DrivingAI/pull/477) — Conversa por voz: espera inicial que a ElevenLabs aceita
 - 2026-12-26 · [#476](https://github.com/DiogoMonteiroHN/DrivingAI/pull/476) — Progresso e estado: conversa por voz afinada no ar
 - 2026-12-26 · [#475](https://github.com/DiogoMonteiroHN/DrivingAI/pull/475) — Conversa por voz: frases naturais, como ganhar tempo e especialistas sem anúncio
@@ -209,5 +211,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-22 · [#442](https://github.com/DiogoMonteiroHN/DrivingAI/pull/442) — App: chave pública das atualizações
 - 2026-12-22 · [#441](https://github.com/DiogoMonteiroHN/DrivingAI/pull/441) — Progresso: segurança e versão 0.2.0
 - 2026-12-22 · [#440](https://github.com/DiogoMonteiroHN/DrivingAI/pull/440) — App: versão 0.2.0
-- 2026-12-22 · [#439](https://github.com/DiogoMonteiroHN/DrivingAI/pull/439) — Segundo passo (2FA) do Super Admin só pelo site
-- 2026-12-22 · [#437](https://github.com/DiogoMonteiroHN/DrivingAI/pull/437) — App: dono dos clips, relatórios, atualizador e release com assinatura à parte

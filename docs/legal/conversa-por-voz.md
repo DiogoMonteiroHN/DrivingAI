@@ -20,7 +20,7 @@
 
 | Quem | O que recebe | Para quê | Quanto tempo fica |
 |---|---|---|---|
-| **ElevenLabs** | a voz do piloto enquanto o microfone está aberto e o que ele escrever a meio da conversa; o texto que o engenheiro diz. O browser liga-se diretamente a ela, por isso vê também o endereço IP | passar a voz a texto e dizer as respostas | o som: pedimos que não o grave **[confirmar 1]**. A conversa escrita: pedimos que a apague quando acertamos os minutos, normalmente em poucos minutos, e em todo o caso ao fim de 1 dia **[confirmar 2]** |
+| **ElevenLabs** | a voz do piloto enquanto o microfone está aberto e o que ele escrever a meio da conversa; o texto que o engenheiro diz. O browser liga-se diretamente a ela, por isso vê também o endereço IP | passar a voz a texto e dizer as respostas | o som: pedimos que não o grave. A conversa escrita: pedimos que a apague quando acertamos os minutos, normalmente em poucos minutos, e em todo o caso ao fim de 1 dia **[confirmar 2]** |
 | **Anthropic** | a conversa, já em texto; os números da sessão; o que se combinou em debriefs anteriores na mesma pista com o mesmo carro; os programas de treino | escrever as respostas do engenheiro | não se sabe: não está no nosso código **[confirmar 3]** |
 | **Nós (Supabase, em Paris)** | a conversa escrita, como as outras mensagens do debrief, e as decisões; de cada conversa, a data, a duração, a língua, como acabou, que especialistas podiam falar, quantas respostas houve, quanto texto a IA tratou, quanto custou e que versão do aviso se leu | mostrar o debrief e controlar os minutos e os custos | enquanto a conta existir. O som nunca cá chega |
 
@@ -222,7 +222,7 @@ Os textos em pt-BR, es-ES e en-GB ainda não foram lidos por um falante.
 
 | | O que não se prova com o nosso código | Como se confirma |
 |---|---|---|
-| **[confirmar 1]** | que a ElevenLabs não grava mesmo o som. O agente é criado com a gravação desligada, e já houve uma conversa a sério (25/12/2026), mas foi apagada antes de se ver se tinha áudio | logo a seguir à próxima conversa do Diogo, ver na conta da ElevenLabs que ela não tem áudio |
+| ~~[confirmar 1]~~ **visto a 26/12/2026** | que a ElevenLabs não grava o som. O agente é criado com a gravação desligada e, logo a seguir à segunda conversa a sério (26/12/2026), a conta da ElevenLabs dizia que ela não tinha áudio (`has_audio` a falso). É o que eles mostram; o que fica escrito em contrato é com o jurista | o contrato de tratamento de dados da ElevenLabs |
 | **[confirmar 2]** | que a conversa escrita desaparece mesmo ao fim de 1 dia, e se ficam cópias de segurança ou registos do lado deles. Até lá os textos 3 e 6 e o aviso só dizem o que pedimos | a mesma conversa, no dia seguinte; e o contrato de tratamento de dados da ElevenLabs |
 | **[confirmar 3]** | quanto tempo a Anthropic guarda o texto, e onde | o contrato e a política deles. Vale também para o debrief escrito, que já está no ar |
 | **[confirmar 4]** | em que países a ElevenLabs trata a voz, e que empresas usa por baixo | o contrato e a lista de subcontratantes deles. O endereço a que o browser se liga é `livekit.rtc.elevenlabs.io` |
