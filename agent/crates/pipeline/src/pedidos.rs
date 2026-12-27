@@ -304,13 +304,38 @@ impl Pedidos {
         }
     }
 
+    /// Os compostos que ele já usou, sem repetir.
+    fn compostos_usados(&self, p: &Pipeline) -> Vec<&'static str> {
+        let formula = p.formula().map_or(u8::MAX, |f| f.0);
+        let mut compostos = Vec::new();
+        for &(real, visual) in &self.compostos {
+            // Um que não se conhece: não se sabe quantos foram.
+            let Some(nome) = painel::composto(formula, real, visual).0 else {
+                return Vec::new();
+            };
+            if !compostos.contains(&nome) {
+                compostos.push(nome);
+            }
+        }
+        compostos
+    }
+
+    /// Só usou um composto de seco e a regra dos dois compostos aplica-se. A regra é a da F1 a seco. O jogo não diz
+    /// se a aplica: conta-se com ela quando ele conta com uma paragem. ⚠️ Por confirmar no jogo.
+    fn falta_composto(&self, p: &Pipeline) -> bool {
+        self.houve_janela
+            && p.f1_tyres()
+            && !p.coach.condition().is_wet()
+            && matches!(self.compostos_usados(p)[..], ["macio" | "medio" | "duro"])
+    }
+
     /// O que se sabe agora, para responder.
     fn factos(&self, p: &Pipeline) -> Facts {
         let volta = p.corrida.lap;
         let (corrida, f1) = (p.is_race(), p.source.game == Game::F1_25);
         // O que se mediu é do início da volta: tira-se a parte que já se andou. Medido a poupar, é quantas dá a
         // quem deixar de o fazer.
-        let andou = p.parte_da_volta().unwrap_or(1.0);
+        let andou = p.andou();
         let medido = p.car_health.fuel_laps(volta).map(|v| v - andou);
         let combustivel = p.voltas_sem_poupar().or(medido);
         let painel = p.painel.painel();
@@ -349,6 +374,7 @@ impl Pedidos {
                 && voltas.laps().iter().all(|l| !l.valid),
             pit_window: p.corrida.window().filter(|_| corrida),
             pit_stops: p.corrida.pit_stops,
+            compound_due: corrida && f1 && self.falta_composto(p),
             asked_stop: self.quer.parar.map(|q| q.alvo),
             late_in_lap: p.tarde_na_volta(),
             wear: desgaste.filter(|_| painel.pneus.is_some()),
@@ -797,6 +823,11 @@ impl Pipeline {
         x.is_finite().then(|| x.clamp(0.0, 1.0))
     }
 
+    /// O que já se andou desta volta, para contar combustível: sem se saber, conta-se como toda.
+    pub(crate) fn andou(&self) -> f32 {
+        self.parte_da_volta().unwrap_or(1.0)
+    }
+
     /// A primeira volta em que ele ainda pode entrar nas boxes.
     fn volta_que_da(&self) -> u8 {
         self.corrida
@@ -839,24 +870,6 @@ impl Pipeline {
             return None;
         }
         let pedidos = &self.conselheiros.pedidos;
-        let formula = self.formula().map_or(u8::MAX, |f| f.0);
-        let mut compostos: Vec<&'static str> = Vec::new();
-        for &(real, visual) in &pedidos.compostos {
-            // Um que não se conhece: não se sabe quantos foram.
-            let Some(nome) = painel::composto(formula, real, visual).0 else {
-                compostos.clear();
-                break;
-            };
-            if !compostos.contains(&nome) {
-                compostos.push(nome);
-            }
-        }
-        // A regra é a da F1 a seco. O jogo não diz se a aplica: conta-se com ela quando ele conta com uma
-        // paragem. ⚠️ Por confirmar no jogo.
-        let falta_composto = pedidos.houve_janela
-            && self.f1_tyres()
-            && !self.coach.condition().is_wet()
-            && matches!(compostos[..], ["macio" | "medio" | "duro"]);
         let danos = self.car_damage();
         let gasto = danos.and_then(|d| {
             let maior = pneu_mais_gasto(d).filter(|w| *w > 0.0)?;
@@ -871,8 +884,8 @@ impl Pipeline {
                 .corrida
                 .window()
                 .filter(|_| self.corrida.pit_stops == 0),
-            compostos,
-            falta_composto,
+            compostos: pedidos.compostos_usados(self),
+            falta_composto: pedidos.falta_composto(self),
             gasto,
             dano_asa: dano_asa.filter(|p| *p <= 100),
             asa: self.setup.map(|s| s.front_wing).filter(|a| *a > 0),

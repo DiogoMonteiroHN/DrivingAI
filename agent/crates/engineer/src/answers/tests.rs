@@ -340,6 +340,21 @@ fn what_he_knows_is_said_as_soon_as_it_is_recorded() {
         assert_eq!(diz_com_tudo(q, &f), certo, "{q:?}");
         assert_eq!(diz(q, &f), VER_PAINEL, "{q:?}");
     }
+    // Parou, mas a paragem obrigatória ainda está por fazer: o ecrã di-lo em cada língua.
+    let por_fazer = Facts {
+        compound_due: true,
+        ..parou
+    };
+    assert_eq!(diz_com_tudo(PitWindow, &por_fazer), VER_PAINEL);
+    for (l, falta) in [
+        (Lingua::PtPt, "Falta usar outro composto."),
+        (Lingua::PtBr, "Falta usar outro composto."),
+        (Lingua::EsEs, "Falta usar otro compuesto."),
+        (Lingua::EnGb, "You still have to use another compound."),
+    ] {
+        let a = answer(PitWindow, &por_fazer, &Recorded::default(), l);
+        assert!(a.screen.ends_with(falta), "{a:?}");
+    }
     // Entre os dois limites não se diz nem que sim nem que não. A quem pergunta como estão, não se fala do fim.
     assert_eq!(diz_com_tudo(TyresLast, &pneus(79.0)), VER_PAINEL);
     assert_ne!(diz_com_tudo(Tyres, &pneus(90.0)), PNEUS_NAO_AGUENTAM);

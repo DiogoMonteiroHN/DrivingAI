@@ -837,6 +837,32 @@ fn the_best_lap_with_a_braking_priority_open() {
     assert_eq!(com(false, &melhor), ["Boa volta!"]);
 }
 
+/// O elogio que já diz a curva da prioridade cala o anúncio dela, que ainda espera pelo estado do carro: senão
+/// ouvia a mesma curva três vezes na mesma volta, com o conselho.
+#[test]
+fn the_praise_that_names_the_corner_replaces_the_announcement() {
+    // Trava cedo na 3, e na 11 faz as outras duas melhor do que nunca.
+    let mut erro = TRACK;
+    erro[2].3 = 18.0;
+    let mut melhor = erro;
+    melhor[0].1 += 8.0;
+    melhor[1].1 += 16.0;
+    let mut e = Ensaio::corrida();
+    e.voltas(1..=8, &TRACK);
+    e.voltas(9..=10, &erro);
+    e.voltas(11..=11, &melhor);
+    e.voltas(12..=12, &[melhor[0], melhor[1], TRACK[2]]);
+    let da_3: Vec<_> = e.falas.iter().filter(|f| f.2.contains("curva 3")).collect();
+    let da_3: Vec<_> = da_3.iter().map(|f| (f.0, f.2.as_str())).collect();
+    assert_eq!(
+        da_3,
+        [
+            (12, "Boa volta! Mas ainda há tempo na travagem da curva 3."),
+            (12, "A seguir, curva 3: trava 15 metros mais tarde."),
+        ]
+    );
+}
+
 /// Um aviso sai no mesmo sítio com e sem um conselho a tocar: corta-o. E com um carro lento ou parado mais
 /// à frente não se manda travar mais tarde, nem depois do aviso.
 #[test]

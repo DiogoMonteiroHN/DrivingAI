@@ -520,18 +520,47 @@ fn outside_a_race_box_is_answered_and_not_remembered() {
     assert_eq!(e.p.paragem(), None);
 }
 
+/// Os jogos de pneus que ele já usou, pelo composto que se vê.
+fn jogos(visuais: &[u8]) -> Vec<u8> {
+    let mut b = historico(0, &[60_000, 61_000]);
+    b[31] = visuais.len() as u8;
+    // Depois das 100 voltas (29 + 7 + 100 × 14): volta em que acabou, composto real e visual.
+    for (k, v) in visuais.iter().enumerate() {
+        b[1436 + 3 * k..1439 + 3 * k].copy_from_slice(&[255, 18, *v]);
+    }
+    b
+}
+
+/// Parou só por um dano e voltou com o mesmo composto: a paragem obrigatória ainda está por fazer, e "Já
+/// paraste." soava a feita. O ecrã diz o que falta.
+#[test]
+fn a_stop_for_damage_is_not_the_compulsory_one() {
+    let com = |visuais: &[u8]| {
+        let mut e = Ensaio::corrida();
+        e.cena.janela = (9, 12);
+        e.voltas(1..=2, &TRACK);
+        e.cena.paragens = 1;
+        e.cena.ja = vec![jogos(visuais)];
+        e.troco(3, &TRACK, 0.0..600.0, |_, _| ());
+        let falta = e.p.paragem().unwrap().falta_composto;
+        // A resposta espera por uma reta: o que se ouve é o mesmo.
+        e.p.set_conversation_duration(e.now, Duration::from_secs(3));
+        let r = pede(&mut e, "Quando paramos?");
+        acaba(&mut e, 3, 600.0);
+        assert_eq!(e.quando(&r), [3], "{:?}", e.falas);
+        (falta, r, e.p.ultima_resposta().unwrap().to_string())
+    };
+    let (falta, r, ecra) = com(&[16, 16]);
+    assert_eq!((falta, r.as_str()), (true, VER_PAINEL));
+    assert_eq!(ecra, "Já paraste. Falta usar outro composto.");
+    let (falta, r, ecra) = com(&[16, 18]);
+    assert_eq!((falta, r.as_str()), (false, JA_PARASTE));
+    assert!(!ecra.contains("composto"), "{ecra}");
+}
+
 /// Antes de parar vê-se só o que o jogo diz.
 #[test]
 fn the_facts_before_the_stop_come_from_the_game() {
-    let jogos = |visuais: &[u8]| {
-        let mut b = historico(0, &[60_000, 61_000]);
-        b[31] = visuais.len() as u8;
-        // Depois das 100 voltas (29 + 7 + 100 × 14): volta em que acabou, composto real e visual.
-        for (k, v) in visuais.iter().enumerate() {
-            b[1436 + 3 * k..1439 + 3 * k].copy_from_slice(&[255, 18, *v]);
-        }
-        b
-    };
     let com = |visuais: &[u8], tempo: u8, janela: (u8, u8)| {
         let mut e = Ensaio::corrida();
         (e.cena.janela, e.cena.tempo, e.cena.asa) = (janela, tempo, 12);

@@ -351,7 +351,12 @@ impl CarHealth {
 
     /// O consumo (kg) das voltas normais com esta pista e este tipo de pneus, da última para a primeira.
     fn this_pace(&self) -> impl Iterator<Item = f32> {
-        let since = self.old_paces.last().map_or(0, |o| o.lap);
+        self.this_pace_after(0)
+    }
+
+    /// O mesmo, só das voltas depois da volta `lap`.
+    fn this_pace_after(&self, lap: u8) -> impl Iterator<Item = f32> {
+        let since = self.old_paces.last().map_or(0, |o| o.lap).max(lap);
         let mine = self.fuel_used.iter().rev().filter(move |u| u.0 > since);
         mine.map(|u| u.1)
     }
@@ -359,6 +364,15 @@ impl CarHealth {
     /// O das últimas.
     fn recent(&self) -> Vec<f32> {
         self.this_pace().take(FUEL_SAMPLES).collect()
+    }
+
+    /// Só ao que ele gastou depois da volta `lap`, o depósito não chega às `left` voltas que faltam? Sem voltas
+    /// medidas que cheguem não se sabe: `false`.
+    pub fn short_since(&self, lap: u8, left: f32) -> bool {
+        let used: Vec<f32> = self.this_pace_after(lap).take(FUEL_SAMPLES).collect();
+        let tank = self.tank.filter(|_| used.len() >= FUEL_MIN_SAMPLES);
+        tank.and_then(|t| fuel_laps(t.1, &used))
+            .is_some_and(|n| n + fuel_tolerance(left, true) < left)
     }
 
     /// O que se conta que ele gaste por volta (kg) se deixar de poupar: o que se mediu ou, sem medida, a volta

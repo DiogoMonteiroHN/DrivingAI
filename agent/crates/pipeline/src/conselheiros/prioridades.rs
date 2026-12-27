@@ -520,7 +520,8 @@ impl Pipeline {
                     && self.em_corrida()
                     && !self.prefs.is_muted(Topic::Fatigue) =>
             {
-                // Diz a mesma curva: o anúncio era dizê-lo duas vezes.
+                // Diz a mesma curva: o anúncio, na fila ou ainda por entregar, era dizê-lo duas vezes.
+                self.conselheiros.prioridades.anuncio = None;
                 self.arbiter.withdraw(|m| m.key == ANNOUNCE_KEY);
                 t
             }

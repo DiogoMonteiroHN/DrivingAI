@@ -86,6 +86,8 @@ pub struct Facts {
     /// Janela de paragem do jogo (volta ideal, última).
     pub pit_window: Option<(u8, u8)>,
     pub pit_stops: u8,
+    /// Só usou um composto e a regra pede dois: a paragem obrigatória ainda está por fazer.
+    pub compound_due: bool,
     /// A volta em que o piloto pediu para parar.
     pub asked_stop: Option<u8>,
     /// Já vai no fim da volta: nesta já não dá para entrar nas boxes.
@@ -538,6 +540,16 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
             na_volta(n)
         };
         return (say, screen);
+    }
+    if f.pit_stops > 0 && f.compound_due {
+        // Parou por um dano, com o mesmo composto: "Já paraste." soava a paragem feita.
+        let t = [
+            "Já paraste. Falta usar outro composto.",
+            "Você já parou. Falta usar outro composto.",
+            "Ya has parado. Falta usar otro compuesto.",
+            "You have already stopped. You still have to use another compound.",
+        ];
+        return (None, escolhe(l, t).into());
     }
     if f.pit_stops > 0 {
         // A janela que o jogo dá pode ainda ser a da paragem que já se fez.

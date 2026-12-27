@@ -27,7 +27,9 @@
 //! - há um orçamento de frases por volta ([`crate::budget`]), a partir do momento em que quem chama
 //!   diz em que volta vai ([`Arbiter::on_lap`]).
 //!
-//! Nada disto atrasa nem cala a segurança, as regras, as penalizações, a chuva ou um dano.
+//! Nada disto atrasa nem cala a segurança, as regras, as penalizações, a chuva ou um dano. Há uma exceção, de
+//! propósito: "Com esta chuva, trava mais cedo." espera pela ordem de parar que esteja na fila, uns
+//! segundos (o aviso de que chove não espera).
 
 use std::cell::OnceCell;
 
@@ -730,10 +732,12 @@ impl Arbiter {
                 .map(|(i, _)| i)
         };
         // O que não espera pela frase que está a tocar, nem pelo intervalo depois dela, passa à frente do que
-        // espera. Se já ninguém tem de esperar, conta a vez de cada uma: a ordem de parar sai antes de "Com esta
-        // chuva, trava mais cedo.".
+        // espera. Só "Com esta chuva, trava mais cedo.", que não é urgente, dá a vez à ordem de parar quando já
+        // ninguém tem de esperar.
         let free = !s.speaking && gap_over(self.last_said_ms, s.now_ms);
-        let now = |m: &Message| m.priority == Priority::Critical || !free && self.breaks_in(m, &s);
+        let first = |m: &Message| !free || m.priority == Priority::High;
+        let now =
+            |m: &Message| m.priority == Priority::Critical || first(m) && self.breaks_in(m, &s);
         let i = best(&now).or_else(|| best(&|_| true))?;
         let priority = self.queue[i].priority;
 

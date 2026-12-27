@@ -139,7 +139,8 @@ struct SlipTold {
     /// O número e as décimas que ouviu.
     corner: u8,
     said_ms: f32,
-    topic: Topic,
+    /// A causa que ouviu.
+    why: Option<Slipped>,
     apex_m: f32,
     /// A volta da passagem.
     lap: u8,
@@ -292,7 +293,7 @@ impl Priorities {
             self.slips.told.push(SlipTold {
                 corner: s.corner,
                 said_ms: s.said_ms,
-                topic: s.topic(),
+                why: s.why,
                 apex_m: s.apex_m,
                 lap: s.lap,
                 at: (lap, d),
@@ -316,9 +317,12 @@ impl Priorities {
     }
 
     /// Queixou-se do que acabou de ouvir ("não dá para travar mais tarde na curva 8"): larga-se essa curva, também
-    /// como prioridade. `false`: não era disso.
+    /// como prioridade. A quem só ouviu o tempo serve qualquer causa. `false`: não era disso.
     pub fn drop_slip(&mut self, corner: Option<u8>, topic: Topic, lap: u8, d: f32) -> bool {
-        let mine = |t: &&SlipTold| t.topic == topic && corner.is_none_or(|n| n == t.corner);
+        let about = |w: Slipped| w.topic() == topic;
+        let any = || Slipped::ALL.into_iter().any(about);
+        let mine =
+            |t: &&SlipTold| t.why.map_or_else(any, about) && corner.is_none_or(|n| n == t.corner);
         let Some(apex_m) = self.just_told(lap, d).filter(mine).map(|t| t.apex_m) else {
             return false;
         };

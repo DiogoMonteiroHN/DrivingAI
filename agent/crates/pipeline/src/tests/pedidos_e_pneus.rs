@@ -12,7 +12,7 @@ use crate::pedidos::e_resposta;
 use drivingai_engineer::Detail;
 use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, WORN, asks_to_save_fuel};
 use drivingai_engineer::race_follow::WINDOW_OPEN;
-use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, PNEUS_BEM, VER_PAINEL};
+use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, PNEUS_BEM, POUPA_MAIS, VER_PAINEL};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES, fuel_laps_said};
 
 const PNEUS: &str = "Como estão os pneus?";
@@ -445,6 +445,63 @@ fn asking_about_the_fuel_does_not_make_him_stop_saving() {
         let chega = ouvidas.iter().find(|o| o.chega()).unwrap();
         assert_eq!(ordem, chega.volta, "{ouvidas:?}");
     }
+}
+
+/// Quem ouve que já pode deixar de poupar e pergunta logo a seguir ouve o mesmo, e nunca que é à justa.
+#[test]
+fn enough_is_never_followed_by_only_just_enough() {
+    for (sobra, poupa) in [(-0.4, 1.6), (-0.4, 1.7), (-0.5, 1.7), (-0.5, 1.8)] {
+        let mut ouviu = None;
+        obedece(sobra, poupa, |p, n, ts, _| {
+            if ouviu.is_some() || p.corrida.lap != n {
+                return;
+            }
+            let dita = p.said.iter().find(|x| x.key == CHEGA);
+            if let Some(t) = dita.map(|x| x.text.clone()) {
+                ouviu = Some((t, p.on_driver_said(COMB, ts).unwrap()));
+            }
+        });
+        let (disse, respondeu) = ouviu.expect("ouve que já chega");
+        assert_eq!(disse, respondeu, "{sobra} {poupa}");
+    }
+}
+
+/// Atrás do Safety Car não se mede o que se gasta, e a conta ainda leva voltas de antes do pedido. A quem já poupa
+/// o que é preciso não se diz que assim não chega; a quem não poupa nada, diz-se.
+#[test]
+fn who_already_saves_enough_is_not_told_that_it_is_not() {
+    let com = |sc: bool, kg_na_4: f32, poupa: f32| {
+        let mut e = Ensaio::corrida();
+        let mut kg = kg_na_4 + 6.0;
+        let (mut verdade, mut falsas) = (Vec::new(), Vec::new());
+        for n in 1..=13u8 {
+            let atras = sc && (5..=6).contains(&n);
+            e.cena.sc = u8::from(atras);
+            let gasta = match n {
+                ..=3 => 2.0,
+                _ if atras => 1.4,
+                _ => poupa,
+            };
+            let inicio = kg;
+            e.troco(n, &TRACK, 0.0..LEN + 1.0, |d, c| {
+                c.kg = Some(inicio - gasta * d.max(0.0) / LEN);
+            });
+            kg -= gasta;
+            if e.quando(POUPA_MAIS).contains(&n) {
+                let chega = inicio / poupa >= f32::from(21 - n);
+                if chega { &mut falsas } else { &mut verdade }.push(n);
+            }
+        }
+        assert_eq!(e.quando(SAVE_FUEL).first(), Some(&4), "{:?}", e.falas);
+        (verdade, falsas)
+    };
+    let nunca: Vec<u8> = Vec::new();
+    for (sc, kg) in [(true, 30.0), (true, 30.5), (false, 30.0)] {
+        assert_eq!(com(sc, kg, 1.7).1, nunca, "{sc} {kg}");
+    }
+    // Não poupa nada: à segunda vez já o ouve. Com o Safety Car pelo meio, assim que há duas voltas medidas.
+    assert_eq!(com(false, 30.0, 2.0), (vec![7, 10, 13], nunca.clone()));
+    assert_eq!(com(true, 30.0, 2.0), (vec![10, 13], nunca));
 }
 
 /// Sem se saber da paragem, quem pergunta não ouve que estão bem uns pneus que daí a duas voltas estão gastos: vê

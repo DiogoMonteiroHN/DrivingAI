@@ -793,7 +793,8 @@ impl LiveCoach {
             summary.retain(|a| !(said && a.findings.is_empty()));
             summary.sort_by_key(|a| a.findings.is_empty());
         }
-        let near = |r: &Lap| lap.usable() && lap.time_ms <= r.time_ms + r.time_ms / 100;
+        let near =
+            |r: &Lap| lap.usable() && lap.time_ms <= r.time_ms.saturating_add(r.time_ms / 100);
         self.settling = if self.reference.as_ref().is_some_and(near) {
             0
         } else {

@@ -809,6 +809,33 @@ fn a_complaint_about_the_slip_drops_that_corner() {
     assert_eq!([repete(false), repete(true)], [true, false]);
 }
 
+/// Quem só ouviu o tempo não ouviu uma causa: queixe-se da travagem, da velocidade ou do acelerador dessa curva,
+/// é disto.
+#[test]
+fn a_complaint_about_a_slip_without_a_cause_drops_that_corner() {
+    let com = |corner: Option<u8>, topic: Topic| {
+        let mut c = Corrida::que_passa(3);
+        let (de, _) = c.troco_da_8();
+        let faz = |c: &mut Corrida, n: u8| {
+            let l = volta_que_custa(n, &[(8, Devagar(40.0), 200.0, 300.0)]);
+            c.faz(&atrasa(&l, de - 60.0, de + 40.0, 50.0));
+        };
+        faz(&mut c, 4);
+        assert_eq!(c.custos(), [(4, "Curva 8: mais cinco décimas.".into())]);
+        let largou = c.p.drop_slip(corner, topic, 5, 10.0);
+        c.mais(&[], 4);
+        faz(&mut c, 9);
+        (largou, c.voltas())
+    };
+    for topic in [Topic::Braking, Topic::CornerSpeed, Topic::Throttle] {
+        assert_eq!(com(Some(8), topic), (true, vec![4]), "{topic:?}");
+        assert_eq!(com(None, topic), (true, vec![4]), "{topic:?}");
+    }
+    let nao = (false, vec![4, 9]);
+    assert_eq!(com(Some(11), Topic::Braking), nao);
+    assert_eq!(com(None, Topic::Tyres), nao);
+}
+
 /// Foi cortada a meio e já não se repete: não conta como dita, e a curva seguinte ainda pode falar.
 #[test]
 fn a_slip_that_was_not_heard_does_not_count() {
