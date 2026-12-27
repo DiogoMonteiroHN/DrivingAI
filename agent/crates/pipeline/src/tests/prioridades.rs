@@ -83,7 +83,7 @@ fn who_never_repeats_a_mistake_can_ask_where_he_loses_time() {
     let ecra = e.p.ultima_resposta().unwrap();
     assert!(ecra.starts_with("Ainda não há voltas"), "{ecra}");
     e.voltas(3..=3, &TRACK);
-    for (n, k, kmh) in [(4, 1, 12.0), (5, 0, 25.0), (6, 2, 10.0), (7, 1, 6.0)] {
+    for (n, k, kmh) in [(4, 1, 15.0), (5, 0, 25.0), (6, 2, 10.0), (7, 1, 9.0)] {
         e.voltas(n..=n, &mais_devagar(k, kmh));
     }
     e.troco(8, &TRACK, 0.0..300.0, |_, _| ());

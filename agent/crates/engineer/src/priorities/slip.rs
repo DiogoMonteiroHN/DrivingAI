@@ -3,7 +3,7 @@
 //!
 //! As prioridades só falam de erros que se repetem; quem conduz de forma irregular quase não os repete.
 //! Aqui diz-se, à saída de uma curva, o que ela acabou de custar e porquê. É um facto do que aconteceu:
-//! não pede metros nem manda fazer nada. Sem uma causa clara, cala-se.
+//! não pede metros nem manda fazer nada. Sem uma causa clara diz-se só o tempo, e só se foi muito.
 //!
 //! O tempo mede-se contra o que o próprio piloto já fez nessa curva, nesta corrida, com um carro
 //! parecido, e sem o que se está a perder em todas as curvas. Na dúvida diz-se menos do que foi.
@@ -23,9 +23,12 @@ const SLIP_COSTS_MS: f32 = 200.0;
 const SLIP_TOO_MUCH_MS: f32 = 1_000.0;
 /// Menos do que uma décima não se diz.
 const SLIP_SAY_MS: f32 = 100.0;
+/// Sem se saber porquê, só a partir de três décimas: é "Curva 8: mais três décimas.", e mais nada.
+const SLIP_ALONE_MS: f32 = 300.0;
 /// Passagens limpas com que comparar.
 const SLIP_LIKE: usize = 3;
-/// Chegou à curva mais devagar do que isto (km/h): o erro foi na anterior.
+/// Chegou à curva mais devagar do que isto (km/h): o erro foi na anterior, a não ser que lá tenha passado o dobro
+/// disso mais devagar. Aí a curva também custou, mas não se sabe porquê.
 const SLIP_ENTRY_KMH: f32 = 10.0;
 /// Travar cedo custa antes do ponto mais lento, e acelerar tarde custa depois: esta parte da perda, pelo
 /// menos.
@@ -58,6 +61,8 @@ pub enum Slipped {
 }
 
 impl Slipped {
+    const ALL: [Self; 4] = [Self::Late, Self::Early, Self::Slow, Self::Throttle];
+
     pub fn topic(self) -> Topic {
         match self {
             Self::Late | Self::Early => Topic::Braking,
@@ -98,12 +103,23 @@ pub struct Slip {
     /// O que se diz (ms): contra o meio das duas melhores passagens, sem a perda comum. Uma só pode ter
     /// sido sorte.
     pub said_ms: f32,
-    pub why: Slipped,
+    /// `None`: não se vê uma causa clara, e diz-se só o tempo.
+    pub why: Option<Slipped>,
+}
+
+impl Slip {
+    pub fn topic(&self) -> Topic {
+        self.why.map_or(Topic::CornerSpeed, Slipped::topic)
+    }
 }
 
 /// "Curva 8: mais três décimas. Travaste tarde." As décimas arredondam-se para baixo.
 pub fn slip_text(s: &Slip) -> String {
-    passagem(s.corner, (s.said_ms / 100.0) as usize, s.why.text())
+    let tenths = (s.said_ms / 100.0) as usize;
+    match s.why {
+        Some(why) => passagem(s.corner, tenths, why.text()),
+        None => so_o_tempo(s.corner, tenths),
+    }
 }
 
 /// O que se sabe das passagens desta volta, e o que já se disse.
@@ -188,8 +204,8 @@ impl Pass {
 }
 
 impl Priorities {
-    /// O carro andou: se acabou de sair de uma curva que custou claramente mais do que ele costuma fazer, e
-    /// se sabe porquê, diz-se. Só quando [`Self::on_progress`] não teve nada a dizer.
+    /// O carro andou: se acabou de sair de uma curva que custou claramente mais do que ele costuma fazer, diz-se,
+    /// com a causa se se vir. Só quando [`Self::on_progress`] não teve nada a dizer.
     pub fn slip(
         &mut self,
         samples: &[Sample],
@@ -235,24 +251,35 @@ impl Priorities {
     /// O que se passa ainda deixa dizê-la? (Uma volta anulada, um dano ou uma ordem podem vir enquanto ela
     /// espera pela vez.)
     pub fn slip_serves(&self, s: &Slip, h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> bool {
-        let f = s.why.finding();
+        let f = s.why.map(Slipped::finding);
         let mine = |o: &&Open| near(o.apex_m, s.apex_m);
         // Da curva da prioridade, só antes de se ouvir o conselho, e nunca o contrário do que ele vai pedir.
-        let left_to_it =
-            |o: &Open| !o.told.is_empty() || discriminant(&o.c.finding) != discriminant(&f);
+        // (Sem se saber a causa, pode ser a contrária.)
+        let same = |o: &Open| {
+            f.as_ref()
+                .is_some_and(|f| discriminant(&o.c.finding) == discriminant(f))
+        };
+        let left_to_it = |o: &Open| !o.told.is_empty() || !same(o);
         // Um pneu que escorrega explica tudo menos ter travado tarde.
-        let slides = s.why != Slipped::Late && self.slipping.contains(&s.apex_m);
+        let slides = s.why != Some(Slipped::Late) && self.slipping.contains(&s.apex_m);
+        // Uma ordem de poupar explica algumas causas: sem se saber qual foi, pode ser uma dessas.
+        let wants = |w: Slipped| h.orders.wants(prefs.mode, &w.finding());
+        let wanted = s
+            .why
+            .map_or_else(|| Slipped::ALL.into_iter().all(wants), wants);
         let place = self.site(s.apex_m).filter(|x| x.known);
         prefs.detail != Detail::Minimal
-            && !prefs.is_muted(s.why.topic())
+            && !prefs.is_muted(s.topic())
             && h.laps_left.is_none_or(|l| l > QUIET_LAST_LAPS)
+            // Vai parar já: na volta seguinte são outros pneus.
+            && !h.box_now
             && !coach.condition().is_wet()
             && h.car.is_some_and(|c| !damaged(&c))
             && self.void.is_none_or(|v| v.0 != s.lap)
             && place.is_some_and(|x| x.place.number == s.corner)
             && !self.open.as_ref().filter(mine).is_some_and(left_to_it)
             && !self.closed.iter().any(|o| mine(&o))
-            && h.orders.wants(prefs.mode, &f)
+            && wanted
             && !h.orders.corner_taken(s.corner)
             && !slides
             && !self.too_small(s.said_ms)
@@ -265,7 +292,7 @@ impl Priorities {
             self.slips.told.push(SlipTold {
                 corner: s.corner,
                 said_ms: s.said_ms,
-                topic: s.why.topic(),
+                topic: s.topic(),
                 apex_m: s.apex_m,
                 lap: s.lap,
                 at: (lap, d),
@@ -318,15 +345,17 @@ impl Priorities {
         now.map_or(before, |n| n.max(before)).max(0.0)
     }
 
-    /// O que esta curva custou na volta em curso (ms), sem o que se perde em todas. `None`: ainda não a fez, ou
-    /// não conta.
+    /// O que esta curva custou na volta em curso (ms), sem o que se perde em todas, se foi dela que ele ouviu falar
+    /// agora. As outras já feitas não contam: a meio da volta, só essas levavam uma passagem a mais.
     pub(super) fn lost_now(&self, apex_m: f32) -> Option<f32> {
-        let running = self.slips.lap == self.lap.wrapping_add(1);
-        let here = self.slips.seen.iter().find(|x| running && x.0 == apex_m)?;
+        let now = self.lap.wrapping_add(1);
+        let last = self.slips.told.last().filter(|t| t.lap == now);
+        let heard = self.slips.lap == now && last.is_some_and(|t| t.apex_m == apex_m);
+        let here = self.slips.seen.iter().find(|x| heard && x.0 == apex_m)?;
         Some((here.1? - self.common_now(apex_m)).max(0.0))
     }
 
-    /// Esta passagem custou claramente, e sabe-se porquê? `common`: o que se perde em todas as curvas.
+    /// Esta passagem custou claramente? (E, se se vir, porquê.) `common`: o que se perde em todas as curvas.
     fn judge(&self, s: &Site, p: &Pass, common: f32) -> Option<Slip> {
         let same = |b: &&Pass| b.clean && b.lap != p.lap && p.like(b);
         let mut like: Vec<&Pass> = s.passes.iter().filter(same).collect();
@@ -339,11 +368,17 @@ impl Priorities {
         if like.len() < SLIP_LIKE || !costs || p.ms <= half {
             return None;
         }
-        if best.entry_kmh? - p.entry_kmh? >= SLIP_ENTRY_KMH {
+        let arrived = best.entry_kmh? - p.entry_kmh?;
+        let from_before = arrived >= SLIP_ENTRY_KMH;
+        if from_before && best.seen.min_speed_kmh - p.seen.min_speed_kmh < 2.0 * arrived {
             return None;
         }
         let said_ms = p.ms - (best.ms + second.ms) / 2.0 - common;
         if said_ms < SLIP_SAY_MS {
+            return None;
+        }
+        let why = reason(p, &like).filter(|_| !from_before);
+        if why.is_none() && said_ms < SLIP_ALONE_MS {
             return None;
         }
         Some(Slip {
@@ -353,7 +388,7 @@ impl Priorities {
             end_m: s.place.window_m.1,
             lap: p.lap,
             said_ms,
-            why: reason(p, &like)?,
+            why,
         })
     }
 }

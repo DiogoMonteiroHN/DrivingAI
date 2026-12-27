@@ -1898,7 +1898,7 @@ impl Pipeline {
                     especialistas::COMBUSTIVEL,
                     Topic::Fuel,
                     Priority::Normal,
-                    c.text(),
+                    self.pede_combustivel(),
                     now_ms,
                     HEALTH_TTL_MS,
                 ),

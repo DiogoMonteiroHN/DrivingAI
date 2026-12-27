@@ -141,11 +141,6 @@ impl Energia {
         }
     }
 
-    /// É nesta volta que ele disse que para?
-    fn para_nesta(p: &Pipeline) -> bool {
-        p.conselheiros.pedidos.para_em(p.corrida.lap)
-    }
-
     /// Pode-se falar da bateria agora?
     fn pode(&self, p: &Pipeline) -> bool {
         let devagar = p.a_andar_devagar(p.corrida.lap);
@@ -158,9 +153,9 @@ impl Energia {
             Message::new(call.key(), tema, normal, texto, now_ms, VALE_MS)
         };
         let m = match call {
-            // Na volta em que para, a reta dessa saída pode ser a das boxes.
+            // Na volta em que para (pediu-o, ou é a última da janela), a reta dessa saída pode ser a das boxes.
             EnergyCall::OvertakeAvailable { exit } => exit
-                .filter(|_| !Self::para_nesta(p))
+                .filter(|_| !p.para_nesta_volta())
                 .and_then(|n| self.com_sitio(p, n, call.text()))
                 .map(|(texto, onde)| nova(texto).within(onde))
                 .unwrap_or_else(|| nova(EnergyCall::OvertakeAvailable { exit: None }.text())),
@@ -272,7 +267,9 @@ impl Conselheiro for Energia {
                 p.ja_ouvida(MODE_KEY);
                 self.motor.heard(MODE_KEY, volta);
             }
-            k if e_resposta(k) && m.text == BATERIA_CHEIA => self.motor.told_to_spend(volta),
+            k if e_resposta(k) && m.text == BATERIA_CHEIA => {
+                self.motor.told_to_spend(volta, p.distancia_volta);
+            }
             _ => {}
         }
     }
@@ -289,7 +286,7 @@ impl Conselheiro for Energia {
                 let mut fila = p.arbiter.pending().iter();
                 !fila.any(|m| m.key == OVERTAKE_KEY && m.text != OVERTAKE)
             };
-            let para = chave == OVERTAKE_KEY && Self::para_nesta(p) && !sem_sitio();
+            let para = chave == OVERTAKE_KEY && p.para_nesta_volta() && !sem_sitio();
             self.pode(p) && !desligado && !para && self.motor.still_true(chave)
         })
     }

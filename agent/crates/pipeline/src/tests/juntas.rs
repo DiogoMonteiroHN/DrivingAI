@@ -10,16 +10,25 @@ use drivingai_engineer::car_health::SAVE_FUEL;
 use drivingai_engineer::energy::OVERTAKE_KEY;
 use drivingai_engineer::priorities::SLIP_KEY;
 use drivingai_engineer::speech::corrida::{
-    BOX_NESTA_VOLTA, OVERTAKE, PARAGEM_NO_JOGO, PNEUS_BEM, VER_PAINEL,
+    BOX_NESTA_VOLTA, OVERTAKE, PARAGEM_NO_JOGO, PNEUS_BEM, POUPA_MAIS, VER_PAINEL,
 };
-use drivingai_engineer::stint::SAVE_TYRES;
+use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 
 const CEDO: &str = "Curva 1: mais duas décimas. Travaste cedo.";
+const NA_3: &str = "Onde perdeste mais tempo foi na curva 3.";
+const MAIS_TARDE_NA_3: &str = "A seguir, curva 3: trava 15 metros mais tarde.";
 const DEVAGAR: &str = "Curva 1: mais quatro décimas. Passaste devagar.";
 /// Já à saída da curva 1, onde se pode dizer o que ela custou.
 const SAIDA_DA_1: f32 = 850.0;
 const FIM: f32 = LEN + 1.0;
+
+/// Trava cedo na curva 3.
+fn cedo_na_3() -> Corners {
+    let mut c = TRACK;
+    c[2].3 = 22.0;
+    c
+}
 
 /// Uma corrida de 20 voltas num carro de 2026. Gasta 2 kg por volta.
 struct Tudo {
@@ -182,23 +191,29 @@ fn a_slip_he_was_told_to_make_is_not_said() {
 /// se manda poupar os pneus.
 #[test]
 fn an_order_heard_while_the_slip_waits_takes_it_away() {
-    // Ocupada desde a meta da volta 4: ainda não ouviu que falta combustível.
-    let com = |kg: f32| {
+    // Ocupada desde a meta da volta 4: ainda não ouviu que falta combustível. Com a ordem já à espera da vez, a
+    // frase nem chega à fila; a quem calou o combustível, só a resposta a dá.
+    let com = |kg: f32, calado: bool| {
         let mut t = Tudo::novo();
         t.kg = kg;
+        if calado {
+            t.e.p.prefs_mut().mute(Topic::Fuel);
+        }
         t.voltas(1..=3, &TRACK);
         t.ocupada(true);
         t.troco(4, &TRACK, 0.0..FIM);
         t.ocupada(true);
         t.troco(5, &cedo(), 0.0..SAIDA_DA_1);
-        assert!(t.espera(SLIP_KEY));
+        assert_eq!(t.espera(SLIP_KEY), kg > 40.0 || calado);
         t.pede("Quanto combustível tenho?");
         t.ocupada(false);
         t.troco(5, &cedo(), SAIDA_DA_1..FIM);
         (t.quando(SAVE_FUEL).len(), t.quando(CEDO))
     };
-    assert_eq!(com(60.0), (0, vec![5]));
-    assert_eq!(com(39.0), (1, vec![]));
+    for calado in [false, true] {
+        assert_eq!(com(60.0, calado), (0, vec![5]));
+        assert_eq!(com(39.0, calado), (1, vec![]));
+    }
     let pneus = |gasta: f32, erro: &Corners, texto: &str| {
         let mut t = Tudo::novo();
         t.gasta = gasta;
@@ -311,6 +326,100 @@ fn nothing_about_the_last_corner_on_the_way_to_the_pits() {
         t.quando("Curva 3: mais duas décimas. Travaste cedo.")
     };
     assert_eq!((no_fim(false), no_fim(true)), (vec![6], vec![]));
+}
+
+/// O mesmo quando é o engenheiro que diz "Última volta da janela: para nesta volta.": nessa volta já não se fala do
+/// que uma curva custou. Com a janela a acabar uma volta depois, ouve-se.
+#[test]
+fn nothing_about_the_last_corner_on_the_last_lap_of_the_window() {
+    let com = |ultima: u8| {
+        let mut t = Tudo::novo();
+        t.e.cena.janela = (3, ultima);
+        t.voltas(1..=4, &TRACK);
+        t.voltas(5..=5, &cedo());
+        let para = "Última volta da janela: para nesta volta.";
+        assert_eq!(
+            t.quando(para).len(),
+            usize::from(ultima == 5),
+            "{:?}",
+            t.e.falas
+        );
+        t.quando(CEDO)
+    };
+    assert_eq!(com(5), [0u8; 0]);
+    assert_eq!(com(6), [5]);
+}
+
+/// A curva onde ele perde mais, com um conselho que a ordem dos pneus cala: a ordem só nasce na meta, com o estado
+/// do carro, um instante depois de a volta fechar. Não se anuncia uma curva que ficava sem conselho.
+#[test]
+fn a_corner_is_not_announced_when_the_tyres_shut_its_advice() {
+    let com = |gasta: f32| {
+        let mut t = Tudo::novo();
+        t.gasta = gasta;
+        t.voltas(1..=8, &TRACK);
+        t.voltas(9..=13, &cedo_na_3());
+        (
+            t.quando(SAVE_TYRES),
+            t.quando(NA_3),
+            t.quando(MAIS_TARDE_NA_3),
+        )
+    };
+    assert_eq!(com(2.0), (vec![], vec![12], vec![12, 13]));
+    assert_eq!(com(2.4), (vec![12], vec![], vec![]));
+}
+
+/// O mesmo com a ordem já à espera da vez quando a volta fecha, seja ela qual for.
+#[test]
+fn an_order_in_the_queue_already_counts_on_the_line() {
+    use crate::especialistas::{COMBUSTIVEL, STINT};
+    let com = |ordem: Option<(&str, Topic, &str)>| {
+        let mut t = Tudo::novo();
+        t.voltas(1..=8, &TRACK);
+        t.voltas(9..=10, &cedo_na_3());
+        t.ocupada(true);
+        t.troco(11, &cedo_na_3(), 0.0..FIM);
+        if let Some((chave, tema, texto)) = ordem {
+            let m = Message::new(chave, tema, Priority::Normal, texto, t.e.now, 60_000);
+            t.e.p.arbiter.push(m, &DriverPrefs::default());
+        }
+        t.troco(12, &cedo_na_3(), 0.0..60.0);
+        t.ocupada(false);
+        t.troco(12, &cedo_na_3(), 60.0..FIM);
+        (t.quando(NA_3), t.quando(MAIS_TARDE_NA_3))
+    };
+    assert_eq!(com(None), (vec![12], vec![12]));
+    for ordem in [
+        (COMBUSTIVEL, Topic::Fuel, SAVE_FUEL),
+        (COMBUSTIVEL, Topic::Fuel, POUPA_MAIS),
+        (STINT, Topic::Tyres, SAVE_TYRES),
+        (STINT, Topic::Tyres, REAR_TYRES),
+    ] {
+        assert_eq!(com(Some(ordem)), (vec![], vec![]), "{ordem:?}");
+    }
+    // Uma leitura não é uma ordem.
+    let leitura = (STINT, Topic::Tyres, PNEUS_BEM);
+    assert_eq!(com(Some(leitura)), com(None));
+}
+
+/// Quem ouve o pedido e continua a não chegar ao fim ouve isso mesmo, e não a mesma frase até à última volta. É a
+/// mesma ordem. Sem áudio, fica a de sempre.
+#[test]
+fn who_does_not_save_fuel_hears_it_is_not_enough() {
+    let com = |gravada: bool| {
+        let mut t = Tudo::novo();
+        let r = Recorded::new(move |x| gravada || x != POUPA_MAIS);
+        t.e.p.set_recorded(r);
+        t.kg = 37.0;
+        t.voltas(1..=12, &TRACK);
+        assert!(t.e.p.conselheiros.ordens.fuel);
+        (t.quando(SAVE_FUEL), t.quando(POUPA_MAIS))
+    };
+    let (primeira, depois) = com(true);
+    let (sempre, nunca) = com(false);
+    assert_eq!((primeira.len(), depois.len() >= 2), (1, true));
+    assert_eq!(sempre, [primeira, depois].concat());
+    assert_eq!(nunca, [0u8; 0]);
 }
 
 /// Um flashback para antes das três, ditas ou ainda à espera. A da curva já não aconteceu: não se diz, nem se

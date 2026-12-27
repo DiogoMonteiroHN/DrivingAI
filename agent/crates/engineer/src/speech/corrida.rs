@@ -156,10 +156,17 @@ pub const PASSAGEM_TARDE: &str = "Travaste tarde.";
 pub const PASSAGEM_CEDO: &str = "Travaste cedo.";
 pub const PASSAGEM_DEVAGAR: &str = "Passaste devagar.";
 pub const PASSAGEM_ACELERADOR: &str = "Aceleraste tarde.";
+pub const POUPA_MAIS: &str = "Assim não chegas ao fim. Poupa mais combustível.";
+pub const COMBUSTIVEL_A_JUSTA: &str = "Tens combustível à justa.";
+pub const PNEUS_NAO_AGUENTAM: &str = "Os pneus não aguentam até ao fim.";
+pub const JA_PARASTE: &str = "Já paraste.";
+pub const EM_PRIMEIRO: &str = "Vais em primeiro.";
+pub const MAIS_DE_METADE: &str = "Ainda tens mais de metade da bateria.";
+pub const MENOS_DE_METADE: &str = "Tens menos de metade da bateria.";
 
 /// Escritas antes de haver áudio. O das cinco primeiras já está gravado nas 4 línguas, e cada uma passa
-/// para [`FRASES`] no passo que a disser. Os quatro fins de [`passagem`] ainda estão por gravar. Sem o
-/// pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
+/// para [`FRASES`] no passo que a disser. Os quatro fins de [`passagem`] e o que vem a seguir ainda estão por
+/// gravar. Sem o pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
 const POR_GRAVAR: &[Frase] = &[
     Frase(ASA_MAIS_UM, &["wing.front_more"], Manda::Nada),
     Frase(ASA_MENOS_UM, &["wing.front_less"], Manda::Nada),
@@ -167,6 +174,13 @@ const POR_GRAVAR: &[Frase] = &[
     Frase(PASSAGEM_CEDO, &["pass.early"], Manda::Nada),
     Frase(PASSAGEM_DEVAGAR, &["pass.slow"], Manda::Nada),
     Frase(PASSAGEM_ACELERADOR, &["pass.throttle"], Manda::Nada),
+    Frase(POUPA_MAIS, &["fuel.still_short"], Manda::Nada),
+    Frase(COMBUSTIVEL_A_JUSTA, &["fuel.just_enough"], Manda::Nada),
+    Frase(PNEUS_NAO_AGUENTAM, &["tyres.not_to_end"], Manda::Nada),
+    Frase(JA_PARASTE, &["pit.already"], Manda::Nada),
+    Frase(EM_PRIMEIRO, &["gap.leading"], Manda::Nada),
+    Frase(MAIS_DE_METADE, &["energy.above_half"], Manda::Nada),
+    Frase(MENOS_DE_METADE, &["energy.below_half"], Manda::Nada),
 ];
 
 /// "mais uma décima." a "mais nove décimas.", com o número por extenso como na gravação.
@@ -207,27 +221,35 @@ pub fn passagem(curva: u8, decimas: usize, causa: &str) -> String {
     format!("Curva {curva}: mais {quanto}. {causa}")
 }
 
-/// Os pedaços de uma [`passagem`]. É ela toda ou nada: sem a causa não se diz só o tempo.
+/// "Curva 8: mais três décimas.", quando não se vê a causa.
+pub fn so_o_tempo(curva: u8, decimas: usize) -> String {
+    let quanto = DECIMAS[decimas.clamp(1, DECIMAS.len()) - 1];
+    format!("Curva {curva}: mais {quanto}.")
+}
+
+/// Os pedaços de uma [`passagem`], com ou sem a causa ([`so_o_tempo`]).
 fn pedacos_da_passagem(text: &str) -> Option<Vec<String>> {
     let text = text.strip_prefix("Curva ")?;
     let (curva, resto) = [": mais ", ", mais "]
         .iter()
         .find_map(|sep| text.split_once(sep))?;
-    let (quanto, causa) = resto.split_once(". ")?;
+    let (quanto, causa) = match resto.split_once(". ") {
+        Some((quanto, causa)) => (quanto, Some(causa)),
+        None => (resto.strip_suffix('.')?, None),
+    };
     let n = number(curva).filter(|n| !curva.starts_with('0') && (1..=CORNER_MAX).contains(n))?;
     let decimas = DECIMAS.iter().position(|d| *d == quanto)? + 1;
     let fim = match causa {
-        PASSAGEM_TARDE => "pass.late",
-        PASSAGEM_CEDO => "pass.early",
-        PASSAGEM_DEVAGAR => "pass.slow",
-        PASSAGEM_ACELERADOR => "pass.throttle",
-        _ => return None,
+        Some(PASSAGEM_TARDE) => Some("pass.late"),
+        Some(PASSAGEM_CEDO) => Some("pass.early"),
+        Some(PASSAGEM_DEVAGAR) => Some("pass.slow"),
+        Some(PASSAGEM_ACELERADOR) => Some("pass.throttle"),
+        Some(_) => return None,
+        None => None,
     };
-    Some(vec![
-        format!("corner.{n}"),
-        format!("delta.plus.{decimas}"),
-        fim.into(),
-    ])
+    let mut ids = vec![format!("corner.{n}"), format!("delta.plus.{decimas}")];
+    ids.extend(fim.map(String::from));
+    Some(ids)
 }
 
 /// O número escrito em `text`, se for o texto `modelo` (`Some(None)`: não tem número). Depois do

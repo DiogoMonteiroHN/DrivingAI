@@ -36,6 +36,7 @@
 //! furo (só a percentagem de dano de cada pneu): "Furo." não se diz.
 
 use crate::fuel_lift::fuel_laps;
+use crate::speech::corrida::POUPA_MAIS;
 
 /// Desgaste (%) do pneu mais gasto a partir do qual se diz "pneus gastos".
 pub const WORN_PCT: f32 = 60.0;
@@ -77,6 +78,11 @@ pub const WORN: &str = "Pneus gastos, estamos a perder aderência.";
 pub const FRONT_WING: &str = "Dano na asa da frente.";
 pub const SAVE_FUEL: &str = "Poupa combustível, levanta o pé antes das travagens.";
 
+/// Esta frase pede para poupar combustível: da primeira vez, ou a quem já o ouviu e continua a não chegar?
+pub fn asks_to_save_fuel(text: &str) -> bool {
+    text == SAVE_FUEL || text == POUPA_MAIS
+}
+
 /// As frases e o pedaço gravado de cada uma.
 pub const PHRASES: [(&str, &str); 3] = [
     (WORN, "tyres.worn"),
@@ -95,7 +101,10 @@ pub enum HealthCall {
 impl HealthCall {
     /// O aviso com este texto.
     pub fn from_text(text: &str) -> Option<Self> {
-        [Self::TyresWorn, Self::FrontWing, Self::SaveFuel]
+        if asks_to_save_fuel(text) {
+            return Some(Self::SaveFuel);
+        }
+        [Self::TyresWorn, Self::FrontWing]
             .into_iter()
             .find(|c| c.text() == text)
     }
@@ -152,6 +161,13 @@ pub fn fuel_tolerance(left: f32, race_rules: bool) -> f32 {
     } else {
         FUEL_MARGIN_LAPS
     }
+}
+
+/// Em corrida, dizer quantas voltas inteiras o depósito dá prometia o fim (`to_go` voltas), com menos folga do
+/// que o erro da medida?
+pub fn fuel_too_close(laps: f32, to_go: f32) -> bool {
+    let error = fuel_tolerance(to_go, true).max(FUEL_SPARE_LAPS);
+    laps.floor() >= to_go && laps - to_go < error
 }
 
 /// A pista e o tipo de pneu que houve antes, e a volta em que mudaram.

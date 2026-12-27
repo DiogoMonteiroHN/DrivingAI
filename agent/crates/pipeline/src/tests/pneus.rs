@@ -4,7 +4,7 @@
 use super::conselheiros::{CORRIDA, Cena, TREINO, VOLTAS};
 use super::*;
 use crate::conselheiros::{CHEGA, LEVANTOU};
-use drivingai_engineer::car_health::{FUEL_SPARE_LAPS, SAVE_FUEL};
+use drivingai_engineer::car_health::{FUEL_SPARE_LAPS, SAVE_FUEL, asks_to_save_fuel};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::tyres::{COLD, OUT_LAP};
 use drivingai_engineer::{Detail, ShadowLine};
@@ -434,7 +434,11 @@ fn new_tyres_end_the_order_even_without_a_counted_stop() {
 fn a_short_tank_is_said_every_three_laps_with_a_corner_in_between() {
     let (_, ditas) = FALTA.corre(&corrida(), |_, _, _, _| ());
     let v = combustivel(&ditas);
-    let geral: Vec<u8> = v.iter().filter(|x| x.1 == SAVE_FUEL).map(|x| x.0).collect();
+    let geral: Vec<u8> = v
+        .iter()
+        .filter(|x| asks_to_save_fuel(x.1))
+        .map(|x| x.0)
+        .collect();
     assert_eq!(geral, [4, 7, 10, 13], "{v:?}");
     let curvas: Vec<&(u8, &str)> = v.iter().filter(|x| x.1.starts_with("Levanta")).collect();
     assert_eq!(curvas.len(), 3, "{v:?}");
@@ -508,7 +512,7 @@ fn nobody_is_asked_to_lift_with_a_car_around() {
             }
         });
         let v = combustivel(&ditas);
-        let geral = v.iter().filter(|x| x.1 == SAVE_FUEL).count();
+        let geral = v.iter().filter(|x| asks_to_save_fuel(x.1)).count();
         let curvas = v.iter().filter(|x| x.1.starts_with("Levanta")).count();
         (geral, curvas)
     };
@@ -527,7 +531,7 @@ fn only_a_race_with_some_talk_is_told_where_to_lift() {
             }
         });
         let v = combustivel(&ditas);
-        let geral = v.iter().filter(|x| x.1 == SAVE_FUEL).count();
+        let geral = v.iter().filter(|x| asks_to_save_fuel(x.1)).count();
         let curvas = v.iter().filter(|x| x.1.starts_with("Levanta")).count();
         (geral, curvas)
     };

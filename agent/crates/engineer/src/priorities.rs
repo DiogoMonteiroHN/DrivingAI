@@ -32,7 +32,7 @@ use crate::shadow::ShadowLine;
 use crate::speech::Recorded;
 use crate::speech::corrida::{
     MAIS_VELOCIDADE, PASSAGEM_ACELERADOR, PASSAGEM_CEDO, PASSAGEM_DEVAGAR, PASSAGEM_TARDE,
-    com_numero, passagem,
+    com_numero, passagem, so_o_tempo,
 };
 
 mod slip;
@@ -76,6 +76,10 @@ pub const BAD_UNSAID: usize = 3;
 const THERE_M: f32 = 5.0;
 /// Passagens limpas em que ele já travou aí, para se lhe pedir que trave mais tarde.
 const BRAKED_THERE: usize = 2;
+/// Depois do conselho, passar tantos km/h mais devagar do que em qualquer das passagens de antes, ou perder
+/// tantos ms (e o dobro do costume): aconteceu outra coisa, e não é altura de pedir mais.
+const ODD_KMH: f32 = 6.0;
+const ODD_MS: f32 = 1_000.0;
 /// Passagens guardadas por curva. As mais antigas foram com os pneus de há muitas voltas.
 const MAX_PASSES: usize = 64;
 /// Metros sem notícias que ainda são o mesmo troço sujo.
@@ -173,6 +177,11 @@ impl Pass {
     fn age(&self, now: u8) -> u8 {
         now.wrapping_sub(self.lap)
     }
+
+    /// O desgaste (%) do pneu mais gasto.
+    fn wear(&self) -> Option<f32> {
+        self.car?.wear_pct
+    }
 }
 
 /// Uma curva da pista. O troço onde se mede não muda, para os tempos se poderem comparar.
@@ -192,6 +201,23 @@ impl Site {
     fn best(&self, p: &Pass) -> Option<&Pass> {
         let same = self.passes.iter().filter(|b| b.clean && p.like(b));
         same.min_by(|a, b| a.ms.total_cmp(&b.ms))
+    }
+
+    /// O carro desta passagem daqui a `laps` voltas, ao desgaste das últimas do mesmo stint.
+    fn ahead(&self, p: &Pass, laps: f32) -> Pass {
+        let recent = |b: &&Pass| b.stint == p.stint && (1..WITHIN_LAPS).contains(&b.age(p.lap));
+        let before = self
+            .passes
+            .iter()
+            .filter(recent)
+            .max_by_key(|b| b.age(p.lap));
+        let rate = before.and_then(|b| Some((p.wear()? - b.wear()?) / f32::from(b.age(p.lap))));
+        let more = rate.map_or(0.0, |r| r.max(0.0) * laps);
+        let car = p.car.map(|c| CarForm {
+            wear_pct: c.wear_pct.map(|w| w + more),
+            ..c
+        });
+        Pass { car, ..*p }
     }
 
     /// Quanto esta passagem perdeu para essa (ms).
@@ -354,6 +380,8 @@ struct Open {
     id: u32,
     apex_m: f32,
     c: Candidate,
+    /// Como ele fazia bem a curva quando se lhe pediu isto. O alvo muda com os pneus; o que se pediu não.
+    asked: Corner,
     /// Escolheu-se ao fechar esta volta.
     opened: u8,
     told: Vec<Told>,
@@ -516,11 +544,32 @@ impl Open {
         let better =
             loss < EQUAL_MS || loss < MIN_MEDIAN_MS && loss <= self.c.median_ms - BETTER_MS;
         match (done, better) {
+            // Com pneus gastos o alvo pode já não ser o mesmo: se ainda tem o erro, não é de elogiar.
+            (true, true) if self.has_it(seen) => Verdict::Luck,
             (true, true) => Verdict::Good,
             (true, false) => Verdict::Done,
             (false, true) => Verdict::Luck,
             (false, false) => Verdict::Bad,
         }
+    }
+
+    /// Uma passagem feita como `seen` ainda tem o erro que se lhe pediu para corrigir?
+    fn has_it(&self, seen: &Corner) -> bool {
+        let same = |f: &Finding| discriminant(f) == discriminant(&self.c.finding);
+        findings(seen, &self.asked).iter().any(same)
+    }
+
+    /// O alvo para um carro como o de `now`: a melhor passagem de `s` que não tenha esse erro. `None`: com estes
+    /// pneus já só há passagens com ele, e não se sabe o que lhe pedir.
+    fn aim(&self, s: &Site, now: &Pass) -> Option<Pass> {
+        let without = |p: &&Pass| p.clean && now.like(p) && !self.has_it(&p.seen);
+        let good = s.passes.iter().filter(without);
+        let good = good.min_by(|a, b| a.ms.total_cmp(&b.ms))?;
+        Some(Pass {
+            // O tempo é sempre o da melhor.
+            ms: s.best(now)?.ms,
+            ..s.target(good, &self.c.finding)
+        })
     }
 
     /// O que falta a uma passagem feita como `seen` para ser o que se pediu, contra o alvo de agora. Nas
@@ -735,8 +784,9 @@ pub struct Priorities {
     answered: Option<f32>,
     watches: Vec<Watch>,
     shadow: Vec<ShadowLine>,
-    /// A última volta que fechou.
+    /// A última volta que fechou, e quanto mede a pista (m).
     lap: u8,
+    len_m: f32,
     /// A passagem que acabou de custar tempo, para quem quase não repete erros.
     slips: slip::Slips,
     recorded: Recorded,
@@ -903,7 +953,7 @@ impl Priorities {
         prefs: &DriverPrefs,
     ) -> Option<PriorityCall> {
         let n = e.lap.number;
-        self.lap = n;
+        (self.lap, self.len_m) = (n, e.lap.track_length_m);
         // Um flashback pode tê-la fechado duas vezes.
         for s in &mut self.sites {
             s.passes.retain(|p| p.age(n) != 0 && p.age(n) < 128);
@@ -923,31 +973,39 @@ impl Priorities {
         }
         if self.open.as_ref().is_none_or(|o| o.told.is_empty()) {
             self.choose(e, coach, prefs);
-        } else {
-            self.aim_again();
+        } else if !self.aim_again(None) {
+            self.close((n, f32::MAX));
         }
         done.or_else(|| self.announce(e, prefs))
     }
 
-    /// Já se ouviu uma vez: o alvo passa a ser o de agora, que ele pode entretanto ter feito melhor.
-    fn aim_again(&mut self) {
+    /// Já se ouviu uma vez: o alvo passa a ser o de agora, que ele pode entretanto ter feito melhor. `car`: o
+    /// carro, se não é o da última passagem. `false`: com ele já não há nenhum.
+    fn aim_again(&mut self, car: Option<CarForm>) -> bool {
         let Some(o) = &mut self.open else {
-            return;
+            return true;
         };
         let Some(s) = self.sites.get(o.c.site) else {
-            return;
+            return true;
         };
         let stint = self.stint;
         let mine = || {
             let last = s.passes.iter().rev();
             last.filter(move |p| p.clean && p.stint == stint)
         };
-        let Some(best) = mine().next().and_then(|last| s.best(last)) else {
-            return;
+        let Some(last) = mine().next() else {
+            return car.is_none();
         };
-        let target = s.target(best, &o.c.finding);
+        let now = Pass {
+            car: car.or(last.car),
+            ..*last
+        };
+        let Some(target) = o.aim(s, &now) else {
+            return false;
+        };
         let brakes = mine().take(PASSES).map(|p| p.seen.brake_m);
         (o.c.brake_m, o.c.target) = (brakes.fold(target.seen.brake_m, f32::min), target);
+        true
     }
 
     /// Ouviu-se uma vez, falta a segunda, e já não se pode ou não se consegue dizer: enquanto ficasse
@@ -997,14 +1055,17 @@ impl Priorities {
         let o = self.open.as_ref().filter(|o| !gone(o))?;
         let place = self.site(o.apex_m)?.place;
         let common = self.lost_elsewhere(o.apex_m);
-        let judged = measured(samples, &place)
-            .filter(|_| !self.is_dirty(lap, &place))
-            .map(|(ms, seen)| Judged {
+        let passed = measured(samples, &place).filter(|_| !self.is_dirty(lap, &place));
+        let judged = passed.and_then(|(ms, seen)| {
+            let how = o.verdict(ms, &seen, common);
+            let odd = self.odd(o, ms - o.c.target.ms - common, &seen);
+            (how != Verdict::Bad || !odd).then_some(Judged {
                 lap,
                 at_m: place.window_m.1,
-                how: o.verdict(ms, &seen, common),
+                how,
                 seen,
-            });
+            })
+        });
         let o = self.open.as_mut()?;
         o.left = Some(lap);
         o.judged.push(judged?);
@@ -1028,6 +1089,22 @@ impl Priorities {
             self.close(end);
         }
         None
+    }
+
+    /// Esta passagem, que perdeu `loss` ms, saiu muito do que ele costuma fazer lá ([`ODD_KMH`], [`ODD_MS`])?
+    /// "Trava mais cedo" serve na mesma: ter corrido muito mal é mais uma razão. E passar ainda mais devagar é
+    /// o erro de quem se pediu mais velocidade (ou outra mudança).
+    fn odd(&self, o: &Open, loss: f32, seen: &Corner) -> bool {
+        if matches!(o.c.finding, Finding::BrakesLate { .. }) {
+            return false;
+        }
+        let before = |p: &&Pass| {
+            p.clean && p.stint == self.stint && o.opened.wrapping_sub(p.lap) < WITHIN_LAPS
+        };
+        let all = self.site(o.apex_m).into_iter().flat_map(|s| &s.passes);
+        let slowest = all.filter(before).map(|p| p.seen.min_speed_kmh);
+        let slower = seen.min_speed_kmh <= slowest.fold(f32::MAX, f32::min) - ODD_KMH;
+        slower && !is_effect(&o.c.finding) || loss > ODD_MS.max(2.0 * o.c.median_ms)
     }
 
     /// A prioridade acabou. A que ninguém ouviu não conta para as do stint.
@@ -1071,6 +1148,15 @@ impl Priorities {
         last.map_or(0.0, |all| all[(all.len() - 1) / 2])
     }
 
+    /// Só se escolhe uma curva se o alvo dela ainda servir quando se disser o que fazer lá, na volta seguinte:
+    /// quantas voltas faltam, da meta, até lá. (Diz-se antes da curva, e essa é a folga. A reta de uma das
+    /// primeiras pode ser a do fim da volta.)
+    fn laps_to_the_tip(&self, apex_m: f32) -> f32 {
+        let along = apex_m / self.len_m;
+        let first = apex_m <= WINDOW_M + APPROACH_M || !along.is_finite();
+        if first { 1.0 } else { along.min(1.0) }
+    }
+
     /// Os erros que se repetem nesta curva, do primeiro a corrigir para o último, com a perda mediana, o que
     /// se pede e onde ele tem travado. `strict`: não se sabe onde andam os outros carros.
     fn habits(
@@ -1084,7 +1170,9 @@ impl Priorities {
             let ok = move |p: &&Pass| p.clean && p.stint == self.stint && p.age(now) < within;
             s.passes.iter().rev().filter(ok)
         };
-        let Some(best) = mine(BLIND_WITHIN).next().and_then(|last| s.best(last)) else {
+        let laps = self.laps_to_the_tip(s.place.apex_m);
+        let last = mine(BLIND_WITHIN).next().map(|last| s.ahead(last, laps));
+        let Some(best) = last.and_then(|last| s.best(&last)) else {
             return Vec::new();
         };
         let (passes, same, within) = if strict {
@@ -1093,7 +1181,9 @@ impl Priorities {
             (PASSES, SAME_FINDING, WITHIN_LAPS)
         };
         let last: Vec<&Pass> = mine(within).take(passes).collect();
-        let net = |p: &Pass| s.loss(p).map_or(0.0, |l| l - of_lap(common, p.lap));
+        // (Nunca mais do que para a passagem que se lhe vai pedir.)
+        let loss = |p: &Pass| s.loss(p).map(|l| l.min(p.ms - best.ms));
+        let net = |p: &Pass| loss(p).map_or(0.0, |l| l - of_lap(common, p.lap));
         let wrong = |p: &&Pass| net(p) >= PASS_LOSS_MS;
         let bad: Vec<&Pass> = last.iter().copied().filter(wrong).collect();
         let Some(loss) = median(last.iter().map(|p| net(p)).collect()) else {
@@ -1293,9 +1383,11 @@ impl Priorities {
         // A mesma de antes, com o que se mediu agora.
         let same =
             |o: &Open| o.apex_m == apex_m && discriminant(&o.c.finding) == discriminant(&c.finding);
+        let asked = c.target.seen;
         self.open = Some(match old.filter(same) {
             Some(o) => Open {
                 c,
+                asked,
                 second,
                 slot: None,
                 ..o
@@ -1304,6 +1396,7 @@ impl Priorities {
                 id: self.next_id(),
                 apex_m,
                 c,
+                asked,
                 opened: e.lap.number,
                 told: Vec::new(),
                 judged: Vec::new(),
@@ -1363,8 +1456,8 @@ impl Priorities {
     }
 
     /// Onde ele perde tempo, para lhe responder: o número de cada curva e os ms por volta, da que perde mais
-    /// para a que perde menos. É a conta do anúncio, com o que já custou a volta em curso: ele pode ter
-    /// acabado de o ouvir. Não pede um erro que se repita, mas só conta as passagens limpas: o que perdeu com uma
+    /// para a que perde menos. É a conta do anúncio, com o que custou nesta volta a curva de que ele acabou de
+    /// ouvir falar. Não pede um erro que se repita, mas só conta as passagens limpas: o que perdeu com uma
     /// amarela, atrás de um carro ou por se lhe pedir para levantar o pé não é onde ele perde. Sem número: não é
     /// de uma curva só, ou ele não a conhece. Vazia: ainda não há [`SAME_FINDING`] voltas dessas deste stint.
     pub fn losses(&self) -> Vec<(Option<u8>, f32)> {
@@ -1466,11 +1559,12 @@ impl Priorities {
         }
         let o = self.open.as_ref()?;
         let changed = |then: CarForm| h.car.map(|c| c.change_since(&then) != CarChange::Same);
-        if o.c.target.car.and_then(changed) == Some(true) {
-            // Outro carro: aquele alvo já não é para este.
+        // Outro carro: aquele alvo já não é para este. Se só os pneus se gastaram, pode haver outro que seja.
+        if o.c.target.car.and_then(changed) == Some(true) && !self.aim_again(h.car) {
             self.close((h.lap, h.d));
             return None;
         }
+        let o = self.open.as_ref()?;
         let quiet = h.laps_left.is_some_and(|l| l <= QUIET_LAST_LAPS);
         let end_m = self.site(o.apex_m)?.place.window_m.1;
         if h.d >= end_m && o.left != Some(h.lap) {
@@ -1595,6 +1689,15 @@ impl Priorities {
         self.open.as_ref().is_some_and(|o| {
             o.sent
                 .is_some_and(|n| !orders.wants(mode, &o.c.finding) || orders.corner_taken(n))
+        })
+    }
+
+    /// O anúncio desta curva ainda leva ao conselho dela, com estas ordens? Senão, "onde perdeste mais tempo" não
+    /// tinha seguimento.
+    pub fn announce_serves(&self, orders: &Orders, mode: DrivingMode) -> bool {
+        self.open.as_ref().is_some_and(|o| {
+            let number = self.site(o.apex_m).map(|s| s.place.number);
+            orders.wants(mode, &o.c.finding) && !number.is_some_and(|n| orders.corner_taken(n))
         })
     }
 

@@ -714,6 +714,25 @@ fn fuel_laps_once_past_half_and_when_it_is_tight() {
         v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) * 0.99);
     };
     assert_eq!(CORRIDA.ditas(empate), []);
+    // Uma folga mais pequena do que esse erro também não promete o fim. Se ela crescer, ouve-se.
+    let por_um_fio = |ate: u8| {
+        move |v: &mut LapStart| {
+            v.wear = None;
+            let folga = if v.lap <= ate { 0.15 } else { 0.35 };
+            v.fuel_laps = (v.lap >= 4).then(|| f32::from(v.total_laps - v.lap + 1) + folga);
+        }
+    };
+    assert_eq!(CORRIDA.ditas(por_um_fio(20)), []);
+    assert_eq!(
+        CORRIDA.ditas(por_um_fio(15)),
+        [(16, StintCall::FuelLaps(5))]
+    );
+    // Fora das regras de corrida, como sempre.
+    let fora = |v: &mut LapStart| {
+        por_um_fio(20)(v);
+        v.race_rules = false;
+    };
+    assert_eq!(CORRIDA.ditas(fora)[0], (4, StintCall::FuelLaps(17)));
     // Não chega: um número destes parecia dizer que chega, e quem fala é o `car_health` ("Poupa combustível").
     // Sem as regras de corrida diz quanto há, como sempre.
     let falta = |race_rules: bool| {

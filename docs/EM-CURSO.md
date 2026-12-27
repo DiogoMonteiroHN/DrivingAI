@@ -20,7 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493) e as prioridades (#497) já estão no `main`. A seguir, tudo já junto no ramo `passo/corrida-passagem`: pedidos por voz, pneus e combustível (`passo/corrida-pneus`), bateria (`passo/corrida-bateria`) e a frase sobre a passagem que acabou de custar tempo. Falta a revisão independente, gravar 4 fins de frase nas 4 línguas (`pass.*`) e ver no jogo (Conta A, 27/12)
+- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493) e as prioridades (#497) já estão no `main`. A seguir, tudo já junto no ramo `passo/corrida-passagem`: pedidos por voz, pneus e combustível (`passo/corrida-pneus`), bateria (`passo/corrida-bateria`) e a frase sobre a passagem que acabou de custar tempo. Falta a revisão independente, gravar 11 frases curtas nas 4 línguas (os 4 fins `pass.*` e 7 respostas, secção 12 do desenho) e ver no jogo (Conta A, 27/12)
 
 ## Conta B (línguas, vozes, marketing)
 

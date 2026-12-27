@@ -7,6 +7,7 @@ use crate::official::OfficialCorner;
 use crate::testlaps::{LEN, Spec, make_lap, spec};
 use Erro::*;
 
+mod desgaste;
 mod passagem;
 
 /// O que o piloto faz mal numa curva.
@@ -2121,6 +2122,38 @@ fn the_second_time_it_asks_for_what_is_still_missing() {
         (6, "A seguir, curva 8: trava 60 metros mais cedo."),
         (7, "boa travagem"),
     ]);
+}
+
+/// Ouviu, e na passagem seguinte ainda tem o erro, mas passou muito mais devagar ou perdeu muito mais do que
+/// costuma: aconteceu outra coisa. Só se pede outra vez quando houver uma passagem normal com o erro.
+#[test]
+fn a_pass_that_went_very_wrong_is_not_a_reason_to_ask_again() {
+    // A volta 6 é a da primeira vez.
+    let corre = |erro: (u8, Erro, f32), na_6: &[(u8, Erro, f32)]| {
+        let mut c = Corrida::com(&[erro], 3);
+        c.ditas.clear();
+        c.da(na_6);
+        c.mais(&[erro], 2);
+        c.frases().iter().map(|f| f.0).collect::<Vec<_>>()
+    };
+    let cedo = |na_6: &[(u8, Erro, f32)]| corre(CEDO_NA_8, na_6);
+    assert_eq!(cedo(&[CEDO_NA_8]), [6, 7]);
+    let devagar = |kmh: f32, ms: f32| [(8, Cedo(20.0), 200.0), (8, Devagar(kmh), ms)];
+    assert_eq!(cedo(&devagar(14.0, 900.0)), [6, 8]);
+    // Uma das duas coisas chega.
+    assert_eq!(cedo(&devagar(7.0, 50.0)), [6, 8]);
+    assert_eq!(cedo(&devagar(4.0, 50.0)), [6, 7]);
+    assert_eq!(cedo(&[(8, Cedo(40.0), 1_100.0)]), [6, 8]);
+    assert_eq!(cedo(&[(8, Cedo(40.0), 900.0)]), [6, 7]);
+    // Quem perde sempre muito lá: é o costume dele.
+    let muito = (8, Cedo(40.0), 700.0);
+    assert_eq!(corre(muito, &[(8, Cedo(40.0), 1_300.0)]), [6, 7]);
+    // Passar ainda mais devagar é o próprio erro de quem passa devagar.
+    let passa = (8, Devagar(9.0), 250.0);
+    assert_eq!(corre(passa, &[(8, Devagar(18.0), 500.0)]), [6, 7]);
+    assert_eq!(corre(passa, &[(8, Devagar(18.0), 1_300.0)]), [6, 8]);
+    // "Trava mais cedo" repete-se sempre.
+    assert_eq!(corre(TRAVA_TARDE, &[(8, Tarde(40.0), 1_300.0)]), [6, 7]);
 }
 
 /// Ouviu "leva mais velocidade" (ou a mudança) e na passagem seguinte travou tarde, e foi por isso que passou

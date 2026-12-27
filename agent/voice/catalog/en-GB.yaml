@@ -1530,3 +1530,10 @@ frases:
   - {id: pass.early, tipo: fim, texto: "You braked early."}
   - {id: pass.slow, tipo: fim, texto: "You were slow mid-corner."}
   - {id: pass.throttle, tipo: fim, texto: "You were late on the throttle."}
+  - {id: fuel.still_short, tipo: fim, texto: "You won't make the finish like this. Save more fuel."}
+  - {id: fuel.just_enough, tipo: fim, texto: "You have only just enough fuel."}
+  - {id: tyres.not_to_end, tipo: fim, texto: "The tyres won't last to the end."}
+  - {id: pit.already, tipo: fim, texto: "You have already stopped."}
+  - {id: gap.leading, tipo: fim, texto: "You are leading."}
+  - {id: energy.above_half, tipo: fim, texto: "You still have over half the battery."}
+  - {id: energy.below_half, tipo: fim, texto: "You have less than half the battery."}

@@ -7,6 +7,15 @@ use crate::speech::pieces;
 const LINGUAS: [Lingua; 4] = [Lingua::PtPt, Lingua::PtBr, Lingua::EsEs, Lingua::EnGb];
 /// As frases que este passo trouxe: uma biblioteca de voz antiga não as tem.
 const NOVAS: [&str; 3] = ["pit.ask_in_game", "tyres.ok", "energy.battery_half"];
+/// As que ainda não têm áudio: sem elas, essas respostas ficam no painel.
+const POR_GRAVAR: [&str; 6] = [
+    "fuel.just_enough",
+    "tyres.not_to_end",
+    "pit.already",
+    "gap.leading",
+    "energy.above_half",
+    "energy.below_half",
+];
 const PARAGENS: [Stop; 4] = [
     Stop::Now,
     Stop::OnLap(10),
@@ -16,12 +25,18 @@ const PARAGENS: [Stop; 4] = [
 
 /// O que está gravado nesta língua, sem os pedaços `sem`.
 fn gravadas(l: Lingua, sem: &[&str]) -> Recorded {
+    gravadas_com(l, sem, &[])
+}
+
+/// O mesmo, com os pedaços `mais`, como se já tivessem áudio.
+fn gravadas_com(l: Lingua, sem: &[&str], mais: &[&str]) -> Recorded {
     let f = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../voice")
         .join(l.code())
         .join("manifest.json");
     let m: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
-    let ids: BTreeSet<String> = m["frases"].as_object().unwrap().keys().cloned().collect();
+    let mut ids: BTreeSet<String> = m["frases"].as_object().unwrap().keys().cloned().collect();
+    ids.extend(mais.iter().map(|s| s.to_string()));
     let sem: Vec<String> = sem.iter().map(|s| s.to_string()).collect();
     Recorded::new(move |t| {
         pieces(t).is_some_and(|p| p.iter().all(|id| ids.contains(id) && !sem.contains(id)))
@@ -54,8 +69,16 @@ fn factos() -> Facts {
     }
 }
 
+/// O que se ouve com a voz de hoje.
 fn diz(q: Question, f: &Facts) -> String {
-    answer(q, f, &gravadas(Lingua::PtPt, &[]), Lingua::PtPt).say
+    let g = gravadas(Lingua::PtPt, &POR_GRAVAR);
+    answer(q, f, &g, Lingua::PtPt).say
+}
+
+/// O que se ouve quando as que faltam estiverem gravadas.
+fn diz_com_tudo(q: Question, f: &Facts) -> String {
+    let g = gravadas_com(Lingua::PtPt, &[], &POR_GRAVAR);
+    answer(q, f, &g, Lingua::PtPt).say
 }
 
 #[test]
@@ -223,7 +246,7 @@ fn a_number_of_laps_always_means_enough() {
             fuel_short: short,
             ..factos()
         };
-        let a = answer(Question::Fuel, &f, &gravadas(l, &[]), l);
+        let a = answer(Question::Fuel, &f, &gravadas(l, &POR_GRAVAR), l);
         (a.say, a.screen)
     };
     let falta = [
@@ -244,6 +267,99 @@ fn a_number_of_laps_always_means_enough() {
     let chega = com(13.8, false, Lingua::PtPt);
     assert_eq!(chega.0, "Tens combustível para mais treze voltas.");
     assert_eq!(chega.1, "Combustível para mais 13,8 voltas.");
+}
+
+/// "Para mais cinco voltas" a quem tem cinco por fazer quer dizer que chega: só com mais folga do que o erro da
+/// medida. Senão está à justa, e diz-se isso mesmo quando houver áudio.
+#[test]
+fn the_same_number_as_the_laps_to_go_needs_some_room() {
+    let com = |tem: f32, falta: f32| {
+        let f = Facts {
+            fuel_laps: Some(tem),
+            fuel_to_go: Some(falta),
+            ..factos()
+        };
+        let a = answer(
+            Question::Fuel,
+            &f,
+            &gravadas(Lingua::PtPt, &POR_GRAVAR),
+            Lingua::PtPt,
+        );
+        (a.say, a.screen, diz_com_tudo(Question::Fuel, &f))
+    };
+    let justo = "À justa para chegar ao fim.";
+    // (Com 16 por fazer, o erro da medida é maior.)
+    for (tem, falta) in [(4.9, 5.0), (5.0, 5.0), (5.15, 5.0), (16.25, 16.0)] {
+        let (diz, ecra, com_tudo) = com(tem, falta);
+        assert_eq!(
+            (diz.as_str(), com_tudo.as_str()),
+            (VER_PAINEL, COMBUSTIVEL_A_JUSTA)
+        );
+        assert!(ecra.ends_with(justo), "{tem} {falta}: {ecra}");
+    }
+    let cinco = "Tens combustível para mais cinco voltas.";
+    let quatro = "Tens combustível para mais quatro voltas.";
+    // (A meio da volta, "quatro" a quem faltam 4,6 não promete o fim.)
+    for (tem, falta, certo) in [(5.25, 5.0, cinco), (5.1, 4.6, cinco), (4.7, 4.6, quatro)] {
+        let (diz, ecra, com_tudo) = com(tem, falta);
+        assert_eq!((diz.as_str(), com_tudo.as_str()), (certo, certo));
+        assert!(!ecra.contains(justo), "{tem} {falta}: {ecra}");
+    }
+}
+
+/// As respostas que só o painel dava, e o engenheiro sabia: ouvem-se assim que houver áudio. Até lá, o painel.
+#[test]
+fn what_he_knows_is_said_as_soon_as_it_is_recorded() {
+    let f = factos();
+    let bateria = |pct| Facts {
+        battery_pct: Some(pct),
+        ..f
+    };
+    let pneus = |fim| Facts {
+        wear: Some([12.0, 12.0, 9.0, 9.0]),
+        tyres_end: Some((None, fim)),
+        ..f
+    };
+    let parou = Facts { pit_stops: 1, ..f };
+    let primeiro = Facts {
+        position: 1,
+        ahead_ms: None,
+        ..f
+    };
+    use Question::*;
+    for (q, f, certo) in [
+        (Battery, bateria(16.0), MENOS_DE_METADE),
+        (Battery, bateria(29.0), MENOS_DE_METADE),
+        (Battery, bateria(71.0), MAIS_DE_METADE),
+        (Battery, bateria(89.0), MAIS_DE_METADE),
+        (PitWindow, parou, JA_PARASTE),
+        (GapAhead, primeiro, EM_PRIMEIRO),
+        (TyresLast, pneus(80.0), PNEUS_NAO_AGUENTAM),
+        (TyresLast, pneus(130.0), PNEUS_NAO_AGUENTAM),
+    ] {
+        assert_eq!(diz_com_tudo(q, &f), certo, "{q:?}");
+        assert_eq!(diz(q, &f), VER_PAINEL, "{q:?}");
+    }
+    // Entre os dois limites não se diz nem que sim nem que não. A quem pergunta como estão, não se fala do fim.
+    assert_eq!(diz_com_tudo(TyresLast, &pneus(79.0)), VER_PAINEL);
+    assert_ne!(diz_com_tudo(Tyres, &pneus(90.0)), PNEUS_NAO_AGUENTAM);
+    // Uma ordem que já vale, e o que há a fazer à bateria, servem-lhe mais.
+    let poupa = Facts {
+        save_tyres: true,
+        ..pneus(90.0)
+    };
+    assert_eq!(diz_com_tudo(TyresLast, &poupa), SAVE_TYRES);
+    let esquecido = Facts {
+        mode_left_on: true,
+        ..bateria(80.0)
+    };
+    assert_eq!(diz_com_tudo(Battery, &esquecido), MODO_MEDIO);
+    // Sem se saber o lugar, a distância não se inventa.
+    let sem_lugar = Facts {
+        position: 0,
+        ..primeiro
+    };
+    assert_eq!(diz_com_tudo(GapAhead, &sem_lugar), VER_PAINEL);
 }
 
 /// Onde perde tempo, com o que se mediu; ou porque não se sabe. Quantas voltas faltam e em que lugar vai,
@@ -316,6 +432,11 @@ fn where_he_loses_time_and_how_the_race_goes() {
     ]) {
         assert_eq!(logo_a_seguir(Some(20.0), l), (pior.clone(), ecra.into()));
     }
+    // E uma curva que se lia "(0,0 s)" não aparece.
+    assert_eq!(
+        logo_a_seguir(Some(42.0), Lingua::PtPt).1,
+        "Há pouco perdeste 0,2 s na curva 7."
+    );
     // Perde mais numa zona que afinal são duas curvas: a seguinte não é "onde perdeste mais tempo", e voltas
     // não faltam. O ecrã diz as duas coisas.
     let sem_numero = |ms, l| {
@@ -593,7 +714,7 @@ fn lasting_is_not_the_same_as_being_fine_now() {
             save_tyres,
             ..factos()
         };
-        let g = gravadas(Lingua::PtPt, &[]);
+        let g = gravadas(Lingua::PtPt, &POR_GRAVAR);
         answer(Question::TyresLast, &f, &g, Lingua::PtPt)
     };
     let bem = com(12.0, Some((None, 31.6)), false);

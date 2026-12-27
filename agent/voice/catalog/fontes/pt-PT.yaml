@@ -268,3 +268,12 @@ fixas:
   pass.early: "Travaste cedo."
   pass.slow: "Passaste devagar."
   pass.throttle: "Aceleraste tarde."
+  # Engenheiro em corrida: o que ele sabe e hoje só o painel diz, e o segundo pedido para poupar combustível.
+  # Ainda sem áudio.
+  fuel.still_short: "Assim não chegas ao fim. Poupa mais combustível."
+  fuel.just_enough: "Tens combustível à justa."
+  tyres.not_to_end: "Os pneus não aguentam até ao fim."
+  pit.already: "Já paraste."
+  gap.leading: "Vais em primeiro."
+  energy.above_half: "Ainda tens mais de metade da bateria."
+  energy.below_half: "Tens menos de metade da bateria."

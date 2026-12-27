@@ -259,3 +259,12 @@ fixas:
   pass.early: "You braked early."
   pass.slow: "You were slow mid-corner."
   pass.throttle: "You were late on the throttle."
+  # Engenheiro em corrida: o que ele sabe e hoje só o painel diz, e o segundo pedido para poupar combustível.
+  # Ainda sem áudio.
+  fuel.still_short: "You won't make the finish like this. Save more fuel."
+  fuel.just_enough: "You have only just enough fuel."
+  tyres.not_to_end: "The tyres won't last to the end."
+  pit.already: "You have already stopped."
+  gap.leading: "You are leading."
+  energy.above_half: "You still have over half the battery."
+  energy.below_half: "You have less than half the battery."

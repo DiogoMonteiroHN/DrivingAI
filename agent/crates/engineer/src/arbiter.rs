@@ -719,8 +719,11 @@ impl Arbiter {
                 })
                 .map(|(i, _)| i)
         };
-        // O que não espera pela frase que está a tocar passa à frente do que espera.
-        let now = |m: &Message| m.priority == Priority::Critical || self.breaks_in(m, &s);
+        // O que não espera pela frase que está a tocar, nem pelo intervalo depois dela, passa à frente do que
+        // espera. Se já ninguém tem de esperar, conta a vez de cada uma: a ordem de parar sai antes de "Com esta
+        // chuva, trava mais cedo.".
+        let free = !s.speaking && gap_over(self.last_said_ms, s.now_ms);
+        let now = |m: &Message| m.priority == Priority::Critical || !free && self.breaks_in(m, &s);
         let i = best(&now).or_else(|| best(&|_| true))?;
         let priority = self.queue[i].priority;
 

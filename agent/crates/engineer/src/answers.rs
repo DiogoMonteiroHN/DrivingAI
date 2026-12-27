@@ -5,20 +5,21 @@
 //! Só se diz o que se mediu. O texto do ecrã diz também o que não se sabe, na língua da voz.
 
 use crate::Lingua;
-use crate::car_health::{SAVE_FUEL, WORN, WORN_PCT};
+use crate::car_health::{SAVE_FUEL, WORN, WORN_PCT, fuel_too_close};
 use crate::race_follow::WINDOW_OPEN;
 use crate::speech::Recorded;
 use crate::speech::corrida::{
-    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, LONGE_DO_DA_FRENTE,
-    LONGE_DO_DE_TRAS, MODO_MEDIO, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PERDESTE_MAIS, PNEUS_BEM,
-    SEM_VOLTA_VALIDA, VER_PAINEL, com_numero, ultima_volta,
+    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, COMBUSTIVEL_A_JUSTA,
+    EM_PRIMEIRO, FICA_FORA, JA_PARASTE, LONGE_DO_DA_FRENTE, LONGE_DO_DE_TRAS, MAIS_DE_METADE,
+    MENOS_DE_METADE, MODO_MEDIO, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PERDESTE_MAIS, PNEUS_BEM,
+    PNEUS_NAO_AGUENTAM, SEM_VOLTA_VALIDA, VER_PAINEL, com_numero, ultima_volta,
 };
 use crate::stint::{FINE_SLACK_PCT, READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
 use crate::voice_request::{Question, best_lap_call};
 
 /// Bateria baixa: até isto (%), com a conta do ecrã ao vivo.
 pub const BATTERY_LOW_PCT: f32 = 15.0;
-/// "Bateria a meio": entre estes (%). De fora fica o que não é baixo, nem meio, nem cheio: diz-o o ecrã.
+/// "Bateria a meio": entre estes (%). Fora disto, sem ser baixa nem cheia, tem mais ou menos de metade.
 pub const BATTERY_HALF_PCT: std::ops::RangeInclusive<f32> = 30.0..=70.0;
 /// Bateria cheia: a partir disto (%), com a mesma conta. O máximo visto na sessão não serve: quem nunca
 /// passou de 75 % ouvia sempre que estava cheia.
@@ -26,6 +27,11 @@ pub const BATTERY_FULL_PCT: f32 = 90.0;
 
 /// "Onde perdeste mais tempo" só se diz de uma curva que custe pelo menos isto (ms) por volta.
 pub const LOSS_WORTH_MS: f32 = 60.0;
+/// No ecrã só aparece uma curva que custe pelo menos isto (ms) por volta: com menos lia-se "0,0 s".
+pub const LOSS_SHOWN_MS: f32 = 50.0;
+/// Uns pneus que chegassem ao fim da corrida com tanto (%) não aguentam até lá. ⚠️ Primeira estimativa, por
+/// confirmar com dados do jogo.
+pub const NOT_TO_END_PCT: f32 = 80.0;
 
 /// Onde se perde tempo nas últimas voltas do stint, para a melhor passagem do piloto em cada curva.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -359,12 +365,14 @@ fn fuel(f: &Facts, l: Lingua) -> Reply {
         Lingua::EsEs => format!("{nome} para {voltas} vueltas más."),
         Lingua::EnGb => format!("{nome} for {voltas} more laps."),
     };
+    // Voltas inteiras: nunca se promete mais do que há.
+    let n = laps.floor() as u8;
     let missing = f.fuel_to_go.map(|n| n - laps).filter(|n| *n > 0.0);
     if f.fuel_short {
         let screen = missing.map_or(screen.clone(), |n| format!("{screen} {}", short_by(n, l)));
         return (Some(SAVE_FUEL.into()), screen);
     }
-    if missing.is_some() {
+    if missing.is_some() || f.fuel_to_go.is_some_and(|t| fuel_too_close(laps, t)) {
         // Pode ser só o erro da medida: não se diz que chega, nem se pede para poupar.
         let t = [
             "À justa para chegar ao fim.",
@@ -372,10 +380,9 @@ fn fuel(f: &Facts, l: Lingua) -> Reply {
             "Muy justo para llegar al final.",
             "Only just enough to finish.",
         ];
-        return (None, format!("{screen} {}", escolhe(l, t)));
+        let say = COMBUSTIVEL_A_JUSTA.into();
+        return (Some(say), format!("{screen} {}", escolhe(l, t)));
     }
-    // Voltas inteiras: nunca se promete mais do que há.
-    let n = laps.floor() as u8;
     let say = (n >= 1).then(|| StintCall::FuelLaps(n).text());
     (say, screen)
 }
@@ -422,7 +429,7 @@ fn gap(ahead: bool, f: &Facts, l: Lingua) -> Reply {
                 "Vas primero.",
                 "You are in first place.",
             ];
-            return (None, escolhe(l, t).into());
+            return (Some(EM_PRIMEIRO.into()), escolhe(l, t).into());
         }
         let t = [
             "não se sabe a distância.",
@@ -540,7 +547,7 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
             "Ya has parado. El juego no dice la vuelta de la próxima parada.",
             "You have already stopped. The game does not give the next stop lap.",
         ];
-        return (None, escolhe(l, t).into());
+        return (Some(JA_PARASTE.into()), escolhe(l, t).into());
     }
     let Some((ideal, latest)) = f.pit_window else {
         let t = [
@@ -615,6 +622,8 @@ fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
         Some(SAVE_TYRES)
     } else if f.rear_tyres {
         Some(REAR_TYRES)
+    } else if last && end.is_some_and(|e| e.1 >= NOT_TO_END_PCT) {
+        Some(PNEUS_NAO_AGUENTAM)
     } else {
         (fine && !f.tyres_doubt).then_some(PNEUS_BEM)
     };
@@ -714,7 +723,7 @@ fn where_on_average(f: &Facts, l: Lingua) -> Reply {
     };
     let worst: Vec<(u8, f32)> = losses.worst.into_iter().flatten().collect();
     let curva = escolhe(l, ["curva", "curva", "curva", "corner"]);
-    let todas = worst.iter().filter(|w| w.1 >= LOSS_WORTH_MS / 2.0);
+    let todas = worst.iter().filter(|w| w.1 >= LOSS_SHOWN_MS);
     let todas = todas.map(|(n, ms)| format!("{curva} {n} ({} s)", decimal(ms / 1_000.0, l)));
     let todas = todas.collect::<Vec<_>>().join(", ");
     let nome = escolhe(
@@ -807,10 +816,15 @@ fn battery(f: &Facts, l: Lingua) -> Reply {
         Some(BATERIA_BAIXA)
     } else if pct >= BATTERY_FULL_PCT {
         Some(BATERIA_CHEIA)
+    } else if BATTERY_HALF_PCT.contains(&pct) {
+        Some(BATERIA_A_MEIO)
+    } else if f.mode_left_on {
+        // O que há a fazer serve-lhe mais do que a conta.
+        Some(MODO_MEDIO)
+    } else if pct > *BATTERY_HALF_PCT.end() {
+        Some(MAIS_DE_METADE)
     } else {
-        // Nem baixa, nem a meio, nem cheia: o que há a fazer, se há, serve-lhe mais do que o painel.
-        let half = BATTERY_HALF_PCT.contains(&pct).then_some(BATERIA_A_MEIO);
-        half.or_else(|| f.mode_left_on.then_some(MODO_MEDIO))
+        Some(MENOS_DE_METADE)
     };
     let sinal = if l == Lingua::EnGb { "%" } else { " %" };
     let mut screen = format!("{nome}: {}{sinal}.", pct.round() as u8);

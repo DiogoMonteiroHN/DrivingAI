@@ -7,10 +7,10 @@
 
 use drivingai_core::Lap;
 use drivingai_engineer::arbiter::{BEFORE_BRAKE_MS, CORNER_KEY, HURRIED_MS};
-use drivingai_engineer::car_health::{FuelState, SAVE_FUEL};
+use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, asks_to_save_fuel};
 use drivingai_engineer::fuel_lift::lifted_before;
 use drivingai_engineer::priorities::say_slot;
-use drivingai_engineer::speech::corrida::{LEVANTA_O_PE, PNEUS_BEM, com_numero};
+use drivingai_engineer::speech::corrida::{LEVANTA_O_PE, PNEUS_BEM, POUPA_MAIS, com_numero};
 use drivingai_engineer::stint::fuel_laps_said;
 use drivingai_engineer::tyres::{OUT_LAP, OutLap};
 use drivingai_engineer::{
@@ -373,7 +373,7 @@ impl Conselheiro for Pneus {
         match m.key.as_str() {
             COMBUSTIVEL => {
                 self.falou = Some(volta);
-                if m.text == SAVE_FUEL {
+                if asks_to_save_fuel(&m.text) {
                     self.manda_poupar(volta);
                 } else if p.em_corrida() {
                     p.car_health.fuel_told(volta);
@@ -397,7 +397,7 @@ impl Conselheiro for Pneus {
             }
             SAIDA => self.saida.heard(),
             // Perguntou quanto combustível tem, e ouviu a ordem: está em vigor, como se a ouvisse na meta.
-            k if e_resposta(k) && p.em_corrida() && m.text == SAVE_FUEL => {
+            k if e_resposta(k) && p.em_corrida() && asks_to_save_fuel(&m.text) => {
                 self.falou = Some(volta);
                 self.manda_poupar(volta);
                 p.conselheiros.ordens.fuel = true;
@@ -486,6 +486,17 @@ impl Pipeline {
     /// O piloto ouviu "poupa combustível" e ainda não ouviu que já chega.
     pub(crate) fn mandou_poupar_combustivel(&self) -> bool {
         self.conselheiros.pneus.mandou_poupar
+    }
+
+    /// Como se lhe pede para poupar. A quem já o ouviu e continua a não chegar diz-se isso mesmo: a frase da
+    /// primeira vez, outra vez, parecia que o engenheiro não tinha visto nada.
+    pub(crate) fn pede_combustivel(&self) -> &'static str {
+        let outra_vez = self.em_corrida() && self.mandou_poupar_combustivel();
+        if outra_vez && self.gravadas.can_say(POUPA_MAIS) {
+            POUPA_MAIS
+        } else {
+            SAVE_FUEL
+        }
     }
 
     /// O piloto está a poupar combustível por ordem do engenheiro, e assim chega: quantas voltas o depósito

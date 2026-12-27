@@ -60,6 +60,11 @@ impl Corrida {
         self.passagens.iter().map(frase).collect()
     }
 
+    /// As causas que se disseram.
+    fn causas(&self) -> Vec<Slipped> {
+        self.passagens.iter().filter_map(|p| p.2.why).collect()
+    }
+
     /// As voltas em que se falou de uma passagem.
     fn voltas(&self) -> Vec<u8> {
         self.passagens.iter().map(|p| p.0).collect()
@@ -100,7 +105,7 @@ fn a_pass_that_cost_a_lot_is_said_once_with_its_reason() {
             [(4, format!("Curva 8: mais três décimas. {causa}"))]
         );
         let (_, d, s) = c.passagens[0];
-        assert_eq!((s.lap, s.why.topic()), (4, tema));
+        assert_eq!((s.lap, s.topic()), (4, tema));
         assert_eq!((s.from_m, s.end_m), c.troco_da_8());
         assert!((s.end_m..s.end_m + 60.0).contains(&d), "{d} {s:?}");
         c.confere(&[]);
@@ -312,6 +317,22 @@ fn arriving_slow_is_the_corner_before() {
     assert_eq!([com(0.0), com(25.0), com(80.0)], [1, 1, 0]);
 }
 
+/// Chegou um pouco mais devagar, mas lá perdeu muito mais do que isso: a curva custou-lhe. Diz-se só o tempo, porque
+/// uma parte vem de trás.
+#[test]
+fn arriving_slow_does_not_explain_a_much_slower_corner() {
+    let com = |kmh: f32| {
+        let mut c = Corrida::que_passa(3);
+        let (de, _) = c.troco_da_8();
+        let l = volta_que_custa(4, &[(8, Devagar(kmh), 200.0, 300.0)]);
+        // Chega uns 12 km/h mais devagar.
+        c.faz(&atrasa(&l, de - 60.0, de + 40.0, 50.0));
+        c.custos()
+    };
+    assert_eq!(com(40.0), [(4, "Curva 8: mais cinco décimas.".into())]);
+    assert_eq!(com(15.0), []);
+}
+
 /// Acelerar tarde é muitas vezes o fim de outro erro: com a travagem 10 m mais tarde, ou com a perda antes
 /// do ponto mais lento, não se diz.
 #[test]
@@ -335,7 +356,7 @@ fn late_throttle_alone_or_nothing() {
         }
         let mut c = Corrida::que_passa(3);
         c.faz(&Lap::new(4, l.time_ms, true, LEN, s));
-        c.passagens.iter().map(|p| p.2.why).collect::<Vec<_>>()
+        c.causas()
     };
     assert_eq!(com(0.0, 0.0, 60.0), [Slipped::Throttle]);
     assert_eq!(com(5.0, 2.0, 60.0), [Slipped::Throttle]);
@@ -354,7 +375,7 @@ fn late_is_later_than_he_usually_brakes() {
         c.mais(&[], 2);
         // (Passa também mais devagar.)
         c.custa(&[(8, Tarde(erro), 150.0, 180.0)]);
-        c.passagens.iter().map(|p| p.2.why).collect::<Vec<_>>()
+        c.causas()
     };
     assert_eq!(com(Nada, 20.0), [Slipped::Late]);
     // A melhor travou 20 m antes: 5 m depois do costume são 25 depois dela.
@@ -367,9 +388,9 @@ fn late_is_later_than_he_usually_brakes() {
             s.min_speed_kmh -= 8.0 - a_menos;
         }
         c.custa(&[TARDE]);
-        c.passagens.len()
+        c.causas()
     };
-    assert_eq!([com(8.0), com(6.0)], [1, 0]);
+    assert_eq!((com(8.0), com(6.0)), (vec![Slipped::Late], vec![]));
 }
 
 /// As duas melhores passagens não foram iguais: conta-se do meio delas, que uma só pode ter sido sorte. Na
@@ -383,7 +404,7 @@ fn the_reason_is_against_the_two_best() {
         let (a, b) = p.split_at_mut(1);
         melhores(&mut a[0].seen, &mut b[0].seen);
         c.custa(&[erro]);
-        c.passagens.iter().map(|p| p.2.why).collect::<Vec<_>>()
+        c.causas()
     };
     let iguais = |_: &mut Corner, _: &mut Corner| ();
     assert_eq!(com(CEDO, iguais), [Slipped::Early]);
@@ -401,19 +422,57 @@ fn the_reason_is_against_the_two_best() {
     assert_eq!(com(nada, ambas), [Slipped::Throttle]);
 }
 
-/// Sem uma causa clara não se diz nada: o tempo sozinho não ajuda. Nem quando se travou cedo e o tempo se
-/// perdeu depois, ou metade antes e metade depois, nem quando se passou devagar por travar um pouco mais tarde.
+/// Sem uma causa clara diz-se só o que é certo, o tempo, e só a partir de três décimas. É assim quando se travou
+/// cedo e o tempo se perdeu depois, ou metade antes e metade depois, e quando se passou devagar por travar um
+/// pouco mais tarde.
 #[test]
-fn no_reason_no_phrase() {
-    for erro in [
-        (8, Nada, 200.0, 200.0),
-        (8, Mudanca(4), 200.0, 200.0),
-        (8, Cedo(40.0), 80.0, 250.0),
-        (8, Cedo(40.0), 165.0, 165.0),
-        (8, Acelera(40.0), 165.0, 165.0),
-        (8, Tarde(10.0), 150.0, 180.0),
+fn without_a_clear_reason_only_the_time() {
+    for (erro, antes, depois) in [
+        (Nada, 200.0, 200.0),
+        (Mudanca(4), 200.0, 200.0),
+        (Cedo(40.0), 80.0, 250.0),
+        (Cedo(40.0), 165.0, 165.0),
+        (Acelera(40.0), 165.0, 165.0),
+        (Tarde(10.0), 150.0, 180.0),
     ] {
-        assert_eq!(depois_de_tres(&[erro]), [], "{erro:?}");
+        let quanto = ["três", "quatro"][usize::from(antes + depois >= 400.0)];
+        let frase = format!("Curva 8: mais {quanto} décimas.");
+        let ditas = depois_de_tres(&[(8, erro, antes, depois)]);
+        assert_eq!(ditas, [(4, frase)], "{erro:?}");
+        // Menos do que isso, sem dizer porquê, não ajuda.
+        let parte = 290.0 / (antes + depois);
+        let pouco = (8, erro, antes * parte, depois * parte);
+        assert_eq!(depois_de_tres(&[pouco]), [], "{erro:?}");
+    }
+}
+
+/// Sem se saber a causa, pode ser a que uma ordem de poupar explica, a do pneu que escorrega, ou a que ele não quer
+/// ouvir: cala-se nas mesmas alturas que as outras todas juntas.
+#[test]
+fn only_the_time_is_quiet_whenever_a_reason_would_be() {
+    type Muda<'a> = (&'a str, &'a dyn Fn(&mut Corrida));
+    let com = |muda: &dyn Fn(&mut Corrida)| {
+        let mut c = Corrida::que_passa(3);
+        muda(&mut c);
+        c.custa(&[(8, Nada, 200.0, 200.0)]);
+        c.passagens.len()
+    };
+    assert_eq!(com(&|_| ()), 1);
+    let calam: [Muda; 9] = [
+        ("carro", &|c| c.sujo = onde(8) - 100.0..onde(8)),
+        ("chuva", &chove),
+        ("pneus", &|c| c.orders.tyres = true),
+        ("combustível", &|c| c.orders.fuel = true),
+        ("modo", &|c| {
+            c.prefs.mode = crate::DrivingMode::SaveTyres;
+        }),
+        ("escorrega", &|c| c.p.set_slipping(8, true)),
+        ("tema", &|c| _ = c.prefs.mute(Topic::CornerSpeed)),
+        ("últimas", &|c| c.faltam = Some(2)),
+        ("essencial", &|c| c.prefs.detail = Detail::Minimal),
+    ];
+    for (nome, muda) in calam {
+        assert_eq!(com(muda), 0, "{nome}");
     }
 }
 
@@ -447,10 +506,13 @@ fn never_the_opposite_of_what_is_about_to_be_asked() {
         assert_eq!(c.p.current(), Some(8));
         c.passagens.clear();
         c.custa(&[erro]);
-        c.passagens.iter().map(|p| p.2.why).collect::<Vec<_>>()
+        assert_eq!(c.passagens.len(), c.causas().len(), "nem só o tempo");
+        c.causas()
     };
     assert_eq!(com(TARDE), []);
     assert_eq!(com(CEDO), [Slipped::Early]);
+    // Sem uma causa clara, pode ser a contrária.
+    assert_eq!(com((8, Nada, 200.0, 200.0)), []);
 }
 
 /// Uma por volta (a do erro, e a em que se ouve), a mesma curva só passadas cinco voltas, e oito por corrida,
@@ -691,6 +753,29 @@ fn who_asks_right_after_counts_this_lap_too() {
     assert_eq!(c.p.just_lost(7, d - 10.0), ouviu);
     assert_eq!(c.p.just_lost(7, d + 10.0), None);
     assert_eq!(c.p.just_lost(8, 0.0), None);
+}
+
+/// A curva onde perde mais é a mesma em qualquer sítio da volta: a meio dela não conta a mais o que as primeiras
+/// curvas já custaram.
+#[test]
+fn the_worst_corner_does_not_depend_on_where_he_asks() {
+    let mut c = Corrida::que_passa(2);
+    let perde = [(3, Nada, 50.0, 50.0), (11, Nada, 60.0, 60.0)];
+    c.custa(&perde);
+    c.custa(&perde);
+    c.custa(&perde);
+    for n in 6..=8 {
+        let l = volta_que_custa(n, &perde);
+        let mut antes = 0.0;
+        for d in [300.0, onde(3) + 300.0, onde(11) + 300.0, LEN] {
+            c.troco(&l, antes..d);
+            let curvas: Vec<_> = c.p.losses().iter().take(2).map(|x| x.0).collect();
+            assert_eq!(curvas, [Some(11), Some(3)], "volta {n}, aos {d} m");
+            antes = d;
+        }
+        c.fecha(&l);
+    }
+    assert!(c.custos().is_empty(), "não ouviu nada: {:?}", c.custos());
 }
 
 /// Queixou-se dela logo a seguir: dessa curva não se fala mais. De outra curva, de outra coisa, ou mais de uma

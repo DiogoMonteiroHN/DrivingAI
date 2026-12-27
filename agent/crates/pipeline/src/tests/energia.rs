@@ -8,8 +8,8 @@ use drivingai_engineer::energy::{
     LOW_RULE, MODE_KEY, OVERTAKE_KEY, STRAIGHT_KEY, StraightSheet, battery_pct,
 };
 use drivingai_engineer::speech::corrida::{
-    BATERIA_A_MEIO, BATERIA_CHEIA, BOX_NESTA_VOLTA, MODO_MEDIO, OVERTAKE, PARAGEM_NO_JOGO,
-    VER_PAINEL,
+    BATERIA_A_MEIO, BATERIA_CHEIA, BOX_NESTA_VOLTA, MAIS_DE_METADE, MODO_MEDIO, OVERTAKE,
+    PARAGEM_NO_JOGO,
 };
 use drivingai_extras::formato::{Canais, Ficheiro};
 use drivingai_telemetry_f1::{CarTelemetry2, MAX_CARS, PacketCarTelemetry2};
@@ -248,6 +248,25 @@ fn the_place_has_the_official_number() {
     // Com menos de 1 MJ não chega lá: diz-se só que o tem.
     let p = abre_em_sakhir(0.9, |_, _, _| ());
     assert_eq!(do_overtake(&p).text, OVERTAKE);
+}
+
+/// Na última volta da janela já se lhe disse "para nesta volta": é o mesmo que ter pedido "box". Se já parou, ou
+/// disse que fica fora, é uma volta como as outras.
+#[test]
+fn on_the_last_lap_of_the_window_overtake_has_no_place() {
+    let com = |janela: (u8, u8), pede: Option<&'static str>| {
+        let mut por_dizer = pede;
+        let p = abre_em_sakhir(3.0, |p, d, ts| {
+            p.corrida.pit_window = janela;
+            if let Some(t) = por_dizer.take_if(|_| d > 200.0) {
+                p.on_driver_said(t, ts);
+            }
+        });
+        do_overtake(&p).text
+    };
+    assert_eq!(com((3, 5), None), OVERTAKE);
+    assert_ne!(com((3, 6), None), OVERTAKE);
+    assert_ne!(com((3, 5), Some("Fico em pista.")), OVERTAKE);
 }
 
 /// Pede "box" na volta em que o Overtake fica disponível: ouve a resposta, que o tem, e o lembrete. O sítio não se
@@ -699,7 +718,7 @@ fn asking_about_the_battery_uses_what_is_known() {
         (dita.expect("responde sempre"), ditas)
     };
     assert_eq!(resposta(3, 3.4), (MODO_MEDIO.into(), Vec::new()));
-    assert_eq!(resposta(1, 3.4).0, VER_PAINEL);
+    assert_eq!(resposta(1, 3.4).0, MAIS_DE_METADE);
     // O que já estava certo não muda.
     assert_eq!(resposta(3, 2.4).0, BATERIA_A_MEIO);
 }
@@ -738,6 +757,73 @@ fn being_told_to_spend_is_not_followed_by_the_opposite() {
         assert_eq!(voltas[0], 4, "{t}: {voltas:?}, sem perguntar {sem:?}");
     }
     assert_eq!(sem[0], 3, "sem perguntar ouve-se quando já não está cheia");
+}
+
+/// O mesmo a passar a meta: perguntou no fim da volta, e na seguinte ela já não está cheia. Conta uma volta
+/// inteira a partir de onde o ouviu.
+#[test]
+fn the_opposite_waits_a_whole_lap_also_over_the_line() {
+    // Descem 50 J por metro: passa a meta aos 90,5 %, e aos 210 m já tem menos de 90.
+    let cheia_a_descer = |n: u8, d: f32| Jogo {
+        mj: match n {
+            3 => 3.82,
+            4 => 3.61,
+            _ => 2.4,
+        },
+        ..forte(3)(n, d)
+    };
+    let com = |onde: f32| {
+        let (mut respondeu, mut contrario) = (None, None);
+        let mut perguntou = false;
+        let (p, _) = corre(&corrida(7), true, cheia_a_descer, |p, n, ts, _| {
+            let aqui = (p.corrida.lap, p.distancia_volta);
+            if (n, aqui.0) == (3, 3) && aqui.1 > onde && !std::mem::replace(&mut perguntou, true) {
+                p.on_driver_said("Como está a bateria?", ts);
+            }
+            let disse = |t: &str| p.said.iter().any(|s| s.text == t);
+            respondeu = respondeu.or_else(|| disse(BATERIA_CHEIA).then_some(aqui));
+            contrario = contrario.or_else(|| disse(MODO_MEDIO).then_some(aqui));
+        });
+        assert!(perguntou && p.is_race());
+        (
+            respondeu.expect("respondeu"),
+            contrario.expect("acaba por o ouvir"),
+        )
+    };
+    for onde in [3_300.0, 3_600.0, 3_900.0] {
+        let ((v, d), (n, m)) = com(onde);
+        // (A reta da meta pode acabar a ouvir-se já na volta 4.)
+        assert!(
+            n > v + 1 || n == v + 1 && m >= d,
+            "{onde}: {v} {d}, {n} {m}"
+        );
+    }
+}
+
+/// Com ela cheia pode gastar: enquanto passar dos 90 %, quem se esquece do modo forte ligado não ouve nada.
+#[test]
+fn a_full_battery_never_asks_for_the_medium_mode() {
+    // Em cada volta desce 0,2 MJ, 5 % da bateria.
+    let com = |mj: f32| {
+        let mut entre = (100.0_f32, 0.0_f32);
+        let sempre = move |n: u8, d: f32| Jogo {
+            mj,
+            ..forte(3)(n, d)
+        };
+        let (_, ditas) = corre(&corrida(7), true, sempre, |p, _, _, _| {
+            let st = p.car_status().filter(|_| p.corrida.lap >= 2);
+            if let Some(pct) = st.and_then(|c| battery_pct(c.ers_store_energy)) {
+                entre = (entre.0.min(pct), entre.1.max(pct));
+            }
+        });
+        (entre, ditas.into_iter().map(|d| d.2).collect::<Vec<_>>())
+    };
+    let ((minimo, _), ditas) = com(3.9);
+    assert!(minimo > 90.0, "{minimo}");
+    assert!(ditas.is_empty(), "{ditas:?}");
+    let ((minimo, maximo), ditas) = com(3.5);
+    assert!(minimo > 80.0 && maximo < 90.0, "{minimo} {maximo}");
+    assert_eq!(ditas.first().map(String::as_str), Some(MODO_MEDIO));
 }
 
 /// Os factos só se dizem no fim, e só se se viu a corrida desde a primeira volta.

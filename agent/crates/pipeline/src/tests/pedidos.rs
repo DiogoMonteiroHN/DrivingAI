@@ -9,8 +9,9 @@ use super::*;
 use drivingai_engineer::car_health::WORN;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
 use drivingai_engineer::speech::corrida::{
-    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, PARAGEM_NO_JOGO,
-    PNEUS_BEM, SEM_VOLTA_VALIDA, VER_PAINEL,
+    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, JA_PARASTE,
+    MAIS_DE_METADE, MENOS_DE_METADE, PARAGEM_NO_JOGO, PNEUS_BEM, PNEUS_NAO_AGUENTAM,
+    SEM_VOLTA_VALIDA, VER_PAINEL,
 };
 use drivingai_engineer::stint::SAVE_TYRES;
 use drivingai_engineer::voice_request::{NOT_UNDERSTOOD, VoiceRequest};
@@ -314,7 +315,7 @@ fn the_ideal_lap_is_only_told_before_it() {
     assert_eq!(com(5, 0), WINDOW_OPEN);
     assert_eq!(com(7, 0), VER_PAINEL);
     for volta in [3, 5] {
-        assert_eq!(com(volta, 1), VER_PAINEL);
+        assert_eq!(com(volta, 1), JA_PARASTE);
     }
     // Já disse em que volta para: é essa.
     let mut e = em(3, 500.0, (6, 9));
@@ -414,8 +415,9 @@ fn the_battery_answer_follows_the_level() {
         (3.8, BATERIA_CHEIA),
         (0.5, BATERIA_BAIXA),
         (2.0, BATERIA_A_MEIO),
-        // Nem baixa, nem meio, nem cheia: o número está no painel.
-        (3.0, VER_PAINEL),
+        // Nem baixa, nem meio, nem cheia.
+        (3.0, MAIS_DE_METADE),
+        (1.0, MENOS_DE_METADE),
         // Acima do que o regulamento deixa usar: não se sabe a percentagem.
         (4.5, VER_PAINEL),
     ] {
@@ -868,7 +870,10 @@ fn the_tyre_answer_follows_the_rule_that_gives_the_order() {
     assert_eq!(pede(&mut sem, PNEUS), PNEUS_BEM);
     let ecra = sem.p.ultima_resposta().unwrap();
     assert!(ecra.contains("A este ritmo, "), "{ecra}");
-    assert_eq!(pede(&mut sem, "Os pneus aguentam até ao fim?"), VER_PAINEL);
+    assert_eq!(
+        pede(&mut sem, "Os pneus aguentam até ao fim?"),
+        PNEUS_NAO_AGUENTAM
+    );
     assert!(sem.quando(SAVE_TYRES).is_empty(), "{:?}", sem.falas);
     // Para já na próxima: já não há nada para poupar, e nesta volta muito menos.
     pede(&mut e, "Box na próxima volta.");

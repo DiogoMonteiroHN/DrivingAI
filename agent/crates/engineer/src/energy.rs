@@ -321,8 +321,8 @@ pub struct EnergyCoach {
     brim: Brim,
     /// "Guarda energia" à espera da reta certa.
     save: Option<u8>,
-    /// A volta em que ouviu, por perguntar, que pode gastar.
-    may_spend: Option<u8>,
+    /// Onde ouviu, por perguntar, que pode gastar (volta e metros).
+    may_spend: Option<(u8, f32)>,
     /// Vezes que gastou mais sem ganhar tempo, por reta (onde ela começa).
     boost: Vec<(f32, u8)>,
     shadow: Vec<ShadowLine>,
@@ -746,7 +746,7 @@ impl EnergyCoach {
 
     /// Ainda se pode dizer que se esqueceu do modo forte ligado? Com um carro perto, a atacar ou a defender, ou
     /// com o Overtake por usar, gasta-a de propósito. Com ela cheia pode gastar: é o que se responde a quem
-    /// pergunta, e quem o ouviu nesta volta não ouve o contrário.
+    /// pergunta, e quem o ouviu há menos de uma volta não ouve o contrário.
     fn mode_left_on(&self, n: &EnergyNow) -> bool {
         let overtake = self.overtake.is_some_and(|o| o.available && !o.disabled);
         self.strong.forgotten
@@ -757,7 +757,9 @@ impl EnergyCoach {
             && !n.fighting
             && !overtake
             && !battery_pct(n.store_j).is_some_and(|p| p >= BATTERY_FULL_PCT)
-            && self.may_spend != Some(n.lap)
+            && !self
+                .may_spend
+                .is_some_and(|(lap, d)| lap == n.lap || lap.wrapping_add(1) == n.lap && n.d < d)
             && n.laps_left.is_some_and(|l| l > MODE_LAST_LAPS)
     }
 
@@ -1025,9 +1027,9 @@ impl EnergyCoach {
         }
     }
 
-    /// Perguntou pela bateria na volta `lap`, e ouviu que está cheia e pode gastar.
-    pub fn told_to_spend(&mut self, lap: u8) {
-        self.may_spend = Some(lap);
+    /// Perguntou pela bateria e, a `d` metros da volta `lap`, ouviu que está cheia e pode gastar.
+    pub fn told_to_spend(&mut self, lap: u8, d: f32) {
+        self.may_spend = Some((lap, d));
     }
 
     /// Saiu da fila sem se ouvir: se ainda for verdade, volta-se a dizer.

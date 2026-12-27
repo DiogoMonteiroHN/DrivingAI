@@ -28,7 +28,7 @@
 //! jogo atualiza a distância para o carro da frente, e se depois da primeira paragem a janela
 //! (`m_pitStopWindowIdealLap`) passa a ser a da paragem seguinte.
 
-use crate::car_health::{WORN, WORN_PCT, fuel_tolerance};
+use crate::car_health::{WORN, WORN_PCT, fuel_tolerance, fuel_too_close};
 use crate::lingua::Lingua;
 use crate::para_voz::{extenso, feminino};
 use crate::shadow::ShadowLine;
@@ -699,6 +699,10 @@ impl Stint {
         // cala quando falta tão pouco que é o erro da medida.
         let error = fuel_tolerance(to_go.into(), now.race_rules);
         if to_go < 2 || spare < 0.0 && (now.race_rules || spare >= -error) {
+            return None;
+        }
+        // "Para mais cinco voltas", com cinco por fazer e menos folga do que o erro da medida: não se promete.
+        if now.race_rules && fuel_too_close(has, to_go.into()) {
             return None;
         }
         let rested = self

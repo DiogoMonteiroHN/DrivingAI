@@ -10,7 +10,7 @@ use crate::conselheiros::{CHEGA, LEVANTAR, SAIDA};
 use crate::especialistas::{DESGASTE, STINT};
 use crate::pedidos::e_resposta;
 use drivingai_engineer::Detail;
-use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, WORN};
+use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, WORN, asks_to_save_fuel};
 use drivingai_engineer::race_follow::WINDOW_OPEN;
 use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, PNEUS_BEM, VER_PAINEL};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES, fuel_laps_said};
@@ -239,7 +239,8 @@ fn who_is_short_of_fuel_hears_the_order_and_not_a_number() {
         let numeros = ditas.iter().filter(|d| d.2.starts_with("Tens combustível"));
         assert_eq!(numeros.count(), 0, "{ditas:?}");
         let ecra = p.ultima_resposta().unwrap_or("").to_string();
-        (quando(&ditas, SAVE_FUEL), respostas(&ditas).len(), ecra)
+        let ordens = ditas.iter().filter(|d| asks_to_save_fuel(&d.2));
+        (ordens.map(|d| d.0).collect(), respostas(&ditas).len(), ecra)
     };
     assert_eq!(com(&[], None).0, [4, 7, 10, 13]);
     let (ordens, n, ecra) = com(&[(8, 500.0, COMB)], None);
