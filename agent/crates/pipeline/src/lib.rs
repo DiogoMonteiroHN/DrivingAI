@@ -2338,7 +2338,8 @@ impl Pipeline {
         }
         let volta = |m: &Message| m.is_repeat() && m.key == last.key && m.text == last.text;
         if self.arbiter.pending().iter().any(volta) {
-            self.arbiter.driver_heard();
+            self.arbiter
+                .wanted_again(&last.key, now_ms.saturating_add(REPEAT_TTL_MS));
         } else if last.conversa {
             self.repetir_conversa = Some(last.text.clone());
         } else if last.key == SIDE_KEY {

@@ -880,6 +880,11 @@ fn the_same_gap_is_not_said_again() {
     assert_eq!((1..=3).find_map(|n| s.on_lap(&parado(n))), Some(a(40)));
     s.unheard(a(40));
     assert_eq!(s.on_lap(&parado(4)), Some(a(41)));
+    // Um pouco acima e um pouco abaixo de um segundo é a mesma frase: "um segundo".
+    let quase = |n: u8| com(n, gap(3, if n < 5 { 1_010 } else { 985 }), None);
+    assert_eq!(corrida(None, &quase), [(3, a(10))]);
+    let nove = |n: u8| com(n, gap(3, if n < 5 { 1_010 } else { 940 }), None);
+    assert_eq!(corrida(None, &nove), [(3, a(10)), (6, a(9))]);
     // Fora das regras de corrida fica como era.
     let antes = |n: u8| LapStart {
         race_rules: false,

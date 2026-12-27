@@ -132,6 +132,58 @@ fn slowing_down_for_a_flag_or_a_car_is_not_where_he_loses_time() {
     assert_eq!(com(false, false), na(2));
 }
 
+/// A resposta e o anúncio da meta são a mesma frase: nunca dão curvas diferentes. O que ele perdeu atrás de um
+/// carro na curva 3 não faz dela a que se anuncia, se nas passagens limpas perde mais na 1.
+#[test]
+fn the_answer_and_the_announcement_name_the_same_corner() {
+    let mut presa = TRACK;
+    presa[2].1 = 40.0;
+    let mut anunciou = 0;
+    for na_3 in [107.0f32, 109.0, 111.0] {
+        for na_1 in [45.0f32, 50.0] {
+            for (carro, ma, pergunta) in
+                [(true, 5u8, 8u8), (true, 6, 9), (false, 5, 8), (false, 6, 9)]
+            {
+                let mut erro = TRACK;
+                erro[2].1 = na_3;
+                let mut muito_ma = erro;
+                (muito_ma[0].1, muito_ma[0].3) = (na_1, 70.0);
+                let mut e = Ensaio::corrida();
+                e.voltas(1..=3, &TRACK);
+                for n in 4..=10u8 {
+                    let atras = carro && n == 4;
+                    let c = match n {
+                        _ if atras => presa,
+                        _ if n == ma => muito_ma,
+                        _ => erro,
+                    };
+                    let muda = |d: f32, c: &mut Cena| {
+                        let la = atras && (2_400.0..3_400.0).contains(&d);
+                        c.outro = la.then_some((12.0, 0.0));
+                    };
+                    let onde = if n == pergunta { 300.0 } else { 0.0 };
+                    e.troco(n, &c, 0.0..onde, muda);
+                    if n == pergunta {
+                        e.p.on_driver_said("Onde perco tempo?", e.now);
+                    }
+                    e.troco(n, &c, onde..LEN + 1.0, muda);
+                }
+                let ditas = e.falas.iter().filter(|f| f.2.starts_with("Onde perd"));
+                let mut quais: Vec<&str> = ditas.map(|f| f.2.as_str()).collect();
+                anunciou += usize::from(quais.len() > 1);
+                quais.dedup();
+                assert!(
+                    quais.len() == 1,
+                    "{na_3} {na_1} {carro} {ma} {pergunta}: {:?}",
+                    e.falas
+                );
+            }
+        }
+    }
+    // (Também há corridas em que se anuncia, e não só a resposta.)
+    assert!(anunciou > 0);
+}
+
 /// Com um erro que se repete, o ecrã de quem pergunta também diz o que fazer; e a curva que ouviu já não lhe é
 /// anunciada na meta. O conselho sai na mesma.
 #[test]

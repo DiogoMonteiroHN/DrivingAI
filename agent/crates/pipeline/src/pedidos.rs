@@ -511,16 +511,18 @@ impl Pipeline {
     }
 
     /// Ele disse o que quer da paragem: o que se lhe estava a dizer sobre ela, e ele cortou para responder, não
-    /// se diz outra vez. Se decidiu para esta volta, também não o que ainda esperava pela vez.
+    /// se diz outra vez. O que ainda não ouviu só sai se a decisão dele já o diz: quem pede "box" sem saber
+    /// que chove tem de ouvir para que pneus.
     fn sabe_da_paragem(&mut self, pede: &VoiceRequest) {
-        let decidiu = match pede {
+        let decidiu: &[&str] = match pede {
             VoiceRequest::HowToStop => return,
-            VoiceRequest::WantsStop | VoiceRequest::BoxNextLap | VoiceRequest::BoxOn(_) => false,
-            _ => true,
+            VoiceRequest::WantsStop | VoiceRequest::BoxNextLap | VoiceRequest::BoxOn(_) => &[],
+            VoiceRequest::BoxNow => &[PLANO_SC, PLANO_ULTIMA, BOX],
+            _ => &[PLANO_ULTIMA, BOX],
         };
         for k in [PLANO_SC, PLANO_CHUVA, PLANO_ULTIMA, BOX] {
             let mut fila = self.arbiter.pending().iter();
-            if fila.any(|m| m.key == k && (decidiu || m.is_repeat())) {
+            if fila.any(|m| m.key == k && (m.is_repeat() || decidiu.contains(&k))) {
                 self.ja_ouvida(k);
             }
         }
