@@ -1,0 +1,18 @@
+Parakeet TDT 0.6B v3
+Copyright (c) NVIDIA Corporation
+
+PT: O LapsMate usa este modelo para perceber, no teu PC, o que dizes ao engenheiro. O modelo é da
+NVIDIA, que o publicou com a licença Creative Commons Attribution 4.0 International (CC BY 4.0).
+Não vem no instalador: a app descarrega-o uma vez. Foi alterado: convertido para o formato GGUF e
+quantizado (Q4_K_M) pelo projeto transcribe.cpp (handy-computer). A NVIDIA não patrocina nem aprova
+o LapsMate. O modelo é dado tal como está, sem garantias.
+
+EN: LapsMate uses this model to understand, on your PC, what you say to the engineer. The model is
+by NVIDIA, licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+It is not in the installer: the app downloads it once. It has been modified: converted to the GGUF
+format and quantized (Q4_K_M) by the transcribe.cpp project (handy-computer). NVIDIA does not
+sponsor or endorse LapsMate. The model is provided as is, without warranties.
+
+Original: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+GGUF: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
+Licence: https://creativecommons.org/licenses/by/4.0/legalcode
