@@ -142,6 +142,8 @@ fn a_flashback_goes_through_to_the_specialists() {
     assert_ne!(antes, depois, "o desgaste das voltas 4 e 5 já não conta");
 }
 
+/// Mudou de propósito no P4: uns pneus que não chegam ao fim do stint também são o essencial. As leituras
+/// que podem esperar continuam caladas.
 #[test]
 fn only_the_essential_keeps_the_worn_tyres_warning() {
     let mut prefs = DriverPrefs::default();
@@ -152,9 +154,10 @@ fn only_the_essential_keeps_the_worn_tyres_warning() {
         ditas.contains(&"Pneus gastos, estamos a perder aderência."),
         "{ditas:?}"
     );
+    assert_eq!(ditas[0], "Poupa os pneus, saídas suaves.");
     for t in &ditas {
         assert!(
-            !t.contains("Poupa os pneus")
+            !t.contains("Os pneus estão bem")
                 && !t.contains("Tens combustível")
                 && !t.contains("Estás a"),
             "{ditas:?}"
@@ -293,8 +296,8 @@ const CONTINUA: Continua = Continua {
     atrasada: false,
 };
 
-/// "Tens combustível para mais N voltas." nunca promete mais do que há no depósito, nem mais do
-/// que as voltas que faltam, aconteça o que acontecer na corrida.
+/// "Tens combustível para mais N voltas." nunca promete mais do que há no depósito, aconteça o que
+/// acontecer na corrida. (Desde o P4 diz o número verdadeiro, mesmo que faltem menos voltas.)
 #[test]
 fn the_fuel_number_is_never_more_than_what_is_in_the_tank() {
     let casos = [
@@ -360,10 +363,9 @@ fn the_fuel_number_is_never_more_than_what_is_in_the_tank() {
         let ditas = c.combustivel();
         assert!(!ditas.is_empty(), "{nome}: nunca fala do combustível");
         for (volta, n, ha) in &ditas {
-            let faltam = u32::from(c.voltas - volta) + 1;
             assert!(
-                *n as f32 <= ha + 0.1 && *n <= faltam,
-                "{nome}, volta {volta}: diz {n}, há para {ha:.1}, faltam {faltam}: {ditas:?}"
+                *n as f32 <= ha + 0.1,
+                "{nome}, volta {volta}: diz {n}, há para {ha:.1}: {ditas:?}"
             );
             assert!(*n as f32 >= ha - 1.7, "{nome}: certo: {ditas:?}");
         }

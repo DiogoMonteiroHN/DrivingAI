@@ -495,6 +495,35 @@ fn with_the_talk_button_down_only_danger_gets_through() {
     }
 }
 
+/// O piloto carrega no botão com um aviso a meio: não o ouviu todo, e em corrida volta a dizer-se do princípio
+/// quando ele acaba. O que pode esperar conta como ouvido; e fora de corrida é como sempre.
+#[test]
+fn a_warning_cut_by_the_talk_button_is_said_again_after_it() {
+    let com = |corrida: bool, aviso: bool| {
+        let mut b = Luta::nova();
+        b.corrida = corrida;
+        b.ate(60.0);
+        let texto = if aviso {
+            b.conta = (0, 5, 0);
+            CINCO
+        } else {
+            let texto = "Poupa os pneus, saídas suaves.";
+            let m = Message::new("x", Topic::Tyres, Priority::Normal, texto, b.pc_ms, 30_000);
+            b.p.arbiter.push(m, &DriverPrefs::default());
+            texto
+        };
+        let s = b.ate_dizer(texto);
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(s + 3.0);
+        assert_eq!(b.vezes(texto).0, 1, "com o botão carregado: {:?}", b.falas);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(s + 20.0);
+        b.vezes(texto).0
+    };
+    assert_eq!((com(true, true), com(true, false)), (2, 1));
+    assert_eq!((com(false, true), com(false, false)), (1, 1));
+}
+
 /// O que esperava quando o piloto entrou nas boxes: as distâncias e "poupa os pneus" já não
 /// servem; uma penalização continua a dizer-se, e o carro ao lado nas boxes não é assunto.
 #[test]

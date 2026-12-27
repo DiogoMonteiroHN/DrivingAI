@@ -150,6 +150,8 @@ pub struct PacketSession {
     pub steering_assist: u8,
     pub braking_assist: u8,
     pub gearbox_assist: u8,
+    /// O jogo gere a bateria por ele: o piloto não escolhe quando a gasta.
+    pub ers_assist: bool,
     pub dynamic_racing_line: u8,
     pub game_mode: u8,
     pub rule_set: u8,
@@ -240,7 +242,7 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
     let gearbox_assist = r.u8()?;
     let _pit_assist = r.u8()?;
     let _pit_release_assist = r.u8()?;
-    let _ers_assist = r.u8()?;
+    let ers_assist = r.u8()? != 0;
     let _drs_assist = r.u8()?;
     let dynamic_racing_line = r.u8()?;
     let _dynamic_racing_line_type = r.u8()?;
@@ -293,6 +295,7 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
         steering_assist,
         braking_assist,
         gearbox_assist,
+        ers_assist,
         dynamic_racing_line,
         game_mode,
         rule_set,
@@ -335,7 +338,7 @@ mod tests {
             .u8(1)
             .u8(0)
             .u8(0)
-            .u8(0)
+            .u8(1)
             .u8(0)
             .u8(1)
             .u8(0)
@@ -412,6 +415,7 @@ mod tests {
         );
         assert_eq!(s.braking_assist, 2);
         assert_eq!(s.gearbox_assist, 1);
+        assert!(s.ers_assist);
         assert_eq!(s.dynamic_racing_line, 1);
         assert_eq!(s.game_mode, 5);
         assert_eq!(s.rule_set, 1);

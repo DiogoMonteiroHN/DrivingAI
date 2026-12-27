@@ -7,6 +7,7 @@
 use super::cruzamentos::ESQUERDA;
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;
+use drivingai_telemetry_f1::{CarTelemetry2, MAX_CARS, PacketCarTelemetry2};
 
 const MAIS_TARDE: &str = "Curva 1: trava 15 metros mais tarde.";
 
@@ -23,6 +24,10 @@ pub(super) struct Cena {
     pub(super) estado: bool,
     pub(super) composto: u8,
     pub(super) desgaste: f32,
+    /// O combustível no depósito (kg; `None`: chega e sobra).
+    pub(super) kg: Option<f32>,
+    /// A bateria (MJ e modo) e se tem o Overtake (`None`: não vem o pacote 16).
+    pub(super) bateria: Option<(f32, u8, bool)>,
     /// Danos (%): asa da frente, travões, e o de um pneu.
     pub(super) asa: u8,
     pub(super) travoes: u8,
@@ -85,6 +90,8 @@ impl Ensaio {
                 estado: true,
                 composto: 16,
                 desgaste: 5.0,
+                kg: None,
+                bateria: None,
                 asa: 0,
                 travoes: 0,
                 pneu: 0,
@@ -124,7 +131,11 @@ impl Ensaio {
         b[15..19].copy_from_slice(&s.to_le_bytes());
         let mut pk = parse(&b).expect("pacote");
         muda(&mut pk);
-        for x in self.p.on_packet(&pk, self.now) {
+        self.entrega(n, d, &pk);
+    }
+
+    fn entrega(&mut self, n: u8, d: f32, pk: &Packet) {
+        for x in self.p.on_packet(pk, self.now) {
             let (Decision::Say(m) | Decision::Interrupt(m)) = x;
             self.p
                 .set_speech_duration(self.now, Duration::from_millis(dura(&m.text)));
@@ -212,13 +223,27 @@ impl Ensaio {
                 }
             });
             if self.quadro % 10 == 1 && self.cena.estado {
-                self.dar(
-                    n,
-                    d,
-                    s,
-                    car_status(self.cena.composto, n, 100.0, 1.0),
-                    |_| (),
-                );
+                let (kg, bateria) = (self.cena.kg, self.cena.bateria);
+                let mut o_16 = None;
+                let b = car_status(self.cena.composto, n, 100.0, 1.0);
+                self.dar(n, d, s, b, |pk| {
+                    let Packet::CarStatus(c) = pk else {
+                        unreachable!()
+                    };
+                    let eu = &mut c.cars[0];
+                    eu.fuel_in_tank = kg.unwrap_or(eu.fuel_in_tank);
+                    if let Some((mj, modo, overtake)) = bateria {
+                        (eu.ers_store_energy, eu.ers_deploy_mode) = (mj * 1.0e6, modo);
+                        eu.engine_power_mguk = 200_000.0;
+                        let mut cars = [CarTelemetry2::default(); MAX_CARS];
+                        (cars[0].regulations_2026, cars[0].overtake_available) = (true, overtake);
+                        let header = c.header;
+                        o_16 = Some(PacketCarTelemetry2 { header, cars });
+                    }
+                });
+                if let Some(t) = o_16 {
+                    self.entrega(n, d, &Packet::CarTelemetry2(Box::new(t)));
+                }
                 let (travoes, pneu) = (self.cena.travoes, self.cena.pneu);
                 let b = damage(self.cena.asa, self.cena.desgaste);
                 self.dar(n, d, s, b, |pk| {

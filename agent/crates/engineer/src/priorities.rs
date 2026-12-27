@@ -599,9 +599,13 @@ fn advice(n: u8, target: &Corner, f: &Finding, loss_ms: f32) -> CornerAdvice {
 
 /// A curva que ele faz logo antes desta, com número ou sem ele.
 fn before<'a>(coach: &'a LiveCoach, corner: &Corner, len: f32) -> Option<&'a Corner> {
+    previous(coach.quiet_zones(), corner, len)
+}
+
+/// A travagem de `zones` que vem logo antes desta curva, numa volta de `len` metros.
+pub(crate) fn previous<'a>(zones: &'a [Corner], corner: &Corner, len: f32) -> Option<&'a Corner> {
     let back = |z: &Corner| (corner.brake_m - z.brake_m).rem_euclid(len);
-    let others = coach
-        .quiet_zones()
+    let others = zones
         .iter()
         .filter(|z| !same_place(z, corner) && !inside(z, corner) && !inside(corner, z));
     others.min_by(|a, b| back(a).total_cmp(&back(b)))
@@ -655,11 +659,6 @@ pub fn say_slot(coach: &LiveCoach, corner: &Corner, need_ms: u32) -> Option<(Say
         }
     }
     None
-}
-
-/// `d` está neste troço?
-fn within(w: SayWindow, d: f32, len: f32) -> bool {
-    (d - w.from_m).rem_euclid(len) < (w.brake_m - w.from_m).rem_euclid(len)
 }
 
 /// Mede a passagem por uma curva: o tempo no troço dela e como se fez. `None` se faltar um bocado.
@@ -732,6 +731,8 @@ pub struct Priorities {
     closed: Vec<Open>,
     /// As curvas de que já se ouviu o anúncio neste stint.
     announced: Vec<Announced>,
+    /// A curva (m) que ele ouviu, por perguntar, ser aquela onde perde mais tempo.
+    answered: Option<f32>,
     watches: Vec<Watch>,
     shadow: Vec<ShadowLine>,
     /// A última volta que fechou.
@@ -758,6 +759,7 @@ impl Priorities {
             closed: std::mem::take(&mut self.closed),
             announced: std::mem::take(&mut self.announced),
         }));
+        self.answered = None;
         self.stints = self.stints.wrapping_add(1);
         self.stint = self.stints;
     }
@@ -781,6 +783,7 @@ impl Priorities {
         self.finish();
         self.close((self.lap, f32::MAX));
         self.sites.clear();
+        self.answered = None;
     }
 
     /// O que se fizer a `d` metros da volta não conta: vai-se devagar por obrigação ([`Why::Slow`]).
@@ -1175,6 +1178,7 @@ impl Priorities {
             let (n, apex_m) = (s.place.number, s.place.apex_m);
             if !s.known
                 || self.closed.iter().any(|o| near(o.apex_m, apex_m))
+                || self.slips.dropped(apex_m)
                 || self.used_besides(apex_m) >= usize::from(MAX_PER_STINT)
                 || self.lifted_recently(apex_m, e.lap.number)
             {
@@ -1332,20 +1336,55 @@ impl Priorities {
             || e.car_near == Some(true)
             || site.place.apex_m == first
             || self.announced.iter().any(|a| near(a.0, site.place.apex_m))
+            || self.answered.is_some_and(|a| near(a, site.place.apex_m))
         {
             return false;
         }
-        // Ao todo, nestas voltas, também com o que se perdeu atrás de outros.
         let common = self.common();
-        let total = |s: &Site| -> f32 {
-            let here = s.passes.iter();
-            here.filter(|p| p.stint == self.stint && p.age(self.lap) < WITHIN_LAPS)
-                .filter(|p| !(s.split && self.told_apart(s, p.lap)))
-                .filter_map(|p| Some((s.loss(p)? - of_lap(&common, p.lap)).max(0.0)))
-                .sum()
-        };
-        let mine = total(site);
+        let mine = self.lost_lately(site, &common).0;
+        let total = |s| self.lost_lately(s, &common).0;
         self.sites.iter().all(|s| total(s) <= mine)
+    }
+
+    /// O que se perdeu ao todo neste sítio (ms) nas últimas voltas do stint, também atrás de outros, e em
+    /// quantas passagens.
+    fn lost_lately(&self, s: &Site, common: &[(u8, f32)]) -> (f32, usize) {
+        let here = s.passes.iter();
+        here.filter(|p| p.stint == self.stint && p.age(self.lap) < WITHIN_LAPS)
+            .filter(|p| !(s.split && self.told_apart(s, p.lap)))
+            .filter_map(|p| Some((s.loss(p)? - of_lap(common, p.lap)).max(0.0)))
+            .fold((0.0, 0), |(ms, n), x| (ms + x, n + 1))
+    }
+
+    /// Onde ele perde tempo, para lhe responder: o número de cada curva e os ms por volta, da que perde mais
+    /// para a que perde menos. É a conta do anúncio, com o que já custou a volta em curso: ele pode ter
+    /// acabado de o ouvir. Não pede um erro que se repita. Vazia: ainda não há [`SAME_FINDING`] voltas deste
+    /// stint, ou a pior não tem número que ele conheça.
+    pub fn losses(&self) -> Vec<(u8, f32)> {
+        let common = self.common();
+        let mut all: Vec<(&Site, f32, f32)> = Vec::new();
+        for s in &self.sites {
+            let (ms, n) = self.lost_lately(s, &common);
+            if n >= SAME_FINDING {
+                let now = self.lost_now(s.place.apex_m);
+                let (ms, n) = (ms + now.unwrap_or(0.0), n + usize::from(now.is_some()));
+                all.push((s, ms, ms / n as f32));
+            }
+        }
+        all.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let named = |s: &Site| s.known && !s.split;
+        if !all.first().is_some_and(|w| named(w.0)) {
+            return Vec::new();
+        }
+        let all = all.iter().filter(|w| named(w.0));
+        all.map(|w| (w.0.place.number, w.2)).collect()
+    }
+
+    /// Perguntou onde perde tempo, e ouviu que é nesta curva: o anúncio dela já não é preciso.
+    pub fn answered(&mut self, corner: u8) {
+        let mut known = self.sites.iter().filter(|s| s.known);
+        let here = known.find(|s| s.place.number == corner);
+        self.answered = here.map(|s| s.place.apex_m).or(self.answered);
     }
 
     /// Na volta `lap` já se mediram as curvas que estão dentro deste troço, que era de duas? O que se
@@ -1494,7 +1533,7 @@ impl Priorities {
                 slot
             }
         }?;
-        if !within(slot.window, h.d, len) {
+        if !slot.window.contains(h.d, len) {
             return None;
         }
         let call = self.tip(h, slot.next, coach, prefs)?;
@@ -1538,8 +1577,14 @@ impl Priorities {
 
     /// O que a prioridade pede ainda se pode pedir agora? Para uma frase que fala dela sem ser o conselho.
     pub fn could_ask(&self, h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> bool {
+        self.what_to_do(h, coach, prefs).is_some()
+    }
+
+    /// O que a prioridade pede (PT-PT), se se puder pedir agora: para mostrar.
+    pub fn what_to_do(&self, h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> Option<String> {
         let over = h.laps_left.is_some_and(|l| l <= QUIET_LAST_LAPS);
-        !over && self.tip(h, false, coach, prefs).is_some()
+        let tip = self.tip(h, false, coach, prefs).filter(|_| !over)?;
+        Some(tip.text)
     }
 
     /// O conselho que espera pela vez vai contra o que entretanto se mandou fazer?
@@ -1782,11 +1827,17 @@ impl Priorities {
         };
         let lift =
             |p: &&Corner| e.orders.corner_taken(p.number) || self.lifted_on(p.apex_m, |l| l == n);
+        // Contava, se não fosse só um carro atrás: é com isto que se decide se deve continuar a sujar.
+        let only_behind = |p: &&Corner| {
+            let mut here = self.dirt.iter().filter(|r| r.touches(n, p)).peekable();
+            e.clean && here.peek().is_some() && here.all(|r| r.why == Why::Behind) && !lift(p)
+        };
         let counts = [
             ("curvas", places.len()),
             ("contaram", counted.count()),
             ("carro_frente", by(Why::Ahead)),
             ("carro_atras", by(Why::Behind)),
+            ("so_carro_atras", places.iter().filter(only_behind).count()),
             ("carro_lado", by(Why::Beside)),
             ("devagar", by(Why::Slow)),
             ("levantar", places.iter().filter(lift).count()),

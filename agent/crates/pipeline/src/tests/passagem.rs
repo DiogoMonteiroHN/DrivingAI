@@ -7,24 +7,24 @@ use super::*;
 use drivingai_engineer::priorities::SLIP_KEY;
 
 /// A última curva da volta mais perto da meta: acaba nos últimos 800 metros.
-const FUNDO: Corners = [TRACK[0], TRACK[1], (3_300.0, 120.0, 3, 40.0)];
+pub(super) const FUNDO: Corners = [TRACK[0], TRACK[1], (3_300.0, 120.0, 3, 40.0)];
 
 /// Trava cedo na curva 1, uns 40 metros.
-fn cedo() -> Corners {
+pub(super) fn cedo() -> Corners {
     let mut c = TRACK;
     c[0].3 = 26.0;
     c
 }
 
 /// O mesmo na última curva.
-fn cedo_no_fim() -> Corners {
+pub(super) fn cedo_no_fim() -> Corners {
     let mut c = FUNDO;
     c[2].3 = 25.0;
     c
 }
 
 /// Passa devagar na curva 1.
-fn devagar() -> Corners {
+pub(super) fn devagar() -> Corners {
     let mut c = TRACK;
     c[0].1 = 72.0;
     c

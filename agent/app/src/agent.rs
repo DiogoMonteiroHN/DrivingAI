@@ -15,7 +15,7 @@ use drivingai_diag::Log;
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, Topic, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
-use drivingai_pipeline::{Game, Pipeline, Source};
+use drivingai_pipeline::{CarroNaJanela, Game, Pipeline, Source};
 use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
@@ -215,6 +215,40 @@ pub struct Status {
     /// Temas de que o engenheiro deixou de falar (ids), para a janela os mostrar e voltar a
     /// ligar. Vazia: não há nenhum calado.
     pub calados: Vec<&'static str>,
+    /// Os pneus e o combustível, só em corrida e só o que se mediu.
+    pub pneus: Option<PneusView>,
+    pub combustivel: Option<CombustivelView>,
+    /// O que se vê antes de parar nas boxes: só factos do jogo. `None`: não há paragem (ou jogo).
+    pub paragem: Option<ParagemView>,
+}
+
+/// O que o jogo diz antes de uma paragem ([`drivingai_pipeline::Paragem`]). A janela escreve-o na língua
+/// dela.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ParagemView {
+    pub pedida: Option<u8>,
+    pub janela: Option<(u8, u8)>,
+    pub compostos: Vec<&'static str>,
+    pub falta_composto: bool,
+    pub gasto: Option<(&'static str, u8)>,
+    pub dano_asa: Option<u8>,
+    pub asa: Option<u8>,
+    pub proxima_asa: Option<f32>,
+}
+
+impl From<drivingai_pipeline::Paragem> for ParagemView {
+    fn from(p: drivingai_pipeline::Paragem) -> Self {
+        Self {
+            pedida: p.pedida,
+            janela: p.janela,
+            compostos: p.compostos,
+            falta_composto: p.falta_composto,
+            gasto: p.gasto,
+            dano_asa: p.dano_asa,
+            asa: p.asa,
+            proxima_asa: p.proxima_asa,
+        }
+    }
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -222,6 +256,53 @@ pub struct ModeView {
     pub id: &'static str,
     pub nome: &'static str,
     pub ajuda: &'static str,
+}
+
+/// Diferença de desgaste (pontos) entre os pneus de um lado e do outro que vale a pena mostrar.
+const LADO_QUE_CONTA: f32 = 3.0;
+
+/// O pneu mais gasto (%), agora e no fim do stint a este ritmo, e o lado que gasta mais.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct PneusView {
+    pub gastos: u8,
+    pub no_fim: Option<u8>,
+    /// Pontos a mais nos da esquerda (negativo: nos da direita); `None`: parecidos.
+    pub esquerda: Option<i8>,
+}
+
+/// As voltas que o depósito dava no início desta, as que faltam a contar com ela, e quantas não chegam.
+/// `a_poupar`: chega, mas só ao que ele gasta por lhe terem pedido para poupar.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct CombustivelView {
+    pub voltas: f32,
+    pub faltam: Option<u8>,
+    pub em_falta: Option<f32>,
+    pub a_poupar: bool,
+}
+
+/// O carro, com os números arredondados para a janela.
+fn carro(c: CarroNaJanela) -> (Option<PneusView>, Option<CombustivelView>) {
+    let pct = |v: f32| v.round().clamp(0.0, 100.0) as u8;
+    let pneus = c.pneus.map(|s| PneusView {
+        gastos: pct(s.worst_now),
+        no_fim: s.worst_at_end.map(pct),
+        esquerda: Some(s.left_right_diff)
+            .filter(|d| d.abs() >= LADO_QUE_CONTA)
+            .map(|d| d.round().clamp(-100.0, 100.0) as i8),
+    });
+    let combustivel = c.combustivel.map(|(n, faltam)| {
+        // Para baixo: nunca se promete mais do que há.
+        let voltas = (n.clamp(0.0, 999.0) * 10.0).floor() / 10.0;
+        // Só falta quando a voz também o diz: uma ou duas décimas podem ser o erro da medida.
+        let em_falta = faltam.filter(|_| c.nao_chega);
+        CombustivelView {
+            voltas,
+            faltam,
+            em_falta: em_falta.map(|f| f32::from(f) - voltas),
+            a_poupar: c.a_poupar && !c.nao_chega,
+        }
+    });
+    (pneus, combustivel)
 }
 
 /// O que cada modo muda, em palavras do piloto.
@@ -663,10 +744,16 @@ impl Agent {
                 drivingai_stt::Heard::Text(t) => {
                     // O que o piloto disse não vai para o registo (só a resposta).
                     match s.pipe.on_driver_said(&t, now_ms) {
-                        Some(r) => self.log.info("microfone", format!("pedido por voz → {r}")),
+                        Some(r) => {
+                            // A resposta escrita vê-se já: a voz espera por uma reta.
+                            if let Some(t) = s.pipe.ultima_resposta() {
+                                s.last_radio = t.to_string();
+                            }
+                            self.log.info("microfone", format!("pedido por voz → {r}"));
+                        }
                         None => self
                             .log
-                            .info("microfone", "pedido por voz sem resposta gravada"),
+                            .info("microfone", "pedido por voz → repete a última frase"),
                     }
                 }
                 drivingai_stt::Heard::Nothing => {}
@@ -855,7 +942,7 @@ impl Agent {
             }
             s.pipe.set_speech_duration(now_ms, dur);
             self.speaker.say(said);
-            s.last_radio = s.pipe.na_lingua(&m.text).unwrap_or(m.text);
+            s.last_radio = s.pipe.escrito(&m).unwrap_or(m.text);
         }
         // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
         // frase nova cortaria a anterior).
@@ -1001,6 +1088,8 @@ impl Agent {
         let snap = s.pipe.snapshot();
         let prefs = s.pipe.prefs_mut().clone();
         let jogo_ligado = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        let agora = jogo_ligado.then(|| s.pipe.carro_na_janela());
+        let (pneus, combustivel) = carro(agora.unwrap_or_default());
         Status {
             jogo_ligado,
             jogo: jogo_ligado.then(|| s.pipe.source().game.label()),
@@ -1048,6 +1137,13 @@ impl Agent {
             }))
             .collect(),
             calados: calados(&prefs),
+            pneus,
+            combustivel,
+            paragem: s
+                .pipe
+                .paragem()
+                .filter(|_| jogo_ligado)
+                .map(ParagemView::from),
         }
     }
 
@@ -1740,6 +1836,71 @@ mod tests {
         assert_eq!(tema_que_se_cala(&"x".repeat(1_000_000)), None);
     }
 
+    #[test]
+    fn a_janela_mostra_os_pneus_e_o_combustivel_que_se_mediram() {
+        assert_eq!(carro(CarroNaJanela::default()), (None, None));
+        let stint = |agora, fim, lado| drivingai_engineer::StintView {
+            worst_now: agora,
+            worst_at_end: fim,
+            left_right_diff: lado,
+        };
+        let c = |pneus, combustivel, nao_chega| {
+            carro(CarroNaJanela {
+                pneus: Some(pneus),
+                combustivel: Some(combustivel),
+                nao_chega,
+                a_poupar: false,
+            })
+        };
+        let (p, f) = c(stint(30.4, Some(49.6), 2.9), (12.38, Some(10)), false);
+        let pneus = |gastos, no_fim, esquerda| PneusView {
+            gastos,
+            no_fim,
+            esquerda,
+        };
+        assert_eq!(p, Some(pneus(30, Some(50), None)));
+        let f = f.unwrap();
+        assert_eq!((f.voltas, f.faltam, f.em_falta), (12.3, Some(10), None));
+        // Não chega: diz-se quanto falta. Um desgaste impossível não passa dos 100 %.
+        let (p, f) = c(stint(80.0, Some(130.0), -4.2), (9.55, Some(10)), true);
+        assert_eq!(p, Some(pneus(80, Some(100), Some(-4))));
+        assert!((f.unwrap().em_falta.unwrap() - 0.5).abs() < 1e-3);
+        // Falta tão pouco que pode ser o erro da medida, e a voz não o diz: a janela também não.
+        for n in [9.9999, 9.95, 9.75] {
+            let (_, f) = c(stint(1.0, None, 0.0), (n, Some(10)), false);
+            assert_eq!(f.unwrap().em_falta, None, "{n}");
+        }
+        // Chega por ele estar a poupar: a janela diz isso, e não só o número.
+        for (nao_chega, a_poupar) in [(false, true), (false, false), (true, true)] {
+            let (_, f) = carro(CarroNaJanela {
+                pneus: None,
+                combustivel: Some((8.35, Some(8))),
+                nao_chega,
+                a_poupar,
+            });
+            assert_eq!(f.unwrap().a_poupar, a_poupar && !nao_chega);
+        }
+        // Sem se saber quantas voltas faltam, só o que há; antes de haver medidas, sem previsão.
+        let (p, f) = c(stint(1.0, None, 0.0), (f32::NAN, None), false);
+        assert_eq!(p, Some(pneus(1, None, None)));
+        assert!(f.unwrap().em_falta.is_none());
+        let textos = include_str!("../ui/textos.js");
+        let js = include_str!("../ui/app.js");
+        for chave in [
+            "pneus",
+            "pneusFim",
+            "esquerda",
+            "direita",
+            "combustivel",
+            "porFazer",
+            "emFalta",
+            "aPoupar",
+        ] {
+            assert_eq!(textos.matches(&format!("\"carro.{chave}\": \"")).count(), 4);
+            assert!(js.contains(&format!("\"carro.{chave}\"")), "{chave}");
+        }
+    }
+
     /// A janela só mostra os temas que conhece: um tema novo sem nome nas 4 línguas ficava
     /// calado sem se ver.
     #[test]
@@ -1759,6 +1920,61 @@ mod tests {
             let chave = format!("\"calados.{chave}\": \"");
             assert_eq!(textos.matches(&chave).count(), 4, "{chave}");
         }
+    }
+
+    /// O que se vê antes de parar tem texto nas 4 línguas: cada frase, cada pneu e cada composto.
+    #[test]
+    fn a_janela_tem_os_textos_da_paragem() {
+        let textos = include_str!("../ui/textos.js");
+        for chave in [
+            "titulo",
+            "ajuda",
+            "pedida",
+            "janela",
+            "janelaVolta",
+            "compostos",
+            "faltaComposto",
+            "gasto",
+            "danoAsa",
+            "asa",
+            "asaAgora",
+            "pneu.fe",
+            "pneu.fd",
+            "pneu.te",
+            "pneu.td",
+            "composto.macio",
+            "composto.medio",
+            "composto.duro",
+            "composto.superMacio",
+            "composto.intermedio",
+            "composto.chuva",
+            "composto.seco",
+        ] {
+            let chave = format!("\"paragem.{chave}\": \"");
+            assert_eq!(textos.matches(&chave).count(), 4, "{chave}");
+            assert!(!textos.contains(&format!("{chave}\"")), "{chave} vazio");
+        }
+    }
+
+    #[test]
+    fn a_janela_recebe_os_factos_da_paragem() {
+        let v = ParagemView::from(drivingai_pipeline::Paragem {
+            pedida: Some(9),
+            janela: Some((8, 11)),
+            compostos: vec!["macio"],
+            falta_composto: true,
+            gasto: Some(("te", 41)),
+            dano_asa: Some(0),
+            asa: Some(28),
+            proxima_asa: Some(29.5),
+        });
+        assert_eq!(
+            serde_json::to_value(&v).unwrap(),
+            serde_json::json!({
+                "pedida": 9, "janela": [8, 11], "compostos": ["macio"], "falta_composto": true,
+                "gasto": ["te", 41], "dano_asa": 0, "asa": 28, "proxima_asa": 29.5
+            })
+        );
     }
 
     #[test]

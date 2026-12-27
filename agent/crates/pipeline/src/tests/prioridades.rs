@@ -8,6 +8,7 @@ use super::mudancas::{Cena, Ensaio, cedo};
 use super::radio::vermelha;
 use super::*;
 use drivingai_engineer::priorities::{PASSES_RULE, SHADOW_RULE};
+use drivingai_engineer::speech::corrida::VER_PAINEL;
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::{CallTiming, Detail};
 
@@ -63,6 +64,77 @@ fn a_repeated_mistake_is_told_twice_on_the_straight_before_it() {
         let falta = (trava - f.1).rem_euclid(LEN);
         assert!((250.0..=600.0).contains(&falta), "{falta} m antes");
     }
+}
+
+/// Quem erra cada volta numa curva não ouve conselhos: não há nada que se repita. Só ouve o que a pior lhe
+/// custou. Se perguntar onde perde tempo, sabe-se, e é o que ouve; o ecrã diz as outras.
+#[test]
+fn who_never_repeats_a_mistake_can_ask_where_he_loses_time() {
+    const ONDE: &str = "Onde é que estou a perder tempo?";
+    const CUSTOU: (u8, &str) = (5, "Curva 1: mais cinco décimas. Passaste devagar.");
+    let mais_devagar = |k: usize, kmh: f32| {
+        let mut c = TRACK;
+        c[k].1 -= kmh;
+        c
+    };
+    let mut e = Ensaio::corrida();
+    e.voltas(1..=2, &TRACK);
+    assert_eq!(e.p.on_driver_said(ONDE, e.now).unwrap(), VER_PAINEL);
+    let ecra = e.p.ultima_resposta().unwrap();
+    assert!(ecra.starts_with("Ainda não há voltas"), "{ecra}");
+    e.voltas(3..=3, &TRACK);
+    for (n, k, kmh) in [(4, 1, 12.0), (5, 0, 25.0), (6, 2, 10.0), (7, 1, 6.0)] {
+        e.voltas(n..=n, &mais_devagar(k, kmh));
+    }
+    e.troco(8, &TRACK, 0.0..300.0, |_, _| ());
+    assert_eq!(de_curvas(&e), [CUSTOU], "{:?}", e.falas);
+    let r = e.p.on_driver_said(ONDE, e.now).unwrap();
+    assert_eq!(r, "Onde perdeste mais tempo foi na curva 1.");
+    let ecra = e.p.ultima_resposta().unwrap();
+    assert!(
+        ecra.contains("curva 1 (") && ecra.contains("curva 2 ("),
+        "{ecra}"
+    );
+    e.troco(8, &TRACK, 300.0..LEN + 1.0, |_, _| ());
+    assert_eq!(de_curvas(&e), [CUSTOU, (8, r.as_str())]);
+    // Num treino quem compara é o treinador: não há esta conta.
+    let mut e = Ensaio::novo(1);
+    e.voltas(1..=5, &TRACK);
+    assert_eq!(e.p.on_driver_said(ONDE, e.now).unwrap(), VER_PAINEL);
+}
+
+/// Com um erro que se repete, o ecrã de quem pergunta também diz o que fazer; e a curva que ouviu já não lhe é
+/// anunciada na meta. O conselho sai na mesma.
+#[test]
+fn the_answer_says_what_to_do_and_replaces_the_announcement() {
+    const ONDE: &str = "Onde perco tempo?";
+    let mut e = corre_ate(6, &cedo(), |_, _, _| ());
+    e.troco(6, &cedo(), 1_000.0..LEN + 1.0, |_, _| ());
+    e.troco(7, &cedo(), 0.0..30.0, |_, _| ());
+    e.p.on_driver_said(ONDE, e.now);
+    let ecra = e.p.ultima_resposta().unwrap();
+    assert!(
+        ecra.ends_with(" Curva 1: trava 15 metros mais tarde."),
+        "{ecra}"
+    );
+    // (A primeira curva da volta nunca se anuncia.)
+    let mut erro = TRACK;
+    erro[2].1 = 100.0;
+    let com = |pergunta: bool| {
+        let mut e = Ensaio::corrida();
+        e.voltas(1..=4, &TRACK);
+        e.voltas(5..=6, &erro);
+        e.troco(7, &erro, 0.0..300.0, |_, _| ());
+        if pergunta {
+            e.p.on_driver_said(ONDE, e.now);
+        }
+        e.troco(7, &erro, 300.0..LEN + 1.0, |_, _| ());
+        e.voltas(8..=8, &erro);
+        let onde = e.quando("Onde perdeste mais tempo foi na curva 3.");
+        (onde, e.quando("A seguir, curva 3: leva mais velocidade."))
+    };
+    assert_eq!(com(false), (vec![8], vec![8]));
+    assert_eq!(com(true), (vec![7], vec![8]));
 }
 
 /// O carro já não é o das voltas boas: não se manda travar mais tarde. Nem se pede velocidade com a asa

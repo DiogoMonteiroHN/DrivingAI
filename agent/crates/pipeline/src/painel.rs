@@ -38,6 +38,7 @@
 
 use drivingai_engineer::{
     car_health::WORN_PCT,
+    energy::battery_pct,
     tyres::{COLD_C, HOT_C, HOT_HOLD_MS},
 };
 use drivingai_live::LiveHub;
@@ -53,8 +54,6 @@ use crate::Game;
 
 /// Intervalo mínimo entre dois painéis.
 pub(crate) const INTERVALO_MS: u64 = 500;
-/// Energia que o regulamento da F1 deixa usar da bateria (J): ver o topo do ficheiro.
-const BATERIA_J: f32 = 4.0e6;
 /// Tempo do F1 a partir do qual está a chover.
 const CHUVA: u8 = 3;
 /// "Frios" fica no ecrã este tempo depois da última vez abaixo do limite, para não piscar
@@ -123,6 +122,11 @@ impl Recolha {
             ultimo: self.ultimo,
             ..Self::default()
         };
+    }
+
+    /// A bateria já teve carga nesta sessão, com este carro.
+    pub(crate) fn bateria_vista(&self) -> bool {
+        self.bateria_vista
     }
 
     /// Lê um pacote. Barato: só copia uns números.
@@ -374,7 +378,7 @@ fn graus(v: Option<f32>) -> Option<i8> {
 }
 
 /// Nome do composto e número C, pelas tabelas da especificação para cada categoria.
-fn composto(formula: u8, real: u8, visual: u8) -> (Option<&'static str>, Option<u8>) {
+pub(crate) fn composto(formula: u8, real: u8, visual: u8) -> (Option<&'static str>, Option<u8>) {
     match formula {
         f if Formula(f).f1_tyres() => {
             let nome = match visual {
@@ -440,6 +444,12 @@ fn combustivel(e: &CarStatus, tipo: SessionKind) -> Option<Combustivel> {
     })
 }
 
+/// A bateria em percentagem do que o regulamento deixa usar: a conta é a do engenheiro, para o ecrã e a voz
+/// nunca discordarem. `None` acima disso ou com um valor estragado.
+pub(crate) fn bateria_pct(e: &CarStatus) -> Option<f32> {
+    battery_pct(e.ers_store_energy)
+}
+
 fn bateria(e: &CarStatus, vista: bool) -> Option<Bateria> {
     let j = e.ers_store_energy;
     // Até 10 MJ: mais do que isso é um pacote estragado.
@@ -447,7 +457,7 @@ fn bateria(e: &CarStatus, vista: bool) -> Option<Bateria> {
         return None;
     }
     Some(Bateria {
-        pct: (j <= BATERIA_J).then(|| (j / BATERIA_J * 100.0).round() as u8),
+        pct: bateria_pct(e).map(|p| p.round() as u8),
         mj_d: (j / 1.0e5).round() as u8,
         modo: Some(e.ers_deploy_mode).filter(|m| *m <= 3),
     })

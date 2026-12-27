@@ -4,6 +4,7 @@
 //! para o árbitro.
 
 use drivingai_core::Lap;
+use drivingai_engineer::answers::Losses;
 use drivingai_engineer::arbiter::{CORNER_KEY, CORNER_TIP_TTL_MS};
 use drivingai_engineer::car_health::{CarChange, CarForm};
 use drivingai_engineer::priorities::{
@@ -20,6 +21,7 @@ use drivingai_engineer::{
 use drivingai_telemetry_f1::{Event, Packet};
 
 use super::Conselheiro;
+use crate::pedidos::e_resposta;
 use crate::{Pipeline, curvas_da_sessao, forma_do_carro};
 
 /// Validade (ms) do que se diz na meta sobre a volta que acabou.
@@ -53,6 +55,12 @@ impl Prioridades {
     pub(super) fn set_recorded(&mut self, gravadas: Recorded) {
         self.regras.set_recorded(gravadas.clone());
         self.gravadas = gravadas;
+    }
+
+    /// `aqui`: a volta e os metros a que ele vai.
+    pub(super) fn larga(&mut self, topic: Topic, corner: Option<u8>, aqui: (u8, f32)) -> bool {
+        let custou = self.regras.drop_slip(corner, topic, aqui.0, aqui.1);
+        self.regras.drop_corner(corner, topic) || custou
     }
 
     /// Há amarela na curva da prioridade? Lá abranda-se: não é altura de falar dela. (Conta o sítio: o
@@ -182,6 +190,27 @@ impl Prioridades {
     fn pode_pedir(&self, p: &Pipeline) -> bool {
         let aqui = Self::aqui(p, p.corrida.lap, p.distancia_volta);
         !p.spotter.track_is_yellow() && self.regras.could_ask(&aqui, &p.coach, &p.prefs)
+    }
+
+    /// Onde o piloto perde tempo, para lhe responder. `None`: ainda não há voltas que cheguem.
+    pub(super) fn onde_perde(&self) -> Option<Losses> {
+        let curvas = self.regras.losses();
+        let mut worst = [None; 3];
+        for (w, c) in worst.iter_mut().zip(&curvas) {
+            *w = Some(*c);
+        }
+        (!curvas.is_empty()).then_some(Losses { worst })
+    }
+
+    /// A curva que ele ouviu há pouco que lhe custou tempo, e quanto (ms).
+    pub(super) fn acabou_de_perder(&self, p: &Pipeline) -> Option<(u8, f32)> {
+        self.regras.just_lost(p.corrida.lap, p.distancia_volta)
+    }
+
+    /// O que a prioridade em curso pede (PT-PT), se se lhe puder pedir agora.
+    pub(super) fn o_que_fazer(&self, p: &Pipeline) -> Option<String> {
+        let aqui = Self::aqui(p, p.corrida.lap, p.distancia_volta);
+        self.regras.what_to_do(&aqui, &p.coach, &p.prefs)
     }
 
     /// "Boa volta! Mas ainda há tempo na travagem da curva N." está à espera (ou o piloto pediu para a
@@ -347,6 +376,13 @@ impl Conselheiro for Prioridades {
                 self.regras.slip_heard(&s, volta, d);
             }
         }
+        // Perguntou onde perde tempo: o anúncio da mesma curva era repetir-lho.
+        let pior = self.regras.losses().first().map(|c| c.0);
+        if let Some(n) =
+            pior.filter(|&n| e_resposta(&m.key) && m.text == com_numero(PERDESTE_MAIS, n))
+        {
+            self.regras.answered(n);
+        }
     }
 
     fn por_ouvir(&mut self, _p: &mut Pipeline, m: &Message) {
@@ -396,19 +432,31 @@ impl Pipeline {
     }
 
     /// Voltas que faltam, a contar com a volta `n`. `None`: não se sabe.
-    fn faltam(&self, n: u8) -> Option<u8> {
+    pub(crate) fn faltam(&self, n: u8) -> Option<u8> {
         let total = self.corrida.total_laps;
         (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
     }
 
-    /// Já se disse que é nesta volta que se para (a última da janela)?
+    /// Já se disse que é nesta volta que se para (a última da janela, ou a que o piloto pediu)?
     fn para_nesta_volta(&self) -> bool {
-        self.corrida.pit_stops == 0 && self.corrida.window_ends_this_lap()
+        let (c, pedidos) = (&self.corrida, &self.conselheiros.pedidos);
+        c.pit_stops == 0 && c.window_ends_this_lap() && !pedidos.fica_em(c.lap)
+            || pedidos.para_em(c.lap)
     }
 
     /// Há um carro logo à frente, logo atrás ou ao lado.
     fn carro_perto(&self) -> bool {
         self.carros_perto(self.logo_atras).next().is_some()
+    }
+
+    /// Há um carro ao lado, logo atrás ou a menos de um segundo à frente, ou não se sabe onde eles andam.
+    pub(super) fn com_carros(&self) -> bool {
+        let a_frente = self.conselheiros.prioridades.a_frente;
+        self.colado_atras.is_none()
+            || self
+                .carros_perto(a_frente.unwrap_or(self.logo_atras))
+                .next()
+                .is_some()
     }
 
     /// Onde estão esses carros. `a_frente`: há um logo à frente.
@@ -422,7 +470,7 @@ impl Pipeline {
     }
 
     /// Na volta `n`: atrás do Safety Car, nas boxes, ou acabado de sair delas.
-    fn a_andar_devagar(&self, n: u8) -> bool {
+    pub(super) fn a_andar_devagar(&self, n: u8) -> bool {
         self.pista_neutra() || self.corrida.in_pits || self.volta_das_boxes(n)
     }
 

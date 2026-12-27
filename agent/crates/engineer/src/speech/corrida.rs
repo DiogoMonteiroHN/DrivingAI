@@ -41,6 +41,7 @@ pub const LEVANTA_O_PE: &str = "Levanta o pé antes da curva {}.";
 pub const BATERIA_BAIXA: &str = "Bateria baixa, recupera energia.";
 pub const BATERIA_CHEIA: &str = "Bateria cheia, podes gastar.";
 pub const VOLTA_DE_SAIDA: &str = "Volta de saída, aquece os pneus.";
+pub const PNEUS_BEM: &str = "Os pneus estão bem.";
 pub const BOX_NESTA_VOLTA: &str = "Box nesta volta.";
 pub const FICA_FORA: &str = "Fica fora.";
 pub const PARAMOS_NA_VOLTA: &str = "Paramos na volta {}.";
@@ -48,6 +49,8 @@ pub const SEM_VOLTA_VALIDA: &str = "Ainda não tens nenhuma volta válida.";
 pub const LONGE_DO_DA_FRENTE: &str = "Estás a mais de dez segundos do carro da frente.";
 pub const LONGE_DO_DE_TRAS: &str = "Estás a mais de dez segundos do carro de trás.";
 pub const VER_PAINEL: &str = "Tens os detalhes no painel.";
+pub const PARAGEM_NO_JOGO: &str = "Entendido. A paragem pede-se no jogo.";
+pub const BATERIA_A_MEIO: &str = "Bateria a meio.";
 pub const SUAVE_A_SAIDA: &str = "A seguir, curva {}: acelera com suavidade à saída.";
 pub const MENOS_VOLANTE: &str = "A seguir, curva {}: menos volante na entrada.";
 pub const ACELERA_MAIS_TARDE: &str = "A seguir, curva {}: acelera um pouco mais tarde.";
@@ -102,6 +105,7 @@ const FRASES: &[Frase] = &[
     Frase(BATERIA_BAIXA, &["energy.battery_low"], Manda::Nada),
     Frase(BATERIA_CHEIA, &["energy.battery_full"], Manda::Nada),
     Frase(VOLTA_DE_SAIDA, &["session.out_lap"], Manda::Nada),
+    Frase(PNEUS_BEM, &["tyres.ok"], Manda::Nada),
     Frase(BOX_NESTA_VOLTA, &["pit.box_this_lap"], Manda::Nada),
     Frase(FICA_FORA, &["pit.stay_out"], Manda::Nada),
     Frase(PARAMOS_NA_VOLTA, &["pit.on_lap", "lap.end.{}"], Manda::Nada),
@@ -117,6 +121,8 @@ const FRASES: &[Frase] = &[
         Manda::Nada,
     ),
     Frase(VER_PAINEL, &["summary.see_panel"], Manda::Nada),
+    Frase(PARAGEM_NO_JOGO, &["pit.ask_in_game"], Manda::Nada),
+    Frase(BATERIA_A_MEIO, &["energy.battery_half"], Manda::Nada),
     Frase(
         SUAVE_A_SAIDA,
         &["corner.next.{}", "rain.smooth_throttle"],
@@ -144,9 +150,6 @@ const FRASES: &[Frase] = &[
     ),
 ];
 
-pub const PARAGEM_NO_JOGO: &str = "Entendido. A paragem pede-se no jogo.";
-pub const PNEUS_BEM: &str = "Os pneus estão bem.";
-pub const BATERIA_A_MEIO: &str = "Bateria a meio.";
 pub const ASA_MAIS_UM: &str = "Asa da frente mais um.";
 pub const ASA_MENOS_UM: &str = "Asa da frente menos um.";
 pub const PASSAGEM_TARDE: &str = "Travaste tarde.";
@@ -158,9 +161,6 @@ pub const PASSAGEM_ACELERADOR: &str = "Aceleraste tarde.";
 /// para [`FRASES`] no passo que a disser. Os quatro fins de [`passagem`] ainda estão por gravar. Sem o
 /// pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
 const POR_GRAVAR: &[Frase] = &[
-    Frase(PARAGEM_NO_JOGO, &["pit.ask_in_game"], Manda::Nada),
-    Frase(PNEUS_BEM, &["tyres.ok"], Manda::Nada),
-    Frase(BATERIA_A_MEIO, &["energy.battery_half"], Manda::Nada),
     Frase(ASA_MAIS_UM, &["wing.front_more"], Manda::Nada),
     Frase(ASA_MENOS_UM, &["wing.front_less"], Manda::Nada),
     Frase(PASSAGEM_TARDE, &["pass.late"], Manda::Nada),

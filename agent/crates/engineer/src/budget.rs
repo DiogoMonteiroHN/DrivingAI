@@ -6,8 +6,8 @@
 //! vaga da volta fica para conselhos: o que pode esperar ([`Priority::Low`]) não a gasta, nem tira
 //! o lugar a um conselho do mesmo tema (a leitura do combustível não cala "Pneus gastos"). Uma frase
 //! cortada a meio e dita outra vez conta uma vez; a que o piloto corta ao carregar no botão conta como
-//! ouvida. "Janela de paragem aberta." diz-se uma vez por corrida ([`Message::off_budget`]) e também não
-//! conta: não pode ficar para a volta seguinte.
+//! ouvida. "Janela de paragem aberta." diz-se uma vez por corrida, "Volta de saída, aquece os pneus." uma
+//! vez por paragem ([`Message::off_budget`]), e também não contam: não podem ficar para a volta seguinte.
 
 use crate::arbiter::{Message, Priority};
 use crate::prefs::{Detail, DriverPrefs, Topic};
@@ -125,8 +125,8 @@ impl Budget {
     }
 }
 
-/// Fora do orçamento: segurança, regras, o que é importante para a corrida, as respostas e o que se diz
-/// uma vez por corrida.
+/// Fora do orçamento: segurança, regras, o que é importante para a corrida, as respostas e o que só serve
+/// nesta volta.
 fn exempt(m: &Message) -> bool {
     m.priority <= Priority::High || m.topic.mandatory() || m.is_reply() || m.off_budget
 }

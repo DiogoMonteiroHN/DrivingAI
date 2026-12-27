@@ -56,6 +56,10 @@ indicadas.
 | 1 conselho | Uma coisa a melhorar. | Uma coisa para melhorar. | Una cosa que mejorar. | One thing to work on. |
 | 2 conselhos | Duas coisas a melhorar. | Duas coisas para melhorar. | Dos cosas que mejorar. | Two things to work on. |
 | 3 conselhos | Três coisas a melhorar. | Três coisas para melhorar. | Tres cosas que mejorar. | Three things to work on. |
+| combustível que sobrou na corrida | Sobraram {n} voltas de combustível. Numa corrida igual podes levar menos {m} voltas. | Sobraram {n} voltas de combustível. Numa corrida igual, você pode levar {m} voltas a menos. | Han sobrado {n} vueltas de combustible. En una carrera igual puedes llevar {m} vueltas menos. | You finished with {n} laps of fuel left. For a race like this you can carry {m} laps less. |
+| "voltas" com `{m}` = 1 | volta | volta | vuelta | lap |
+| metas com menos de 15 % da bateria, no fim de uma corrida | Passaste {n} de {de} metas com menos de 15 % da bateria. | Você passou {n} de {de} vezes na linha com menos de 15 % da bateria. | Pasaste {n} de {de} veces por meta con menos del 15 % de la batería. | You crossed the line with less than 15% battery on {n} of {de} laps. |
+| reta onde ficou sem bateria, no fim de uma corrida | Ficaste sem bateria no fim da reta para a curva {n} em {v} voltas. | Você ficou sem bateria no fim da reta para a curva {n} em {v} voltas. | Te quedaste sin batería al final de la recta hacia la curva {n} en {v} vueltas. | You ran out of battery at the end of the straight into Turn {n} on {v} laps. |
 | objetivo | Objetivo para a próxima sessão: {tempo}. | Meta para a próxima sessão: {tempo}. | Objetivo para la próxima sesión: {tempo}. | Target for your next session: {tempo}. |
 
 ## Briefing do desafio (parado nas boxes)

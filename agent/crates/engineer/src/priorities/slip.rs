@@ -114,10 +114,16 @@ pub(super) struct Slips {
     seen: Vec<(f32, Option<f32>)>,
     /// O que se ouviu nesta corrida: no máximo [`SLIP_PER_RACE`].
     told: Vec<SlipTold>,
+    /// Onde são as curvas (m) de que ele se queixou depois de ouvir uma destas: uma por frase, no máximo.
+    complaints: Vec<f32>,
 }
 
 #[derive(Debug, Clone, Copy)]
 struct SlipTold {
+    /// O número e as décimas que ouviu.
+    corner: u8,
+    said_ms: f32,
+    topic: Topic,
     apex_m: f32,
     /// A volta da passagem.
     lap: u8,
@@ -143,7 +149,12 @@ impl Slips {
             let ago = lap.wrapping_sub(t.lap);
             ago == 0 || t.at.0 == lap || near(t.apex_m, apex_m) && ago < SLIP_SAME_CORNER
         };
-        self.told.len() < SLIP_PER_RACE && !self.told.iter().any(taken)
+        self.told.len() < SLIP_PER_RACE && !self.dropped(apex_m) && !self.told.iter().any(taken)
+    }
+
+    /// Queixou-se do que ouviu desta curva: até ao fim da corrida não se fala dela sem ele perguntar.
+    pub(super) fn dropped(&self, apex_m: f32) -> bool {
+        self.complaints.iter().any(|a| near(*a, apex_m))
     }
 }
 
@@ -252,6 +263,9 @@ impl Priorities {
     pub fn slip_heard(&mut self, s: &Slip, lap: u8, d: f32) {
         if self.slips.told.len() < SLIP_PER_RACE {
             self.slips.told.push(SlipTold {
+                corner: s.corner,
+                said_ms: s.said_ms,
+                topic: s.why.topic(),
                 apex_m: s.apex_m,
                 lap: s.lap,
                 at: (lap, d),
@@ -262,6 +276,29 @@ impl Priorities {
     /// Saiu da fila sem se ouvir, ou foi cortada a meio e já não se repete: não conta como dita.
     pub fn slip_unheard(&mut self, s: &Slip) {
         self.slips.told.pop_if(|t| t.lap == s.lap);
+    }
+
+    /// O que ele ouviu há menos de uma volta que uma curva lhe tinha custado: o número dela e os ms.
+    pub fn just_lost(&self, lap: u8, d: f32) -> Option<(u8, f32)> {
+        self.just_told(lap, d).map(|t| (t.corner, t.said_ms))
+    }
+
+    fn just_told(&self, lap: u8, d: f32) -> Option<&SlipTold> {
+        let recent = |t: &&SlipTold| t.at.0 == lap || t.at.0.wrapping_add(1) == lap && d < t.at.1;
+        self.slips.told.last().filter(recent)
+    }
+
+    /// Queixou-se do que acabou de ouvir ("não dá para travar mais tarde na curva 8"): larga-se essa curva, também
+    /// como prioridade. `false`: não era disso.
+    pub fn drop_slip(&mut self, corner: Option<u8>, topic: Topic, lap: u8, d: f32) -> bool {
+        let mine = |t: &&SlipTold| t.topic == topic && corner.is_none_or(|n| n == t.corner);
+        let Some(apex_m) = self.just_told(lap, d).filter(mine).map(|t| t.apex_m) else {
+            return false;
+        };
+        if !self.slips.dropped(apex_m) {
+            self.slips.complaints.push(apex_m);
+        }
+        true
     }
 
     /// Quantas já se ouviram nesta corrida.
@@ -279,6 +316,14 @@ impl Priorities {
         let now = (now.len() >= SLIP_COMMON).then(|| now[now.len() / 2]);
         let before = self.lost_elsewhere(apex_m);
         now.map_or(before, |n| n.max(before)).max(0.0)
+    }
+
+    /// O que esta curva custou na volta em curso (ms), sem o que se perde em todas. `None`: ainda não a fez, ou
+    /// não conta.
+    pub(super) fn lost_now(&self, apex_m: f32) -> Option<f32> {
+        let running = self.slips.lap == self.lap.wrapping_add(1);
+        let here = self.slips.seen.iter().find(|x| running && x.0 == apex_m)?;
+        Some((here.1? - self.common_now(apex_m)).max(0.0))
     }
 
     /// Esta passagem custou claramente, e sabe-se porquê? `common`: o que se perde em todas as curvas.

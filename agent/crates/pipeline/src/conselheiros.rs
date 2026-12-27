@@ -1,26 +1,39 @@
-//! Os conselheiros de corrida: prioridades do stint, energia, pneus e aderência. Cada um vive no
-//! seu ficheiro e só escreve os momentos de que precisa ([`Conselheiro`]); aqui fica o que é comum:
-//! quem é chamado e quando, as ordens em vigor, o que volta a quem o criou por não se ter ouvido, e
-//! a sombra (o que se mede e guarda no PC, sem falar).
+//! Os conselheiros de corrida: prioridades do stint, energia, pneus, aderência e o que o piloto pede ao
+//! rádio ([`crate::pedidos`]). Cada um vive no seu ficheiro e só escreve os momentos de que precisa
+//! ([`Conselheiro`]); aqui fica o que é comum: quem é chamado e quando, as ordens em vigor, o que volta a
+//! quem o criou por não se ter ouvido, o que uma resposta já disse, e a sombra (o que se mede e guarda no
+//! PC, sem falar).
 //!
 //! Tudo isto só fala em corrida ([`Pipeline::em_corrida`]): cada conselheiro tem de o perguntar.
 
 use drivingai_core::Lap;
+use drivingai_engineer::answers::Losses;
 use drivingai_engineer::arbiter::CORNER_KEY;
-use drivingai_engineer::car_health::HealthCall;
+use drivingai_engineer::car_health::{HealthCall, WORN, WORN_PCT};
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, SLIP_KEY};
 use drivingai_engineer::speech::Recorded;
-use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
-use drivingai_engineer::{DrivingMode, Message, Orders, Priority, ShadowLine};
+use drivingai_engineer::stint::{
+    NEW_SET_PCT, REAR_TYRES, SAVE_TYRES, fuel_laps_said, gap_said_ahead,
+};
+use drivingai_engineer::{
+    Detail, DrivingMode, Message, Orders, Priority, ShadowLine, StintCall, Topic,
+};
 use drivingai_telemetry_f1::Packet;
 
 use crate::especialistas::{ASA, COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMPERATURA};
-use crate::{PLANO_CHUVA, PLANO_JANELA, PLANO_SC, PLANO_ULTIMA, Pipeline};
+use crate::pedidos::{Pedidos, e_resposta};
+use crate::{PLANO_CHUVA, PLANO_JANELA, PLANO_SC, PLANO_ULTIMA, Pipeline, pneu_mais_gasto};
 
 mod aderencia;
 mod energia;
 mod pneus;
 mod prioridades;
+
+pub(crate) use energia::da_bateria;
+pub use pneus::CarroNaJanela;
+#[cfg(test)]
+pub(crate) use pneus::LEVANTOU;
+pub(crate) use pneus::{CHEGA, LEVANTAR, SAIDA};
 
 /// O que um conselheiro faz em cada momento. Por omissão, nada. Guarda o que precisa nele próprio, e
 /// enquanto corre está fora do [`Pipeline`] que recebe.
@@ -53,17 +66,30 @@ pub(crate) const INVADE_TRAVAGEM: &str = "voz.invade_travagem";
 /// Linhas da sombra à espera de quem as leia ([`Pipeline::take_shadow`]); daí em diante perdem-se.
 const MAX_SOMBRA: usize = 256;
 
+/// Os pneus que o carro trazia num momento.
+#[derive(Debug, Clone, Copy)]
+struct PneusDeEntao {
+    paragens: u8,
+    /// O desgaste (%) do mais gasto. `None`: lê-se no próximo estado do carro.
+    gasto: Option<f32>,
+    /// A ordem foi "Cuidado com a traseira na saída das curvas lentas".
+    traseira: bool,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Conselheiros {
     prioridades: prioridades::Prioridades,
     energia: energia::Energia,
     pneus: pneus::Pneus,
     aderencia: aderencia::Aderencia,
+    pub(crate) pedidos: Pedidos,
     /// O que já se mandou fazer e ainda vale.
     pub(crate) ordens: Orders,
-    /// Paragens que o piloto tinha feito quando ouviu "Poupa os pneus" ou "Cuidado com a traseira na
-    /// saída das curvas lentas": a ordem vale até à seguinte.
-    poupa_pneus: Option<u8>,
+    /// Quando o piloto ouviu "Poupa os pneus" ou "Cuidado com a traseira na saída das curvas lentas": a
+    /// ordem vale enquanto forem os mesmos pneus.
+    poupa_pneus: Option<PneusDeEntao>,
+    /// A ordem que acabou por serem outros pneus, e em que volta: um flashback pode repô-la.
+    poupava_pneus: Option<(u8, PneusDeEntao)>,
     sombra: Vec<ShadowLine>,
     /// Quantas vezes se chamou cada momento.
     #[cfg(test)]
@@ -76,7 +102,7 @@ pub(crate) struct Conselheiros {
     pub(crate) sem_regras: bool,
 }
 
-/// Chama os quatro conselheiros, sempre pela mesma ordem.
+/// Chama os cinco conselheiros, sempre pela mesma ordem.
 macro_rules! cada_um {
     ($p:ident, $momento:ident $(, $arg:expr)*) => {{
         #[cfg(test)]
@@ -87,12 +113,41 @@ macro_rules! cada_um {
         cada_um!(@ $p, energia, $momento $(, $arg)*);
         cada_um!(@ $p, pneus, $momento $(, $arg)*);
         cada_um!(@ $p, aderencia, $momento $(, $arg)*);
+        cada_um!(@ $p, pedidos, $momento $(, $arg)*);
     }};
     (@ $p:ident, $quem:ident, $momento:ident $(, $arg:expr)*) => {{
         let mut c = std::mem::take(&mut $p.conselheiros.$quem);
         c.$momento($p $(, $arg)*);
         $p.conselheiros.$quem = c;
     }};
+}
+
+impl Conselheiros {
+    /// O piloto, que vai `aqui` (volta e metros), queixou-se de um conselho sobre isto, ou do que uma curva
+    /// acabou de lhe custar (nesta curva, se a disse): larga-se. `false`: não havia nenhum.
+    pub(crate) fn larga(&mut self, topic: Topic, corner: Option<u8>, aqui: (u8, f32)) -> bool {
+        self.prioridades.larga(topic, corner, aqui)
+    }
+
+    /// Onde o piloto perde tempo nas últimas voltas.
+    pub(crate) fn onde_perde(&self) -> Option<Losses> {
+        self.prioridades.onde_perde()
+    }
+
+    /// A curva que ele ouviu há menos de uma volta que lhe custou tempo, e quanto (ms).
+    pub(crate) fn acabou_de_perder(&self, p: &Pipeline) -> Option<(u8, f32)> {
+        self.prioridades.acabou_de_perder(p)
+    }
+
+    /// O que se pede agora na curva da prioridade (PT-PT), se se pode pedir.
+    pub(crate) fn o_que_fazer(&self, p: &Pipeline) -> Option<String> {
+        self.prioridades.o_que_fazer(p)
+    }
+
+    /// Dos pneus, o que se mandou foi ter cuidado com a traseira, e não poupá-los.
+    pub(crate) fn ordem_e_da_traseira(&self) -> bool {
+        self.poupa_pneus.is_some_and(|p| p.traseira)
+    }
 }
 
 impl Pipeline {
@@ -119,6 +174,9 @@ impl Pipeline {
     }
 
     pub(crate) fn conselheiros_pacote(&mut self, p: &Packet, now_ms: u64) {
+        if matches!(p, Packet::CarDamage(_)) {
+            self.ver_pneus_novos();
+        }
         cada_um!(self, pacote, p, now_ms);
     }
 
@@ -133,16 +191,105 @@ impl Pipeline {
     /// Uma frase começou a ouvir-se. Não se chama com a que foi cortada e se diz outra vez.
     pub(crate) fn conselheiros_ouvida(&mut self, m: &Message, now_ms: u64) {
         match m.key.as_str() {
+            k if e_resposta(k) => self.respondeu(m, now_ms),
             COMBUSTIVEL if m.text == HealthCall::SaveFuel.text() => {
                 self.conselheiros.ordens.fuel = true;
             }
             // "Cuidado com a traseira na saída" também é uma ordem: acelerar mais cedo ia contra ela.
             STINT if [SAVE_TYRES, REAR_TYRES].contains(&m.text.as_str()) => {
-                self.conselheiros.poupa_pneus = Some(self.corrida.pit_stops);
+                self.ordem_dos_pneus(&m.text);
             }
             _ => {}
         }
         cada_um!(self, ouvida, m, now_ms);
+    }
+
+    /// O piloto já ouviu o mesmo que a frase com esta chave lhe ia dizer: sai da fila, e não volta a quem a
+    /// criou.
+    fn ja_ouvida(&mut self, chave: &str) {
+        let vazia = Message::new(chave, Topic::Safety, Priority::Low, "", 0, 0);
+        self.arbiter.push(vazia, &self.prefs);
+    }
+
+    /// O piloto ouviu uma ordem para estes pneus.
+    fn ordem_dos_pneus(&mut self, texto: &str) {
+        self.conselheiros.poupa_pneus = Some(PneusDeEntao {
+            paragens: self.corrida.pit_stops,
+            gasto: self.car_damage().and_then(pneu_mais_gasto),
+            traseira: texto == REAR_TYRES,
+        });
+    }
+
+    /// O que ele ouviu por perguntar pelos pneus é uma ordem que o engenheiro lhe ia dar agora, por si? Com o
+    /// tema calado, ou uma leitura que em "só o essencial" não se diz, só respondeu.
+    pub(crate) fn resposta_e_ordem(&self, texto: &str) -> bool {
+        if !self.em_corrida() || ![SAVE_TYRES, REAR_TYRES].contains(&texto) {
+            return false;
+        }
+        let mut fila = self.arbiter.pending().iter();
+        if fila.any(|m| m.key == STINT && m.text == texto) {
+            return true;
+        }
+        let pedidos = &self.conselheiros.pedidos;
+        let para = pedidos.volta_em_que_para(self.corrida.lap);
+        let pede = self.stint().asks(&self.inicio_da_volta(para));
+        let dizia = |c: StintCall| {
+            c.text() == texto
+                && !self.prefs.is_muted(Topic::Tyres)
+                && (c == StintCall::SaveTyres || self.prefs.detail != Detail::Minimal)
+        };
+        pede.is_some_and(dizia)
+    }
+
+    /// Perguntou, e ouviu a resposta `m`. O que esperava pela vez para lhe dizer o mesmo já não se diz: conta
+    /// como ouvido.
+    fn respondeu(&mut self, m: &Message, now_ms: u64) {
+        if !self.em_corrida() {
+            return;
+        }
+        let ordem = self.resposta_e_ordem(&m.text);
+        let voltas = fuel_laps_said(&m.text).is_some();
+        let distancia = gap_said_ahead(&m.text);
+        let mesmo = |x: &Message| match x.key.as_str() {
+            STINT | DESGASTE => x.text == m.text,
+            // (As voltas que o combustível dá, contadas de outro sítio, são o mesmo.)
+            COMBUSTIVEL => x.text == m.text || voltas && fuel_laps_said(&x.text).is_some(),
+            // A distância de agora para o mesmo carro.
+            DISTANCIA => distancia.is_some() && gap_said_ahead(&x.text) == distancia,
+            ANNOUNCE_KEY => x.text == m.text,
+            _ => false,
+        };
+        let pendentes = self.arbiter.pending().iter();
+        let esperavam: Vec<Message> = pendentes.filter(|x| mesmo(x)).cloned().collect();
+        for x in esperavam {
+            self.ja_ouvida(&x.key);
+            self.conselheiros_ouvida(&x, now_ms);
+        }
+        if ordem {
+            self.ordem_dos_pneus(&m.text);
+        } else if [SAVE_TYRES, REAR_TYRES].contains(&m.text.as_str()) {
+            // Só respondeu: se um dia for mesmo para dizer, diz-se.
+            return;
+        }
+        if m.text == WORN && !self.pneus_gastos_agora() {
+            // Já não são os pneus de que se falava: o aviso destes ainda está por dizer.
+            return;
+        }
+        if m.text == WORN {
+            self.car_health.claim_worn();
+        }
+        let volta = self.corrida.lap;
+        if let Some((a_frente, g)) = distancia.and_then(|f| Some((f, self.distancia_para(f)?))) {
+            self.especialistas.distancia_dita(volta, a_frente, g);
+        }
+        self.especialistas.respondido(&m.text, volta);
+    }
+
+    /// "Pneus gastos" é verdade destes: já passaram o limite, ou estão a uma ou duas voltas dele.
+    fn pneus_gastos_agora(&self) -> bool {
+        let gasto = self.car_damage().and_then(pneu_mais_gasto);
+        gasto.is_some_and(|w| w >= WORN_PCT)
+            || self.stint().asks(&self.inicio_da_volta(None)) == Some(StintCall::TyresWorn)
     }
 
     /// Uma frase saiu da fila sem se ouvir: quem a criou pode voltar a dizê-la, se ainda for verdade.
@@ -163,6 +310,8 @@ impl Pipeline {
             }
             ANNOUNCE_KEY | CONFIRM_KEY | SLIP_KEY => {}
             k if k.starts_with(CORNER_KEY) => {}
+            LEVANTAR | CHEGA | SAIDA => {}
+            k if da_bateria(k) => {}
             _ => volta = false,
         }
         if volta {
@@ -183,9 +332,17 @@ impl Pipeline {
             .or_else(|| c.energia.ainda_serve(self, chave))
             .or_else(|| c.pneus.ainda_serve(self, chave))
             .or_else(|| c.aderencia.ainda_serve(self, chave))
+            .or_else(|| c.pedidos.ainda_serve(self, chave))
     }
 
     pub(crate) fn conselheiros_flashback(&mut self, volta: u8, d: f32) {
+        let c = &mut self.conselheiros;
+        if let Some((_, antes)) = c.poupava_pneus.take_if(|(n, _)| volta <= *n) {
+            c.poupa_pneus = Some(antes);
+        } else if let Some(p) = &mut c.poupa_pneus {
+            // Os mesmos pneus, com menos voltas.
+            p.gasto = None;
+        }
         cada_um!(self, flashback, volta, d);
     }
 
@@ -193,18 +350,41 @@ impl Pipeline {
     pub(crate) fn conselheiros_sessao_nova(&mut self) {
         cada_um!(self, sessao_nova);
         self.conselheiros.ordens = Orders::default();
-        self.conselheiros.poupa_pneus = None;
+        (
+            self.conselheiros.poupa_pneus,
+            self.conselheiros.poupava_pneus,
+        ) = (None, None);
         self.coach.set_race(None);
     }
 
-    /// As ordens que ainda valem agora: poupar combustível até ele chegar, poupar pneus até à
-    /// paragem (um flashback para antes dela repõe-na).
+    /// As ordens que ainda valem agora: poupar combustível até o piloto ouvir que já chega, poupar pneus
+    /// até à paragem (um flashback para antes dela repõe-na).
     pub(crate) fn rever_ordens(&mut self) {
+        let a_poupar = self.mandou_poupar_combustivel();
         let c = &mut self.conselheiros;
-        if self.car_health.short_of_fuel() == Some(false) {
-            c.ordens.fuel = false;
+        c.ordens.fuel = a_poupar;
+        if !a_poupar {
+            c.ordens.lift.clear();
         }
-        c.ordens.tyres = c.poupa_pneus == Some(self.corrida.pit_stops);
+        let paragens = self.corrida.pit_stops;
+        c.ordens.tyres = c.poupa_pneus.is_some_and(|p| p.paragens == paragens);
+    }
+
+    /// Pneus menos gastos do que quando se mandou poupar são outros, mesmo que o jogo não conte uma paragem
+    /// (com bandeira vermelha, ⚠️ por confirmar no jogo): a ordem era para os de antes.
+    fn ver_pneus_novos(&mut self) {
+        let Some(gasto) = self.car_damage().and_then(pneu_mais_gasto) else {
+            return;
+        };
+        let volta = self.corrida.lap;
+        let c = &mut self.conselheiros;
+        let Some(p) = &mut c.poupa_pneus else {
+            return;
+        };
+        if gasto < *p.gasto.get_or_insert(gasto) - NEW_SET_PCT {
+            c.poupava_pneus = c.poupa_pneus.take().map(|antes| (volta, antes));
+            self.coach.out_of_pits();
+        }
     }
 
     /// Fora de corrida, uma frase não espera pela travagem: um conselho de velocidade dura 5 a 6 s e

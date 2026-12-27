@@ -1,6 +1,9 @@
 //! Pneus (passo 3.5, parte 4): pneus frios à saída das boxes e pneus quentes em pista, pela
 //! temperatura interior de cada pneu no pacote de telemetria do carro (F1 25, pacote 6). Só
-//! frases já gravadas (`tyres.cold`, `tyres.hot`).
+//! frases já gravadas (`tyres.cold`, `tyres.hot`, `session.out_lap`).
+//!
+//! Em corrida, à saída das boxes diz-se [`OUT_LAP`] ([`OutLap`]), em cada paragem; [`COLD`] fala da
+//! "primeira volta" e fica para os treinos e a qualificação.
 //!
 //! ⚠️ POR CONFIRMAR no PC do Diogo com o F1 25: os limites [`COLD_C`] e [`HOT_C`] são uma
 //! primeira estimativa para pneus secos (não vêm da especificação nem de medições). Com chuva
@@ -23,11 +26,54 @@ pub const HOT_REPEAT_MS: u64 = 120_000;
 /// "Pneus quentes" no máximo tantas vezes por sessão (não vira ruído numa pista quente).
 pub const HOT_MAX: u8 = 3;
 
+/// "Volta de saída" serve na primeira reta depois das boxes: passado este tempo (ms) já não se diz.
+pub const OUT_LAP_MS: u64 = 25_000;
+
+pub use crate::speech::corrida::VOLTA_DE_SAIDA as OUT_LAP;
 pub const COLD: &str = "Pneus frios, primeira volta com cuidado.";
 pub const HOT: &str = "Pneus quentes, cuidado com a patinagem.";
 
 /// As frases dos pneus e o pedaço gravado de cada uma.
 pub const PHRASES: [(&str, &str); 2] = [(COLD, "tyres.cold"), (HOT, "tyres.hot")];
+
+/// Os quatro pneus estão frios, em média? `false` também quando o jogo não manda temperaturas (zeros).
+fn cold(inner_c: [u8; 4]) -> bool {
+    let sum: f32 = inner_c.iter().map(|&t| f32::from(t)).sum();
+    sum > 0.0 && sum / 4.0 < COLD_C
+}
+
+/// A volta de saída, em corrida: uma vez em cada saída das boxes.
+#[derive(Debug, Default)]
+pub struct OutLap {
+    in_pits: bool,
+    /// Saiu neste momento, e ainda não se ouviu nada.
+    left_ms: Option<u64>,
+}
+
+impl OutLap {
+    /// Pacote de telemetria. `true` enquanto [`OUT_LAP`] servir: acabou de sair e os pneus estão frios.
+    pub fn on_telemetry(&mut self, inner_c: [u8; 4], in_pits: bool, now_ms: u64) -> bool {
+        if std::mem::replace(&mut self.in_pits, in_pits) && !in_pits {
+            self.left_ms = Some(now_ms);
+        }
+        let since = self.left_ms.map(|t| now_ms.saturating_sub(t));
+        if in_pits || since.is_some_and(|s| s > OUT_LAP_MS) {
+            self.left_ms = None;
+            return false;
+        }
+        since.is_some_and(|s| s >= OUT_DELAY_MS) && cold(inner_c)
+    }
+
+    /// Já se ouviu nesta saída.
+    pub fn heard(&mut self) {
+        self.left_ms = None;
+    }
+
+    /// Flashback: não se sabe se a saída ainda aconteceu. O pacote seguinte diz se está nas boxes.
+    pub fn on_flashback(&mut self) {
+        *self = Self::default();
+    }
+}
 
 #[derive(Debug, Default)]
 pub struct TyreWatch {
@@ -60,6 +106,12 @@ impl TyreWatch {
     pub fn on_flashback(&mut self) {
         // Os limites (intervalo e máximo por sessão) continuam: um flashback não os pode anular.
         self.hot_since_ms = None;
+    }
+
+    /// Há um pneu quente demais, ou houve há pouco?
+    pub fn hot(&self, now_ms: u64) -> bool {
+        let recent = |t: u64| now_ms.saturating_sub(t) < HOT_REPEAT_MS;
+        self.hot_since_ms.is_some() || self.hot_said_ms.is_some_and(recent)
     }
 
     /// Este aviso saiu da fila sem se ouvir: não conta como dito, e volta a dizer-se se os pneus
@@ -105,9 +157,8 @@ impl TyreWatch {
             && now_ms.saturating_sub(t) >= OUT_DELAY_MS
         {
             self.left_pits_ms = None;
-            let avg = inner_c.iter().map(|&t| f32::from(t)).sum::<f32>() / 4.0;
             let late = self.cold_missed && now_ms.saturating_sub(t) >= COLD_UNTIL_MS;
-            if avg < COLD_C && !late {
+            if cold(inner_c) && !late {
                 self.cold_said = Some(t);
                 return Some(COLD);
             }
@@ -134,6 +185,48 @@ impl TyreWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_out_lap_is_said_at_every_stop_while_the_tyres_are_cold() {
+        let (frios, quentes) = ([60; 4], [85; 4]);
+        let mut o = OutLap::default();
+        // Em pista desde o princípio: não saiu de lado nenhum.
+        assert!(!o.on_telemetry(frios, false, 0));
+        for saida in [100_000u64, 900_000] {
+            assert!(!o.on_telemetry(frios, true, saida - 1_000));
+            assert!(!o.on_telemetry(frios, false, saida));
+            assert!(!o.on_telemetry(frios, false, saida + OUT_DELAY_MS - 1));
+            assert!(o.on_telemetry(frios, false, saida + OUT_DELAY_MS));
+            assert!(!o.on_telemetry(quentes, false, saida + 4_000), "já quentes");
+            assert!(!o.on_telemetry([0; 4], false, saida + 4_000), "sem dados");
+            assert!(o.on_telemetry(frios, false, saida + 5_000), "por ouvir");
+            o.heard();
+            assert!(!o.on_telemetry(frios, false, saida + 6_000));
+        }
+        // Ninguém a ouviu a tempo: já não é a primeira reta.
+        o.on_telemetry(frios, true, 2_000_000);
+        o.on_telemetry(frios, false, 2_001_000);
+        assert!(!o.on_telemetry(frios, false, 2_001_000 + OUT_LAP_MS + 1));
+        assert!(!o.on_telemetry(frios, false, 2_001_000 + 5_000));
+        // Voltou para antes da paragem.
+        o.on_telemetry(frios, true, 3_000_000);
+        o.on_flashback();
+        assert!(!o.on_telemetry(frios, false, 3_004_000));
+        assert!(!o.on_telemetry(frios, false, 3_008_000));
+        assert_eq!(crate::speech::pieces(OUT_LAP).unwrap(), ["session.out_lap"]);
+    }
+
+    #[test]
+    fn hot_tyres_are_remembered_for_a_while() {
+        let mut w = TyreWatch::new();
+        assert!(!w.hot(0));
+        w.on_telemetry([120; 4], false, false, 1_000);
+        assert!(w.hot(1_000));
+        w.on_telemetry([120; 4], false, false, 1_000 + HOT_HOLD_MS);
+        w.on_telemetry([90; 4], false, false, 20_000);
+        assert!(w.hot(20_000), "acabou de se dizer que estavam quentes");
+        assert!(!w.hot(1_000 + HOT_HOLD_MS + HOT_REPEAT_MS));
+    }
 
     #[test]
     fn cold_once_after_leaving_the_pits() {

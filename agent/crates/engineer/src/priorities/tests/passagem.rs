@@ -654,6 +654,75 @@ fn a_slip_that_waits_can_stop_being_worth_saying() {
     }
 }
 
+/// Quem pergunta onde perde tempo logo a seguir a ouvir o que uma curva custou não ouve outra por faltar esta
+/// volta às contas. Fechada a volta, a mesma passagem não conta duas vezes.
+#[test]
+fn who_asks_right_after_counts_this_lap_too() {
+    const POUCO: Custo = (3, Nada, 65.0, 65.0);
+    let mut c = Corrida::que_passa(3);
+    c.custa(&[POUCO]);
+    c.custa(&[POUCO]);
+    let pior = |c: &Corrida| c.p.losses()[0];
+    assert_eq!((c.custos(), pior(&c).0), (vec![], 3));
+    let l = volta_que_custa(6, &[TARDE]);
+    c.troco(&l, 0.0..onde(8) - 100.0);
+    assert_eq!((pior(&c).0, c.p.just_lost(6, onde(8))), (3, None));
+    c.troco(&l, onde(8) - 100.0..onde(8) + 250.0);
+    assert_eq!(c.voltas(), [6]);
+    // 330 ms em seis voltas, e o que se disse.
+    let (curva, ms) = pior(&c);
+    assert_eq!(curva, 8);
+    assert!((ms - 55.0).abs() < 5.0, "{ms}");
+    let (d, s) = (c.passagens[0].1, c.passagens[0].2);
+    let ouviu = Some((8, s.said_ms));
+    assert_eq!(c.p.just_lost(6, d + 10.0), ouviu);
+    // Um flashback para antes dela desfaz as duas coisas.
+    let mut antes = Corrida::que_passa(3);
+    antes.custa(&[POUCO]);
+    antes.custa(&[POUCO]);
+    antes.troco(&l, 0.0..onde(8) + 250.0);
+    antes.p.on_flashback(6, onde(8) - 300.0);
+    assert_eq!((pior(&antes).0, antes.p.just_lost(6, onde(8))), (3, None));
+    c.troco(&l, onde(8) + 250.0..LEN);
+    c.fecha(&l);
+    assert!((pior(&c).1 - ms).abs() < 5.0, "{:?}", c.p.losses());
+    // Vale até voltar a passar ali.
+    assert_eq!(c.p.just_lost(7, d - 10.0), ouviu);
+    assert_eq!(c.p.just_lost(7, d + 10.0), None);
+    assert_eq!(c.p.just_lost(8, 0.0), None);
+}
+
+/// Queixou-se dela logo a seguir: dessa curva não se fala mais. De outra curva, de outra coisa, ou mais de uma
+/// volta depois, a queixa não era disto.
+#[test]
+fn a_complaint_about_the_slip_drops_that_corner() {
+    let com = |corner: Option<u8>, topic: Topic, lap: u8| {
+        let mut c = Corrida::que_passa(3);
+        c.custa(&[CEDO]);
+        let largou = c.p.drop_slip(corner, topic, lap, 10.0);
+        c.mais(&[], 4);
+        c.custa(&[CEDO]);
+        c.custa(&[(11, Cedo(40.0), 250.0, 80.0)]);
+        (largou, c.voltas())
+    };
+    for corner in [None, Some(8)] {
+        assert_eq!(com(corner, Topic::Braking, 5), (true, vec![4, 10]));
+    }
+    let nao = (false, vec![4, 9, 10]);
+    assert_eq!(com(Some(11), Topic::Braking, 5), nao);
+    assert_eq!(com(None, Topic::Tyres, 5), nao);
+    assert_eq!(com(Some(8), Topic::Braking, 6), nao);
+    // Nem como prioridade, se o erro se repetir.
+    let repete = |larga: bool| {
+        let mut c = Corrida::que_passa(3);
+        c.custa(&[CEDO]);
+        assert!(!larga || c.p.drop_slip(None, Topic::Braking, 5, 10.0));
+        c.mais(&[CEDO_NA_8], 4);
+        c.frases().iter().any(|f| f.1.contains('8'))
+    };
+    assert_eq!([repete(false), repete(true)], [true, false]);
+}
+
 /// Foi cortada a meio e já não se repete: não conta como dita, e a curva seguinte ainda pode falar.
 #[test]
 fn a_slip_that_was_not_heard_does_not_count() {
