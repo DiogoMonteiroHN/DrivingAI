@@ -10,12 +10,12 @@
 
 ## App 0.2.5 (por publicar): engenheiro em corrida
 
-**Não publicar a app só com a base (#493):** ela limita as frases por volta, mas a ajuda nova vem com as prioridades (P1). A versão sai com as duas. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
+**Ainda não publicar:** a base (#493) e as prioridades (#497) já estão no `main`, mas sozinhas dão pouca ajuda a quem não repete os erros. A versão sai com os pedidos por voz, os pneus e o combustível, e a frase sobre a passagem que custou tempo. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
 
 - **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
   - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
-  - **Uma correção urgente à 0.2.4** sai de um ramo feito a partir da etiqueta `app-v0.2.4`, não do `main`, enquanto as prioridades não estiverem juntas.
-- **Prioridades (P1).** Só fala de uma curva quando o mesmo erro se repete e custa tempo. Medido em corridas simuladas: 49 em cada 100 ouvem o que fazer (eram 37 antes da afinação), e 9 em cada 100 corridas sem erros repetidos ouvem um conselho a mais (o limite que se queria era 8).
+  - **Uma correção urgente à 0.2.4** sai de um ramo feito a partir da etiqueta `app-v0.2.4`, não do `main`, até a 0.2.5 sair.
+- **Prioridades (P1, #497).** Só fala de uma curva quando o mesmo erro se repete e custa tempo. Medido em corridas simuladas: 49 em cada 100 ouvem o que fazer (eram 37 antes da afinação), e 9 em cada 100 corridas sem erros repetidos ouvem um conselho a mais (o limite que se queria era 8).
   - **Limite importante:** a quem não repete os erros quase não diz nada. Por isso a 0.2.5 leva também os pedidos por voz, os pneus e o combustível, e uma frase sobre a passagem que acabou de custar tempo.
   - **Por ver no jogo:** Safety Car, flashbacks, ar sujo atrás de outro carro, e as corridas curtas, onde quase não há voltas para comparar.
 
