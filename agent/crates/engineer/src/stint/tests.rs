@@ -70,6 +70,60 @@ fn worn_tyres_are_said_two_laps_before_the_limit() {
     assert_eq!(c.ditas(|v| v.wear = None), []);
 }
 
+/// O que se responde a quem pergunta pelos pneus sai das mesmas contas: pede-se para os poupar desde a volta
+/// em que a ordem se diz, até faltarem poucas voltas ou se dizer que estão gastos.
+#[test]
+fn whoever_asks_gets_the_same_answer_as_the_rule() {
+    let pergunta = |c: Corrida| {
+        let mut s = Stint::new();
+        let mut pede = |n: &u8| {
+            let v = c.volta(*n, 1);
+            s.on_lap(&v);
+            s.asks_to_save(&v)
+        };
+        (1..=c.voltas).filter(|n| pede(n)).collect::<Vec<_>>()
+    };
+    let com = |por_volta: f32, janela: (u8, u8)| Corrida {
+        janela,
+        tras: por_volta,
+        frente: por_volta,
+        ..CORRIDA
+    };
+    // A ordem sai na 4 e "Pneus gastos" na 11.
+    assert_eq!(pergunta(com(5.0, (14, 18))), [4, 5, 6, 7, 8, 9, 10]);
+    // A meio do stint, até faltarem três voltas.
+    let meio = pergunta(com(2.6, (0, 0)));
+    assert_eq!((meio[0], meio.last()), (11, Some(&18)));
+    assert!(pergunta(CORRIDA).is_empty());
+
+    // Com que desgaste chegam à paragem e ao fim.
+    let fim = |c: Corrida, n: u8, paragens: u8| {
+        let mut s = Stint::new();
+        let mut v = LapStart::default();
+        for k in 1..=n {
+            v = c.volta(k, 1);
+            v.pit_stops = paragens;
+            s.on_lap(&v);
+        }
+        s.wear_at_the_end(&v)
+    };
+    assert_eq!(fim(com(2.0, (10, 12)), 5, 0), Some((Some(20.0), 40.0)));
+    assert_eq!(fim(CORRIDA, 5, 0), Some((None, 40.0)));
+    // Depois de parar não se sabe se há outra; o fim da corrida sabe-se sempre.
+    assert_eq!(fim(com(2.0, (3, 4)), 5, 1), Some((None, 40.0)));
+    // Ainda sem três voltas medidas, ou fora de uma corrida.
+    assert_eq!(fim(CORRIDA, 3, 0), None);
+    let (s, fora) = (Stint::new(), LapStart::default());
+    assert_eq!(s.wear_at_the_end(&fora), None);
+    assert!(!s.asks_to_save(&fora));
+    let passou = LapStart {
+        lap: 21,
+        total_laps: 20,
+        ..fora
+    };
+    assert_eq!(Stint::laps_left(&passou), None);
+}
+
 #[test]
 fn the_reading_at_half_stint_depends_on_the_tyres() {
     // Bem até ao fim (38 %): nada a dizer.

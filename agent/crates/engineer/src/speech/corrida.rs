@@ -48,6 +48,9 @@ pub const SEM_VOLTA_VALIDA: &str = "Ainda não tens nenhuma volta válida.";
 pub const LONGE_DO_DA_FRENTE: &str = "Estás a mais de dez segundos do carro da frente.";
 pub const LONGE_DO_DE_TRAS: &str = "Estás a mais de dez segundos do carro de trás.";
 pub const VER_PAINEL: &str = "Tens os detalhes no painel.";
+pub const PARAGEM_NO_JOGO: &str = "Entendido. A paragem pede-se no jogo.";
+pub const PNEUS_BEM: &str = "Os pneus estão bem.";
+pub const BATERIA_A_MEIO: &str = "Bateria a meio.";
 pub const SUAVE_A_SAIDA: &str = "A seguir, curva {}: acelera com suavidade à saída.";
 pub const MENOS_VOLANTE: &str = "A seguir, curva {}: menos volante na entrada.";
 pub const ACELERA_MAIS_TARDE: &str = "A seguir, curva {}: acelera um pouco mais tarde.";
@@ -117,6 +120,9 @@ const FRASES: &[Frase] = &[
         Manda::Nada,
     ),
     Frase(VER_PAINEL, &["summary.see_panel"], Manda::Nada),
+    Frase(PARAGEM_NO_JOGO, &["pit.ask_in_game"], Manda::Nada),
+    Frase(PNEUS_BEM, &["tyres.ok"], Manda::Nada),
+    Frase(BATERIA_A_MEIO, &["energy.battery_half"], Manda::Nada),
     Frase(
         SUAVE_A_SAIDA,
         &["corner.next.{}", "rain.smooth_throttle"],
@@ -144,18 +150,12 @@ const FRASES: &[Frase] = &[
     ),
 ];
 
-pub const PARAGEM_NO_JOGO: &str = "Entendido. A paragem pede-se no jogo.";
-pub const PNEUS_BEM: &str = "Os pneus estão bem.";
-pub const BATERIA_A_MEIO: &str = "Bateria a meio.";
 pub const ASA_MAIS_UM: &str = "Asa da frente mais um.";
 pub const ASA_MENOS_UM: &str = "Asa da frente menos um.";
 
 /// Escritas antes de haver áudio. Já está gravado nas 4 línguas; cada uma passa para [`FRASES`] no passo
 /// que a disser. Sem o pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
 const POR_GRAVAR: &[Frase] = &[
-    Frase(PARAGEM_NO_JOGO, &["pit.ask_in_game"], Manda::Nada),
-    Frase(PNEUS_BEM, &["tyres.ok"], Manda::Nada),
-    Frase(BATERIA_A_MEIO, &["energy.battery_half"], Manda::Nada),
     Frase(ASA_MAIS_UM, &["wing.front_more"], Manda::Nada),
     Frase(ASA_MENOS_UM, &["wing.front_less"], Manda::Nada),
 ];

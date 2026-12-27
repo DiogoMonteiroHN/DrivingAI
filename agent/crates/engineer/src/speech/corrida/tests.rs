@@ -129,6 +129,13 @@ fn every_combination_has_its_pieces_and_its_mark() {
         ),
         ("Tens os detalhes no painel.", &["summary.see_panel"], Nada),
         (
+            "Entendido. A paragem pede-se no jogo.",
+            &["pit.ask_in_game"],
+            Nada,
+        ),
+        ("Os pneus estão bem.", &["tyres.ok"], Nada),
+        ("Bateria a meio.", &["energy.battery_half"], Nada),
+        (
             "A seguir, curva 8: acelera com suavidade à saída.",
             &["corner.next.8", "rain.smooth_throttle"],
             Conduzir,
@@ -269,9 +276,6 @@ fn the_last_lap_is_said_like_the_target_lap() {
 #[test]
 fn a_phrase_waiting_for_its_audio_is_said_as_soon_as_it_exists() {
     let novos = [
-        (PARAGEM_NO_JOGO, "pit.ask_in_game", Manda::Nada),
-        (PNEUS_BEM, "tyres.ok", Manda::Nada),
-        (BATERIA_A_MEIO, "energy.battery_half", Manda::Nada),
         (ASA_MAIS_UM, "wing.front_more", Manda::Nada),
         (ASA_MENOS_UM, "wing.front_less", Manda::Nada),
     ];

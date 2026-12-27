@@ -7,14 +7,18 @@
 //! do desenho ao lado e o passo que o traz: esse passo aperta-o.
 
 use super::*;
-use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT};
+use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMPERATURA};
 use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs, Vicio};
 use drivingai_engineer::arbiter::REPLY_WAIT_MS;
 use drivingai_engineer::car_health::{FUEL_REPEAT_LAPS, SAVE_FUEL};
 use drivingai_engineer::praise;
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, MAX_PER_STINT, MAX_TOLD};
 use drivingai_engineer::race_follow::SC_PIT;
+use drivingai_engineer::speech::corrida::{
+    BOX_NESTA_VOLTA, PARAGEM_NO_JOGO, SEM_VOLTA_VALIDA, VER_PAINEL,
+};
 use drivingai_engineer::stint::{FUEL_EVERY_LAPS, GAP_EVERY_LAPS, REAR_TYRES};
+use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 use drivingai_engineer::{Detail, Lingua, speech};
 use drivingai_telemetry_f1::{CarMotion, CarTelemetry, LapData, WeatherForecast};
 use drivingai_voice::Library;
@@ -249,8 +253,10 @@ impl Ouvinte {
         self.ditas.iter().any(|d| d.m.text.contains(isto))
     }
 
-    fn respostas(&self) -> usize {
-        self.ditas.iter().filter(|d| d.m.is_reply()).count()
+    /// O que ele ouviu por ter pedido, com o lembrete da paragem.
+    fn respostas(&self) -> Vec<&str> {
+        let r = self.ditas.iter().filter(|d| d.m.is_reply());
+        r.map(|d| d.m.text.as_str()).collect()
     }
 
     /// O que se ouviu, para as mensagens de erro.
@@ -265,11 +271,53 @@ impl Ouvinte {
     }
 }
 
+/// O que o piloto diz ao rádio, pela ordem de [`LINGUAS`].
+type Fala = [&'static str; 4];
+const BOX: Fala = ["box", "box", "box", "box"];
+const Q_MELHOR: Fala = ["melhor volta", "melhor volta", "mejor vuelta", "best lap"];
+const Q_ULTIMA: Fala = ["última volta", "última volta", "última vuelta", "last lap"];
+const Q_COMBUSTIVEL: Fala = [
+    "quanto combustível tenho",
+    "quanto combustível tenho",
+    "cuánto combustible tengo",
+    "how much fuel do I have",
+];
+const Q_PNEUS: Fala = [
+    "como estão os pneus",
+    "como estão os pneus",
+    "cómo están los neumáticos",
+    "how are the tyres",
+];
+const Q_BATERIA: Fala = [
+    "como está a bateria",
+    "como está a bateria",
+    "cómo está la batería",
+    "how is the battery",
+];
+const Q_PARAGEM: Fala = [
+    "quando paramos",
+    "quando paramos",
+    "cuándo paramos",
+    "when do we stop",
+];
+const Q_FRENTE: Fala = [
+    "a quanto está o carro da frente",
+    "a quanto está o carro da frente",
+    "a cuánto está el coche de delante",
+    "how far is the car ahead",
+];
+const Q_TRAS: Fala = [
+    "a quanto está o carro de trás",
+    "a quanto está o carro de trás",
+    "a cuánto está el coche de detrás",
+    "how far is the car behind",
+];
+
 /// Uma corrida inventada.
 struct Cena {
     o: Opcoes,
-    /// Onde o piloto pergunta pela melhor volta: a volta e os metros.
-    perguntas: Vec<(u8, f64)>,
+    /// O que o piloto diz ao rádio, e onde: a volta e os metros.
+    diz: Vec<(u8, f64, Fala)>,
     /// Começa a chover nesta volta (0: não chove).
     chove: u8,
 }
@@ -288,7 +336,7 @@ impl Cena {
         let mut sim = Corrida::nova(self.o.clone());
         let mut pista = Pista::default();
         let (mut k, mut luzes, mut a_travar) = (0u32, false, false);
-        let mut perguntas = self.perguntas.clone();
+        let mut diz = self.diz.clone();
         while !sim.acabou() {
             sim.avancar(1.0 / f64::from(HZ));
             k += 1;
@@ -341,16 +389,18 @@ impl Cena {
             if sim.neutralizada() {
                 pista.neutra.get_or_insert((now, now)).1 = now;
             }
-            if perguntas.first().is_some_and(|&p| (volta, d) >= p) {
-                perguntas.remove(0);
+            if let Some(&(v, m, fala)) = diz.first()
+                && (volta, d) >= (v, m)
+            {
+                diz.remove(0);
                 for o in ouvintes.iter_mut() {
-                    let q = ["melhor volta", "melhor volta", "mejor vuelta", "best lap"][o.lingua];
-                    let r = o.p.on_driver_said(q, now);
-                    assert!(r.is_some(), "pergunta sem resposta\n{}", o.guiao());
+                    let r = o.p.on_driver_said(fala[o.lingua], now);
+                    let r = r.filter(|r| r != NOT_UNDERSTOOD);
+                    assert!(r.is_some(), "{fala:?} sem resposta\n{}", o.guiao());
                 }
             }
         }
-        assert!(perguntas.is_empty() && !pista.travagens.is_empty());
+        assert!(diz.is_empty() && !pista.travagens.is_empty());
         pista
     }
 }
@@ -586,8 +636,11 @@ fn com_vicios() -> Vec<(u8, Vicio)> {
     vec![(1, Vicio::TravaAntes(30)), (7, Vicio::AceleraTarde)]
 }
 
-/// Dá esta corrida a todos e confere as regras. Pelo meio o piloto faz duas perguntas, e ouve as duas
-/// respostas. O último ouvinte é quem a segue sem conselheiros.
+/// A volta em que o piloto para, em [`corrida`]: pede-o logo no princípio dela.
+const PARA: u8 = 13;
+
+/// Dá esta corrida a todos e confere as regras. Pelo meio o piloto faz três perguntas e pede para parar:
+/// ouve as quatro respostas, e o lembrete. O último ouvinte é quem a segue sem conselheiros.
 fn corre(o: Opcoes, ouvintes: Vec<Ouvinte>) -> (Vec<Ouvinte>, Pista) {
     corre_com_chuva(o, 0, ouvintes)
 }
@@ -595,16 +648,66 @@ fn corre(o: Opcoes, ouvintes: Vec<Ouvinte>) -> (Vec<Ouvinte>, Pista) {
 fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouvinte>, Pista) {
     let cena = Cena {
         o,
-        perguntas: vec![(6, 2_100.0), (17, 330.0)],
+        diz: vec![
+            (6, 2_100.0, Q_COMBUSTIVEL),
+            (9, 330.0, Q_PARAGEM),
+            (PARA, 330.0, BOX),
+            (17, 330.0, Q_MELHOR),
+        ],
         chove,
     };
     let pista = cena.corre(&mut ouvintes);
     let sem = ouvintes.pop().unwrap();
     for o in &mut ouvintes {
         regras(o, &sem, &pista);
-        assert_eq!(o.respostas(), 2, "{}", o.guiao());
+        na_volta_da_paragem(o);
+        let guiao = o.guiao();
+        let r = o.respostas();
+        let [combustivel, paragem, pedido, lembrete, melhor] = r[..] else {
+            panic!("{r:?}\n{guiao}");
+        };
+        assert!(
+            combustivel.starts_with("Tens combustível para mais "),
+            "{guiao}"
+        );
+        assert_eq!(paragem, "Paramos na volta 12.", "{guiao}");
+        assert_eq!(
+            (pedido, lembrete),
+            (PARAGEM_NO_JOGO, BOX_NESTA_VOLTA),
+            "{guiao}"
+        );
+        assert!(
+            melhor.starts_with("A tua melhor volta foi a volta "),
+            "{guiao}"
+        );
     }
     (ouvintes, pista)
+}
+
+/// O lembrete sai uma vez, na volta certa e uns segundos depois do pedido; do pedido até às boxes não há
+/// conselhos de ritmo nem de pneus.
+fn na_volta_da_paragem(o: &Ouvinte) {
+    let guiao = o.guiao();
+    let dita = |t: &str| {
+        let mut d = o.ditas.iter().filter(|d| d.m.text == t);
+        let uma = d
+            .next()
+            .unwrap_or_else(|| panic!("{t} não se ouviu\n{guiao}"));
+        assert!(d.next().is_none(), "{t} duas vezes\n{guiao}");
+        uma
+    };
+    let (pedido, lembrete) = (dita(PARAGEM_NO_JOGO), dita(BOX_NESTA_VOLTA));
+    assert_eq!((pedido.volta, lembrete.volta), (PARA, PARA), "{guiao}");
+    assert!(
+        lembrete.m.created_ms >= pedido.m.created_ms + 20_000,
+        "{guiao}"
+    );
+    let calados = [ANNOUNCE_KEY, STINT, DESGASTE, TEMPERATURA];
+    let mau = o.ditas.iter().find(|d| {
+        let conselho = d.m.key.starts_with(CORNER_KEY) || calados.contains(&d.m.key.as_str());
+        conselho && d.volta == PARA && d.paragens == 0 && d.de_ms > pedido.m.created_ms
+    });
+    assert!(mau.is_none(), "{}\n{guiao}", mau.unwrap().m.text);
 }
 
 /// Dois erros, falta de combustível, a traseira a gastar mais, Overtake em quatro voltas e o modo de
@@ -720,13 +823,13 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
     assert!(!o[0].disse("Overtake"), "{}", o[0].guiao());
 }
 
-/// O Safety Car sai a meio da volta 10 e recolhe a meio da 12, com a paragem por fazer. Na 19 começa a
-/// chover.
+/// O Safety Car sai a meio da volta 9 e recolhe a meio da 11, com a paragem por fazer: ainda há uma volta
+/// para falar de curvas antes daquela em que ele para. Na 19 começa a chover.
 #[test]
 fn a_race_with_a_safety_car() {
     let o = Opcoes {
         vicios: com_vicios(),
-        safety_car: (10, 12),
+        safety_car: (9, 11),
         ..corrida()
     };
     let (o, pista) = corre_com_chuva(
@@ -821,9 +924,8 @@ fn de_antes(pk: &mut Packet, formula: u8) -> bool {
     true
 }
 
-/// Doze voltas em cada jogo e em cada carro, com os mesmos erros e a mesma falta de combustível. Só se
-/// pergunta pela melhor volta depois de haver uma: antes disso o agente cala-se, e a frase que o diz é do
-/// P2.
+/// Doze voltas em cada jogo e em cada carro, com os mesmos erros e a mesma falta de combustível. O piloto
+/// faz todas as perguntas, e a primeira antes de haver uma volta.
 #[test]
 fn a_short_race_in_each_game() {
     type Jogo = fn(&mut Packet) -> bool;
@@ -857,7 +959,17 @@ fn a_short_race_in_each_game() {
             desgaste: [3.5, 3.5, 1.75, 1.75],
             ..corrida()
         },
-        perguntas: vec![(4, 2_100.0), (6, 330.0)],
+        diz: vec![
+            (1, 1_000.0, Q_MELHOR),
+            (3, 330.0, Q_PARAGEM),
+            (4, 2_100.0, Q_COMBUSTIVEL),
+            (6, 330.0, Q_MELHOR),
+            (7, 330.0, Q_ULTIMA),
+            (8, 330.0, Q_FRENTE),
+            (9, 330.0, Q_TRAS),
+            (10, 330.0, Q_PNEUS),
+            (11, 330.0, Q_BATERIA),
+        ],
         chove: 0,
     };
     let pista = cena.corre(&mut ouvintes);
@@ -865,13 +977,44 @@ fn a_short_race_in_each_game() {
         let [o, sem] = par else { unreachable!() };
         regras(o, sem, &pista);
         let guiao = o.guiao();
-        assert_eq!(o.respostas(), 2, "{guiao}");
+        let r = o.respostas();
+        let [
+            antes,
+            paragem,
+            combustivel,
+            melhor,
+            ultima,
+            frente,
+            resto @ ..,
+        ] = &r[..]
+        else {
+            panic!("{r:?}\n{guiao}");
+        };
+        assert_eq!(
+            (*antes, resto.len()),
+            (SEM_VOLTA_VALIDA, 3),
+            "{r:?}\n{guiao}"
+        );
+        assert!(
+            melhor.starts_with("A tua melhor volta foi a volta "),
+            "{guiao}"
+        );
+        assert!(ultima.starts_with("A tua última volta foi de "), "{guiao}");
+        assert_eq!(*frente, VER_PAINEL, "{guiao}");
         assert!(!o.disse("Overtake"), "{guiao}");
         // Zero metros ou zero segundos para o da frente é não se saber, não é estar colado a ele.
         assert!(!o.disse("carro da frente"), "{guiao}");
         if o.p.source().game != Game::F1_25 {
             // Destes jogos não chega a bateria, nem o combustível, nem os pneus, nem onde vão os outros:
-            // não se diz nada sobre isso, nem se manda travar mais tarde.
+            // não se diz nada sobre isso, nem se manda travar mais tarde. A quem pergunta, responde-se com o
+            // painel.
+            assert!(
+                [paragem, combustivel]
+                    .into_iter()
+                    .chain(resto)
+                    .all(|t| *t == VER_PAINEL),
+                "{r:?}\n{guiao}"
+            );
             for q in [
                 Specialist::Energy,
                 Specialist::Tyres,
@@ -882,6 +1025,11 @@ fn a_short_race_in_each_game() {
             assert!(!o.disse("trava "), "{guiao}");
             assert!(o.disse("urva 7: acelera "), "{guiao}");
         } else {
+            assert_eq!(*paragem, "Paramos na volta 4.", "{guiao}");
+            assert!(
+                combustivel.starts_with("Tens combustível para mais "),
+                "{guiao}"
+            );
             assert!(o.disse(SAVE_FUEL), "{guiao}");
             // "Cuidado com a traseira na saída" ouve-se antes: já não se pede para acelerar mais cedo.
             assert!(o.disse(REAR_TYRES), "{guiao}");

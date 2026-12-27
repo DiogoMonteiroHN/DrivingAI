@@ -339,6 +339,39 @@ impl Stint {
         (end - now.lap + 1, first || stop.is_some())
     }
 
+    /// Com que desgaste (%) chegam estes pneus à paragem, se é antes do fim e se sabe quando, e ao fim da
+    /// corrida, ao ritmo medido. `None`: não se sabe quanto se gasta por volta.
+    pub fn wear_at_the_end(&self, now: &LapStart) -> Option<(Option<f32>, f32)> {
+        let to_go = Self::laps_left(now)?;
+        let (worst, rate) = (self.worst(now)?, self.wear_rate()?);
+        let after = |laps: u8| worst + rate * f32::from(laps);
+        let race = now.total_laps - now.lap + 1;
+        let stop = (Self::laps_to_go(now).1 && to_go < race).then(|| after(to_go));
+        Some((stop, after(race)))
+    }
+
+    /// Voltas até à paragem ou até ao fim, contando com esta. `None` fora de uma corrida.
+    pub fn laps_left(now: &LapStart) -> Option<u8> {
+        let racing = now.lap > 0 && now.lap <= now.total_laps;
+        racing.then(|| Self::laps_to_go(now).0)
+    }
+
+    /// Nesta volta pedia-se para poupar estes pneus, tenha-se dito ou não: as contas de
+    /// [`Self::tyres_urgent`] e de [`Self::tyres_reading`].
+    pub fn asks_to_save(&self, now: &LapStart) -> bool {
+        let known = Self::laps_left(now).and(self.worst(now).zip(self.wear_rate()));
+        let Some((worst, rate)) = known else {
+            return false;
+        };
+        let (to_go, sure) = Self::laps_to_go(now);
+        let end = worst + rate * f32::from(to_go);
+        let half = now.lap.saturating_sub(self.first_lap) >= to_go;
+        sure && to_go >= SAVE_MIN_LAPS
+            // Daqui em diante diz-se que estão gastos.
+            && worst + WORN_AHEAD_LAPS * rate < WORN_PCT
+            && (end >= WORN_PCT || half && end >= READING_PCT)
+    }
+
     /// O pneu mais gasto no início desta volta (%).
     fn worst(&self, now: &LapStart) -> Option<f32> {
         self.wear

@@ -40,6 +40,7 @@ pub mod wear;
 pub mod weekly;
 mod zones;
 
+pub use answers::{Answer, Facts};
 pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, SayWindow, in_corner};
 pub use budget::{Budget, Theme};
 pub use corners::{
@@ -65,5 +66,5 @@ pub use summary::{
     spoken_time_in,
 };
 pub use team::{Specialist, TeamBoard, TeamLine, TeamStatus, TeamSummary};
-pub use voice_request::{VoiceRequest, best_lap_call};
+pub use voice_request::{Question, VoiceRequest, best_lap_call};
 pub use wear::{TyreSample, WearLearner, WearRate};

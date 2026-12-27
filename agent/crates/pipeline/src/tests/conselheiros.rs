@@ -720,9 +720,11 @@ fn an_advisor_answers_for_its_own_phrases() {
         assert_eq!(straight_after(&mut p, 100), ["Frase n."]);
         p.conselheiros.serve.insert("n", serve);
         p.on_driver_said("repete", 10_000);
-        straight_after(&mut p, 10_000).len()
+        straight_after(&mut p, 10_000)
     };
-    assert_eq!((repete(true), repete(false)), (1, 0));
+    assert_eq!(repete(true), ["Frase n."]);
+    // Pediu-a por voz: responde-se-lhe, sem a dizer.
+    assert_eq!(repete(false), ["Tens os detalhes no painel."]);
 }
 
 /// A asa escolhida para a próxima paragem, só com um valor que o jogo podia dar.
