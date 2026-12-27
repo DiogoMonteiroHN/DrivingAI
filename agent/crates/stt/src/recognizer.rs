@@ -162,18 +162,10 @@ fn rms(s: &[f32]) -> f32 {
     (s.iter().map(|x| f64::from(*x) * f64::from(*x)).sum::<f64>() / s.len() as f64).sqrt() as f32
 }
 
-/// Uma letra do alfabeto latino (com ou sem acentos).
-fn is_latin(c: char) -> bool {
-    matches!(c, '\0'..='\u{24F}' | '\u{1E00}'..='\u{1EFF}')
-}
-
 /// Tira o que não é fala ("[música]", "(ruído)", espaços) e corta o tamanho (um pedido ao rádio
-/// é curto). Com letras de outro alfabeto o modelo não percebeu: às vezes, numa palavra só,
-/// escreve em russo. Fica vazio, que é "não percebi".
+/// é curto). Numa palavra só, o modelo às vezes escreve noutro alfabeto ("Бокс." por "box"): fica
+/// como veio, que quem interpreta o pedido (`drivingai_engineer::voice_request`) sabe lê-lo.
 fn clean(t: &str) -> String {
-    if t.chars().any(|c| c.is_alphabetic() && !is_latin(c)) {
-        return String::new();
-    }
     let mut out = String::new();
     let mut depth = 0u32;
     for c in t.chars() {
@@ -246,6 +238,7 @@ fn without_repeats(t: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use drivingai_engineer::{Lingua, VoiceRequest, voice_request::interpret};
 
     #[test]
     fn languages() {
@@ -294,18 +287,13 @@ mod tests {
     }
 
     #[test]
-    fn other_alphabets_are_not_understood() {
-        assert_eq!(clean("Бокс."), "");
-        assert_eq!(clean("Box, бокс."), "");
-        assert_eq!(clean("Στοπ"), "");
-        assert_eq!(clean("停"), "");
-        for t in [
-            "Às boxes já, não ouvi.",
-            "¿Cuánto falta? ¡Ñoño!",
-            "Quinn's 1.ª volta: 30 %",
-        ] {
+    fn other_alphabets_go_through_as_they_came() {
+        for t in ["Бокс.", "Às boxes já, não ouvi.", "¿Cuánto falta? ¡Ñoño!"] {
             assert_eq!(clean(t), t);
         }
+        // Quem interpreta o pedido lê o que daqui sai.
+        let heard = clean("Бокс, бокс.");
+        assert_eq!(interpret(&heard, Lingua::PtPt), VoiceRequest::BoxNow);
     }
 
     #[test]

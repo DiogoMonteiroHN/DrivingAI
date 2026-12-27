@@ -342,7 +342,7 @@ fn allowed_errors(len: usize) -> usize {
 
 /// O pedido da tabela que aparece no texto (palavras inteiras, com os erros aceites), ou
 /// `None`. Compara com grupos de palavras seguidas do texto com o mesmo número de palavras
-/// do pedido, ou uma a mais ou a menos (o Whisper junta ou separa palavras: "vou lume").
+/// do pedido, ou uma a mais ou a menos (o reconhecimento junta ou separa palavras: "vou lume").
 fn best_match(words: &[&str], table: &[(&'static str, Act)]) -> Option<Act> {
     let mut best: Option<(usize, usize, Act)> = None;
     for &(phrase, act) in table {
