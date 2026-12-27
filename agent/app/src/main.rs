@@ -172,6 +172,16 @@ fn ligar_tema(agent: State<'_, Arc<Agent>>, id: String) -> Result<Status, String
     }
 }
 
+/// Parar ou continuar a descarga do que é preciso para perceber os pedidos por voz.
+#[tauri::command]
+fn ouvido_descarregar(agent: State<'_, Arc<Agent>>, descarregar: bool) -> Status {
+    if let Err(e) = agent.ouvido().descarregar(descarregar) {
+        let aviso = format!("não guardei a escolha da descarga: {e}");
+        agent.registo().warn("microfone", aviso);
+    }
+    agent.status()
+}
+
 #[tauri::command]
 fn estado(agent: State<'_, Arc<Agent>>) -> Status {
     agent.status()
@@ -540,6 +550,7 @@ fn main() {
             responder_proposta,
             ligar_tema,
             esquecer_aprendizagem,
+            ouvido_descarregar,
             clips_estado,
             definir_clips,
             abrir_pasta_clips,

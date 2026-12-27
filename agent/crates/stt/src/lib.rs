@@ -7,10 +7,10 @@
 //! - **Princípio da frase** ([`onset`]): se já se falava quando o som começou, a frase pode vir cortada, e
 //!   quem a recebe fica a saber.
 //! - **Reconhecimento local** ([`recognizer`]): Parakeet da NVIDIA (transcribe.cpp) no PC, só
-//!   CPU e com 2 threads. Corre só depois de o piloto largar o botão. Nenhum áudio vai para a
+//!   CPU e com uma thread. Corre só depois de o piloto largar o botão. Nenhum áudio vai para a
 //!   cloud.
-//! - **Processo à parte** ([`helper`]): a biblioteca nativa corre fora da app, com prioridade
-//!   baixa. Se ela falhar, o engenheiro continua.
+//! - **Processo à parte** ([`helper`]): a biblioteca nativa corre fora da app. Se ela
+//!   falhar, o engenheiro continua.
 //! - **Modelo** ([`model`]): 485 MB, descarregados uma vez (HTTPS) e conferidos por SHA-256 antes
 //!   de serem usados; um ficheiro diferente nunca é carregado.
 //! - **Processador** ([`cpu`]): se não tiver as instruções de que a biblioteca precisa, nem se

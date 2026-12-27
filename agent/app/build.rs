@@ -197,6 +197,12 @@ fn lista(meta: &Value, referencia: &Path) -> String {
                 texto(p, "version")
             );
         }
+        // O código de outros que o pacote traz dentro dele e que não está nos ficheiros de licença dele.
+        if let Ok(t) = std::fs::read_to_string(referencia.join(format!("{}.txt", texto(p, "name"))))
+        {
+            let t = t.replace("\r\n", "\n").trim().to_string();
+            ids.push(guardar(&mut textos, &mut indice, t));
+        }
         let mut unicos = Vec::new();
         ids.retain(|i| {
             !unicos.contains(i) && {

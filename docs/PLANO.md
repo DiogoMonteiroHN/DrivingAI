@@ -43,6 +43,8 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 
 **Orçamento do agente (bloqueia releases):** CPU médio < 1%, RAM < 100 MB, GPU 0%, sem overlay por defeito.
 
+- **Por decidir (27/12/2026):** o processo à parte que percebe os pedidos por voz não cabe neste limite. São 410 MB, mais 480 MB do ficheiro do modelo, só durante a corrida e só para quem fala com o engenheiro. A janela mostra-o numa linha à parte. Falta o Diogo dizer se aceita, e com que limite.
+
 ## 4. O engenheiro
 
 ### 4.1 Tempo real (local)

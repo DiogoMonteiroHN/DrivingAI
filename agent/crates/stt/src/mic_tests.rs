@@ -159,7 +159,7 @@ fn mic(card: &Fake) -> (Microphone, mpsc::Receiver<Got>) {
     let (tx, rx) = mpsc::channel();
     let m = Microphone::with(
         Arc::new(card.clone()),
-        Arc::new(move |a, code| {
+        Arc::new(move |a, code, _| {
             let _ = tx.send((a, code));
         }),
     );
@@ -174,6 +174,29 @@ fn next(rx: &mpsc::Receiver<Got>) -> Result<Audio, MicError> {
 
 fn nothing(rx: &mpsc::Receiver<Got>) {
     assert!(rx.recv_timeout(TAIL + Duration::from_millis(100)).is_err());
+}
+
+/// A hora da pergunta é a do botão largado, e não a de quando o microfone acabou: com ele preso a abrir, o que
+/// se disse já pode não valer (ver `TOO_LATE`, no ouvinte).
+#[test]
+fn a_question_counts_from_the_button_not_from_the_microphone() {
+    let card = Fake::new(48_000);
+    let preso = Duration::from_millis(400);
+    card.lock().slow = preso;
+    let (tx, rx) = mpsc::channel();
+    let mut m = Microphone::with(
+        Arc::new(card.clone()),
+        Arc::new(move |_, _, released: Instant| {
+            let _ = tx.send(released);
+        }),
+    );
+    m.press();
+    let antes = Instant::now();
+    m.release("pt-PT");
+    let depois = Instant::now();
+    let released = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!((antes..=depois).contains(&released));
+    assert!(released.elapsed() >= preso - Duration::from_millis(50));
 }
 
 #[test]

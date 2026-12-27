@@ -237,8 +237,9 @@ enum Cmd {
     Close,
 }
 
-/// Quem recebe cada pergunta acabada: o som (ou porque é que não há) e a língua dela.
-pub(crate) type Deliver = Arc<dyn Fn(Result<Audio, MicError>, String) + Send + Sync>;
+/// Quem recebe cada pergunta acabada: o som (ou porque é que não há), a língua dela e quando é que ele largou
+/// o botão.
+pub(crate) type Deliver = Arc<dyn Fn(Result<Audio, MicError>, String, Instant) + Send + Sync>;
 
 /// O que a thread do microfone e quem lhe pede partilham.
 #[derive(Default)]
@@ -319,8 +320,8 @@ impl Microphone {
         *self = Self::with(Arc::clone(&self.host), Arc::clone(&self.deliver));
         (self.keep, self.press) = (keep, press);
         self.shared.held.store(held, Ordering::SeqCst);
-        if let Err(mpsc::SendError(Cmd::Release { code, .. })) = self.tx.send(cmd) {
-            (self.deliver)(Err(MicError::Open("sem thread para ele".into())), code);
+        if let Err(mpsc::SendError(Cmd::Release { at, code })) = self.tx.send(cmd) {
+            (self.deliver)(Err(MicError::Open("sem thread para ele".into())), code, at);
         }
         if keep {
             let _ = self.tx.send(Cmd::Keep(true));
@@ -417,7 +418,7 @@ struct Question {
     mic: Result<(Box<dyn Mic>, Stream), MicError>,
     prepared: bool,
     error: Option<String>,
-    /// Botão largado: até quando se ouve, e a língua da pergunta.
+    /// Botão largado: quando (ouve-se mais [`TAIL`]), e a língua da pergunta.
     end: Option<(Instant, String)>,
 }
 
@@ -440,7 +441,7 @@ impl Worker {
     fn run(mut self, rx: &mpsc::Receiver<Cmd>) {
         loop {
             let until = match &self.question {
-                Some(q) => Some(q.end.as_ref().map_or(q.at + SAFETY_CLOSE, |e| e.0)),
+                Some(q) => Some(q.end.as_ref().map_or(q.at + SAFETY_CLOSE, |e| e.0 + TAIL)),
                 None => self.again,
             };
             let cmd = match until {
@@ -488,7 +489,7 @@ impl Worker {
             }
             Cmd::Release { at, code } => match &mut self.question {
                 Some(q) => {
-                    q.end = Some((at + TAIL, code));
+                    q.end = Some((at, code));
                     // Nada para ouvir: não abriu, ou o botão foi largado antes de abrir.
                     let hears = q.mic.as_ref().is_ok_and(|(_, s)| s.lock().on);
                     if !hears {
@@ -496,7 +497,7 @@ impl Worker {
                     }
                 }
                 // Já se tinha fechado sozinha.
-                None => (self.deliver)(Ok(Audio::default()), code),
+                None => (self.deliver)(Ok(Audio::default()), code, at),
             },
             Cmd::Cancel => self.forget(),
             Cmd::Hush => {
@@ -633,7 +634,7 @@ impl Worker {
         let Some(q) = self.question.take() else {
             return;
         };
-        let code = q.end.map(|e| e.1).unwrap_or_default();
+        let (released, code) = q.end.unwrap_or_else(|| (Instant::now(), String::new()));
         let audio = match &q.mic {
             Err(e) => Err(e.clone()),
             Ok((mic, s)) => {
@@ -654,7 +655,7 @@ impl Worker {
                 }
             }
         };
-        (self.deliver)(audio, code);
+        (self.deliver)(audio, code, released);
         // Só agora se fecha: o reconhecimento não espera pelo controlador de som.
         drop(q.mic);
         self.tries = 0;

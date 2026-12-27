@@ -50,7 +50,9 @@ jobs:
       # gravados (`crates/stt/tests`). Tem cache própria, com a soma SHA-256 na chave: só muda
       # quando muda o modelo, e não vai em cada cache da compilação. Fica fora de `agent/target`
       # por isso. Um teste confirma que o endereço e a soma são os da app (`model.rs`).
-      - uses: actions/cache@v4
+      # Guarda-se logo depois de conferido (e não no fim do trabalho, só se tudo passar): um teste
+      # vermelho não obriga a descarregar os 485 MB outra vez.
+      - uses: actions/cache/restore@v4
         id: stt-modelo
         with:
           path: stt-modelo
@@ -69,6 +71,11 @@ jobs:
           if ((Get-FileHash $f -Algorithm SHA256).Hash -ne 'b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181') {
             throw 'o modelo do reconhecimento de voz não é o esperado'
           }
+      - uses: actions/cache/save@v4
+        if: steps.stt-modelo.outputs.cache-hit != 'true'
+        with:
+          path: stt-modelo
+          key: ${{ steps.stt-modelo.outputs.cache-primary-key }}
       - run: cargo test --workspace
         env:
           DRIVINGAI_STT_MODEL: ${{ github.workspace }}/stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M.gguf

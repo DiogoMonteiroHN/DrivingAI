@@ -43,8 +43,10 @@ const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// Porque é que o modelo não ficou pronto.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DownloadError {
-    /// Sem ligação, ligação cortada ou o servidor não deixou. O que já desceu fica guardado.
+    /// Sem ligação, ou ligação cortada. O que já desceu fica guardado.
     Network(String),
+    /// A ligação está boa, mas o servidor respondeu com um erro ou com outra coisa.
+    Server(String),
     /// O servidor pediu para esperar (HTTP 429).
     Busy,
     /// Falta espaço no disco: são precisos `needed` bytes livres.
@@ -54,16 +56,20 @@ pub enum DownloadError {
     /// Desceu tudo, mas não é o ficheiro certo. `resumed`: parte vinha de uma descarga anterior
     /// (o mais provável é ter sido esse bocado a estragar-se).
     Wrong { resumed: bool },
+    /// Quem pediu a descarga mandou-a parar. O que já desceu fica guardado.
+    Stopped,
 }
 
 impl DownloadError {
     /// O id para a janela, que diz o texto na língua dela.
     pub fn id(&self) -> &'static str {
         match self {
-            Self::Network(_) | Self::Busy => "ligacao",
+            Self::Network(_) => "ligacao",
+            Self::Server(_) | Self::Busy => "servidor",
             Self::NoSpace { .. } => "espaco",
             Self::Disk(_) => "disco",
             Self::Wrong { .. } => "ficheiro",
+            Self::Stopped => "parada",
         }
     }
 
@@ -84,7 +90,9 @@ impl DownloadError {
 impl std::fmt::Display for DownloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Network(e) => write!(f, "não descarreguei o modelo de voz: {e}"),
+            Self::Network(e) | Self::Server(e) => {
+                write!(f, "não descarreguei o modelo de voz: {e}")
+            }
             Self::Busy => write!(f, "o servidor do modelo de voz pediu para esperar"),
             Self::NoSpace { needed } => write!(
                 f,
@@ -95,6 +103,7 @@ impl std::fmt::Display for DownloadError {
             Self::Wrong { .. } => {
                 write!(f, "o modelo de voz descarregado não é o certo (SHA-256)")
             }
+            Self::Stopped => write!(f, "a descarga do modelo de voz foi parada"),
         }
     }
 }
@@ -236,6 +245,8 @@ pub trait Watch {
     fn free_bytes(&mut self) -> Option<u64>;
     /// Bytes por segundo no máximo (`None`: o que a ligação der).
     fn max_rate(&mut self) -> Option<u64>;
+    /// É para parar aqui. Vê-se antes de pedir o ficheiro e a cada bocado que chega.
+    fn stop(&mut self) -> bool;
 }
 
 /// O modelo em `dir`, já conferido, se lá estiver.
@@ -266,10 +277,13 @@ pub fn download(
         if watch.free_bytes().is_some_and(|free| free < needed) {
             return Err(DownloadError::NoSpace { needed });
         }
+        if watch.stop() {
+            return Err(DownloadError::Stopped);
+        }
         let mut body = source.open(m, sum.bytes)?;
         if body.from != sum.bytes {
             if body.from != 0 {
-                return Err(DownloadError::Network(
+                return Err(DownloadError::Server(
                     "o servidor mandou outra parte do ficheiro".into(),
                 ));
             }
@@ -320,6 +334,9 @@ fn receive(
 ) -> Result<(), DownloadError> {
     let mut buf = vec![0u8; 64 * 1024];
     while sum.bytes < m.bytes {
+        if watch.stop() {
+            return Err(DownloadError::Stopped);
+        }
         // Nunca se lê mais do que falta: um servidor que mande demais não enche o disco.
         let left = usize::try_from(m.bytes - sum.bytes).unwrap_or(usize::MAX);
         let max = buf.len().min(left);
@@ -432,12 +449,16 @@ fn body_start(
     from: u64,
     total: u64,
 ) -> Result<Option<u64>, DownloadError> {
-    let bad = |what: String| Err(DownloadError::Network(what));
+    let bad = |what: String| Err(DownloadError::Server(what));
     match status {
-        // O ficheiro inteiro (mesmo que se tenha pedido só o resto).
+        // O ficheiro inteiro (mesmo que se tenha pedido só o resto). Tem de dizer o tamanho certo: uma página
+        // de um hotel ou de um filtro da rede também responde 200, e não pode apagar o que já desceu.
         200 => match content_length.map(str::parse::<u64>) {
-            Some(Ok(n)) if n != total => bad(format!("o servidor tem outro ficheiro ({n} bytes)")),
-            _ => Ok(Some(0)),
+            Some(Ok(n)) if n == total => Ok(Some(0)),
+            _ => bad(format!(
+                "o servidor mandou outra coisa ({} bytes)",
+                content_length.unwrap_or("não diz quantos")
+            )),
         },
         // Só o resto: tem de ser exatamente "bytes <from>-<último>/<total>".
         206 if from > 0
@@ -485,6 +506,11 @@ mod tests {
         let key = format!("key: stt-modelo-{}", MODEL.sha256);
         assert!(yml.lines().any(|l| l.trim() == key));
         assert!(yml.contains(&format!("-ne '{}'", MODEL.sha256)));
+        // Guarda-se na cache logo depois de conferido: um teste vermelho não o faz descarregar outra vez.
+        let at = |t: &str| yml.find(t).unwrap_or_else(|| panic!("falta {t}"));
+        assert!(at(MODEL.sha256) > at("actions/cache/restore@v4"));
+        assert!(at("-ne '") < at("actions/cache/save@v4"));
+        assert!(at("actions/cache/save@v4") < at("run: cargo test --workspace"));
     }
 
     /// Um servidor de faz de conta: manda `content` a partir do que se pedir, até `cut` bytes.
@@ -525,6 +551,8 @@ mod tests {
     struct Seen {
         progress: Vec<u64>,
         free: Option<u64>,
+        /// Manda parar quando já há estes bytes.
+        stop_at: Option<u64>,
     }
 
     impl Watch for Seen {
@@ -536,6 +564,10 @@ mod tests {
         }
         fn max_rate(&mut self) -> Option<u64> {
             None
+        }
+        fn stop(&mut self) -> bool {
+            let has = self.progress.last().copied().unwrap_or(0);
+            self.stop_at.is_some_and(|b| has >= b)
         }
     }
 
@@ -702,8 +734,13 @@ mod tests {
         let start = |status, range, len, from| body_start(status, range, len, from, 100);
         // Desde o início.
         assert_eq!(start(200, None, Some("100"), 0), Ok(Some(0)));
-        assert_eq!(start(200, None, None, 0), Ok(Some(0)));
-        assert!(start(200, None, Some("99"), 0).is_err());
+        // Sem o tamanho certo não é o ficheiro: pode ser a página de entrada de uma rede Wi-Fi.
+        for len in [None, Some("99"), Some("101"), Some("x"), Some("")] {
+            for from in [0, 40] {
+                let r = start(200, None, len, from);
+                assert!(matches!(r, Err(DownloadError::Server(_))), "{len:?} {r:?}");
+            }
+        }
         // O resto: só se for mesmo o que se pediu, do ficheiro com este tamanho.
         assert_eq!(
             start(206, Some("bytes 40-99/100"), Some("60"), 40),
@@ -724,9 +761,40 @@ mod tests {
         assert_eq!(start(416, Some("bytes */100"), None, 40), Ok(None));
         assert!(start(416, None, None, 0).is_err());
         assert_eq!(start(429, None, None, 0), Err(DownloadError::Busy));
+        // Não é da internet do piloto, e a janela diz isso.
+        assert_eq!(DownloadError::Busy.id(), "servidor");
+        assert_eq!(DownloadError::Network(String::new()).id(), "ligacao");
         for s in [204, 301, 403, 404, 500, 503] {
-            assert!(start(s, None, None, 40).is_err(), "{s}");
+            assert_eq!(
+                start(s, None, None, 40).unwrap_err().id(),
+                "servidor",
+                "{s}"
+            );
         }
+    }
+
+    #[test]
+    fn a_stopped_download_keeps_what_it_has() {
+        let m = tiny(TEXT);
+        let d = dir("parada");
+        // Parada antes de começar: não se pede nada.
+        let mut s = Server::new(TEXT);
+        let mut seen = Seen {
+            stop_at: Some(0),
+            ..Seen::default()
+        };
+        let parada = Err(DownloadError::Stopped);
+        assert_eq!(download(&d, &m, &mut s, &mut seen), parada);
+        assert!(s.asked.is_empty());
+        // A meio: fica o que já desceu, e a seguir continua daí.
+        s.cut = 6;
+        seen.stop_at = Some(6);
+        assert_eq!(download(&d, &m, &mut s, &mut seen), parada);
+        assert_eq!(std::fs::read(part_in(&d, &m)).unwrap(), TEXT[..6]);
+        s.cut = usize::MAX;
+        get(&d, &m, &mut s).unwrap();
+        assert_eq!(s.asked, [0, 6]);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

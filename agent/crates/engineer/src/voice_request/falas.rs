@@ -24,7 +24,7 @@ use crate::Lingua;
 mod palavras;
 mod paragem;
 
-pub(super) use paragem::{Palavra, Paragem};
+pub(super) use paragem::{Palavra, Paragem, Segue};
 
 /// Uma pergunta com mais palavras do que isto é conversa.
 const MAX_PALAVRAS: usize = 14;
@@ -68,6 +68,11 @@ struct Falas {
     outro: &'static [&'static str],
     /// O carro da frente ou o de trás, e não os pneus dessa ponta do carro dele.
     carro_dele: &'static [&'static str],
+    /// Quem diz isto antes de um modo ou da voz fala de outro carro, ou conta o que se passa: "**está em** modo
+    /// atacar", "**vou mais** devagar aqui".
+    sobre_ele: &'static [&'static str],
+    /// O mesmo, se houver um nome antes: "o Hamilton **vai mais** depressa".
+    faz: &'static [&'static str],
     /// "Os pneus **do** Hamilton"…
     de_quem: &'static [&'static str],
     /// … e o que pode vir a seguir sem ser de outro: "os pneus do **lado** direito".
@@ -153,6 +158,32 @@ fn onde(em: &[&str], frase: &str) -> Option<(usize, usize)> {
 /// Uma palavra que se diz à volta de um pedido de paragem, e que sozinha não pede nada ("ok", "engenheiro").
 pub(super) fn so_enche(w: &str, lingua: Lingua) -> bool {
     Falas::de(lingua).parar.enche_o_pedido(w)
+}
+
+/// O que vem no princípio destas palavras, até à primeira pausa: nada, só a volta, ou mais alguma coisa.
+pub(super) fn a_seguir(palavras: &[Palavra], lingua: Lingua) -> Segue {
+    paragem::a_seguir(palavras, &Falas::de(lingua).parar, lingua)
+}
+
+/// "Box", "boxes": uma palavra que sozinha é um pedido para parar.
+pub(super) fn e_box(w: &str, lingua: Lingua) -> bool {
+    Falas::de(lingua).parar.caixa.contains(&w)
+}
+
+/// As palavras que se dizem antes de se falar de outro carro: "o da frente **está em** modo atacar", "**ele** vai
+/// mais depressa". As que vêm a seguir são sobre ele. (`palavras`: sem pausas pelo meio.)
+pub(super) fn antes_do_outro<'a, 'b>(palavras: &'a [&'b str], lingua: Lingua) -> &'a [&'b str] {
+    let f = Falas::de(lingua);
+    let dele = [f.outro, f.carro_dele, f.sobre_ele];
+    let dele = dele.into_iter().flatten().filter_map(|x| onde(palavras, x));
+    // "Vai mais devagar" é um pedido; "o Hamilton vai mais devagar" não.
+    let faz = f
+        .faz
+        .iter()
+        .filter_map(|x| onde(palavras, x))
+        .filter(|(i, _)| palavras[..*i].iter().any(|w| !so_enche(w, lingua)));
+    let fim = dele.chain(faz).map(|(i, _)| i).min();
+    &palavras[..fim.unwrap_or(palavras.len())]
 }
 
 /// O piloto quer parar nas boxes, ou já não quer?

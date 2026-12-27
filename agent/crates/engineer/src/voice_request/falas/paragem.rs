@@ -71,8 +71,25 @@ pub(crate) struct DeParar {
     pub(super) nega_caixa: bool,
     /// "Já não" é o mesmo que "não", e não "nesta volta não".
     pub(super) ja_nao: &'static str,
-    /// "Já não vou parar" ouve-se "então vou parar": um pedido que começa assim tanto pode ser um como o outro.
+    /// "Nem vou parar" ouve-se "e vou parar", e em Portugal "já não vou parar" ouve-se "então vou parar": um
+    /// pedido que começa assim tanto pode ser um como o outro.
     pub(super) talvez_nao: Lista,
+    /// O mesmo em qualquer sítio, logo antes do pedido: "nã vou parar" ouve-se "na vou parar".
+    pub(super) talvez_nao_antes: Lista,
+    /// "I won't box" ouve-se "I will box", "I want box" e "I'm in box". Quem quer parar diz "I'll box" ou "I want to
+    /// box".
+    pub(super) talvez_wont: Lista,
+    /// Frases que começam assim: "don't box" ouve-se "the box", "I'm not boxing" ouve-se "and a boxing", "I don't
+    /// want to pit" ouve-se "and I want to pit", "I'll box" (que não é já) ouve-se "a box", e "boxing now" ouve-se
+    /// "boxing no".
+    pub(super) talvez_nao_caixa: Lista,
+    /// "Si" também é "sí": depois do pedido, com mais alguma coisa a seguir, é uma condição.
+    pub(super) condicao: Lista,
+    /// Logo a seguir ao pedido, isto não é um motivo: "vou parar de chover" e "vou às boxes chover" eram
+    /// "vou parar se chover".
+    pub(super) nao_motivo: Lista,
+    /// O mesmo, até depois de uma pausa: "vou parar na próxima. Chover." era "se chover".
+    pub(super) nunca_motivo: Lista,
     /// O "não" que vale sozinho: "não, fico em pista", "nesta não".
     pub(super) nao_solto: Lista,
     /// Destes, os que nunca negam o que vem a seguir: "no, staying out".
@@ -196,10 +213,11 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
             w.remove(i - 1);
         }
     }
-    if talvez_nao(&w, f, lingua) {
+    let toda = Frase { f, w: &w, lingua };
+    if toda.talvez_nao() || toda.com_condicao() {
         return None;
     }
-    let le = |w: &[Palavra]| decide(&Frase { f, w, lingua }.pecas()?);
+    let le = |w: &[Palavra]| decide(&Frase { f, w, lingua }.pecas()?.0);
     let dos_pneus = |w: &[Palavra]| w.iter().any(|p| f.porque.contains(&p.w));
     let porque = |w: &[Palavra]| {
         dos_pneus(w)
@@ -211,7 +229,12 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
     // O pedido mais comprido primeiro, para não lhe cortar um "não".
     let meio = 1..w.len();
     let depois = |k: usize| porque(&w[..k]).then(|| le(&w[k..])).flatten();
-    let antes = |k: usize| porque(&w[k..]).then(|| le(&w[..k])).flatten();
+    let antes = |k: usize| {
+        let w = &w[..k];
+        let (pecas, fim) = porque(&toda.w[k..]).then(|| Frase { f, w, lingua }.pecas())??;
+        let colado = toda.segue(fim) && toda.uma(fim, f.nao_motivo).is_some();
+        decide(&pecas).filter(|_| !colado && toda.uma(fim, f.nunca_motivo).is_none())
+    };
     le(&w)
         .or_else(|| meio.clone().find_map(depois))
         .or_else(|| meio.clone().rev().find_map(antes))
@@ -219,15 +242,35 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
         .filter(|p| *p != Paragem::Cancela || !dos_pneus(&w))
 }
 
-/// "Então (eu) vou parar": nas gravações de teste em português de Portugal foi quase sempre "já não vou parar"
-/// mal ouvido. Na dúvida não se combina uma paragem ao contrário: pede-se para repetir. "Então, box" vale.
-fn talvez_nao(w: &[Palavra], f: &DeParar, lingua: Lingua) -> bool {
-    if !w.first().is_some_and(|p| f.talvez_nao.contains(&p.w)) {
-        return false;
-    }
-    let i = 1 + usize::from(w.get(1).is_some_and(|p| p.w == "eu"));
-    Frase { f, w, lingua }.quer(i).is_some()
+/// O que se diz logo a seguir a uma palavra, sem pausa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Segue {
+    Nada,
+    /// Só a volta: "nesta volta", "na próxima".
+    Volta,
+    Mais,
 }
+
+/// O que vem no princípio de `w`, até à primeira pausa.
+pub(super) fn a_seguir(w: &[Palavra], f: &DeParar, lingua: Lingua) -> Segue {
+    let fim = w.iter().position(|p| p.pausa).unwrap_or(w.len());
+    let w = &w[..fim];
+    match (Frase { f, w, lingua }).volta(0) {
+        _ if w.is_empty() => Segue::Nada,
+        Some((_, k)) if w[k..].iter().all(|p| f.enche_o_pedido(p.w)) => Segue::Volta,
+        _ => Segue::Mais,
+    }
+}
+
+/// Nomes, e não quem diz que vai parar: "então, paragem na próxima", "I want new tyres".
+const NOMES: Lista = &[
+    "paragem",
+    "parada",
+    "pit stop",
+    "tyres",
+    "new tyres",
+    "fresh tyres",
+];
 
 impl Frase<'_> {
     /// As palavras a partir de `i` são estas, sem pausas pelo meio? Quantas são.
@@ -246,6 +289,39 @@ impl Frase<'_> {
     /// A mais comprida destas frases que começa em `i`.
     fn uma(&self, i: usize, frases: Lista) -> Option<usize> {
         frases.iter().filter_map(|f| self.bate(i, f)).max()
+    }
+
+    /// Um pedido que tanto pode ser um "não" mal ouvido, medido em gravações de teste. Na dúvida não se combina
+    /// uma paragem ao contrário: pede-se para repetir. "Então, box" vale.
+    fn talvez_nao(&self) -> bool {
+        let f = self.f;
+        let verbo = |i: usize| self.uma(i, NOMES).is_none();
+        let quer = |i: usize| verbo(i) && self.quer(i).is_some();
+        let comeca = |i: usize, l: Lista| self.w.get(i).is_some_and(|p| l.contains(&p.w));
+        // "Então vou pro box" diz-se no Brasil, e lá "já não vou parar" é "não vou mais parar".
+        let entao = self.lingua == Lingua::PtPt && comeca(0, &["entao"]);
+        // "Nã vou parar" também se escreve "não, vou parar".
+        let nao = self.lingua == Lingua::PtPt && comeca(0, &["nao"]) && !self.segue(1);
+        let inicio = entao || nao || comeca(0, f.talvez_nao);
+        let antes = |i: usize| comeca(i, f.talvez_nao_antes) && quer(i + 1);
+        let wont = |i: usize| {
+            let j = i + self.uma(i, f.talvez_wont)?;
+            self.uma(j, f.o_que).filter(|_| self.segue(j) && verbo(j))
+        };
+        inicio && quer(1 + usize::from(comeca(1, &["eu"])))
+            || self.uma(0, f.talvez_nao_caixa).is_some()
+            || (0..self.w.len()).any(|i| antes(i) || wont(i).is_some())
+    }
+
+    /// "Voy a parar si llueve": só para se chover, e isso não se sabe combinar.
+    fn com_condicao(&self) -> bool {
+        let pede = |i: usize| self.quer(i).is_some() || self.uma(i, self.f.caixa).is_some();
+        let se = |i: usize| self.f.condicao.contains(&self.w[i].w);
+        (1..self.w.len()).any(|i| {
+            se(i)
+                && a_seguir(&self.w[i + 1..], self.f, self.lingua) == Segue::Mais
+                && (0..i).any(pede)
+        })
     }
 
     /// Continua a frase em `i`, sem uma pausa?
@@ -400,9 +476,9 @@ impl Frase<'_> {
             .max_by_key(|x| x.2)
     }
 
-    /// A frase toda em peças; `None` se há nela mais alguma coisa.
-    fn pecas(&self) -> Option<Vec<Peca>> {
-        let mut out = Vec::new();
+    /// A frase toda em peças, e onde acaba a última; `None` se há nela mais alguma coisa.
+    fn pecas(&self) -> Option<(Vec<Peca>, usize)> {
+        let (mut out, mut fim) = (Vec::new(), 0);
         let (mut i, mut pausa) = (0, false);
         while let Some(p) = self.w.get(i) {
             pausa |= p.pausa;
@@ -423,12 +499,13 @@ impl Frase<'_> {
                         pausa = false;
                     }
                     i += k;
+                    fim = i;
                 }
                 None if self.f.a_volta.contains(&p.w) => i += 1,
                 None => return None,
             }
         }
-        Some(out)
+        Some((out, fim))
     }
 }
 

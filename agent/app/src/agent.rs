@@ -16,7 +16,7 @@ use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, Topic, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{CarroNaJanela, Game, Pipeline, Source};
-use drivingai_stt::What;
+use drivingai_stt::{Heard, What};
 use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
@@ -168,6 +168,41 @@ struct Inner {
     corrida: crate::ouvido::Corrida,
 }
 
+/// O piloto falou: faz o que ele pediu, ou pede-lhe para repetir. Nunca fica calado, porque ele tem de saber
+/// quando o pedido dele não valeu. Devolve a linha para o registo, que nunca leva o que ele disse.
+fn atende(
+    pipe: &mut Pipeline,
+    ouvido: &crate::ouvido::Ouvido,
+    h: Heard,
+    now_ms: u64,
+) -> Result<String, String> {
+    use crate::ouvido::Falha;
+    let (falha, nota) = match h.what {
+        What::Text(t) => {
+            ouvido.ouviu();
+            let resposta = if h.cut {
+                pipe.on_driver_said_cut(&t, now_ms)
+            } else {
+                pipe.on_driver_said(&t, now_ms)
+            };
+            return Ok(match resposta {
+                Some(r) => format!("pedido por voz → {r}"),
+                None => "pedido por voz → repete a última frase".into(),
+            });
+        }
+        What::Nothing => (Falha::Microfone, "do microfone não veio fala".into()),
+        What::NoMic(e) => (Falha::Microfone, e),
+        What::Late => (
+            Falha::Reconhecimento,
+            "o que o piloto disse só se percebeu tarde demais: não se fez".into(),
+        ),
+        What::Failed(e) => (Falha::Reconhecimento, e),
+    };
+    ouvido.nao_ouviu(falha);
+    let r = pipe.on_driver_not_heard(now_ms);
+    Err(format!("{nota} → {r}"))
+}
+
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
 const PREFS_CHECK: Duration = Duration::from_secs(2);
 
@@ -212,6 +247,8 @@ pub struct Status {
     pub voz_estado: String,
     /// Quanto o LapsMate gasta ("CPU 0,3 % · 48 MB") e se está dentro do orçamento.
     pub desempenho: Option<String>,
+    /// Memória do processo que percebe os pedidos por voz (MB), enquanto existe. Não entra no orçamento.
+    pub voz_mb: Option<u32>,
     pub dentro_orcamento: bool,
     /// Modo de condução escolhido (id, ou "auto": segue a sessão do jogo), o que está em
     /// vigor agora e a lista para escolher.
@@ -745,7 +782,7 @@ impl Agent {
         let Some(l) = s.ouvido.as_mut() else {
             // Sem reconhecimento, ninguém vai dizer o que ele disse: o que ele cortou não espera por isso.
             if events.iter().any(|e| matches!(e, PttEvent::TalkEnd { .. })) {
-                s.pipe.on_driver_not_heard();
+                s.pipe.on_driver_with_no_listener();
             }
             return;
         };
@@ -776,40 +813,18 @@ impl Agent {
         let Some(l) = s.ouvido.as_mut() else {
             return;
         };
-        let mut heard = Vec::new();
-        while let Some(h) = l.try_heard() {
-            heard.push(h);
-        }
+        let heard: Vec<Heard> = std::iter::from_fn(|| l.try_heard()).collect();
         for h in heard {
-            if let Some(n) = h.note {
-                self.log.info("microfone", n);
+            if let Some(n) = &h.note {
+                self.log.info("microfone", n.clone());
             }
-            match h.what {
-                What::Text(t) => {
-                    let resposta = if h.cut {
-                        s.pipe.on_driver_said_cut(&t, now_ms)
-                    } else {
-                        s.pipe.on_driver_said(&t, now_ms)
-                    };
-                    // O que o piloto disse não vai para o registo (só a resposta).
-                    match resposta {
-                        Some(r) => {
-                            // A resposta escrita vê-se já: a voz espera por uma reta.
-                            if let Some(t) = s.pipe.ultima_resposta() {
-                                s.last_radio = t.to_string();
-                            }
-                            self.log.info("microfone", format!("pedido por voz → {r}"));
-                        }
-                        None => self
-                            .log
-                            .info("microfone", "pedido por voz → repete a última frase"),
-                    }
-                }
-                What::Nothing => s.pipe.on_driver_not_heard(),
-                What::Failed(e) => {
-                    s.pipe.on_driver_not_heard();
-                    self.log.warn("microfone", e);
-                }
+            match atende(&mut s.pipe, &self.ouvido, h, now_ms) {
+                Ok(feito) => self.log.info("microfone", feito),
+                Err(falha) => self.log.warn("microfone", falha),
+            }
+            // A resposta escrita vê-se já: a voz espera por uma reta.
+            if let Some(t) = s.pipe.ultima_resposta() {
+                s.last_radio = t.to_string();
             }
         }
     }
@@ -829,7 +844,9 @@ impl Agent {
         let mut avisado = false;
         loop {
             thread::sleep(PERF_EVERY);
-            let st = mon.sample();
+            // (O engenheiro só espera por esta leitura, não pela medição.)
+            let voz = self.lock().ouvido.as_ref().and_then(|l| l.process());
+            let st = mon.sample(voz);
             // Com média de pelo menos 1 minuto: um arranque não conta como fora do orçamento.
             // Avisa ao passar do orçamento e outra vez se voltar a passar depois de recuperar.
             let fora = st.samples >= 12 && !st.within_budget();
@@ -1175,6 +1192,7 @@ impl Agent {
                 nota
             },
             desempenho: perf.map(|p| p.label()),
+            voz_mb: perf.and_then(|p| p.voice_mb).map(|mb| mb.round() as u32),
             dentro_orcamento: perf.is_none_or(|p| p.samples < 12 || p.within_budget()),
             modo: if s.pipe.mode_is_auto() {
                 "auto"
@@ -1866,6 +1884,52 @@ mod tests {
             nota_categoria(Formula(8), 3),
             "sessão: m_formula 8 (F1 World), carro formula-8, pista:3"
         );
+    }
+
+    /// Quem fala e não é percebido ouve "Não percebi, podes repetir?", e o registo não leva o que ele disse.
+    #[test]
+    fn quem_fala_tem_sempre_uma_resposta() {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let o = crate::ouvido::Ouvido::default();
+        let ouve = |what: What, cut: bool| Heard {
+            what,
+            cut,
+            note: None,
+        };
+        for (h, surdo) in [
+            (What::Nothing, None),
+            (What::Late, None),
+            (What::Failed("avariou".into()), Some("reconhecimento")),
+            (What::NoMic("não abriu".into()), Some("microfone")),
+        ] {
+            let r = atende(&mut p, &o, ouve(h.clone(), false), 1_000);
+            assert!(
+                r.is_err_and(|n| n.ends_with("→ Não percebi, podes repetir?")),
+                "{h:?}"
+            );
+            assert_eq!(o.vista().surdo, surdo, "{h:?}");
+        }
+        let diz = |t: &str| What::Text(t.into());
+        let r = atende(&mut p, &o, ouve(diz("Modo corrida."), false), 2_000);
+        assert_eq!(r, Ok("pedido por voz → Modo corrida.".into()));
+        assert_eq!(o.vista().surdo, None);
+        let r = atende(&mut p, &o, ouve(diz("o segredo dele"), false), 3_000);
+        assert!(r.is_ok_and(|n| !n.contains("segredo")));
+        // A uma ordem de paragem pode faltar o "não" do princípio: não se aceita.
+        let pede = |cut, ms| {
+            atende(
+                &mut Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25),
+                &o,
+                ouve(diz("Vou às boxes."), cut),
+                ms,
+            )
+            .unwrap()
+        };
+        assert!(pede(true, 4_000).ends_with("→ Não percebi, podes repetir?"));
+        assert!(!pede(false, 5_000).ends_with("→ Não percebi, podes repetir?"));
+        // O que ele cortou para falar espera pela resposta tanto tempo como ela vale.
+        let vale = drivingai_stt::listener::TOO_LATE.as_millis();
+        assert_eq!(vale, u128::from(drivingai_engineer::arbiter::HEAR_OUT_MS));
     }
 
     #[test]

@@ -575,7 +575,7 @@ fn the_voice_stops_the_moment_the_button_is_pressed() {
     assert!(calou(&mut b));
     b.ate(s + 5.0);
     b.p.on_wheel_button(false, b.pc_ms);
-    b.p.on_driver_not_heard();
+    b.p.on_driver_not_heard(b.pc_ms);
     b.ate(s + 30.0);
     assert_eq!(b.vezes(SC).0, 2, "{:?}", b.falas);
     // O mesmo se só se soube dele ao largar o botão.
@@ -583,7 +583,7 @@ fn the_voice_stops_the_moment_the_button_is_pressed() {
     b.ate(s + 0.5);
     assert!(calou(&mut b));
     b.p.on_wheel_button(false, b.pc_ms + 900);
-    b.p.on_driver_not_heard();
+    b.p.on_driver_not_heard(b.pc_ms);
     b.ate(s + 30.0);
     assert_eq!(b.vezes(SC).0, 2, "{:?}", b.falas);
     // Calado não há nada para calar, e um aviso de perigo diz-se até ao fim.
@@ -732,9 +732,16 @@ fn a_cut_warning_still_comes_back_when_he_said_something_else() {
     let pergunta = volta(&|b| {
         b.p.on_driver_said("Em que volta estamos?", b.pc_ms);
     });
-    let nada = volta(&|b| b.p.on_driver_not_heard());
+    let nada = volta(&|b| {
+        b.p.on_driver_not_heard(b.pc_ms);
+    });
+    let sem_ouvinte = volta(&|b| {
+        b.p.on_driver_with_no_listener();
+        assert_eq!(b.p.ultima_resposta(), None);
+    });
     let sem_saber = volta(&|_| ());
     assert!(pergunta < 3.0 && nada < 3.0, "{pergunta} {nada}");
+    assert!(sem_ouvinte < 3.0, "{sem_ouvinte}");
     assert!((3.9..4.5).contains(&sem_saber), "{sem_saber}");
     // Quer parar noutra volta: o que ainda não ouviu diz-se.
     let mut b = com_janela();

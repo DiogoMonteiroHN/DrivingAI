@@ -57,7 +57,6 @@ const EN: Dele = Dele {
         "ill speak",
         "ill give you",
         "window box this lap",
-        "raining box for",
         "request the stop in the game",
     ],
     inteiras: &["pit window open", "well box on"],

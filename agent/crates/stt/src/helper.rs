@@ -4,8 +4,10 @@
 //! que falha) acaba com o processo onde corre, e em Rust não há como o apanhar. Por isso corre
 //! noutro processo, que é a própria app arrancada outra vez com um argumento:
 //!
-//! - se ele acabar mal, o engenheiro continua e o piloto só ouve "não percebi";
-//! - no Windows corre inteiro com prioridade abaixo do normal: o jogo passa sempre à frente;
+//! - se ele acabar mal, o engenheiro continua e o piloto só ouve "Não percebi, podes repetir?";
+//! - corre com a prioridade normal e numa só thread. Com prioridade abaixo do normal, um jogo que ocupe o
+//!   processador todo podia deixá-lo sem vez durante segundos, e a resposta chegava tarde demais. Ainda não
+//!   se mediu nenhuma das duas num PC com Windows e um jogo a correr;
 //! - quando sai, os mais de 400 MB do modelo voltam todos para o PC.
 //!
 //! Fala-se com ele pela entrada e pela saída dele (nada de rede, nada no disco). Acaba sozinho
@@ -33,8 +35,6 @@ const MAX_REPLY: usize = 64 * 1024;
 
 /// Carregar o modelo leva meio segundo; de um disco antigo, alguns segundos.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
-/// Uma pergunta leva menos de um segundo. Passado isto, a resposta já não serve.
-const TRANSCRIBE_TIMEOUT: Duration = Duration::from_secs(15);
 
 fn write_frame(out: &mut dyn Write, kind: u8, parts: &[&[u8]]) -> std::io::Result<()> {
     let len: usize = parts.iter().map(|p| p.len()).sum();
@@ -126,7 +126,9 @@ pub struct Helper {
 pub enum HelperError {
     /// Respondeu com um erro (continua a funcionar).
     Said(String),
-    /// Acabou ou deixou de responder: é preciso arrancar outro.
+    /// Já tinha acabado quando se lhe pediu: nem chegou a ler o pedido.
+    Ended,
+    /// Leu o pedido e acabou, ou deixou de responder: é preciso arrancar outro.
     Gone(&'static str),
 }
 
@@ -134,6 +136,7 @@ impl std::fmt::Display for HelperError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Said(e) => f.write_str(e),
+            Self::Ended => f.write_str("o processo do reconhecimento de voz já tinha acabado"),
             Self::Gone(e) => write!(f, "o processo do reconhecimento de voz {e}"),
         }
     }
@@ -153,11 +156,12 @@ impl Helper {
             .stderr(Stdio::null());
         #[cfg(windows)]
         {
-            const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
+            // Diz-se a prioridade: sem ela, o Windows dava-lhe a da app, se a da app for mais baixa.
+            const NORMAL_PRIORITY_CLASS: u32 = 0x20;
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             std::os::windows::process::CommandExt::creation_flags(
                 &mut cmd,
-                BELOW_NORMAL_PRIORITY_CLASS | CREATE_NO_WINDOW,
+                NORMAL_PRIORITY_CLASS | CREATE_NO_WINDOW,
             );
         }
         let mut child = cmd
@@ -189,25 +193,36 @@ impl Helper {
         Ok(h)
     }
 
+    /// O número do processo.
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// O processo já acabou sozinho (outro programa fechou-o, por exemplo).
+    pub fn ended(&mut self) -> bool {
+        !matches!(self.child.try_wait(), Ok(None))
+    }
+
     /// Faz uma conta com silêncio, para o modelo vir todo do disco antes da primeira pergunta.
     pub fn warm_up(&mut self) -> Result<(), HelperError> {
         self.ask(WARM_UP, &[], LOAD_TIMEOUT).map(drop)
     }
 
-    /// O texto do que se disse (ver [`Recognizer::transcribe`]).
-    pub fn transcribe(&mut self, samples: &[f32], code: &str) -> Result<String, HelperError> {
+    /// O texto do que se disse (ver [`Recognizer::transcribe`]). Espera pela resposta até `timeout`.
+    pub fn transcribe(
+        &mut self,
+        samples: &[f32],
+        code: &str,
+        timeout: Duration,
+    ) -> Result<String, HelperError> {
         let samples = &samples[..samples.len().min((MAX_SECS * SAMPLE_RATE) as usize)];
         let sound: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
         let code = &code.as_bytes()[..code.len().min(usize::from(u8::MAX))];
-        self.ask(
-            TRANSCRIBE,
-            &[&[code.len() as u8], code, &sound],
-            TRANSCRIBE_TIMEOUT,
-        )
+        self.ask(TRANSCRIBE, &[&[code.len() as u8], code, &sound], timeout)
     }
 
     fn ask(&mut self, kind: u8, parts: &[&[u8]], timeout: Duration) -> Result<String, HelperError> {
-        write_frame(&mut self.input, kind, parts).map_err(|_| HelperError::Gone("acabou"))?;
+        write_frame(&mut self.input, kind, parts).map_err(|_| HelperError::Ended)?;
         let (status, body) = self.replies.recv_timeout(timeout).map_err(|e| {
             HelperError::Gone(match e {
                 mpsc::RecvTimeoutError::Timeout => "não respondeu a tempo",

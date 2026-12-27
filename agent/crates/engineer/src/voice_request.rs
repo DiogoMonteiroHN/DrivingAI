@@ -615,6 +615,14 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
     } else {
         best_match(&words, &table)
     };
+    // "O da frente está em modo atacar", "ele vai mais depressa nas retas": é dele que se fala.
+    let (deste, do_outro) = sem_o_outro(heard, lingua);
+    let found = match found {
+        Some(Act::Cmd(_)) if do_outro => {
+            best_match(&normalize(&deste).split(' ').collect::<Vec<_>>(), &table)
+        }
+        f => f,
+    };
     // Quem pede para calar um tema, ou para voltar a falar dele, diz o nome do tema: não é uma pergunta.
     // "Quero saber dos pneus" é isso; "quero saber como estão os pneus" não.
     let sobre_falar = !temas::calar(heard, lingua).is_empty()
@@ -635,7 +643,14 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
         // Em português só o `apply_command` sabe se percebe a frase: pergunta-se-lhe, sem mudar nada.
         let percebe =
             |t: &&str| DriverPrefs::default().apply_command(t) != PrefChange::NotUnderstood;
-        Some(heard.trim()).filter(percebe).map(str::to_string)
+        match Some(heard.trim()).filter(percebe) {
+            // Só conta o que ele disse antes de falar do outro.
+            Some(_) if do_outro && !sobre_falar => match percebe(&deste.as_str()) {
+                true => Some(deste),
+                false => return Some(VoiceRequest::Unknown),
+            },
+            pede => pede.map(str::to_string),
+        }
     } else {
         topic_request(heard, lingua).filter(|_| !question)
     };
@@ -644,6 +659,20 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
     }
     let (topic, corner) = complaint(heard, lingua)?;
     Some(VoiceRequest::Complaint { topic, corner })
+}
+
+/// A frase sem o que se diz de outro carro: em cada bocado entre pausas, até onde se começa a falar dele. E se
+/// se tirou alguma coisa.
+fn sem_o_outro(heard: &str, lingua: Lingua) -> (String, bool) {
+    let palavras = com_pausas(heard, lingua);
+    let bocados = palavras.chunk_by(|_, b| !b.1).map(|c| {
+        let c: Vec<&str> = c.iter().map(|p| p.0.as_str()).collect();
+        let fica = falas::antes_do_outro(&c, lingua);
+        (fica.join(" "), fica.len() < c.len())
+    });
+    let (fica, tirou): (Vec<String>, Vec<bool>) = bocados.unzip();
+    let fica: Vec<String> = fica.into_iter().filter(|b| !b.is_empty()).collect();
+    (fica.join(", "), tirou.contains(&true))
 }
 
 /// As palavras da frase, cada uma com a pausa escrita antes dela, se a havia (vírgula, ponto…). O

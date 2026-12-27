@@ -16,7 +16,7 @@
 //! 32 gravações). Com as vozes de português e de espanhol gravaram-se os mais comuns e outros gritos curtos, e o
 //! inglês dito por elas (760 gravações): nenhum saiu "fox" nem "vox".
 
-use super::falas::so_enche;
+use super::falas::{Palavra, Segue, a_seguir, e_box, so_enche};
 use crate::Lingua;
 
 /// O que se ouviu, e a palavra certa.
@@ -27,6 +27,12 @@ struct Trocas {
     sozinhas: Lista,
     /// Também podem ser outra coisa: só com mais alguma palavra de um pedido ("walks agora").
     acompanhadas: Lista,
+    /// O mesmo, e só se a seguir não vem nada, ou só a volta: "vou parar se chover" não é "vou parar".
+    no_fim: Lista,
+    /// O mesmo, e só ao pé da volta ou de outro "box": "fox, my tyres are gone" podia ser um palavrão.
+    com_a_volta: Lista,
+    /// Só em português de Portugal.
+    em_portugal: Lista,
     /// Só valem se a frase ficar uma pergunta sobre a corrida, nunca para uma ordem.
     perguntas: Lista,
 }
@@ -55,21 +61,20 @@ const PT: Trocas = Trocas {
         ("blocos", "box"),
         ("locks", "box"),
         ("walks", "box"),
-        ("fox se", "box"),
         ("botes", "boxes"),
         ("botas", "boxes"),
         ("proximo volta", "proxima volta"),
         ("voa as", "vou as"),
         ("voar as", "vou as"),
-        // "Quero ir" diz-se "quer' ir".
-        ("quer ir", "quero ir"),
-        ("quer vir", "quero ir"),
-        ("quer trocar", "quero trocar"),
+        ("nao quer vir", "nao quero ir"),
         ("trocar te", "trocar de"),
         ("parar me", "parar"),
-        ("parar se", "parar"),
         ("tragem", "paragem"),
     ],
+    no_fim: &[("parar se", "parar"), ("fox se", "box")],
+    com_a_volta: &[],
+    // "Quero ir" diz-se "quer' ir". No Brasil não, e "quer ir pro box" é de outro.
+    em_portugal: &[("quer ir", "quero ir")],
     perguntas: &[
         ("o que traz", "o de tras"),
         ("e o caso de tras", "e o carro de tras"),
@@ -109,6 +114,9 @@ const ES: Trocas = Trocas {
         ("voxen", "box en"),
         ("we are box", "voy a box"),
     ],
+    no_fim: &[],
+    com_a_volta: &[],
+    em_portugal: &[],
     perguntas: &[("de adelante", "de delante")],
 };
 
@@ -118,15 +126,14 @@ const EN: Trocas = Trocas {
         ("oxing", "boxing"),
         ("oxene", "boxing"),
         ("unboxing", "im boxing"),
+        // Quer parar, mas não disse que é já.
+        ("a box", "ill box"),
         ("i went box", "i wont box"),
         ("and not boxing", "im not boxing"),
         ("cancel the stall", "cancel the stop"),
         ("im coming next slap", "im coming in next lap"),
     ],
     acompanhadas: &[
-        // Sozinha podia ser um palavrão.
-        ("fox", "box"),
-        ("ox", "box"),
         ("next slap", "next lap"),
         ("next clap", "next lap"),
         ("next lab", "next lap"),
@@ -137,6 +144,9 @@ const EN: Trocas = Trocas {
         ("this laugh", "this lap"),
         ("to slap", "this lap"),
     ],
+    no_fim: &[],
+    com_a_volta: &[("fox", "box"), ("ox", "box")],
+    em_portugal: &[],
     perguntas: &[
         ("luck time", "lap time"),
         ("last slap", "last lap"),
@@ -156,9 +166,11 @@ pub(super) fn corrige(
         Lingua::EsEs => &ES,
         Lingua::EnGb => &EN,
     };
-    let mut out = String::new();
+    let mut out: Vec<Palavra> = Vec::new();
     let (mut trocou, mut precisa, mut acompanhada) = (0, false, false);
     let mut seguidas = false;
+    // Onde acabam as trocas que só valem conforme o que vem a seguir.
+    let (mut no_fim, mut com_a_volta) = (Vec::new(), Vec::new());
     let mut i = 0;
     while let Some((w, pausa)) = palavras.get(i) {
         let bate = |l: Lista| {
@@ -171,11 +183,17 @@ pub(super) fn corrige(
             })
         };
         let sozinha = bate(t.sozinhas).or_else(|| bate(t.perguntas).filter(|_| pergunta));
+        let (fim, volta) = (bate(t.no_fim), bate(t.com_a_volta));
+        let em_portugal = || bate(t.em_portugal).filter(|_| lingua == Lingua::PtPt);
+        let acompanhadas = fim.or(volta).or_else(|| bate(t.acompanhadas));
         // Primeiro as de duas palavras: "fox se" antes de "fox".
-        let (certo, k) = match (bate(t.acompanhadas), sozinha) {
+        let (certo, k) = match (acompanhadas.or_else(em_portugal), sozinha) {
             (Some(a), s) if s.is_none_or(|s| a.1 > s.1) => {
                 (trocou, precisa) = (trocou + 1, true);
                 seguidas |= a.1 > 1;
+                let depois = out.len() + a.0.split(' ').count();
+                no_fim.extend(fim.map(|_| depois));
+                com_a_volta.extend(volta.map(|_| depois));
                 a
             }
             // Uma que não quer dizer mais nada também acompanha as outras: "próximo volta, vox".
@@ -188,15 +206,33 @@ pub(super) fn corrige(
                 (w.as_str(), 1)
             }
         };
-        if !out.is_empty() {
-            out.push_str(if *pausa { ", " } else { " " });
-        }
-        out.push_str(certo);
+        out.extend(certo.split(' ').enumerate().map(|(n, w)| Palavra {
+            w,
+            pausa: n == 0 && *pausa,
+        }));
         i += k;
     }
     // Duas palavras trocadas seguidas são menos por acaso: "ox next slap" chega, "walks, books" não.
     let chega = !precisa || acompanhada || seguidas && trocou > 1;
-    (trocou > 0 && chega).then_some(out)
+    let a_seguir = |k: &usize| a_seguir(&out[*k..], lingua);
+    let outro_box = || {
+        let dela = |i: usize| com_a_volta.contains(&(i + 1));
+        out.iter()
+            .enumerate()
+            .any(|(i, p)| e_box(p.w, lingua) && !dela(i))
+    };
+    let serve = no_fim.iter().all(|k| a_seguir(k) != Segue::Mais)
+        && (com_a_volta.iter().all(|k| a_seguir(k) == Segue::Volta) || outro_box());
+    (trocou > 0 && chega && serve).then(|| {
+        let mut frase = String::new();
+        for p in &out {
+            if !frase.is_empty() {
+                frase.push_str(if p.pausa { ", " } else { " " });
+            }
+            frase.push_str(p.w);
+        }
+        frase
+    })
 }
 
 /// O texto em letras latinas: em frases muito curtas o reconhecimento às vezes escreve noutro alfabeto

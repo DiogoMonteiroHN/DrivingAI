@@ -548,9 +548,17 @@ impl Pipeline {
         Some(self.entrega(Assunto::Outro, a, now_ms))
     }
 
-    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou): o que ele cortou já não espera por
-    /// isso.
-    pub fn on_driver_not_heard(&mut self) {
+    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou, ou chegou tarde demais): o que ele
+    /// cortou já não espera por isso, e pede-se-lhe para repetir. Calado, ele ficava a pensar que o "box" dele
+    /// tinha valido. Devolve o que se vai ouvir, como [`Self::on_driver_said`].
+    pub fn on_driver_not_heard(&mut self, now_ms: u64) -> String {
+        self.arbiter.driver_heard();
+        self.entrega(Assunto::Outro, so(NOT_UNDERSTOOD), now_ms)
+    }
+
+    /// O piloto falou, e não há quem o ouça (o modelo da voz ainda a descarregar, ou o PC não serve): o que ele
+    /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia; a janela diz porquê.
+    pub fn on_driver_with_no_listener(&mut self) {
         self.arbiter.driver_heard();
     }
 
