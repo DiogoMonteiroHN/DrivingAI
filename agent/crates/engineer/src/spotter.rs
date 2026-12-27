@@ -345,6 +345,23 @@ pub fn close_ahead(player: usize, laps: &[CarLap], track_length_m: f32, speed_ms
     })
 }
 
+/// O mesmo, medido no tempo: `until` diz quanto se demora (ms) de um sítio da pista a outro, e conta quem
+/// vai onde o piloto só chega daqui a [`CLOSE_AHEAD_S`]. Em metros, numa travagem, um carro a segundo e meio
+/// já parecia logo à frente: ele vai a acelerar e o piloto quase parado. `None`: não se sabe.
+pub fn close_ahead_in_time(
+    player: usize,
+    laps: &[CarLap],
+    until: impl Fn(f32, f32) -> Option<u32>,
+) -> Option<bool> {
+    let me = laps.get(player)?;
+    let others = laps.iter().enumerate();
+    let mut others = others.filter(|(i, l)| *i != player && l.active && !l.in_pits);
+    others.try_fold(false, |close, (_, l)| {
+        let ms = until(me.lap_distance_m, l.lap_distance_m)?;
+        Some(close || ms as f32 <= CLOSE_AHEAD_S * 1_000.0)
+    })
+}
+
 /// A menos de tantos segundos do carro de trás, levantar o pé era levar com ele.
 pub const CLOSE_BEHIND_S: f32 = 1.0;
 

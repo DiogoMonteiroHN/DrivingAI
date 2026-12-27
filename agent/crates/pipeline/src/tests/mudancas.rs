@@ -34,6 +34,8 @@ pub(super) struct Cena {
     pub(super) dobrado: bool,
     /// Voltas da corrida que o jogo anuncia (0: não diz).
     pub(super) total: u8,
+    /// Janela de paragem que o jogo dá: a volta ideal e a última (0: não dá).
+    pub(super) janela: (u8, u8),
     /// Safety Car (0: não, 1: em pista).
     pub(super) sc: u8,
     pub(super) boxes: bool,
@@ -90,6 +92,7 @@ impl Ensaio {
                 outro_ms: 50.0,
                 dobrado: false,
                 total: 20,
+                janela: (0, 0),
                 sc: 0,
                 boxes: false,
                 paragens: 0,
@@ -166,7 +169,12 @@ impl Ensaio {
                 self.p.on_driver_said("repete", self.now);
             }
             if self.quadro.is_multiple_of(30) {
-                self.dar(n, d, s, self.sessao(), |_| ());
+                let janela = self.cena.janela;
+                self.dar(n, d, s, self.sessao(), |pk| {
+                    if let Packet::Session(s) = pk {
+                        (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap) = janela;
+                    }
+                });
             }
             self.dar(n, d, s, tres[0].1.clone(), |_| ());
             let (outro, outro_ms) = (self.cena.outro, self.cena.outro_ms);

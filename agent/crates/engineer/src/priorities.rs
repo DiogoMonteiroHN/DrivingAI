@@ -22,7 +22,7 @@ use crate::arbiter::{BEFORE_BRAKE_MS, BRAKE_GAP_MS, CORNER_KEY, HURRIED_MS, SayW
 use crate::car_health::{CarChange, CarForm};
 use crate::corners::{
     Corner, CornerAdvice, Finding, MAX_CORNERS, SAME_APEX_M, can_be_told, findings,
-    measure_like_samples, message, time_on,
+    measure_like_samples, message, same_window, time_on,
 };
 use crate::fatigue::SMALL_TIP_MS;
 use crate::live::{Call, LiveCoach, before_phrase, to_call};
@@ -37,13 +37,16 @@ use crate::speech::corrida::{MAIS_VELOCIDADE, com_numero};
 pub const PASSES: usize = 4;
 pub const SAME_FINDING: usize = 3;
 pub const WITHIN_LAPS: u8 = 6;
-/// O mesmo para "leva mais velocidade", que engana mais, e para todos os erros quando não se sabe onde
-/// andam os outros carros.
-pub const SPEED_PASSES: usize = 5;
-pub const SPEED_SAME: usize = 4;
-pub const SPEED_WITHIN: u8 = 7;
+/// O mesmo quando não se sabe onde andam os outros carros.
+pub const BLIND_PASSES: usize = 5;
+pub const BLIND_SAME: usize = 4;
+pub const BLIND_WITHIN: u8 = 7;
 /// Perda mediana (ms) a partir da qual uma curva é prioridade.
 pub const MIN_MEDIAN_MS: f32 = 150.0;
+/// Um erro ora acima ora abaixo do limite também serve: perdeu tempo nas mesmas [`SAME_FINDING`], o erro
+/// vê-se em tantas delas e ao meio de todas, e a perda mediana é pelo menos esta (ms).
+pub const SEEN_IN: usize = 2;
+pub const WEAK_MEDIAN_MS: f32 = 250.0;
 /// Uma passagem com erro perde pelo menos isto (ms).
 pub const PASS_LOSS_MS: f32 = 60.0;
 /// Prioridades por stint, uma de cada vez, e quantas vezes se diz a mesma.
@@ -57,6 +60,10 @@ pub const EQUAL_MS: f32 = 60.0;
 pub const BETTER_MS: f32 = 80.0;
 /// Nas últimas voltas da corrida já não se fala de curvas.
 pub const QUIET_LAST_LAPS: u8 = 2;
+/// Curvas que podem ficar pelo meio, entre a reta onde se diz o conselho e a curva dele.
+pub const CORNERS_BETWEEN: usize = 3;
+/// Passagens más desde que se ouviu, sem haver maneira de dizer a segunda vez: larga-se a curva.
+pub const BAD_UNSAID: usize = 3;
 
 /// A quantos metros do sítio certo se conta que travou lá.
 const THERE_M: f32 = 5.0;
@@ -66,8 +73,8 @@ const BRAKED_THERE: usize = 2;
 const MAX_PASSES: usize = 64;
 /// Metros sem notícias que ainda são o mesmo troço sujo.
 const DIRT_GAP_M: f32 = 50.0;
-/// Troços sujos guardados.
-const MAX_DIRT: usize = 64;
+/// Troços sujos guardados, de todos os motivos juntos.
+const MAX_DIRT: usize = 256;
 /// Metros antes da janela da curva onde já se trava para ela (os mesmos de
 /// [`measure_like_samples`]).
 const APPROACH_M: f32 = 100.0;
@@ -78,6 +85,8 @@ pub const CONFIRM_KEY: &str = "prioridade.confirma";
 /// Nome na sombra: o que uma curva perdia antes e depois do conselho, e o que perdia a segunda
 /// candidata, que não se disse.
 pub const SHADOW_RULE: &str = "prioridade.resultado";
+/// Outra, uma linha por volta: quantas passagens não contaram, e porquê.
+pub const PASSES_RULE: &str = "prioridade.passagens";
 
 /// Uma volta que fechou.
 #[derive(Debug, Clone, Copy)]
@@ -105,6 +114,8 @@ pub struct Here<'a> {
     pub car_near: Option<bool>,
     /// Voltas que faltam, a contar com esta.
     pub laps_left: Option<u8>,
+    /// Já se mandou parar nesta volta: na seguinte são outros pneus, e já é outro stint.
+    pub box_now: bool,
     pub orders: &'a Orders,
 }
 
@@ -160,6 +171,9 @@ struct Site {
     place: Corner,
     /// A referência de agora também a tem: o número é o que o piloto ouve.
     known: bool,
+    /// A referência de agora tem duas curvas neste troço: não é de nenhuma. O que se perde nele conta-se
+    /// nelas, desde que se medem ([`Priorities::told_apart`]).
+    split: bool,
     passes: Vec<Pass>,
 }
 
@@ -174,6 +188,52 @@ impl Site {
     fn loss(&self, p: &Pass) -> Option<f32> {
         Some(p.ms - self.best(p)?.ms)
     }
+
+    /// Como ele costuma fazer bem a curva: ao meio das duas melhores passagens limpas, com um carro igual,
+    /// porque uma só pode ter sido sorte. (Se só há essa, é essa.) O tempo continua a ser o da melhor.
+    fn usual(&self, best: &Pass) -> Pass {
+        let same = |p: &&Pass| best.like(p) && p.like(best);
+        let others = self.passes.iter().filter(same);
+        let others = others.filter(|p| p.clean && p.lap != best.lap);
+        let second = others.min_by(|a, b| a.ms.total_cmp(&b.ms));
+        let seen = second.and_then(|p| middle(&[best, p]));
+        Pass {
+            seen: seen.unwrap_or(best.seen),
+            ..*best
+        }
+    }
+
+    /// O que se lhe pede para corrigir um erro do tipo de `kind`. É como costuma fazer bem, mas os metros
+    /// contam-se até à melhor passagem: quem só acertou uma vez tem na segunda o erro que se quer corrigir, e
+    /// o meio pedia-lhe só metade.
+    fn target(&self, best: &Pass, kind: &Finding) -> Pass {
+        let mut target = self.usual(best);
+        let (seen, best) = (&mut target.seen, &best.seen);
+        match kind {
+            Finding::BrakesLate { .. } => *seen = *best,
+            // Nunca mais tarde do que travou na melhor.
+            Finding::BrakesEarly { .. } => seen.brake_m = seen.brake_m.min(best.brake_m),
+            Finding::LateThrottle { .. } => seen.throttle_m = seen.throttle_m.min(best.throttle_m),
+            Finding::SlowApex { .. } | Finding::Gear { .. } => {}
+        }
+        target
+    }
+}
+
+/// Como ele fez a curva, ao meio destas passagens. `None` se travou numas e noutras só levantou o pé: ao
+/// meio disso não há nada.
+fn middle(all: &[&Pass]) -> Option<Corner> {
+    let one = all.first()?.seen;
+    if all.iter().any(|p| p.seen.braked != one.braked) {
+        return None;
+    }
+    let of = |f: fn(&Corner) -> f32| median(all.iter().map(|p| f(&p.seen)).collect());
+    Some(Corner {
+        brake_m: of(|c| c.brake_m)?,
+        min_speed_kmh: of(|c| c.min_speed_kmh)?,
+        throttle_m: of(|c| c.throttle_m)?,
+        ..one
+    })
 }
 
 /// O mesmo sítio da pista: o ponto mais lento está perto, ou os dois troços são quase o mesmo (numa
@@ -182,6 +242,11 @@ fn same_place(a: &Corner, b: &Corner) -> bool {
     let len = |c: &Corner| c.window_m.1 - c.window_m.0;
     let both = a.window_m.1.min(b.window_m.1) - a.window_m.0.max(b.window_m.0);
     near(a.apex_m, b.apex_m) || both > 0.5 * len(a).min(len(b))
+}
+
+/// O ponto mais lento de `a` cai no troço de `b`?
+fn inside(a: &Corner, b: &Corner) -> bool {
+    (b.window_m.0..=b.window_m.1).contains(&a.apex_m)
 }
 
 /// O número da curva de uma mensagem com um conselho.
@@ -241,6 +306,16 @@ enum Verdict {
     Bad,
 }
 
+/// Uma passagem limpa na curva da prioridade, já julgada: a volta, onde acabou (m) e como correu.
+#[derive(Debug, Clone)]
+struct Judged {
+    lap: u8,
+    at_m: f32,
+    how: Verdict,
+    /// Como ele fez a curva.
+    seen: Corner,
+}
+
 /// Uma vez que o piloto ouviu o conselho: onde, e a volta da passagem para que era.
 #[derive(Debug, Clone, Copy)]
 struct Told {
@@ -255,7 +330,7 @@ struct Candidate {
     finding: Finding,
     median_ms: f32,
     advice: CornerAdvice,
-    /// A melhor passagem dele: o alvo.
+    /// O que ele faz bem lá: o alvo.
     target: Pass,
     /// Onde ele tem travado (m), se for antes do alvo.
     brake_m: f32,
@@ -271,8 +346,8 @@ struct Open {
     /// Escolheu-se ao fechar esta volta.
     opened: u8,
     told: Vec<Told>,
-    /// Passagens limpas desde que se escolheu: volta, onde acabou (m) e como correu.
-    judged: Vec<(u8, f32, Verdict)>,
+    /// Passagens limpas desde que se escolheu.
+    judged: Vec<Judged>,
     /// A última volta em que já se saiu desta curva.
     left: Option<u8>,
     /// A volta da passagem para que já se entregou o conselho.
@@ -316,18 +391,36 @@ impl Open {
         self.c.advice_topic() == Topic::Braking
     }
 
-    /// Como correram as passagens desde a primeira vez que se ouviu o conselho.
-    fn since_told(&self) -> impl DoubleEndedIterator<Item = Verdict> + '_ {
+    /// As passagens desde a primeira vez que se ouviu o conselho.
+    fn judged_since_told(&self) -> impl DoubleEndedIterator<Item = &Judged> {
         let first = self.told.first().map(|t| t.aim);
         let since = move |l: u8| first.is_some_and(|f| l.wrapping_sub(f) < 100);
-        self.judged.iter().filter(move |j| since(j.0)).map(|j| j.2)
+        self.judged.iter().filter(move |j| since(j.lap))
+    }
+
+    /// Como elas correram.
+    fn since_told(&self) -> impl DoubleEndedIterator<Item = Verdict> {
+        self.judged_since_told().map(|j| j.how)
+    }
+
+    /// O que se pede agora. Depois de o ter ouvido, são os metros que ainda faltam nas passagens más que ele
+    /// fez desde aí: dos de antes, já pode ter corrigido metade.
+    fn asks(&self) -> Candidate {
+        let bad = self.judged_since_told().filter(|j| j.how == Verdict::Bad);
+        let left: Vec<Finding> = bad.filter_map(|j| self.still_wrong(&j.seen)).collect();
+        let mut c = self.c.clone();
+        if let Some(f) = typical(&left) {
+            c.advice = advice(c.advice.corner, &c.target.seen, &f, c.median_ms);
+            c.finding = f;
+        }
+        c
     }
 
     /// A última passagem depois da última vez que se disse.
     fn answer(&self) -> Option<Verdict> {
         let aim = self.told.last()?.aim;
         let last = self.judged.last()?;
-        (last.0.wrapping_sub(aim) < 100).then_some(last.2)
+        (last.lap.wrapping_sub(aim) < 100).then_some(last.how)
     }
 
     /// Ainda não se disse, ou não melhorou e só se disse uma vez.
@@ -336,12 +429,27 @@ impl Open {
             || self.told.len() < usize::from(MAX_TOLD) && self.answer() == Some(Verdict::Bad)
     }
 
+    /// Já se ouviu, falta a segunda vez, e na volta `lap` já se passou lá sem correr bem. (Se a última
+    /// correu bem, ainda pode haver um elogio.)
+    fn owes_the_second(&self, lap: u8) -> bool {
+        let passed = |t: &Told| lap.wrapping_sub(t.aim) < 100;
+        self.told.len() < usize::from(MAX_TOLD)
+            && self.told.last().is_some_and(passed)
+            && self.answer() != Some(Verdict::Good)
+    }
+
+    /// Correu mal [`BAD_UNSAID`] vezes desde que se ouviu, e não houve maneira de dizer a segunda.
+    fn never_said(&self) -> bool {
+        let bad = self.since_told().filter(|v| *v == Verdict::Bad).count();
+        self.sent.is_none() && bad >= BAD_UNSAID
+    }
+
     /// Há voltas que não se vê uma passagem limpa lá: a vez é de outra curva.
     fn no_news(&self, lap: u8) -> bool {
         let Some(told) = self.told.last() else {
             return false;
         };
-        let last = self.judged.last().map_or(told.aim, |j| j.0);
+        let last = self.judged.last().map_or(told.aim, |j| j.lap);
         let ago = |l: u8| lap.wrapping_sub(l);
         ago(told.aim) < 128 && ago(told.aim) >= WITHIN_LAPS && ago(last) >= WITHIN_LAPS
     }
@@ -355,7 +463,7 @@ impl Open {
     /// Fez bem as duas últimas voltas. Se pelo meio houve alguma que não conta (atrás de um carro, anulada),
     /// não se sabe se o erro lá voltou: são precisas três.
     fn deserves_praise(&self) -> bool {
-        let mut laps = self.judged.iter().rev().map(|j| j.0);
+        let mut laps = self.judged.iter().rev().map(|j| j.lap);
         let seen = laps.next().zip(laps.next());
         let together = seen.is_some_and(|(last, before)| last.wrapping_sub(before) == 1);
         let good = self.since_told().rev();
@@ -383,13 +491,36 @@ impl Open {
                 .iter()
                 .all(|f| discriminant(f) != kind),
         };
-        let better = loss < EQUAL_MS || loss <= self.c.median_ms - BETTER_MS;
+        // Perder menos do que dantes não chega: com o que ainda custa, continuava a ser prioridade.
+        let better =
+            loss < EQUAL_MS || loss < MIN_MEDIAN_MS && loss <= self.c.median_ms - BETTER_MS;
         match (done, better) {
             (true, true) => Verdict::Good,
             (true, false) => Verdict::Done,
             (false, true) => Verdict::Luck,
             (false, false) => Verdict::Bad,
         }
+    }
+
+    /// O que falta a uma passagem feita como `seen` para ser o que se pediu, contra o alvo de agora. Nas
+    /// travagens servem menos metros do que os que fazem um erro novo: já se sabe que o erro é esse.
+    fn still_wrong(&self, seen: &Corner) -> Option<Finding> {
+        let target = &self.c.target.seen;
+        let off = seen.brake_m - target.brake_m;
+        let braked = seen.braked && target.braked;
+        let f = match self.c.finding {
+            Finding::BrakesEarly { .. } => {
+                (braked && off < -THERE_M).then_some(Finding::BrakesEarly { by_m: -off })
+            }
+            Finding::BrakesLate { .. } => {
+                (braked && off > THERE_M).then_some(Finding::BrakesLate { by_m: off })
+            }
+            _ => {
+                let same = |f: &Finding| discriminant(f) == discriminant(&self.c.finding);
+                findings(seen, target).into_iter().find(same)
+            }
+        };
+        f.filter(can_be_told)
     }
 }
 
@@ -442,7 +573,6 @@ fn advice(n: u8, target: &Corner, f: &Finding, loss_ms: f32) -> CornerAdvice {
 
 /// A curva que ele faz logo antes desta, com número ou sem ele.
 fn before<'a>(coach: &'a LiveCoach, corner: &Corner, len: f32) -> Option<&'a Corner> {
-    let inside = |a: &Corner, b: &Corner| (b.window_m.0..=b.window_m.1).contains(&a.apex_m);
     let back = |z: &Corner| (corner.brake_m - z.brake_m).rem_euclid(len);
     let others = coach
         .quiet_zones()
@@ -473,8 +603,9 @@ fn margin(coach: &LiveCoach, d: f32) -> u32 {
 }
 
 /// O último sítio numa reta que deixa acabar a tempo uma frase que demora `need_ms`. `true`: é a reta
-/// dessa curva ("A seguir"). Senão é a anterior, com uma só curva pelo meio, e só com os números
-/// oficiais: com os da app o piloto não sabia de que curva se fala.
+/// dessa curva ("A seguir"). Senão é a mais próxima antes dela onde caiba, com [`CORNERS_BETWEEN`] curvas
+/// pelo meio no máximo, e só com os números oficiais: com os da app o piloto não sabia de que curva se
+/// fala.
 pub fn say_slot(coach: &LiveCoach, corner: &Corner, need_ms: u32) -> Option<(SayWindow, bool)> {
     let len = coach.reference()?.track_length_m;
     let need = need_ms
@@ -486,8 +617,18 @@ pub fn say_slot(coach: &LiveCoach, corner: &Corner, need_ms: u32) -> Option<(Say
     if coach.official().is_empty() {
         return None;
     }
-    let between = before(coach, corner, len)?;
-    Some((straight(coach, between, need, len)?, false))
+    let mut from = *corner;
+    for _ in 0..CORNERS_BETWEEN {
+        from = *before(coach, &from, len)?;
+        if same_place(&from, corner) {
+            // Deu a volta à pista.
+            return None;
+        }
+        if let Some(w) = straight(coach, &from, need, len) {
+            return Some((w, false));
+        }
+    }
+    None
 }
 
 /// `d` está neste troço?
@@ -503,12 +644,32 @@ fn measured(samples: &[Sample], place: &Corner) -> Option<(f32, Corner)> {
     (ms.is_finite() && ms > 0.0).then_some((ms, seen))
 }
 
+/// Porque é que o que se fez num troço não conta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    /// Um carro logo à frente, logo atrás ou ao lado.
+    Ahead,
+    Behind,
+    Beside,
+    /// Devagar por obrigação: amarela, Safety Car, boxes. Ou caiu lá um flashback.
+    Slow,
+}
+
 /// Um troço da pista que não conta: a volta, e de onde até onde (m).
 #[derive(Debug, Clone, Copy)]
 struct Dirt {
     lap: u8,
+    why: Why,
     from: f32,
     to: f32,
+}
+
+impl Dirt {
+    /// Apanha esta curva, na volta `lap`? Já conta onde se trava para ela.
+    fn touches(&self, lap: u8, place: &Corner) -> bool {
+        let (w0, w1) = (place.window_m.0 - APPROACH_M, place.window_m.1);
+        self.lap == lap && self.from <= w1 && self.to >= w0
+    }
 }
 
 /// O stint de antes da última paragem: um flashback pode voltar a ele.
@@ -594,21 +755,31 @@ impl Priorities {
         self.sites.clear();
     }
 
-    /// O que se fizer a `d` metros da volta não conta (um carro perto, amarela, devagar por obrigação).
-    /// Suja a curva que lá está, não a volta toda. Chama-se enquanto durar.
+    /// O que se fizer a `d` metros da volta não conta: vai-se devagar por obrigação ([`Why::Slow`]).
     pub fn dirty(&mut self, lap: u8, d: f32) {
+        self.dirty_by(lap, d, Why::Slow);
+    }
+
+    /// O que se fizer a `d` metros da volta não conta, por este motivo. Suja a curva que lá está, não a
+    /// volta toda. Chama-se enquanto durar, uma vez por cada motivo.
+    pub fn dirty_by(&mut self, lap: u8, d: f32, why: Why) {
         if !d.is_finite() {
             return;
         }
         let full = self.dirt.len() >= MAX_DIRT;
-        match self.dirt.last_mut().filter(|r| r.lap == lap && d >= r.from) {
+        let last = self.dirt.iter_mut().rev().find(|r| r.why == why);
+        match last.filter(|r| r.lap == lap && d >= r.from) {
             Some(r) if full || d - r.to <= DIRT_GAP_M => r.to = r.to.max(d),
             _ => {
                 if full {
                     self.dirt.remove(0);
                 }
-                let (from, to) = (d, d);
-                self.dirt.push(Dirt { lap, from, to });
+                self.dirt.push(Dirt {
+                    lap,
+                    why,
+                    from: d,
+                    to: d,
+                });
             }
         }
     }
@@ -625,15 +796,12 @@ impl Priorities {
     /// Nenhuma passagem da volta `lap` conta: as que já se tinham julgado também não.
     fn forget_verdicts(&mut self, lap: u8) {
         if let Some(o) = &mut self.open {
-            o.judged.retain(|j| j.0 != lap);
+            o.judged.retain(|j| j.lap != lap);
         }
     }
 
     fn is_dirty(&self, lap: u8, place: &Corner) -> bool {
-        let (w0, w1) = (place.window_m.0 - APPROACH_M, place.window_m.1);
-        self.dirt
-            .iter()
-            .any(|r| r.lap == lap && r.from <= w1 && r.to >= w0)
+        self.dirt.iter().any(|r| r.touches(lap, place))
             || self.void.is_some_and(|v| v.0 == lap)
             || self.lifted_on(place.apex_m, |l| l == lap)
     }
@@ -642,31 +810,53 @@ impl Priorities {
         self.lifted.iter().any(|&(a, l)| near(a, apex_m) && lap(l))
     }
 
-    /// Onde estão agora as curvas da sessão, e com que número.
+    /// Onde estão agora as curvas da sessão, e com que número. Primeiro cada uma fica com o sítio que tem o
+    /// ponto mais lento mais perto; só depois, com as que sobram, serve ter quase o mesmo troço. A que não
+    /// tem par ganha um sítio dela.
     fn place(&mut self, corners: &[Corner]) {
-        for s in &mut self.sites {
+        let mut pairs: Vec<(u8, f32, usize, usize)> = Vec::new();
+        for (k, s) in self.sites.iter_mut().enumerate() {
             s.known = false;
-        }
-        for c in corners {
-            let room = self.sites.len() < MAX_CORNERS;
-            let off = |s: &Site| (s.place.apex_m - c.apex_m).abs();
-            let mut here: Vec<&mut Site> = self
-                .sites
-                .iter_mut()
-                .filter(|s| same_place(&s.place, c))
-                .collect();
-            here.sort_by(|a, b| off(a).total_cmp(&off(b)));
-            match here.into_iter().next() {
-                // Duas curvas que antes se viam como uma: fica o número da primeira.
-                Some(s) if s.known => {}
-                Some(s) => (s.known, s.place.number) = (true, c.number),
-                None if room => self.sites.push(Site {
-                    place: *c,
-                    known: true,
-                    passes: Vec::new(),
-                }),
-                None => {}
+            // (A que veio da volta de antes pode apanhar o ponto mais lento da seguinte: essa é uma só.)
+            s.split = corners.iter().filter(|c| inside(c, &s.place)).count() > 1
+                && !corners.iter().any(|c| same_window(c, &s.place));
+            if s.split {
+                continue;
             }
+            for (i, c) in corners.iter().enumerate() {
+                let off = (s.place.apex_m - c.apex_m).abs();
+                if near(s.place.apex_m, c.apex_m) {
+                    pairs.push((0, off, i, k));
+                } else if same_place(&s.place, c) {
+                    // Entre dois sítios da mesma travagem, o que já tinha este número.
+                    pairs.push((1 + u8::from(s.place.number != c.number), off, i, k));
+                }
+            }
+        }
+        pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let mut alone = vec![true; corners.len()];
+        for (_, _, i, k) in pairs {
+            let s = &mut self.sites[k];
+            if alone[i] && !s.known {
+                (s.known, s.place.number, alone[i]) = (true, corners[i].number, false);
+            }
+        }
+        let alone = corners.iter().zip(alone).filter(|x| x.1).map(|x| x.0);
+        for c in alone.filter(|c| c.apex_m.is_finite()) {
+            if self.sites.len() >= MAX_CORNERS {
+                return;
+            }
+            let mut place = *c;
+            // É o ponto mais lento que distingue um sítio dos outros.
+            while self.site(place.apex_m).is_some() {
+                place.apex_m = place.apex_m.next_up();
+            }
+            self.sites.push(Site {
+                place,
+                known: true,
+                split: false,
+                passes: Vec::new(),
+            });
         }
     }
 
@@ -697,13 +887,56 @@ impl Priorities {
             return None;
         }
         self.write_shadow(false);
-        if self.open.as_ref().is_some_and(|o| o.no_news(n)) {
+        if self.open.as_ref().is_some_and(|o| o.no_news(n)) || self.stuck(e, coach, prefs) {
             self.close((n, f32::MAX));
         }
         if self.open.as_ref().is_none_or(|o| o.told.is_empty()) {
             self.choose(e, coach, prefs);
+        } else {
+            self.aim_again();
         }
         done.or_else(|| self.announce(e, prefs))
+    }
+
+    /// Já se ouviu uma vez: o alvo passa a ser o de agora, que ele pode entretanto ter feito melhor.
+    fn aim_again(&mut self) {
+        let Some(o) = &mut self.open else {
+            return;
+        };
+        let Some(s) = self.sites.get(o.c.site) else {
+            return;
+        };
+        let stint = self.stint;
+        let mine = || {
+            let last = s.passes.iter().rev();
+            last.filter(move |p| p.clean && p.stint == stint)
+        };
+        let Some(best) = mine().next().and_then(|last| s.best(last)) else {
+            return;
+        };
+        let target = s.target(best, &o.c.finding);
+        let brakes = mine().take(PASSES).map(|p| p.seen.brake_m);
+        (o.c.brake_m, o.c.target) = (brakes.fold(target.seen.brake_m, f32::min), target);
+    }
+
+    /// Ouviu-se uma vez, falta a segunda, e já não se pode ou não se consegue dizer: enquanto ficasse
+    /// aberta, calava todas as outras curvas. Um carro perto só nesta volta não conta.
+    fn stuck(&self, e: &LapEnd, coach: &LiveCoach, prefs: &DriverPrefs) -> bool {
+        let owes = |o: &&Open| o.owes_the_second(e.lap.number);
+        let Some(o) = self.open.as_ref().filter(owes) else {
+            return false;
+        };
+        let Some(s) = self.sites.get(o.c.site).filter(|s| s.known) else {
+            return true;
+        };
+        let c = o.asks();
+        let (f, loss) = (&c.finding, c.median_ms);
+        let a = advice(s.place.number, &c.target.seen, f, loss);
+        o.never_said()
+            || self.too_small(loss)
+            || !self.allowed(f, o.apex_m, (e.car, e.car_near), coach, prefs, false)
+            || self.call(&a, false, coach, prefs, e.orders).is_none()
+            || !self.has_room(&c, coach, prefs)
     }
 
     /// Junta as passagens desta volta, e julga a da prioridade se ainda não se julgou à saída dela.
@@ -740,13 +973,19 @@ impl Priorities {
         let o = self.open.as_ref().filter(|o| !gone(o))?;
         let place = self.site(o.apex_m)?.place;
         let common = self.lost_elsewhere(o.apex_m);
-        let how = measured(samples, &place)
+        let judged = measured(samples, &place)
             .filter(|_| !self.is_dirty(lap, &place))
-            .map(|(ms, seen)| o.verdict(ms, &seen, common));
+            .map(|(ms, seen)| Judged {
+                lap,
+                at_m: place.window_m.1,
+                how: o.verdict(ms, &seen, common),
+                seen,
+            });
         let o = self.open.as_mut()?;
         o.left = Some(lap);
-        let how = how?;
-        o.judged.push((lap, place.window_m.1, how));
+        o.judged.push(judged?);
+        // O que se pede pode ter mudado, e com isso o tempo que a frase leva.
+        o.slot = None;
         let (topic, braking) = (o.c.advice_topic(), o.braking());
         let end = (lap, place.window_m.1);
         if o.deserves_praise() {
@@ -779,10 +1018,10 @@ impl Priorities {
 
     /// A perda comum a todas as curvas limpas de cada uma das últimas voltas (ms).
     fn common(&self) -> Vec<(u8, f32)> {
-        (0..SPEED_WITHIN)
+        (0..BLIND_WITHIN)
             .filter_map(|k| {
                 let lap = self.lap.wrapping_sub(k);
-                let all = self.sites.iter().filter_map(|s| {
+                let all = self.sites.iter().filter(|s| !s.split).filter_map(|s| {
                     let mut here = s.passes.iter().filter(|p| p.lap == lap && p.clean);
                     s.loss(here.next()?)
                 });
@@ -794,8 +1033,9 @@ impl Priorities {
     /// O que se perdia nas outras curvas (ms), na última volta em que se mediram pelo menos duas: o que
     /// esta também perde só por isso. Havendo duas ao meio, a que perde menos: não se desculpa de mais.
     fn lost_elsewhere(&self, apex_m: f32) -> f32 {
-        let others = || self.sites.iter().filter(|s| s.place.apex_m != apex_m);
-        let mut laps = (0..SPEED_WITHIN).map(|k| {
+        let other = |s: &&Site| !s.split && s.place.apex_m != apex_m;
+        let others = || self.sites.iter().filter(other);
+        let mut laps = (0..BLIND_WITHIN).map(|k| {
             let lap = self.lap.wrapping_sub(k);
             let mut all: Vec<f32> = others()
                 .filter_map(|s| s.loss(s.passes.iter().find(|p| p.lap == lap && p.clean)?))
@@ -807,8 +1047,8 @@ impl Priorities {
         last.map_or(0.0, |all| all[(all.len() - 1) / 2])
     }
 
-    /// Os erros que se repetem nesta curva, do primeiro a corrigir para o último, com a perda mediana e a
-    /// melhor passagem dele. `strict`: não se sabe onde andam os outros carros.
+    /// Os erros que se repetem nesta curva, do primeiro a corrigir para o último, com a perda mediana, o que
+    /// se pede e onde ele tem travado. `strict`: não se sabe onde andam os outros carros.
     fn habits(
         &self,
         s: &Site,
@@ -820,10 +1060,26 @@ impl Priorities {
             let ok = move |p: &&Pass| p.clean && p.stint == self.stint && p.age(now) < within;
             s.passes.iter().rev().filter(ok)
         };
-        let Some(target) = mine(SPEED_WITHIN).next().and_then(|last| s.best(last)) else {
+        let Some(best) = mine(BLIND_WITHIN).next().and_then(|last| s.best(last)) else {
             return Vec::new();
         };
+        let (passes, same, within) = if strict {
+            (BLIND_PASSES, BLIND_SAME, BLIND_WITHIN)
+        } else {
+            (PASSES, SAME_FINDING, WITHIN_LAPS)
+        };
+        let last: Vec<&Pass> = mine(within).take(passes).collect();
         let net = |p: &Pass| s.loss(p).map_or(0.0, |l| l - of_lap(common, p.lap));
+        let wrong = |p: &&Pass| net(p) >= PASS_LOSS_MS;
+        let bad: Vec<&Pass> = last.iter().copied().filter(wrong).collect();
+        let Some(loss) = median(last.iter().map(|p| net(p)).collect()) else {
+            return Vec::new();
+        };
+        if last.len() < passes || bad.len() < same || loss < MIN_MEDIAN_MS {
+            return Vec::new();
+        }
+        let usual = s.usual(best);
+        let does = middle(&bad);
         // Um exemplo de cada tipo, pela ordem em que se corrigem.
         let kinds = [
             Finding::BrakesEarly { by_m: 0.0 },
@@ -837,32 +1093,41 @@ impl Priorities {
         ];
         let mut out = Vec::new();
         for kind in &kinds {
-            let slow = matches!(kind, Finding::SlowApex { .. });
-            // Quem trava depois do ponto passa devagar por isso: mais velocidade era o remédio errado.
-            let effect = slow || matches!(kind, Finding::Gear { .. });
-            let late = |p: &Pass| p.seen.brake_m > target.seen.brake_m + THERE_M;
-            let (passes, same, within) = if strict || slow {
-                (SPEED_PASSES, SPEED_SAME, SPEED_WITHIN)
-            } else {
-                (PASSES, SAME_FINDING, WITHIN_LAPS)
-            };
-            let last: Vec<&Pass> = mine(within).take(passes).collect();
-            if last.len() < passes {
-                continue;
-            }
-            let wrong = |p: &&&Pass| net(p) >= PASS_LOSS_MS;
-            let this = |p: &&Pass| {
-                let mut all = findings(&p.seen, &target.seen).into_iter();
+            let target = s.target(best, kind);
+            // Acelerar tarde vê-se contra o costume: contra uma só passagem, era sorte vezes de mais.
+            let throttle = matches!(kind, Finding::LateThrottle { .. });
+            let against = if throttle { &usual.seen } else { &target.seen };
+            // Quem trava depois do ponto passa devagar por isso: mais velocidade era o remédio errado. Vale o
+            // mais cedo dos dois: se a segunda melhor também travou tarde, o meio já é tarde.
+            let effect = matches!(kind, Finding::SlowApex { .. } | Finding::Gear { .. });
+            let there = target.seen.brake_m.min(best.seen.brake_m);
+            let late = |c: &Corner| c.brake_m > there + THERE_M;
+            let this = |c: &Corner| {
+                let mut all = findings(c, against).into_iter();
                 all.find(|f| discriminant(f) == discriminant(kind) && can_be_told(f))
-                    .filter(|_| !(effect && late(p)))
+                    .filter(|_| !(effect && late(c)))
             };
-            let bad: Vec<Finding> = last.iter().filter(wrong).filter_map(this).collect();
-            let Some(loss) = median(last.iter().map(|p| net(p)).collect()) else {
+            let seen: Vec<Finding> = bad.iter().filter_map(|p| this(&p.seen)).collect();
+            // Uma mudança de caixa não tem meio.
+            let has_middle = !matches!(kind, Finding::Gear { .. });
+            let strong = seen.len() >= same;
+            let found = if strong {
+                typical(&seen)
+            } else if seen.len() >= SEEN_IN && loss >= WEAK_MEDIAN_MS && has_middle {
+                does.as_ref().and_then(this)
+            } else {
+                None
+            };
+            // Os metros são até ao que se pede.
+            let found = found.map(|f| match f {
+                Finding::LateThrottle { by_m } => Finding::LateThrottle {
+                    by_m: by_m + against.throttle_m - target.seen.throttle_m,
+                },
+                f => f,
+            });
+            let Some(found) = found.filter(can_be_told) else {
                 continue;
             };
-            if bad.len() < same || loss < MIN_MEDIAN_MS {
-                continue;
-            }
             if matches!(kind, Finding::BrakesEarly { .. }) {
                 // Só se pede o que ele já fez: travou aí mais do que uma vez, com um carro igual.
                 let there = |p: &&Pass| {
@@ -877,9 +1142,11 @@ impl Priorities {
             }
             let first = last.iter().map(|p| p.seen.brake_m);
             let brake_m = first.fold(target.seen.brake_m, f32::min);
-            out.extend(typical(&bad).map(|f| (f, loss, *target, brake_m)));
+            out.push((strong, (found, loss, target, brake_m)));
         }
-        out
+        // Primeiro o que se viu as vezes todas; em cada grupo, a causa antes do efeito.
+        out.sort_by_key(|(strong, _)| !strong);
+        out.into_iter().map(|(_, habit)| habit).collect()
     }
 
     /// As curvas que podem ser prioridade agora, da que mais custa para a que menos custa.
@@ -989,14 +1256,9 @@ impl Priorities {
             return;
         }
         let mut all = self.candidates(e, coach, prefs);
-        // Onde não cabe em lado nenhum fica só o anúncio, e depois a vez é da seguinte.
-        let fits = |c: &Candidate| {
-            prefs.race_timing == CallTiming::AfterCorner
-                || self.slot(c, coach).is_some()
-                || self.fits_at_the_exit(c, coach)
-                || self.announces(c, e, prefs)
-        };
-        let Some(i) = all.iter().position(fits) else {
+        // Onde o conselho não cabe em lado nenhum, a vez é da seguinte: dizer só a curva não ajudava, e
+        // gastava uma das que há neste stint.
+        let Some(i) = all.iter().position(|c| self.has_room(c, coach, prefs)) else {
             return;
         };
         let c = all.remove(i);
@@ -1060,11 +1322,27 @@ impl Priorities {
         let total = |s: &Site| -> f32 {
             let here = s.passes.iter();
             here.filter(|p| p.stint == self.stint && p.age(self.lap) < WITHIN_LAPS)
+                .filter(|p| !(s.split && self.told_apart(s, p.lap)))
                 .filter_map(|p| Some((s.loss(p)? - of_lap(&common, p.lap)).max(0.0)))
                 .sum()
         };
         let mine = total(site);
         self.sites.iter().all(|s| total(s) <= mine)
+    }
+
+    /// Na volta `lap` já se mediram as curvas que estão dentro deste troço, que era de duas? O que se
+    /// perdeu antes disso só está nele.
+    fn told_apart(&self, s: &Site, lap: u8) -> bool {
+        let known = self.sites.iter().filter(|x| x.known && !x.split);
+        let mut within = known.filter(|x| inside(&x.place, &s.place));
+        within.any(|x| x.passes.iter().any(|p| p.lap == lap))
+    }
+
+    /// Há onde dizer o conselho: numa reta antes da curva, ou à saída dela. (Se ele o pediu à saída, é lá.)
+    fn has_room(&self, c: &Candidate, coach: &LiveCoach, prefs: &DriverPrefs) -> bool {
+        prefs.race_timing == CallTiming::AfterCorner
+            || self.slot(c, coach).is_some()
+            || self.fits_at_the_exit(c, coach)
     }
 
     /// Onde dizer o conselho: na reta antes da curva, a acabar antes de ele travar lá.
@@ -1145,7 +1423,7 @@ impl Priorities {
                 prefs.race_timing == CallTiming::AfterCorner
                     || self.slot(c, coach).is_none() && self.fits_at_the_exit(c, coach)
             };
-            if !quiet && self.open.as_ref().is_some_and(|o| at_exit(&o.c)) {
+            if !quiet && self.open.as_ref().is_some_and(|o| at_exit(&o.asks())) {
                 return self.tip_at_the_exit(h, coach, prefs);
             }
         }
@@ -1163,11 +1441,12 @@ impl Priorities {
         prefs: &DriverPrefs,
     ) -> Option<PriorityCall> {
         let o = self.open.as_ref()?;
+        // (É para a volta seguinte.)
         let bad = o
             .judged
             .last()
-            .is_some_and(|j| j.0 == h.lap && j.2 == Verdict::Bad);
-        if !bad || !o.wants_tip() {
+            .is_some_and(|j| j.lap == h.lap && j.how == Verdict::Bad);
+        if !bad || h.box_now || !o.wants_tip() {
             return None;
         }
         let call = self.tip(h, false, coach, prefs)?;
@@ -1186,13 +1465,13 @@ impl Priorities {
         let len = coach.reference()?.track_length_m;
         let brake_m = o.c.brake_m;
         let aim = h.lap.wrapping_add(u8::from(h.d > brake_m));
-        if o.tried == Some(aim) || !o.wants_tip() {
+        if o.tried == Some(aim) || h.box_now && aim != h.lap || !o.wants_tip() {
             return None;
         }
         let slot = match o.slot {
             Some((lap, slot)) if lap == h.lap => slot,
             _ => {
-                let slot = self.slot(&o.c, coach);
+                let slot = self.slot(&o.asks(), coach);
                 self.open.as_mut()?.slot = Some((h.lap, slot));
                 slot
             }
@@ -1218,10 +1497,11 @@ impl Priorities {
     /// O conselho da prioridade, com o que se passa agora.
     fn tip(&self, h: &Here, next: bool, coach: &LiveCoach, prefs: &DriverPrefs) -> Option<Call> {
         let o = self.open.as_ref()?;
+        let c = o.asks();
         if self.lifted_recently(o.apex_m, h.lap)
-            || self.too_small(o.c.median_ms)
+            || self.too_small(c.median_ms)
             || !self.allowed(
-                &o.c.finding,
+                &c.finding,
                 o.apex_m,
                 (h.car, h.car_near),
                 coach,
@@ -1233,7 +1513,7 @@ impl Priorities {
         }
         // O número pode ter mudado com a referência.
         let n = self.site(o.apex_m)?.place.number;
-        let a = advice(n, &o.c.target.seen, &o.c.finding, o.c.median_ms);
+        let a = advice(n, &c.target.seen, &c.finding, c.median_ms);
         let a = if next { before_phrase(a) } else { a };
         self.call(&a, h.car_near == Some(true), coach, prefs, h.orders)
     }
@@ -1328,11 +1608,11 @@ impl Priorities {
         self.open = self.open.take().filter(|o| !after(o.opened, f32::MAX));
         if let Some(o) = &mut self.open {
             o.told.retain(|t| !after(t.at.0, t.at.1));
-            o.judged.retain(|j| !after(j.0, j.1));
+            o.judged.retain(|j| !after(j.lap, j.at_m));
             (o.tried, o.sent, o.slot) = (None, None, None);
             // As passagens de antes já se julgaram.
             o.left = match o.judged.last() {
-                Some(j) if j.0 == lap => Some(lap),
+                Some(j) if j.lap == lap => Some(lap),
                 _ => Some(lap.wrapping_sub(1)),
             };
         }
@@ -1458,6 +1738,47 @@ impl Priorities {
             self.shadow.push(line);
         }
         self.watches = left;
+    }
+
+    /// Quantas passagens da volta que fechou não contaram, e porquê (uma pode ter mais do que um motivo), e
+    /// o que o jogo não disse. Só contagens, para a sombra: chama-se depois de [`Self::on_lap`].
+    pub fn uncounted(&self, e: &LapEnd) -> ShadowLine {
+        let n = e.lap.number;
+        let known = || self.sites.iter().filter(|s| s.known);
+        // Numa volta que não conta, os sítios não se acertaram com as curvas dela.
+        let places: Vec<Corner> = if e.clean {
+            known().map(|s| s.place).collect()
+        } else {
+            e.corners.iter().take(MAX_CORNERS).copied().collect()
+        };
+        let counted = known().filter(|s| s.passes.iter().any(|p| p.lap == n && p.clean));
+        // (Se a seguinte também vem anulada, `void` já é dela quando esta fecha.)
+        let void = !e.lap.valid || self.void.is_some_and(|v| v.0 == n);
+        let all = |yes: bool| if yes { places.len() } else { 0 };
+        let by = |why: Why| {
+            let here = |p: &&Corner| self.dirt.iter().any(|r| r.why == why && r.touches(n, p));
+            places.iter().filter(here).count()
+        };
+        let lift =
+            |p: &&Corner| e.orders.corner_taken(p.number) || self.lifted_on(p.apex_m, |l| l == n);
+        let counts = [
+            ("curvas", places.len()),
+            ("contaram", counted.count()),
+            ("carro_frente", by(Why::Ahead)),
+            ("carro_atras", by(Why::Behind)),
+            ("carro_lado", by(Why::Beside)),
+            ("devagar", by(Why::Slow)),
+            ("levantar", places.iter().filter(lift).count()),
+            ("anulada", all(void)),
+            // Primeira volta, boxes, Safety Car, um toque ou a pista a mudar: a volta toda.
+            ("volta_a_parte", all(!e.clean && !void)),
+            ("sem_estado_do_carro", usize::from(e.car.is_none())),
+            ("sem_os_outros_carros", usize::from(e.car_near.is_none())),
+        ];
+        let line = ShadowLine::new(n, PASSES_RULE, "");
+        counts
+            .into_iter()
+            .fold(line, |l, (name, k)| l.value(name, k as f32))
     }
 
     /// O que os conselhos valeram, medido desde a última leitura.

@@ -4,6 +4,7 @@
 use super::*;
 use drivingai_engineer::car_health::{HealthCall, WORN_PCT};
 use drivingai_engineer::praise::GOOD_LAP;
+use drivingai_engineer::priorities::PASSES_RULE;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::tyres::HOT;
@@ -389,7 +390,7 @@ fn the_window_and_the_fuel_are_both_said_on_the_same_lap() {
 #[test]
 fn a_corner_tip_does_not_take_the_only_place_from_the_fuel() {
     let poupa = HealthCall::SaveFuel.text();
-    // Passa devagar na curva 1 a partir da volta 4: é a prioridade na 8.
+    // Passa devagar na curva 1 a partir da volta 4: é a prioridade na 7.
     let mut curvas = TRACK;
     curvas[0].1 = 70.0;
     let mut voltas = vec![curvas; 10];
@@ -403,7 +404,7 @@ fn a_corner_tip_does_not_take_the_only_place_from_the_fuel() {
             p.prefs.detail = Detail::Minimal;
             // O combustível que falta aparece nessa mesma volta.
             if let Packet::CarStatus(s) = pk
-                && n >= 8
+                && n >= 7
                 && falta
             {
                 s.cars[0].fuel_in_tank -= 16.0;
@@ -414,11 +415,11 @@ fn a_corner_tip_does_not_take_the_only_place_from_the_fuel() {
     let ditas = |v: [(u8, &str); 2]| v.map(|(n, t)| (n, t.to_string())).to_vec();
     assert_eq!(
         corre(false),
-        ditas([(8, MAIS_VELOCIDADE), (9, MAIS_VELOCIDADE)])
+        ditas([(7, MAIS_VELOCIDADE), (8, MAIS_VELOCIDADE)])
     );
     // Com ele, o conselho não se perde: fica para a seguinte.
     let com = corre(true);
-    assert_eq!(com[..2], ditas([(8, poupa), (9, MAIS_VELOCIDADE)]));
+    assert_eq!(com[..2], ditas([(7, poupa), (8, MAIS_VELOCIDADE)]));
 }
 
 /// Uma frase cortada duas vezes por carros ao lado ainda não se ouviu: volta a dizer-se na volta
@@ -768,8 +769,9 @@ fn a_phrase_that_runs_into_the_braking_is_measured_in_practice() {
             }
         });
         assert_eq!(ouvidas.len(), 1, "{ouvidas:?}");
-        let linhas = a.take_shadow();
+        let mut linhas = a.take_shadow();
         assert!(a.take_shadow().is_empty(), "lê-se uma vez");
+        linhas.retain(|l| l.rule != PASSES_RULE); // uma por volta, em corrida
         linhas
     };
     // A 121 m da travagem, com 2,6 s por dizer.

@@ -1024,6 +1024,51 @@ fn a_car_close_ahead_is_less_than_a_second_away_on_track() {
     assert!(!close_ahead(0, &[em(1_000.0), em(1_012.0)], 0.0, 60.0));
 }
 
+/// A chegar a uma travagem os metros encolhem e o tempo não: um carro a 1,3 s não está perto.
+#[test]
+fn a_car_close_ahead_can_be_counted_in_time() {
+    let em = |lap_distance_m: f32| CarLap {
+        active: true,
+        lap_distance_m,
+        ..Default::default()
+    };
+    // Uma volta de 4 km: 80 m/s até aos 1000 m, e depois 20 m/s.
+    let tempo = |de: f32, ate: f32| {
+        let ms = |d: f32| d.min(1_000.0) / 80.0 + (d - 1_000.0).max(0.0) / 20.0;
+        let falta = (ms(ate) - ms(de)).rem_euclid(ms(4_000.0));
+        (de + ate).is_finite().then_some((falta * 1_000.0) as u32)
+    };
+    let perto = |eu: f32, outro: CarLap| close_ahead_in_time(0, &[em(eu), outro], tempo);
+    // 1,3 s à frente, com 64 m entre os dois: em metros já parecia perto.
+    let laps = [em(960.0), em(1_016.0)];
+    assert!(close_ahead(0, &laps, 4_000.0, 80.0));
+    assert_eq!(perto(960.0, em(1_016.0)), Some(false));
+    assert_eq!(perto(960.0, em(1_009.0)), Some(true));
+    // À saída é ao contrário: 25 m a 20 m/s são mais de um segundo, e 60 m a 80 m/s são menos.
+    assert_eq!(perto(1_500.0, em(1_525.0)), Some(false));
+    assert_eq!(perto(100.0, em(160.0)), Some(true));
+    assert_eq!(
+        perto(3_990.0, em(30.0)),
+        Some(true),
+        "do outro lado da meta"
+    );
+    assert_eq!(perto(100.0, em(90.0)), Some(false), "atrás");
+    let nas_boxes = CarLap {
+        in_pits: true,
+        ..em(160.0)
+    };
+    let fora = CarLap {
+        active: false,
+        ..em(160.0)
+    };
+    assert_eq!([nas_boxes, fora].map(|o| perto(100.0, o)), [Some(false); 2]);
+    // Não se sabe: sem volta com que o contar, com um carro sem sítio, ou sem o piloto.
+    assert_eq!(perto(100.0, em(f32::NAN)), None);
+    assert_eq!(close_ahead_in_time(0, &laps, |_, _| None), None);
+    assert_eq!(close_ahead_in_time(9, &laps, tempo), None);
+    assert_eq!(close_ahead_in_time(0, &laps[..1], tempo), Some(false));
+}
+
 #[test]
 fn a_car_close_behind_is_less_than_a_second_away_on_track() {
     let len = 4_000.0;

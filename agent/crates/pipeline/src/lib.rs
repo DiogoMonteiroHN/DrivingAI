@@ -2284,19 +2284,29 @@ impl Pipeline {
         {
             self.a_repetir.clone_from(&last.key);
             self.repete_obrigatoria = last.obrigatoria;
+            // Em corrida a curva pode já ter passado, e "mais tarde" não se diz com um carro perto. Fora
+            // dela é o mesmo texto, já.
+            let corrida = self.em_corrida();
+            let texto = if corrida {
+                self.sem_a_seguir(&last.text)
+            } else {
+                last.text.clone()
+            };
             // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
             let mut msg = Message::new(
                 REPETE,
                 Topic::Safety,
                 Priority::High,
-                self.sem_a_seguir(&last.text),
+                texto,
                 now_ms,
                 REPEAT_TTL_MS,
             )
             .by(Specialist::Engineer);
-            msg.later_m = last.later_m;
+            if corrida {
+                msg.later_m = last.later_m;
+            }
             // Segurança e regras não esperam por uma reta onde caibam.
-            if self.em_corrida() && !last.obrigatoria {
+            if corrida && !last.obrigatoria {
                 msg = msg.reply();
                 // É sobre o que se acabou de ouvir: não vale tanto como uma resposta.
                 msg.expires_ms = now_ms.saturating_add(REPEAT_TTL_MS);

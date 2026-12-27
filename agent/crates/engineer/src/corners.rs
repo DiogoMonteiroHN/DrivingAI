@@ -411,7 +411,7 @@ pub(crate) fn same_zone(a: &Corner, b: &Corner) -> bool {
 
 /// Os dois troços são quase o mesmo: a travagem e a saída são as mesmas, por mais longe que o ponto
 /// mais lento salte (três curvas numa travagem só).
-fn same_window(a: &Corner, b: &Corner) -> bool {
+pub(crate) fn same_window(a: &Corner, b: &Corner) -> bool {
     let (a, b) = (a.window_m, b.window_m);
     a.1.min(b.1) - a.0.max(b.0) >= SAME_WINDOW * (a.1 - a.0).max(b.1 - b.0)
 }

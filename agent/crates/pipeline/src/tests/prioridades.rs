@@ -7,7 +7,7 @@ use super::cruzamentos::ESQUERDA;
 use super::mudancas::{Cena, Ensaio, cedo};
 use super::radio::vermelha;
 use super::*;
-use drivingai_engineer::priorities::SHADOW_RULE;
+use drivingai_engineer::priorities::{PASSES_RULE, SHADOW_RULE};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::{CallTiming, Detail};
 
@@ -107,7 +107,7 @@ fn good_laps_with_the_same_damage_are_a_fair_target() {
         });
         de_curvas(&e).iter().map(|f| f.0).collect::<Vec<_>>()
     };
-    assert_eq!(partida(&devagar(), 1, 0.0), [8]);
+    assert_eq!(partida(&devagar(), 1, 0.0), [7, 8]);
     for onde in [1_050.0, 3_500.0] {
         assert_eq!(partida(&devagar(), 3, onde), NUNCA, "{onde}");
     }
@@ -153,6 +153,34 @@ fn passes_with_another_car_around_do_not_count() {
         c.outro = (n > 3).then_some((12.0, 0.0));
     });
     assert_eq!(de_curvas(&e), [], "velocidade");
+}
+
+/// Um carro a 1,3 s não muda nada na travagem dele, por mais que os metros encolham quando os dois travam. A
+/// menos de um segundo, sim.
+#[test]
+fn a_car_more_than_a_second_ahead_does_not_spoil_the_pass() {
+    // A quantos metros vai um carro que passou `ms` antes pelos mesmos sítios.
+    let volta = lap(4, &cedo(), 0, 0).0;
+    let volta = volta.iter().filter_map(|p| Some((p.0, dist_of(&p.1)?)));
+    let volta: Vec<_> = volta.collect();
+    let a_frente = |d: f32, ms: u64| {
+        let i = volta.partition_point(|x| x.1 < d);
+        let la = volta.partition_point(|x| x.0 < volta[i].0 + ms);
+        volta[la].1 - d
+    };
+    for (ms, dito) in [(1_300, &[7][..]), (700, &[])] {
+        let mut perto = 0;
+        let e = corre(|n, d, c| {
+            // Do princípio da travagem ao fim da curva 1. (Na reta, 1,3 s são mais metros.)
+            let la = n > 3 && (400.0..1_000.0).contains(&d);
+            c.outro = la.then(|| (a_frente(d, ms), 0.0));
+            if ms > 1_000 && c.outro.is_some_and(|o| o.0 < 80.0) {
+                perto += 1;
+            }
+        });
+        assert!(ms < 1_000 || perto > 0);
+        assert_eq!(e.quando(MAIS_TARDE), dito, "{ms}: {:?}", e.falas);
+    }
 }
 
 /// É prioridade, mas na hora de o dizer há um carro logo à frente ou logo atrás: fica para a volta
@@ -259,8 +287,8 @@ fn advice_being_said_when_the_wing_breaks_is_not_said_again() {
     let repete = |asa: u8| {
         let mut e = Ensaio::corrida();
         e.p.prefs_mut().race_timing = CallTiming::AfterCorner;
-        e.voltas(1..=3, &TRACK);
-        e.voltas(4..=7, &devagar());
+        e.voltas(1..=4, &TRACK);
+        e.voltas(5..=7, &devagar());
         let mut pediu = false;
         e.volta(8, &devagar(), |d, c| {
             if d >= 1_300.0 {
@@ -544,6 +572,25 @@ fn the_last_two_laps_are_quiet() {
     assert_eq!(com(8), NUNCA);
 }
 
+/// Já se mandou parar nesta volta: o conselho para a seguinte era para outros pneus, e não se diz. Se ele
+/// não parar, diz-se depois.
+#[test]
+fn nothing_is_asked_for_the_lap_after_the_stop() {
+    let com = |ultima: u8| {
+        let mut e = Ensaio::corrida();
+        e.cena.janela = (2, ultima);
+        e.voltas(1..=3, &TRACK);
+        e.voltas(4..=8, &cedo());
+        let manda = e.quando("Última volta da janela: para nesta volta.");
+        assert_eq!(manda, [ultima], "{:?}", e.falas);
+        // A segunda vez diz-se logo no fim da volta, para a seguinte. Aqui não: só já na outra volta.
+        let ditas = e.falas.iter().filter(|f| f.2 == MAIS_TARDE);
+        ditas.map(|f| (f.0, f.1 > 1_000.0)).collect::<Vec<_>>()
+    };
+    assert_eq!(com(5), [(7, false), (7, true)]);
+    assert_eq!(com(7), [(7, false), (8, false)]);
+}
+
 /// "Diz-me à saída" vale para as prioridades: diz-se à saída da curva, para a volta seguinte. "Trava mais
 /// tarde" não se diz lá. Fora de corrida fica como estava.
 #[test]
@@ -566,7 +613,7 @@ fn told_after_the_corner_when_the_driver_asks() {
     let frase = "Curva 1: leva mais velocidade.".to_string();
     assert_eq!(
         com(&devagar()),
-        [(8, true, frase.clone()), (9, true, frase)]
+        [(7, true, frase.clone()), (8, true, frase)]
     );
     assert_eq!(com(&cedo()), []);
 }
@@ -580,8 +627,8 @@ fn from_the_announcement_to_the_praise() {
     let corre = |detail: Detail| {
         let mut e = Ensaio::corrida();
         e.p.prefs_mut().detail = detail;
-        e.voltas(1..=3, &TRACK);
-        e.voltas(4..=7, &erro);
+        e.voltas(1..=4, &TRACK);
+        e.voltas(5..=7, &erro);
         e.voltas(8..=10, &TRACK);
         let ditas = e.falas.iter().filter(|f| f.2.contains("urva "));
         ditas.map(|f| (f.0, f.2.clone())).collect::<Vec<_>>()
@@ -745,7 +792,7 @@ fn the_last_lap_of_a_changing_track_does_not_count() {
         e.quando(TRAVA_ANTES)
     };
     assert_eq!(com(7), NUNCA);
-    assert_eq!(com(8), [12]);
+    assert_eq!([com(8), com(9)], [[12], [13]]);
 }
 
 /// O jogo anulou a volta: o que ele fez nela não se elogia, e um conselho não se repete por causa dela.
@@ -758,8 +805,8 @@ fn a_voided_lap_is_not_judged() {
     // As voltas 8 e 9 vêm anuladas a partir daqui.
     let com = |desde: f32, na_8: &Corners| {
         let mut e = Ensaio::corrida();
-        e.voltas(1..=3, &TRACK);
-        e.voltas(4..=7, &erro);
+        e.voltas(1..=4, &TRACK);
+        e.voltas(5..=7, &erro);
         for (n, c) in [(8, na_8), (9, &TRACK), (10, &TRACK), (11, &TRACK)] {
             e.volta(n, c, |d, cena| cena.anulada = n < 10 && d >= desde);
         }
@@ -774,8 +821,8 @@ fn a_voided_lap_is_not_judged() {
     // Boa na 8, e na 9, anulada antes da curva: à saída dela ainda não se elogia. E a segunda vez de um
     // conselho, no fim da volta em que a curva 1 correu mal, não sai por causa de uma volta anulada.
     let mut e = Ensaio::corrida();
-    e.voltas(1..=3, &TRACK);
-    e.voltas(4..=7, &erro);
+    e.voltas(1..=4, &TRACK);
+    e.voltas(5..=7, &erro);
     e.voltas(8..=8, &TRACK);
     e.volta(9, &TRACK, |d, c| c.anulada = d >= 500.0);
     assert_eq!(e.quando(IGUAL), NUNCA, "{:?}", e.falas);
@@ -986,4 +1033,88 @@ fn saving_the_tyres_ends_with_the_stop() {
         e.troco(16, &cedo(), 0.0..1_000.0, |_, _| ());
         assert_eq!(de_curvas(&e), [(16, MAIS_TARDE)], "{ordem}");
     }
+}
+
+/// "Repete" em treino e em qualificação é o mesmo texto outra vez, também com um carro à frente: foi o
+/// piloto que pediu. Em corrida, "mais tarde" não se diz com um carro colado.
+#[test]
+fn out_of_a_race_repeat_says_the_same_words() {
+    const FORA: &str = "Curva 1: trava 15 metros mais tarde.";
+    let com = |tipo: u8, carro: bool| {
+        let mut e = Ensaio::novo(tipo);
+        if tipo == 15 {
+            e = corre_ate(6, &cedo(), |_, _, _| ());
+            e.troco(6, &cedo(), 1_000.0..LEN + 1.0, |_, _| ());
+        } else {
+            e.voltas(1..=1, &TRACK);
+        }
+        let n = if tipo == 15 { 7 } else { 2 };
+        let mut pediu = false;
+        // Já passou a curva 1; o carro aparece, e ele pede.
+        e.troco(n, &cedo(), 0.0..2_600.0, |d, c| {
+            c.outro = (carro && d > 1_300.0).then_some((12.0, 0.0));
+            c.repete = d >= 2_000.0 && !std::mem::replace(&mut pediu, d >= 2_000.0);
+        });
+        let depois = e.falas.iter().filter(|f| f.1 >= 2_000.0 && f.0 == n);
+        (
+            e.quando(FORA).len() + e.quando(MAIS_TARDE).len(),
+            depois.map(|f| f.2.clone()).collect::<Vec<_>>(),
+        )
+    };
+    for tipo in [1, 5] {
+        for carro in [false, true] {
+            assert_eq!(com(tipo, carro), (2, vec![FORA.into()]), "{tipo} {carro}");
+        }
+    }
+    // (Em corrida a curva já passou: sem "A seguir".)
+    assert_eq!(com(15, false), (2, vec![FORA.into()]));
+    assert_eq!(com(15, true), (1, vec![]));
+}
+
+/// Uma linha por volta diz porque é que as passagens não contaram. Não se ouve nada de novo.
+#[test]
+fn every_lap_says_why_its_passes_did_not_count() {
+    let linhas = |e: &mut Ensaio| {
+        let mut l = e.p.take_shadow();
+        l.retain(|l| l.rule == PASSES_RULE);
+        assert!(l.iter().all(|l| l.would_say.is_empty()));
+        assert_eq!(de_curvas(e), []);
+        let so = l.into_iter().map(|mut l| {
+            l.values.retain(|v| v.1 != 0.0);
+            (l.lap, l.values)
+        });
+        so.collect::<Vec<_>>()
+    };
+    let mut e = Ensaio::corrida();
+    e.voltas(1..=2, &TRACK);
+    // Um carro à frente só na curva 2.
+    e.volta(3, &TRACK, |d, c| {
+        c.outro = (1_500.0..2_000.0).contains(&d).then_some((12.0, 0.0));
+    });
+    e.volta(4, &TRACK, |d, c| c.anulada = d >= 500.0);
+    e.troco(5, &TRACK, 0.0..100.0, |_, c| c.anulada = false);
+    let (tres, todas) = (("curvas", 3.0), ("contaram", 3.0));
+    let esperadas = [
+        (1, vec![tres, ("volta_a_parte", 3.0)]),
+        (2, vec![tres, todas]),
+        (3, vec![tres, ("contaram", 2.0), ("carro_frente", 1.0)]),
+        (4, vec![tres, ("anulada", 3.0)]),
+    ];
+    assert_eq!(linhas(&mut e), esperadas);
+    // Duas anuladas seguidas, a primeira só a partir de uma curva: a segunda é anulada, e não uma volta à
+    // parte.
+    let mut e = Ensaio::corrida();
+    e.voltas(1..=2, &TRACK);
+    e.volta(3, &TRACK, |d, c| c.anulada = d >= 2_500.0);
+    e.voltas(4..=4, &TRACK);
+    e.troco(5, &TRACK, 0.0..100.0, |_, c| c.anulada = false);
+    let anulada = |n: u8| (n, vec![tres, ("anulada", 3.0)]);
+    assert_eq!(linhas(&mut e)[2..], [anulada(3), anulada(4)]);
+    // Um jogo que não diz como está o carro.
+    let mut e = Ensaio::corrida();
+    e.cena.estado = false;
+    e.voltas(1..=2, &TRACK);
+    e.troco(3, &TRACK, 0.0..100.0, |_, _| ());
+    let sem = ("sem_estado_do_carro", 1.0);
+    assert_eq!(linhas(&mut e)[1], (2, vec![tres, todas, sem]));
 }

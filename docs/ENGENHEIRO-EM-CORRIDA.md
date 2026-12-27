@@ -25,7 +25,8 @@ Nada foi mudado no repositório e nenhum teste do projeto foi corrido para este 
 5. **Em corrida, uma frase só começa se acabar antes da próxima travagem.** Hoje só se vê se o carro está numa curva quando a frase começa.
 6. **"Dito" conta quando se ouve**, não quando se cria. O que sai da fila sem se ouvir volta a quem o criou.
 7. **Uma curva tem uma só instrução por volta.** Se se mandou poupar combustível ou pneus, os conselhos de ritmo que gastam mais calam-se.
-8. **Regra exigente nas prioridades:** 3 das 4 últimas passagens com o mesmo erro. Fala menos e acerta mais (89 % contra 69 % na simulação).
+8. **Regra exigente nas prioridades:** 3 das 4 últimas passagens com o mesmo erro, a perder 150 ms ou mais. Fala menos e acerta mais (89 % contra 69 % na simulação).
+   Um erro que anda à volta do limite também serve, se as 3 perderam tempo e a curva custa 250 ms ou mais (secção 5). Para pedir outra mudança, não.
 9. **Falam já:** prioridades, pedidos por voz, Overtake, modo esquecido, pneus e combustível com contas certas.
    **Ficam em sombra** (mede, guarda no PC, não fala): levantar para recarregar, bateria baixa ou cheia, "modo de energia máximo", asa ativa, bloqueio, patinagem,
    subviragem, repartição, diferencial e asa. "Ficou sem bateria numa reta" pode falar já na 0.2.4 se a análise das voltas guardadas o confirmar (secção 7).
@@ -240,20 +241,28 @@ O primeiro ato do P0a é conferir `Message`, `DrivingState` e `poll` no `main` e
 
 | Situação | Frase (ids) | Quando | Quando se cala |
 |---|---|---|---|
-| Uma curva custa-lhe tempo de forma repetida **e é a que mais custa** | "Onde perdeste mais tempo foi na curva oito." `summary.lost_most` + `corner.end.8` | Ao passar na meta, uma vez por prioridade | Não é a de maior perda; é a primeira curva depois da meta; "só o essencial"; carro perto; amarela, Safety Car, boxes; 2 últimas voltas |
+| Uma curva custa-lhe tempo de forma repetida **e é a que mais custa** | "Onde perdeste mais tempo foi na curva oito." `summary.lost_most` + `corner.end.8` | Ao passar na meta, uma vez por prioridade | Não é a de maior perda; não há onde dizer o que fazer lá; é a primeira curva depois da meta; "só o essencial"; carro perto; amarela, Safety Car, boxes; 2 últimas voltas |
 | O que fazer lá | "A seguir, curva oito, acelera a fundo quinze metros mais cedo." `corner.next.8` + `throttle.earlier.15` | Na reta antes, a acabar 1,5 s antes da travagem | Se a frase não couber ou com carro ao lado |
 | O mesmo, noutros erros | `corner.next.8` + `brake.earlier.15` ("trava quinze metros mais cedo"), + `gear.do.3` ("faz a curva em terceira"), + `brake.later.15` | Igual | "Mais tarde" tem regras próprias, em baixo |
 | Passa devagar a meio da curva | "A seguir, curva oito, leva mais velocidade." `corner.next.8` + **por gravar** | Igual | Enquanto não houver áudio, este erro não faz prioridade |
-| A reta antes da curva é curta | "Curva oito, trava quinze metros mais cedo." `corner.8` + `brake.earlier.15` | Na reta anterior, com **uma curva pelo meio no máximo** e números oficiais | Se não couber: fica o anúncio, e o resto vai para o resumo do fim |
-| Não melhorou | A mesma frase, só mais uma vez | Na volta seguinte | Depois disso larga a curva, calado |
+| A reta antes da curva é curta | "Curva oito, trava quinze metros mais cedo." `corner.8` + `brake.earlier.15` | Na reta mais próxima antes dela onde caiba, com **três curvas pelo meio no máximo** e números oficiais | Se não couber em lado nenhum, nem se anuncia: a vez é da curva seguinte |
+| Não melhorou, ou só um bocado | Só mais uma vez, com os metros que ainda faltam | Na volta seguinte | Depois disso larga a curva, calado |
 | Fez o que se pediu e está igual à melhor passagem dele | "Curva oito, muito bem, igual à referência." `corner.8` + `corner.good` | À saída dessa curva | Nunca diz que piorou |
-| Fez o que se pediu e melhorou em parte | "Boa travagem." `praise.good_braking` se o erro era travar; senão "Isso mesmo." `praise.thats_it` | À saída dessa curva | Igual |
+| Fez o que se pediu e já perde pouco (menos de 150 ms) | "Boa travagem." `praise.good_braking` se o erro era travar; senão "Isso mesmo." `praise.thats_it` | À saída dessa curva | Igual |
 | Melhor volta com uma prioridade de travagem aberta | "Boa volta! Mas ainda há tempo na travagem da curva oito." `praise.good_lap` + `praise.more_in_braking` + `corner.end.8` | Na meta, no lugar do elogio simples | Carros perto |
 
 **Acertos depois de duas revisões do código** (onde o resto desta secção for diferente, vale isto):
 - **À chuva só "trava mais cedo".** Com a pista a molhar-se, um piloto sem erros passa mais devagar de volta para volta.
 - **Sem o estado do carro** (iRacing, ACC e LMU) não há "leva mais velocidade" nem mudança. Nem para quem trava depois do alvo: passa devagar por isso.
-- **Não cabe na reta antes:** diz-se à saída dessa curva, para a volta seguinte. "Trava mais tarde" não: fica o anúncio.
+- **Não cabe na reta antes:** diz-se à saída dessa curva, para a volta seguinte. "Trava mais tarde" não. Sem haver onde dizer o que fazer, cala-se também o anúncio: saber só a curva não
+  ajuda, e gastava uma das duas do stint.
+- **Depois de se ouvir a primeira vez**, o alvo volta a contar-se a cada volta que fecha, e a segunda vez pede só o que falta nas passagens feitas desde aí. Quem corrigiu metade não ouve
+  outra vez os metros todos, nem ouve "Boa travagem." com o erro ainda feito.
+- **Já se mandou parar nesta volta** ("Última volta da janela: para nesta volta."): não se dá nenhum conselho para a volta seguinte, que é com outros pneus. Os desta volta ainda se dizem.
+- **Já não se pode dizer a segunda vez:** se a curva já se ouviu uma vez e o tema se calou, chegou uma ordem de poupar que a proíbe, custa pouco para quem está em ritmo, deixou de
+  caber, o pneu escorrega lá, ou correu mal três vezes sem haver ocasião, larga-se e na mesma volta escolhe-se outra. Senão ficava aberta e calava as outras todas. Se a última
+  passagem correu bem, fica: ainda pode haver elogio. Um carro perto só numa volta não conta.
+- **"Repete"** fora de corrida é o mesmo texto outra vez, também com um carro à frente. Em corrida tira-se o "A seguir", e "mais tarde" não se diz com um carro colado.
 - **Já fez o pedido e não ganhou tempo:** não se repete, larga-se calado. Ao julgar se melhorou também se tira a perda comum.
 - **Elogio:** duas voltas seguidas, ou três se pelo meio houve uma que não conta (trânsito, anulada). Uma volta anulada nunca se julga.
 - **Em ritmo**, o mínimo sobe de 150 para 200 ms.
@@ -269,19 +278,39 @@ As frases de velocidade que já existem (`speed.carry.N` + `speed.insteadof.N`) 
 | Regra | Número | Donde vem |
 |---|---|---|
 | Contam as 4 últimas passagens limpas nessa curva, dentro das últimas 6 voltas | 4 em 6 | [sim] |
-| O mesmo erro em pelo menos | 3 das 4 | [sim] |
-| Para "leva mais velocidade" (quando houver áudio) | 4 das 5, dentro de 7 voltas | [sim] |
-| Perda mediana mínima | 150 ms | [sim], igual ao `min_loss_ms` de corrida [código] |
+| **Prova forte:** o mesmo erro em pelo menos | 3 das 4 | [sim] |
+| Perda mediana mínima, com a prova forte | 150 ms | [sim], igual ao `min_loss_ms` de corrida [código] |
+| **Prova no conjunto:** 3 das 4 perderam tempo, e o erro vê-se ao meio delas e em pelo menos | 2 | [sim] |
+| Perda mediana mínima, com a prova no conjunto | 250 ms | [sim] |
+| Outra mudança de caixa | só com a prova forte: uma mudança não tem meio | [nosso] |
+| Dois erros na mesma curva | primeiro o da prova forte; entre iguais, a travagem, depois a velocidade, o acelerador e a mudança | [nosso] |
+| Quando não se sabe onde andam os outros carros | 4 das 5, dentro de 7 voltas, para todos os erros | [sim] |
 | Passagem com erro | 60 ms ou mais perdidos | [nosso] |
 | Prioridades por stint | 2, uma de cada vez | [nosso] |
 | Vezes que se diz a mesma | 2 | [nosso]; igual a `LATER_TRIES` [código] |
 | "Igual à referência" | menos de 60 ms | [nosso] |
-| "Melhorou" | menos 80 ms do que a mediana | [código] `MIN_LOSS_MS` |
+| "Melhorou" | menos 80 ms do que a mediana, e já abaixo dos 150 ms que fazem uma prioridade | [código] `MIN_LOSS_MS`, [sim] |
 | Elogio | o pedido foi feito e a curva melhorou em 2 passagens limpas seguidas | [sim] |
+| Curvas pelo meio, entre a reta onde se diz e a curva | 3 no máximo | [sim] |
+| Passagens más sem se conseguir dizer a segunda vez | 3, e larga-se a curva | [nosso] |
 | Cala no fim da corrida | 2 últimas voltas, se se souber quantas faltam | [nosso] |
 
 **Com o que se compara.** Não é a melhor volta: é a **melhor passagem limpa do piloto nessa curva**, nesta corrida, nesta condição da pista **e com um carro parecido**. Se ele
-trava sempre cedo na curva 8, a melhor volta também tem esse erro e a comparação dá zero. O alvo mede-se nessa passagem com `measure_like`.
+trava sempre cedo na curva 8, a melhor volta também tem esse erro e a comparação dá zero.
+
+**O que se pede ao piloto** depende do erro. O que ele "costuma fazer bem" é o meio das duas melhores passagens limpas, de voltas diferentes e com um carro igual: uma só pode ter sido sorte.
+(Havendo só uma, usa-se essa; e também se numa travou e na outra só levantou o pé.) Mas quem só acertou a curva uma vez já traz o erro na segunda melhor, e o meio pedia-lhe só metade.
+A perda conta-se sempre contra a melhor.
+
+| Erro | Vê-se contra | Os metros são até |
+|---|---|---|
+| Trava tarde | a melhor passagem: é o lado seguro | à melhor |
+| Trava cedo | o costume | ao costume, nunca depois de onde travou na melhor, e 15 m no máximo |
+| Acelera tarde | o costume | à melhor |
+| Passa devagar, ou com outra mudança | o costume, e só se não travou mais de 5 m depois do costume **nem da melhor**: quem trava tarde passa devagar por isso | (não se dizem números) |
+
+Ver a velocidade e o acelerador só contra a melhor passagem foi pior na simulação: em corridas sem vícios os enganos subiam, no caso da velocidade para o dobro. O preço é este: quem acertou uma só vez e perde
+até 10 km/h, ou acelera até 40 m tarde, ainda não ouve nada. Ouve quando acertar a segunda.
 
 **Carro parecido.** Cada passagem guarda o `CarForm` da volta (composto, desgaste, danos). Só se comparam passagens em que `change_since` dá `Same`. Depois de uma paragem com outro
 composto começa-se do zero: 4 passagens limpas antes de voltar a falar.
@@ -291,11 +320,16 @@ e sempre 15 m (é o que o código permite: diferença mínima e máxima de 15 m)
 
 **Não culpar o piloto pelo pneu nem pelo peso.** De cada volta tira-se a **perda comum**: a mediana das diferenças de todas as curvas limpas. Se todas pioram 60 ms, nenhuma é prioridade.
 
-**O que suja uma passagem** (só essa curva, não a volta toda): carro à frente a menos de 1 s, contado por `spotter::close_ahead` (vê também dobrados); carro atrás a menos de 1 s, porque se
+**O que suja uma passagem** (só essa curva, não a volta toda): carro à frente a menos de 1 s (vê também dobrados); carro atrás a menos de 1 s, porque se
 defende; carro ao lado; amarela no troço; flashback; curva onde se pediu para levantar.
+O carro da frente conta-se **em tempo**, pela volta de referência (`spotter::close_ahead_in_time`): quando os dois travam os metros encolhem, e um carro a 1,3 s parecia estar a menos de
+um segundo. É só para isto. A regra que cala "trava mais tarde" com um carro perto continua a contar em metros (`close_ahead`), que é o lado seguro.
 **O que suja a volta toda:** Safety Car, bandeira vermelha, volta de entrada ou de saída das boxes, primeira volta.
 
 **As curvas são sempre as da sessão, já renumeradas** (`curvas_da_sessao`). As passagens guardam-se pelo sítio do ápice, não pelo número: se a referência mudar a meio, nada se troca.
+**Numa chicane** cada curva fica com o sítio guardado que tem o ponto mais lento mais perto (até 50 m), e só depois com o troço que se sobrepõe. Um troço que passou a ter duas curvas
+dentro não é de nenhuma: cada uma ganha o seu. (Se esse troço ainda é o de uma das curvas de agora, e só apanha o princípio da seguinte, continua a ser dela.) Enquanto a app lê a
+chicane como uma curva só, o número é o do ponto mais lento.
 
 **Quando se diz que ele fez o pedido:** travou a menos de 5 m do alvo, ou o acelerador, a mudança ou a velocidade já não acusam esse erro.
 
@@ -316,9 +350,91 @@ em corridas sem vício nenhum, só com o azar normal de quem conduz.
 - **Elogiar à primeira passagem boa seria mentira muitas vezes:** com um piloto que não mudou nada, 40 % das passagens seguintes pareciam melhores por sorte. Com a regra das 2 seguidas são 11 %.
 - A regra de hoje (primeira curva que falha) deu 14,8 conselhos por corrida e 29 % na curva certa, numa simulação parecida.
 
+### Afinação de 27/12/2026
+
+Outra simulação, com o agente inteiro (o mesmo código, da telemetria à voz). As corridas são inventadas e as mesmas antes e depois, com sorteios que não serviram para escolher as regras: 22 voltas
+com uma paragem, trânsito em 20 % das voltas e dois vícios em 3 de cada 4 voltas, salvo onde se diz outra coisa. São 400 corridas por linha, salvo as que dizem 1000 ou 2000. **"Ouve o que fazer"** é
+ouvir até ao fim pelo menos um conselho; **"certo"** é ser na curva e do erro que lá se pôs; **"errado"** é ouvir algum que não era. Os números são corridas em cada 100, antes → agora; entre parênteses vai
+a diferença e a margem dela (um erro-padrão): menos do dobro da margem pode ser sorte. Todos os números são [sim]: servem para comparar regras, não para prometer resultados.
+
+| Corridas | Ouve o que fazer | Algum certo | Algum errado |
+|---|---|---|---|
+| Dois vícios (2000) | 37,3 → 49,4 (+12,1 ± 1,0) | 28,5 → 39,7 (+11,2 ± 0,9) | 11,0 → 13,0 (+2,0 ± 0,8) |
+| Metade das voltas em trânsito (2000) | 21,1 → 29,6 (+8,6 ± 0,9) | 15,2 → 23,9 (+8,6 ± 0,8) | 6,7 → 7,0 (+0,3 ± 0,6) |
+| Sem trânsito | 45,5 → 55,5 (+10,0 ± 2,4) | 34,8 → 47,8 (+13,0 ± 2,1) | 14,2 → 13,8 (−0,5 ± 2,1) |
+| Um só vício | 25,2 → 32,8 (+7,5 ± 1,9) | 17,5 → 24,0 (+6,5 ± 1,6) | 8,8 → 10,5 (+1,8 ± 1,6) |
+| Vícios grandes, 0,4 a 0,7 s (1000) | 67,1 → 83,3 (+16,2 ± 1,3) | 61,9 → 79,3 (+17,4 ± 1,3) | 10,5 → 10,1 (−0,4 ± 1,1) |
+| Vícios pequenos | 14,0 → 14,8 (+0,8 ± 1,8) | 7,0 → 6,8 (−0,2 ± 1,1) | 7,0 → 8,0 (+1,0 ± 1,5) |
+| Falta combustível | 37,2 → 46,8 (+9,5 ± 2,2) | 27,3 → 37,8 (+10,5 ± 1,9) | 13,5 → 12,8 (−0,8 ± 1,9) |
+| Começa a molhar-se | 15,8 → 24,2 (+8,5 ± 1,9) | 10,8 → 20,8 (+10,0 ± 1,7) | 5,2 → 3,8 (−1,5 ± 1,3) |
+| Jogo que não diz onde andam os outros nem como está o carro | 16,8 → 14,0 (−2,8 ± 1,2) | 11,0 → 11,8 (+0,8 ± 0,4) | 6,0 → 2,8 (−3,2 ± 1,2) |
+| 35 voltas, duas paragens | 55,2 → 69,0 (+13,8 ± 2,4) | 40,0 → 54,5 (+14,5 ± 2,1) | 22,8 → 24,8 (+2,0 ± 2,3) |
+| 35 voltas, uma paragem, quatro vícios de 0,25 a 0,6 s | 88,2 → 98,0 (+9,8 ± 1,6) | 84,8 → 96,0 (+11,2 ± 1,7) | 24,8 → 34,5 (+9,8 ± 2,7) |
+| 12 voltas | 2,5 → 3,5 (+1,0 ± 0,6) | 1,5 → 2,2 (+0,8 ± 0,4) | 1,0 → 1,2 (+0,2 ± 0,6) |
+| Piloto irregular (1000) | 40,2 → 53,6 (+13,4 ± 1,6) | 23,3 → 35,8 (+12,5 ± 1,3) | 19,3 → 23,2 (+3,9 ± 1,5) |
+| Piloto irregular, sem vícios (1000) | | | 17,2 → 21,6 (+4,4 ± 1,3) |
+| Sem vícios (2000) | | | 7,4 → 9,4 (+2,1 ± 0,7) |
+| Sem vícios nem trânsito | | | 4,8 → 7,8 (+3,0 ± 1,4) |
+| 35 voltas, sem vícios | | | 15,0 → 17,8 (+2,8 ± 2,0) |
+
+**O que se tinha combinado, e o que deu:**
+
+| Combinado | Deu | |
+|---|---|---|
+| Ouve o que fazer: mais 3 em 100 | +12 ± 1 | cumpre |
+| Algum certo: mais 4 em 100 | +11 ± 1 | cumpre |
+| Algum errado, com dois vícios: 14 % no máximo | 13,0 % | cumpre |
+| Metade das voltas em trânsito: certo não desce, errado 8 % no máximo | +9 ± 1 e 7,0 % | cumpre |
+| Piloto irregular sem vícios: errado 22 % no máximo | 21,6 % aqui, 25 % noutro sorteio | **no limite, não se pode dar por cumprido** |
+| **Sem vícios: errado 8 % no máximo** | **9,4 %** (era 7,4 %) | **não cumpre** |
+| Jogo que diz pouco: igual | certo igual, errado desce | cumpre |
+| Nenhum aviso de segurança mais tarde | nenhum em 9208 | cumpre |
+| Nunca mais de 3 frases não obrigatórias por volta, nem 2 curvas por stint | nunca, em 14 600 corridas | cumpre |
+
+**O que custa.** Quem não tem vícios ouve mais vezes um conselho que não era preciso. Vem quase todo de contar em tempo o carro da frente: há mais passagens com que julgar, e mais ocasiões de ter azar.
+Medido à parte (700 corridas), isso traz 5,3 ± 0,9 corridas em 100 com um conselho certo, e 1,1 ± 0,6 de enganos a quem não tem vícios (5,7 ± 0,9 no piloto irregular). Ficou assim porque ajuda mais do que
+engana. Também se engana mais quem tem muitos vícios numa corrida longa: 1 em cada 3 ouve algum conselho errado. Com vícios pequenos não se ganha nada.
+
+**Os metros.** Os que se pedem, a dividir pelos que faltam, dão 1,0 ao meio, em "trava mais cedo" e em "acelera mais cedo" (0,9 com vícios grandes no acelerador e com um piloto irregular
+na travagem). Se o piloto corrigir só os metros que ouve, ganha mais 0,11 ± 0,04 s
+por corrida do que antes com dois vícios, e mais 0,72 ± 0,08 s com vícios grandes (400 corridas de cada).
+
+**Os elogios.** Com dois vícios, 8 em 125 saíram com o erro ainda feito ou numa curva sem vício (eram 9 em 89). **Os anúncios** sem nunca vir o que fazer desceram de 39 % para 16 %.
+**"Leva mais velocidade" a quem trava tarde** ainda sai em 14 de 837 dessas curvas (eram 3): são quase todas travagens 18 m tarde, o mais pequeno que lá se põe.
+
+**A segurança.** Em 770 corridas pôs-se um incidente por cima ou perto de cada frase das prioridades (bandeira, carro ao lado, carro lento, chuva). Os 9208 avisos saíram no mesmo instante com e sem prioridades; 341
+deles cortaram uma frase a meio, como se quer. Das outras frases (distâncias, combustível, janela), 267 em 7195 mudaram de hora ou perderam-se.
+
+**Com o ruído de voltas verdadeiras** (vícios inventados de "passa devagar" e "trava cedo", postos por cima dos desvios de um piloto a sério): há cerca de metade a mais de stints com um conselho certo do que
+antes, quando o vício custa 0,25 s ou mais e se sabe onde andam os outros carros. Quando não se sabe, só se ganha nos vícios maiores, e nos de 0,15 s ouve-se menos do que antes. Os enganos sobem pouco,
+e sem vícios postos são os mesmos.
+
+**Nas corridas gravadas, sem erros postos à mão, a mudança ainda não se ouve:** ao todo é o mesmo número de frases, e numa delas não há nenhum conselho de curva. Nessas gravações não se sabe
+onde iam os outros carros, por isso a contagem em tempo não se mediu lá. Só uma corrida nova, com esta versão, diz se o piloto a sente.
+
+**O que se experimentou e se recusou:**
+- subir ou baixar o mínimo de 150 ms, e a prova no conjunto com os mesmos 150 ou com 200 ms;
+- 2 de 3 voltas; três ou mais prioridades por stint; escolher a curva onde a frase cabe em vez da que mais custa; um anúncio que não conta; menos folga antes da travagem;
+- medir a perda também nos 200 m de reta a seguir à curva;
+- "acelera mais cedo" ou "trava mais tarde" noutra reta, e "trava mais tarde" à saída: na curva errada são perigosos;
+- contar passagens em trânsito, ou deixar de sujar as que só têm um carro atrás: primeiro mede-se, com a linha da sombra;
+- medir a velocidade só contra a melhor passagem (os enganos em corridas sem vícios duplicavam), ou o acelerador (subiam 1 a 3 em 100);
+- pedir a prova forte também para "leva mais velocidade": na simulação eram menos enganos, mas com o ruído de voltas verdadeiras calava 1 em cada 5 conselhos certos, e mais de metade quando não se sabe
+  dos outros carros;
+- contar também em tempo o carro de trás: não ajudou;
+- levar para o stint o que se aprendeu no anterior; pedir mais velocidade a quem trava tarde; dizer só "perdes tempo na curva N" sem se ver o erro; calar o acelerador com ordem de
+  combustível.
+
 **Limites que ficam:**
+- **Em corridas curtas quase não há conselhos de curva.** Em 12 voltas só 3,5 % das corridas com dois vícios ouvem o que fazer: não há passagens que cheguem.
+- Metade das corridas de 22 voltas continua sem ouvir o que fazer; com metade das voltas em trânsito, 7 em cada 10.
+- **Num jogo que diz pouco** (iRacing, ACC e LMU) só 14 % ouvem o que fazer. Os enganos descem, mas os conselhos certos ficam iguais.
+- O simulador não faz o ar sujo de um carro a pouco mais de um segundo. Falta ver em pista se essas passagens servem mesmo para medir.
+- Os conselhos para a volta a seguir à paragem calam-se só depois de "Última volta da janela: para nesta volta.". Quem para antes disso ainda os pode ouvir, porque a app não sabe que ele vai parar.
+- Largar a curva que já não se pode dizer não mexeu nos números da simulação, onde esses casos quase não aparecem. Fica porque sem isso o engenheiro calava-se o resto do stint.
+- Não se mediram na simulação o Safety Car, os flashbacks, as outras línguas, nem o iRacing, o ACC e o LMU em separado.
 - Um erro que o piloto faz em **todas** as voltas não se vê, porque só há a condução dele para comparar.
-- Com trânsito quase sempre (70 % das voltas), só há prioridade em 26 % das corridas. É de propósito: atrás de outro carro não há conselho justo.
+- Com trânsito quase sempre (70 % das voltas), só havia prioridade em 26 % das corridas (medido antes desta afinação). É de propósito: atrás de outro carro não há conselho justo.
 
 ### Melhores passagens de outras sessões (em sombra na 0.2.4)
 Guarda-se no PC a melhor passagem por curva: pista, jogo, carro, condição, composto e combustível. Serve para apanhar o erro de todas as voltas e para falar mais cedo na corrida.
@@ -330,20 +446,23 @@ Limite [nosso]: 200 KB por pista e carro, apaga as mais antigas, e o botão "Apa
 `engineer/src/priorities.rs` (novo, puro)
 ```rust
 pub const PASSES: usize = 4;          pub const SAME_FINDING: usize = 3;   pub const WITHIN_LAPS: u8 = 6;
-pub const SPEED_PASSES: usize = 5;    pub const SPEED_SAME: usize = 4;     pub const SPEED_WITHIN: u8 = 7;
+pub const BLIND_PASSES: usize = 5;    pub const BLIND_SAME: usize = 4;     pub const BLIND_WITHIN: u8 = 7;     // sem se saber dos outros carros
 pub const MIN_MEDIAN_MS: f32 = 150.0; pub const PASS_LOSS_MS: f32 = 60.0;
+pub const SEEN_IN: usize = 2;         pub const WEAK_MEDIAN_MS: f32 = 250.0;                                    // a prova no conjunto
+pub const CORNERS_BETWEEN: usize = 3; pub const BAD_UNSAID: usize = 3;
 pub const MAX_PER_STINT: u8 = 2;      pub const MAX_TOLD: u8 = 2;          pub const GOOD_IN_A_ROW: u8 = 2;
 pub const EQUAL_MS: f32 = 60.0;       pub const BETTER_MS: f32 = 80.0;     pub const QUIET_LAST_LAPS: u8 = 2;
 
 pub struct LapEnd<'a> { pub lap: &'a Lap, pub corners: &'a [Corner], pub clean: bool, pub laps_left: Option<u8>, pub car: CarForm }
-pub struct Here<'a> { pub d: f32, pub lap: u8, pub car_near: Option<bool>, pub laps_left: Option<u8>, pub orders: &'a Orders }
+pub struct Here<'a> { pub d: f32, pub lap: u8, pub car_near: Option<bool>, pub laps_left: Option<u8>, pub box_now: bool, pub orders: &'a Orders }
 pub enum PriorityCall { Announce { corner: u8 }, Tip { call: Call, window: SayWindow }, Equal { corner: u8 }, Better { braking: bool } }
 
 impl Priorities {
     pub fn set_recorded(&mut self, r: Recorded);                     // decide se "leva mais velocidade" conta
     pub fn new_stint(&mut self);                                     // saída das boxes: larga a prioridade, guarda as passagens com o CarForm delas
     pub fn new_condition(&mut self);                                 // chuva ou pista quente: esquece também as passagens
-    pub fn dirty(&mut self, d: f32);                                 // suja a curva que contém `d`
+    pub fn dirty(&mut self, lap: u8, d: f32);                        // suja a curva que contém `d`: vai-se devagar por obrigação
+    pub fn dirty_by(&mut self, lap: u8, d: f32, why: Why);           // o mesmo, com o motivo: carro à frente, atrás ou ao lado
     pub fn on_lap(&mut self, e: &LapEnd, coach: &LiveCoach, prefs: &DriverPrefs) -> Option<PriorityCall>;
     pub fn on_progress(&mut self, s: &[Sample], h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> Option<PriorityCall>;
     pub fn heard(&mut self, key: &str, lap: u8);                     // só aqui conta como dito
@@ -353,13 +472,14 @@ impl Priorities {
     pub fn set_slipping(&mut self, corner: u8, on: bool);            // P5
     pub fn current(&self) -> Option<u8>;
     pub fn take_shadow(&mut self) -> Vec<ShadowLine>;
+    pub fn uncounted(&self, e: &LapEnd) -> ShadowLine;               // a seguir a `on_lap`: as passagens que não contaram, e porquê
 }
 /// O último sítio numa reta que deixa acabar a tempo. `true` = é a reta dessa curva ("A seguir").
 pub fn say_slot(coach: &LiveCoach, corner: &Corner, need_ms: u32) -> Option<(SayWindow, bool)>;
 ```
 - **`Option` quer dizer "não se sabe".** Sem número de voltas, não se cala no fim. Sem saber de carros perto (iRacing, ACC e LMU só publicam o carro do piloto), pedem-se 4 das 5
   passagens para todos os erros e nunca se diz "mais tarde".
-- "Mais tarde" e "acelera a fundo mais cedo" só saem com "A seguir", nunca com uma curva pelo meio.
+- "Mais tarde" e "acelera a fundo mais cedo" só saem com "A seguir", nunca com uma curva pelo meio. Os outros podem ter até três.
 - Guarda no máximo 8 voltas inteiras (as que são a melhor passagem de alguma curva), cerca de 130 KB cada [calc].
 - Chaves: `prioridade.anuncio` e `prioridade.confirma` (`Normal`), `corner.N` para o conselho.
 
@@ -378,12 +498,31 @@ Novos: `engineer/src/priorities.rs`, `engineer/src/priorities/tests.rs`, `app/sr
 - Flashback antes da curva, depois dela e a passar a meta para trás: a passagem apagada não conta e o conselho volta a poder sair.
 - A referência muda a meio e os números das curvas mudam: a prioridade continua na mesma curva.
 - `total_laps` a 0: fala na mesma.
+- Uma curva já dita uma vez e tema calado, ordem de pneus, ordem de combustível, ritmo, sem lugar, pneu a escorregar ou três passagens más: a vez passa a outra. Última passagem boa: fica, e
+  o elogio sai.
+- Duas curvas a 130 m, lidas primeiro como uma e depois como duas: o erro à saída da segunda leva sempre o número dela.
+- Três curvas pelo meio: diz-se. Quatro, ou sem números oficiais: não. "Trava mais tarde" e "acelera" nunca noutra reta. A frase acaba sempre antes da travagem seguinte.
+- Erro visto em 2 de 3 passagens más, com 300 ms: diz. Com 200 ms, ou visto só numa: calado. Visto nas 3, com 160 ms: diz. Outra mudança só vista nas 3.
+- Duas melhores passagens diferentes: a velocidade mede-se ao meio delas. Com a asa partida, muito mais gasta, suja ou da mesma volta, a segunda não entra. A perda é contra a melhor.
+- Só uma passagem boa e quatro más, com 30 m tarde na travagem ou 50 m no acelerador: pedem-se 30 e 50 metros, não metade. Com 8 km/h a menos, ou 35 m: calado; com duas boas, diz.
+- A segunda melhor passagem travou 18 m tarde e nas más trava 14 m tarde e passa devagar: nunca "leva mais velocidade".
+- Pediram-se 60 metros e corrigiu 35: a segunda vez pede 25. Um flashback desfaz isso. Corrigiu tudo e ainda perde 300 ms: nem elogio, nem outra vez.
+- Um erro visto nas três más passagens sai antes de outro visto em duas.
+- Uma chicane lida como uma curva custou 900 ms e depois passou a ler-se como duas: não se diz que se perdeu mais noutra curva que só custou 600.
+- Um carro a 1,3 s na travagem não suja a passagem; a 0,7 s suja.
+- Na última volta da janela de paragem não se dá conselho para a volta seguinte.
+- Duas voltas anuladas seguidas: a linha da sombra diz "anulada" nas duas.
+- "Repete" com um carro à frente: em treino e em qualificação ouve-se o mesmo texto; em corrida, "mais tarde" não.
 - Falta combustível e há um vício na mesma curva: só se ouve levantar o pé. **Nunca duas instruções opostas na mesma curva em 2 voltas seguidas.**
 - **Testes que mudam:** `pipeline/src/tests/justo.rs` e os outros que esperam conselhos do treinador antigo numa sessão de corrida passam para sessão de treino; os mesmos cenários
   repetem-se em corrida contra `Priorities`.
 
 ### Sombra
 Cada prioridade escreve a perda antes e depois, e a da segunda candidata, que não foi dita. A diferença entre as duas é o que o conselho valeu; sem a segunda, uma descida pode ser só sorte.
+
+Cada volta escreve também uma linha (`prioridade.passagens`), só com contagens: quantas curvas havia e quantas contaram; quantas tiveram um carro à frente, atrás ou ao lado, foram devagar por obrigação
+ou com ordem de levantar; se a volta foi anulada ou posta de parte (a primeira, boxes, Safety Car, um toque, a pista a mudar); e se faltou saber como estava o carro ou onde andavam os outros. É com ela
+que se decide se um carro só atrás deve continuar a sujar a passagem.
 
 ---
 

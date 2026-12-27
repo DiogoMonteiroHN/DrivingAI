@@ -6,11 +6,12 @@
 use drivingai_core::Lap;
 use drivingai_engineer::arbiter::{CORNER_KEY, CORNER_TIP_TTL_MS};
 use drivingai_engineer::car_health::{CarChange, CarForm};
-use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY};
+use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, Why};
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::speech::corrida::{
     BOA_TRAVAGEM, BOA_VOLTA_MAS, IGUAL_A_REFERENCIA, ISSO_MESMO, PERDESTE_MAIS, com_numero,
 };
+use drivingai_engineer::spotter::close_ahead_in_time;
 use drivingai_engineer::{
     Condition, Here, LapEnd, Message, Priorities, Priority, PriorityCall, Topic, praise,
 };
@@ -31,6 +32,9 @@ pub(crate) struct Prioridades {
     /// A última condição da pista.
     pista: Option<Condition>,
     nas_boxes: bool,
+    /// Vai um carro à frente a menos de um segundo, contado no tempo? `None`: ainda não há volta com que o
+    /// contar.
+    a_frente: Option<bool>,
 }
 
 impl Prioridades {
@@ -97,6 +101,7 @@ impl Prioridades {
             } else {
                 p.faltam(volta)
             },
+            box_now: p.para_nesta_volta(),
             orders: &p.conselheiros.ordens,
         }
     }
@@ -156,8 +161,11 @@ impl Conselheiro for Prioridades {
                 }
             }
             Packet::LapData(l) => {
-                let eu = l.header.player_index().map(|i| &l.cars[i]);
-                if eu.is_some_and(|c| c.current_lap_invalid) {
+                let eu = l.header.player_index();
+                self.a_frente = eu.and_then(|i| {
+                    close_ahead_in_time(i, &p.spot_laps, |de, ate| p.coach.ms_until(de, ate))
+                });
+                if eu.is_some_and(|i| l.cars[i].current_lap_invalid) {
                     self.regras.void_lap(p.corrida.lap, p.distancia_volta);
                 }
             }
@@ -189,8 +197,11 @@ impl Conselheiro for Prioridades {
             p.arbiter.withdraw(|m| m.key.starts_with(CORNER_KEY));
         }
         self.so_o_elogio(p);
-        if p.carro_perto() || p.a_andar_devagar(volta) || p.spotter.yellow_at(d) {
+        if p.a_andar_devagar(volta) || p.spotter.yellow_at(d) {
             self.regras.dirty(volta, d);
+        }
+        for porque in p.carros_perto(self.a_frente.unwrap_or(p.logo_atras)) {
+            self.regras.dirty_by(volta, d, porque);
         }
         let amostras = p.tracker.current_samples();
         let aqui = Self::aqui(p, volta, d);
@@ -237,8 +248,10 @@ impl Conselheiro for Prioridades {
         };
         let antes = self.regras.current_id();
         let call = self.regras.on_lap(&fim, &p.coach, &p.prefs);
+        let sujas = self.regras.uncounted(&fim);
         self.mudou(p, antes);
         self.sombra(p);
+        p.para_sombra(sujas);
         if let Some(c) = call {
             self.diz(p, c, now_ms);
         }
@@ -295,9 +308,24 @@ impl Pipeline {
         (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
     }
 
+    /// Já se disse que é nesta volta que se para (a última da janela)?
+    fn para_nesta_volta(&self) -> bool {
+        self.corrida.pit_stops == 0 && self.corrida.window_ends_this_lap()
+    }
+
     /// Há um carro logo à frente, logo atrás ou ao lado.
     fn carro_perto(&self) -> bool {
-        self.logo_atras || self.colado_atras == Some(true) || self.spotter.alongside()
+        self.carros_perto(self.logo_atras).next().is_some()
+    }
+
+    /// Onde estão esses carros. `a_frente`: há um logo à frente.
+    fn carros_perto(&self, a_frente: bool) -> impl Iterator<Item = Why> + use<> {
+        let la = [
+            (a_frente, Why::Ahead),
+            (self.colado_atras == Some(true), Why::Behind),
+            (self.spotter.alongside(), Why::Beside),
+        ];
+        la.into_iter().filter(|x| x.0).map(|x| x.1)
     }
 
     /// Na volta `n`: atrás do Safety Car, nas boxes, ou acabado de sair delas.

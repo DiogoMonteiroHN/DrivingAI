@@ -40,10 +40,15 @@ fn volta(n: u8, erros: &[(u8, Erro, f32)]) -> Lap {
 }
 
 fn volta_em(n: u8, pista: &[Spec], erros: &[(u8, Erro, f32)]) -> Lap {
+    let erros: Vec<_> = erros.iter().map(|e| (onde(e.0), e.1, e.2)).collect();
+    volta_com(n, pista, &erros)
+}
+
+/// O mesmo, com cada curva pelo sítio dela (m).
+fn volta_com(n: u8, pista: &[Spec], erros: &[(f32, Erro, f32)]) -> Lap {
     let base = make_lap(n, pista);
     let mut s = base.samples().to_vec();
-    for &(curva, erro, custa) in erros {
-        let a = onde(curva);
+    for &(a, erro, custa) in erros {
         let trava = |x: &&Sample| x.brake > 0.0 && (a - 200.0..a).contains(&x.distance_m);
         let b = s.iter().find(trava).expect("travagem").distance_m;
         for x in &mut s {
@@ -83,6 +88,8 @@ struct Corrida {
     carro: Option<CarForm>,
     perto: Option<bool>,
     faltam: Option<u8>,
+    /// Já se mandou parar nesta volta.
+    boxes: bool,
     /// O que se diz ouve-se.
     ouve: bool,
     n: u8,
@@ -90,6 +97,8 @@ struct Corrida {
     sujo: std::ops::Range<f32>,
     /// O que se entregou: volta, metros e o que era.
     ditas: Vec<(u8, f32, PriorityCall)>,
+    /// A linha da sombra com as passagens da última volta que fechou.
+    contadas: ShadowLine,
 }
 
 impl Corrida {
@@ -110,10 +119,12 @@ impl Corrida {
             carro: Some(MACIOS),
             perto: Some(false),
             faltam: None,
+            boxes: false,
             ouve: true,
             n: 1,
             sujo: 0.0..0.0,
             ditas: Vec::new(),
+            contadas: ShadowLine::new(0, "", ""),
         }
     }
 
@@ -151,6 +162,7 @@ impl Corrida {
                 car: self.carro,
                 car_near: self.perto.map(|p| p || perto),
                 laps_left: self.faltam,
+                box_now: self.boxes,
                 orders: &self.orders,
             };
             let c = self.p.on_progress(&s[..=i], &h, &self.coach, &self.prefs);
@@ -160,8 +172,9 @@ impl Corrida {
         }
     }
 
+    /// A volta conta, a primeira também: para se saber o que ele faz bem são precisas duas boas.
     fn fecha(&mut self, l: &Lap) {
-        self.fecha_como(l, self.n > 1);
+        self.fecha_como(l, true);
     }
 
     fn fecha_como(&mut self, l: &Lap, clean: bool) {
@@ -177,6 +190,7 @@ impl Corrida {
             orders: &self.orders,
         };
         let c = self.p.on_lap(&e, &self.coach, &self.prefs);
+        self.contadas = self.p.uncounted(&e);
         if let Some(c) = c {
             self.diz(c, 0.0);
         }
@@ -261,11 +275,11 @@ fn the_corner_that_goes_wrong_again_and_again_is_the_priority() {
 #[test]
 fn a_habit_that_is_also_in_the_best_lap_is_found() {
     let mut c = Corrida::nova();
-    c.da(&[(5, Nada, 900.0)]);
-    c.da(&[(5, Nada, 600.0)]); // só aqui fez bem a 8
+    c.da(&[(5, Nada, 300.0)]);
+    c.da(&[(3, Nada, 300.0)]); // só nestas duas fez bem a 8
     c.mais(&[TARDE_NA_8], 4);
     let r = c.coach.reference().unwrap();
-    assert_ne!(r.number, 2);
+    assert!(r.number > 2);
     c.confere(&[(6, "anúncio 8"), (6, ACELERA_8)]);
 }
 
@@ -319,12 +333,24 @@ fn without_the_other_cars_it_asks_for_more_and_never_to_brake_later() {
     c.confere(&[(7, "anúncio 8"), (7, MAIS_TARDE_8)]);
 }
 
-/// "Leva mais velocidade" pede 4 passagens em 5, e uma voz que a tenha.
+/// "Leva mais velocidade" pede o mesmo que os outros erros (3 passagens em 4), e uma voz que a tenha. Sem
+/// se saber onde andam os outros carros, 4 em 5.
 #[test]
 fn more_speed_needs_four_passes_and_the_recording() {
     let lento = (8, Devagar(9.0), 200.0);
     let velocidade = "A seguir, curva 8: leva mais velocidade.";
-    Corrida::com(&[lento], 5).confere(&[(7, "anúncio 8"), (7, velocidade)]);
+    Corrida::com(&[lento], 4).confere(&[(6, "anúncio 8"), (6, velocidade)]);
+    // Com duas em quatro ainda não se sabe.
+    let mut c = Corrida::com(&[lento], 2);
+    c.mais(&[], 2);
+    c.confere(&[]);
+    let mut c = Corrida::nova();
+    c.perto = None;
+    c.mais(&[], 2);
+    c.mais(&[lento], 3);
+    c.confere(&[]);
+    c.mais(&[lento], 2);
+    c.confere(&[(7, "anúncio 8"), (7, velocidade)]);
     let mut c = Corrida::nova();
     c.p.set_recorded(Recorded::new(|t| !t.contains("velocidade")));
     c.mais(&[], 2);
@@ -385,7 +411,9 @@ fn each_mistake_has_its_own_phrase() {
 #[test]
 fn braking_later_only_where_he_already_braked_twice() {
     let mut c = Corrida::nova();
-    c.da(&[]);
+    let l = volta(1, &[]);
+    c.troco(&l, 0.0..LEN);
+    c.fecha_como(&l, false);
     c.da(&[]); // a única boa: a volta 1 não conta
     c.mais(&[CEDO_NA_8], 5);
     c.confere(&[]);
@@ -801,7 +829,7 @@ fn a_flashback_undoes_what_came_after() {
     c.confere(&[(6, "anúncio 8"), (6, ACELERA_8)]);
     let site = c.p.site(c.p.current_apex_m().unwrap()).unwrap();
     let voltas: Vec<u8> = site.passes.iter().map(|p| p.lap).collect();
-    assert_eq!(voltas, [2, 3, 4, 5, 6], "nenhuma a dobrar");
+    assert_eq!(voltas, [1, 2, 3, 4, 5, 6], "nenhuma a dobrar");
 
     // Para antes de sair das boxes: é outra vez o stint de antes, com o que já se tinha dito nele.
     let mut c = Corrida::com(&[TARDE_NA_8], 3);
@@ -911,6 +939,108 @@ fn a_chicane_whose_slowest_point_jumps_is_one_corner() {
     assert_eq!(p.current(), Some(8));
 }
 
+/// Duas curvas a 130 m uma da outra, que nas primeiras voltas se leem como uma só: ele leva o travão até à
+/// segunda. Depois lê-se cada uma, e a mais lenta tanto pode ser a primeira como a segunda. O erro à saída
+/// da segunda leva sempre o número dela.
+#[test]
+fn the_second_corner_of_a_chicane_keeps_its_own_number() {
+    let curvas = [(3, 950.0), (8, 2_150.0), (9, 2_280.0), (12, 3_350.0)];
+    for (na_8, na_9) in [(88.0, 95.0), (95.0, 88.0)] {
+        let pista = [90.0, na_8, na_9, 90.0];
+        let pista: Vec<Spec> = curvas
+            .iter()
+            .zip(pista)
+            .map(|(c, kmh)| spec(c.1, kmh, 2))
+            .collect();
+        let mut c = Corrida::nova();
+        let oficial = |(number, at_m)| OfficialCorner { number, at_m };
+        c.coach.set_official(curvas.map(oficial).to_vec());
+        for n in 1..=2 {
+            let l = volta_com(n, &pista, &[(3_350.0, Nada, 500.0)]);
+            let mut s = l.samples().to_vec();
+            for x in &mut s {
+                if (2_151.0..2_279.0).contains(&x.distance_m) {
+                    (x.brake, x.throttle) = (0.2, 0.0);
+                    x.speed_kmh = x.speed_kmh.min(100.0);
+                }
+            }
+            let l = Lap::new(n, l.time_ms, true, LEN, s);
+            c.troco(&l, 0.0..LEN);
+            c.fecha(&l);
+        }
+        assert_eq!(c.coach.corners().len(), 3, "ainda é uma só");
+        for n in 3..=12 {
+            let erro = [(2_280.0, Acelera(40.0), if n < 5 { 0.0 } else { 400.0 })];
+            let erro = if n < 5 { &[][..] } else { &erro[..] };
+            let l = volta_com(n, &pista, erro);
+            c.troco(&l, 0.0..LEN);
+            c.fecha(&l);
+        }
+        assert_eq!(c.coach.corners().len(), 4);
+        let frase = "Curva 9: acelera a fundo 40 metros mais cedo.";
+        c.confere(&[(8, "anúncio 9"), (8, frase), (9, frase)]);
+    }
+}
+
+/// Duas curvas de agora com o ponto mais lento perto do mesmo sítio: fica com ele a que está mais perto, e
+/// não a primeira da volta. A outra ganha um sítio dela.
+#[test]
+fn each_corner_takes_the_closest_site() {
+    let curva = |number: u8, apex_m: f32, window_m: (f32, f32)| Corner {
+        number,
+        apex_m,
+        window_m,
+        ..*Corrida::com(&[], 1).coach.corners().first().unwrap()
+    };
+    let mut p = Priorities::default();
+    p.place(&[curva(9, 2_270.0, (2_230.0, 2_400.0))]);
+    let duas = [
+        curva(8, 2_225.0, (2_050.0, 2_245.0)),
+        curva(9, 2_280.0, (2_246.0, 2_420.0)),
+    ];
+    p.place(&duas);
+    let sitios = |p: &Priorities| -> Vec<(u8, f32, bool)> {
+        let s = p.sites.iter();
+        s.map(|s| (s.place.number, s.place.apex_m, s.known))
+            .collect()
+    };
+    assert_eq!(sitios(&p), [(9, 2_270.0, true), (8, 2_225.0, true)]);
+    // Voltou a ler-se só uma, com o ponto mais lento noutro lado: o número diz de qual das duas é.
+    p.place(&[curva(8, 2_140.0, (2_050.0, 2_420.0))]);
+    assert_eq!(sitios(&p), [(9, 2_270.0, false), (8, 2_225.0, true)]);
+    // Duas no mesmo metro têm cada uma o seu; o que não é um número não tem nenhum.
+    let mut p = Priorities::default();
+    let em = |apex_m: f32| curva(3, apex_m, (900.0, 1_000.0));
+    p.place(&[em(950.0), em(950.0), em(f32::INFINITY), em(f32::INFINITY)]);
+    assert_eq!(p.sites.len(), 2);
+    assert_ne!(p.sites[0].place.apex_m, p.sites[1].place.apex_m);
+}
+
+/// Uma zona que veio da volta de antes pode ter lá dentro o ponto mais lento da curva ao lado, lido na de
+/// agora: continua a ser a mesma curva em todas as voltas, com as passagens dela.
+#[test]
+fn a_zone_that_reaches_the_next_corner_is_still_one_place() {
+    let coach = Corrida::com(&[], 1).coach;
+    let base = coach.corners().first().copied().unwrap();
+    let curva = |number: u8, apex_m: f32, window_m: (f32, f32)| Corner {
+        number,
+        apex_m,
+        window_m,
+        ..base
+    };
+    let duas = [
+        curva(8, 2_150.0, (2_050.0, 2_215.0)),
+        curva(9, 2_210.0, (2_190.0, 2_400.0)),
+    ];
+    let mut p = Priorities::default();
+    for _ in 0..4 {
+        p.place(&duas);
+        let s = p.sites.iter();
+        let sitios: Vec<_> = s.map(|s| (s.place.number, s.known, s.split)).collect();
+        assert_eq!(sitios, [(8, true, false), (9, true, false)]);
+    }
+}
+
 /// Sem se saber quantas voltas faltam, fala-se na mesma; sabendo, as duas últimas são caladas.
 #[test]
 fn the_last_two_laps_are_quiet() {
@@ -987,32 +1117,24 @@ fn when_there_is_no_announcement() {
     c.confere(&[(6, &frase), (7, &frase)]);
 }
 
-/// A reta antes da curva é curta: diz-se na anterior, com uma só curva pelo meio e com o número oficial.
-/// Os conselhos que são perigosos na curva errada, não.
+/// Estas curvas, com estes números, numa pista em que só há essas.
+fn so_com(curvas: &[(u8, f32)], oficial: bool) -> LiveCoach {
+    let mut coach = LiveCoach::new();
+    let oficiais = curvas.iter();
+    let oficiais = oficiais.map(|&(number, at_m)| OfficialCorner { number, at_m });
+    if oficial {
+        coach.set_official(oficiais.collect());
+    }
+    let todas: Vec<Spec> = curvas.iter().map(|c| spec(c.1, 90.0, 2)).collect();
+    assert!(coach.set_reference(make_lap(1, &todas)));
+    coach
+}
+
+/// A reta antes da curva é curta: diz-se na mais próxima antes dela onde caiba, com o número oficial. Os
+/// conselhos que são perigosos na curva errada, não.
 #[test]
 fn a_short_straight_uses_the_one_before() {
-    let reta = |oficial: bool| {
-        let mut coach = LiveCoach::new();
-        if oficial {
-            coach.set_official(vec![
-                OfficialCorner {
-                    number: 4,
-                    at_m: 1_500.0,
-                },
-                OfficialCorner {
-                    number: 5,
-                    at_m: 1_750.0,
-                },
-                OfficialCorner {
-                    number: 6,
-                    at_m: 2_000.0,
-                },
-            ]);
-        }
-        let curtas = [1_500.0, 1_750.0, 2_000.0].map(|a| spec(a, 90.0, 2));
-        assert!(coach.set_reference(make_lap(1, &curtas)));
-        coach
-    };
+    let reta = |oficial| so_com(&[(4, 1_500.0), (5, 1_750.0), (6, 2_000.0)], oficial);
     let coach = reta(true);
     let [quatro, cinco, seis] = coach.corners() else {
         panic!("{:?}", coach.corners());
@@ -1022,43 +1144,76 @@ fn a_short_straight_uses_the_one_before() {
     // Antes da 5 não cabe: diz-se antes da 4, e acaba antes de a travar.
     let (w, dela) = say_slot(&coach, cinco, 3_000).unwrap();
     assert!(!dela && w.brake_m == quatro.brake_m);
-    // Antes da 6 havia duas pelo meio.
-    assert_eq!(say_slot(&coach, seis, 3_000), None);
+    // Antes da 6 também só na reta da 4, com duas pelo meio.
+    let (w, dela) = say_slot(&coach, seis, 3_000).unwrap();
+    assert!(!dela && w.brake_m == quatro.brake_m);
     assert!(say_slot(&coach, seis, 500).unwrap().1);
     let sem = reta(false);
-    assert_eq!(say_slot(&sem, &sem.corners()[1], 3_000), None);
+    for c in &sem.corners()[1..] {
+        assert_eq!(say_slot(&sem, c, 3_000), None);
+    }
     assert_eq!(say_slot(&LiveCoach::new(), cinco, 1), None);
 
-    let p = Priorities {
-        sites: vec![Site {
-            place: *cinco,
-            known: true,
-            passes: Vec::new(),
-        }],
-        ..Priorities::default()
-    };
-    let target = Pass {
-        lap: 2,
-        stint: 0,
-        ms: 3_000.0,
-        seen: *cinco,
-        clean: true,
-        car: None,
-    };
-    let cabe = |finding: Finding| {
-        let c = Candidate {
-            site: 0,
-            advice: advice(5, cinco, &finding, 200.0),
-            finding,
-            median_ms: 200.0,
-            target,
-            brake_m: cinco.brake_m,
+    for curva in [cinco, seis] {
+        let p = Priorities {
+            sites: vec![Site {
+                place: *curva,
+                known: true,
+                split: false,
+                passes: Vec::new(),
+            }],
+            ..Priorities::default()
         };
-        p.slot(&c, &coach).map(|s| s.next)
-    };
-    assert_eq!(cabe(Finding::BrakesLate { by_m: 20.0 }), Some(false));
-    assert_eq!(cabe(Finding::BrakesEarly { by_m: 20.0 }), None);
-    assert_eq!(cabe(Finding::LateThrottle { by_m: 20.0 }), None);
+        let target = Pass {
+            lap: 2,
+            stint: 0,
+            ms: 3_000.0,
+            seen: *curva,
+            clean: true,
+            car: None,
+        };
+        let cabe = |finding: Finding| {
+            let c = Candidate {
+                site: 0,
+                advice: advice(curva.number, curva, &finding, 200.0),
+                finding,
+                median_ms: 200.0,
+                target,
+                brake_m: curva.brake_m,
+            };
+            p.slot(&c, &coach).map(|s| s.next)
+        };
+        assert_eq!(cabe(Finding::BrakesLate { by_m: 20.0 }), Some(false));
+        assert_eq!(cabe(Finding::SlowApex { by_kmh: 9.0 }), Some(false));
+        assert_eq!(cabe(Finding::BrakesEarly { by_m: 20.0 }), None);
+        assert_eq!(cabe(Finding::LateThrottle { by_m: 20.0 }), None);
+    }
+}
+
+/// Com três curvas pelo meio ainda se diz; com quatro já ninguém sabia de qual se fala. E a frase acaba
+/// sempre antes de travar para a curva que vem a seguir a essa reta.
+#[test]
+fn at_most_three_corners_stand_between_the_tip_and_its_corner() {
+    let em = |k: u8| (k, 750.0 + 250.0 * f32::from(k));
+    let coach = so_com(&[1, 2, 3, 4, 5].map(em), true);
+    let onde = |n: usize| say_slot(&coach, &coach.corners()[n - 1], 3_000);
+    let da_1 = coach.corners()[0].brake_m;
+    assert_eq!(
+        onde(1).map(|(w, dela)| (w.brake_m, dela)),
+        Some((da_1, true))
+    );
+    for n in 2..=4 {
+        let (w, dela) = onde(n).unwrap();
+        assert!(!dela && w.brake_m == da_1, "{n}");
+        // Ninguém trava nem curva dentro da janela.
+        let livre = |z: &Corner| z.throttle_m < w.from_m || z.brake_m >= w.brake_m;
+        assert!(coach.quiet_zones().iter().all(livre), "{n}");
+    }
+    assert_eq!(onde(5), None);
+    // Não cabe em reta nenhuma: dá-se a volta à pista e pára-se.
+    for c in coach.corners() {
+        assert_eq!(say_slot(&coach, c, 60_000), None);
+    }
 }
 
 /// Entre a curva de antes e a do conselho ele faz outra, que a melhor volta não tem (lá mal se travou):
@@ -1117,7 +1272,7 @@ fn a_tip_with_no_room_before_the_corner_is_said_at_the_exit() {
     assert_eq!(c.p.current(), None);
     c.mais(&[TARDE_NA_8], 2);
     assert_eq!(c.ditas.len(), 3);
-    corre(CEDO_NA_8, 4).confere(&[(7, "anúncio 8")]);
+    corre(CEDO_NA_8, 4).confere(&[]);
 }
 
 /// Em ritmo não se interrompe um piloto por pouco: menos de 200 ms não é prioridade.
@@ -1148,9 +1303,10 @@ fn in_rhythm_a_small_loss_is_not_worth_it() {
     c.confere(&[(7, ACELERA_8)]);
 }
 
-/// Onde não cabe em reta nenhuma fica só o anúncio, e a vez passa à curva seguinte.
+/// Onde o conselho não cabe em lado nenhum, nem se anuncia: dizer só a curva não ajudava, e gastava uma das
+/// que há no stint. A vez é logo da seguinte, com as duas vezes dela, e sem mentir: a que mais custa é a outra.
 #[test]
-fn a_corner_with_no_room_for_the_tip_is_only_announced() {
+fn a_corner_with_no_room_for_the_tip_gives_its_turn() {
     let mut c = Corrida::nova();
     // A frase da 8 não cabe em lado nenhum.
     let longa = |t: &str| Some(if t.contains("urva 8:") { 60_000 } else { 2_500 });
@@ -1159,7 +1315,7 @@ fn a_corner_with_no_room_for_the_tip_is_only_announced() {
     let erros = [(8, Acelera(40.0), 400.0), (3, Acelera(40.0), 250.0)];
     c.mais(&erros, 5);
     let tres = "A seguir, curva 3: acelera a fundo 40 metros mais cedo.";
-    c.confere(&[(6, "anúncio 8"), (7, tres)]);
+    c.confere(&[(6, tres), (7, tres)]);
 }
 
 /// O piloto queixou-se do conselho, ou o pneu já escorrega lá.
@@ -1191,7 +1347,7 @@ fn another_track_condition_forgets_everything() {
     c.coach.set_condition(Condition::LightRain);
     c.p.new_condition();
     assert_eq!(c.p.current(), None);
-    c.da(&[]);
+    c.mais(&[], 2);
     c.mais(&[TRAVA_TARDE], 3);
     assert_eq!(c.p.current(), Some(8));
 }
@@ -1255,4 +1411,629 @@ fn what_is_kept_has_a_limit() {
     }
     assert!(c.p.sites.iter().all(|s| s.passes.len() <= MAX_PASSES));
     assert_eq!(c.p.sites.len(), 6);
+}
+
+/// Uma segunda curva, com outro erro, que só começa a correr mal na volta 4.
+const TRAVA_3: &str = "A seguir, curva 3: trava 30 metros mais cedo.";
+fn tarde_na_3(custa: f32) -> (u8, Erro, f32) {
+    (3, Tarde(30.0), custa)
+}
+
+/// O conselho da 8 ouviu-se uma vez, não serviu, e já não se pode dizer a segunda: a vez passa logo a outra
+/// curva. Enquanto ficasse aberta, o engenheiro calava-se em todas.
+#[test]
+fn a_tip_that_can_no_longer_be_repeated_gives_up_its_turn() {
+    type Caso = (&'static str, (u8, Erro, f32), fn(&mut Corrida));
+    let casos: [Caso; 6] = [
+        ("tema calado", TARDE_NA_8, |c| {
+            assert!(c.prefs.mute(Topic::Throttle));
+        }),
+        ("poupa os pneus", TARDE_NA_8, |c| c.orders.tyres = true),
+        ("falta combustível", (8, Mudanca(4), 200.0), |c| {
+            c.orders.fuel = true;
+        }),
+        ("em ritmo", (8, Acelera(40.0), 180.0), |c| {
+            c.p.set_rhythm(true);
+        }),
+        ("não cabe", TARDE_NA_8, |c| {
+            let longa = |t: &str| Some(if t.contains("urva 8:") { 60_000 } else { 2_500 });
+            c.p.set_recorded(Recorded::default().with_ms(longa));
+        }),
+        ("escorrega", TARDE_NA_8, |c| c.p.set_slipping(8, true)),
+    ];
+    for (nome, na_8, muda) in casos {
+        let erros = [na_8, tarde_na_3(250.0)];
+        let mut c = Corrida::com(&[na_8], 1);
+        c.mais(&erros, 2);
+        assert_eq!(c.p.current(), Some(8), "{nome}");
+        c.ditas.clear();
+        let l = volta(6, &erros);
+        c.troco(&l, 0.0..LEN);
+        assert_eq!(c.frases().len(), 1, "{nome}: {:?}", c.frases());
+        muda(&mut c);
+        c.fecha(&l);
+        assert_eq!(c.p.current(), Some(3), "{nome}");
+        c.da(&erros);
+        let ditas = c.frases();
+        assert!(ditas.contains(&(7, TRAVA_3.into())), "{nome}: {ditas:?}");
+        assert!(ditas[1..].iter().all(|f| !f.1.contains('8')), "{nome}");
+        // Em contrapartida, se nada mudar, diz-se a segunda vez.
+        let mut c = Corrida::com(&[na_8], 1);
+        c.mais(&erros, 4);
+        let da_8 = c
+            .frases()
+            .iter()
+            .filter(|f| f.1.contains("curva 8:"))
+            .count();
+        assert_eq!(da_8, 2, "{nome}");
+    }
+}
+
+/// Na reta da curva há sempre um carro perto, e "trava mais tarde" nunca se diz a segunda vez. Uma volta
+/// assim não chega para a largar; à terceira passagem má, sim.
+#[test]
+fn three_bad_passes_without_a_second_chance_are_enough() {
+    let corre = |com_carro: usize| {
+        let mut c = Corrida::com(&[CEDO_NA_8], 3);
+        c.ditas.clear();
+        c.da(&[CEDO_NA_8]);
+        c.confere(&[(6, MAIS_TARDE_8)]);
+        c.perto = Some(true);
+        c.mais(&[CEDO_NA_8, tarde_na_3(250.0)], com_carro);
+        c
+    };
+    let mut c = corre(1);
+    assert_eq!(c.p.current(), Some(8));
+    c.perto = Some(false);
+    c.da(&[CEDO_NA_8]);
+    c.confere(&[(6, MAIS_TARDE_8), (8, MAIS_TARDE_8)]);
+    let mut c = corre(2);
+    assert_eq!(c.p.current(), None);
+    // A terceira má da 3 dá-lhe a vez.
+    c.da(&[CEDO_NA_8, tarde_na_3(250.0)]);
+    assert_eq!(c.p.current(), Some(3));
+    c.da(&[CEDO_NA_8, tarde_na_3(250.0)]);
+    c.confere(&[(6, MAIS_TARDE_8), (10, TRAVA_3)]);
+}
+
+/// Já não se pode dizer outra vez, mas a última passagem correu bem: fica, e o elogio ainda sai.
+#[test]
+fn after_a_good_pass_it_stays_for_the_praise() {
+    let mut c = Corrida::com(&[TARDE_NA_8], 3);
+    c.ditas.clear();
+    c.troco(&volta(6, &[]), 0.0..LEN);
+    c.orders.tyres = true;
+    c.fecha(&volta(6, &[]));
+    assert_eq!(c.p.current(), Some(8));
+    c.da(&[]);
+    c.confere(&[(6, ACELERA_8), (7, "igual 8")]);
+}
+
+/// Uma passagem inventada na mesma curva: a volta, o que perdeu (ms), e onde travou, a velocidade mínima e
+/// onde acelerou, a contar de uma igual para todas.
+fn passa(lap: u8, perdeu: f32, trava: f32, minima: f32, acelera: f32) -> Pass {
+    let seen = Corner {
+        number: 8,
+        apex_m: 1_100.0,
+        min_speed_kmh: 100.0 + minima,
+        apex_gear: 3,
+        brake_m: 1_000.0 + trava,
+        braked: true,
+        throttle_m: 1_150.0 + acelera,
+        window_m: (950.0, 1_250.0),
+    };
+    Pass {
+        lap,
+        stint: 0,
+        ms: 5_000.0 + perdeu,
+        seen,
+        clean: true,
+        car: Some(MACIOS),
+    }
+}
+
+/// Os erros que se repetem numa curva com estas passagens.
+fn repetidos(passes: &[Pass]) -> Vec<(Finding, f32, Pass, f32)> {
+    let site = Site {
+        place: passes[0].seen,
+        known: true,
+        split: false,
+        passes: passes.to_vec(),
+    };
+    let p = Priorities {
+        lap: passes.last().unwrap().lap,
+        ..Priorities::default()
+    };
+    p.habits(&site, &[], false)
+}
+
+/// Um piloto a sério não falha sempre os mesmos metros: o erro fica ora acima ora abaixo do limite. Vê-se
+/// no conjunto das más passagens, mas aí tem de custar mais.
+#[test]
+fn a_mistake_around_the_limit_counts_when_it_costs_enough() {
+    // Duas boas e três más, com estes metros a mais até acelerar a fundo.
+    let acelera = |perde: f32, m: [f32; 3]| {
+        let mut v = vec![passa(1, 0.0, 0.0, 0.0, 0.0), passa(2, 0.0, 0.0, 0.0, 0.0)];
+        v.extend((3..).zip(m).map(|(n, m)| passa(n, perde, 0.0, 0.0, m)));
+        let r: Vec<_> = repetidos(&v).into_iter().map(|r| r.0).collect();
+        r
+    };
+    let tarde = |by_m| vec![Finding::LateThrottle { by_m }];
+    assert_eq!(acelera(300.0, [30.0, 24.0, 10.0]), tarde(24.0));
+    assert_eq!(acelera(200.0, [30.0, 24.0, 10.0]), [], "custa pouco");
+    assert_eq!(acelera(300.0, [60.0, 12.0, 10.0]), [], "só numa");
+    assert_eq!(acelera(160.0, [30.0, 24.0, 28.0]), tarde(28.0), "em todas");
+
+    let com = |mas: [Pass; 3]| {
+        let mut v = vec![passa(1, 0.0, 0.0, 0.0, 0.0), passa(2, 0.0, 0.0, 0.0, 0.0)];
+        v.extend(mas);
+        let r: Vec<_> = repetidos(&v).into_iter().map(|r| r.0).collect();
+        r
+    };
+    // Uma mudança de caixa não tem meio: tem de se ver nas três.
+    let caixa = |quantas: usize| {
+        let mut mas = [3, 4, 5].map(|n| passa(n, 300.0, 0.0, 0.0, 0.0));
+        for p in mas.iter_mut().rev().take(quantas) {
+            p.seen.apex_gear = 4;
+        }
+        com(mas).len()
+    };
+    assert_eq!([2, 3].map(caixa), [0, 1]);
+    // Numa delas só levantou o pé: onde travou nessa não se compara.
+    let cedo = |travou: bool| {
+        let mut mas = [-30.0, -20.0, -5.0].map(|m| passa(0, 300.0, m, 0.0, 0.0));
+        for (n, p) in (3..).zip(&mut mas) {
+            p.lap = n;
+        }
+        mas[2].seen.braked = travou;
+        com(mas)
+    };
+    assert_eq!(cedo(true), [Finding::BrakesEarly { by_m: 20.0 }]);
+    assert_eq!(cedo(false), []);
+    // Quem trava tarde passa devagar por isso: nunca "mais velocidade".
+    let devagar = |tarde: f32| {
+        com([
+            passa(3, 300.0, tarde, -9.0, 0.0),
+            passa(4, 300.0, tarde, -7.0, 0.0),
+            passa(5, 300.0, tarde, -2.0, 0.0),
+        ])
+    };
+    assert_eq!(devagar(0.0), [Finding::SlowApex { by_kmh: 7.0 }]);
+    assert_eq!(devagar(10.0), []);
+    // Numa trava tarde, noutra passa devagar: ao meio parece um erro que ele só fez uma vez.
+    let misturado = [
+        passa(3, 300.0, 30.0, -10.0, 0.0),
+        passa(4, 300.0, 30.0, 0.0, 0.0),
+        passa(5, 300.0, 0.0, -10.0, 0.0),
+    ];
+    assert_eq!(com(misturado), []);
+
+    // Na corrida: a frase leva os metros do meio, e o que todas as curvas perdem continua a não contar.
+    let voltas = |todas: bool| {
+        let mut c = Corrida::com(&[], 0);
+        for m in [30.0, 24.0, 10.0, 24.0] {
+            let erros = NUMEROS.map(|n| (n, Acelera(m), 300.0));
+            c.da(if todas { &erros } else { &erros[3..4] });
+        }
+        c.frases()
+    };
+    let frase = "A seguir, curva 8: acelera a fundo 25 metros mais cedo.";
+    assert_eq!(voltas(false)[1], (6, frase.into()));
+    assert_eq!(voltas(true), []);
+}
+
+/// O que ele faz bem é o meio das duas melhores passagens: uma só pode ter sido sorte. A perda continua a ser
+/// para a melhor.
+#[test]
+fn what_he_does_well_is_the_middle_of_his_two_best_passes() {
+    let boa = passa(2, 20.0, -10.0, 4.0, 6.0);
+    let melhor = passa(1, 0.0, 0.0, 0.0, 0.0);
+    // Passou uma vez a 100 km/h e outra a 104: com 96 falta-lhe para o meio, e com 98 não.
+    for (minima, quantos) in [(-4.0, 1), (-2.0, 0)] {
+        let mas = [3, 4, 5].map(|n| passa(n, 300.0, -10.0, minima, 0.0));
+        let r = repetidos(&[&[melhor, boa][..], &mas].concat());
+        assert_eq!(r.len(), quantos, "{minima}");
+        for (f, perda, alvo, _) in &r {
+            assert_eq!((alvo.lap, alvo.ms, *perda), (1, 5_000.0, 300.0));
+            assert_eq!(alvo.seen.min_speed_kmh, 102.0);
+            assert_eq!(*f, Finding::SlowApex { by_kmh: 6.0 });
+        }
+    }
+
+    // Que passagem faz de segunda melhor: vê-se em onde se manda travar.
+    let trava = |outras: &[Pass]| {
+        let passes = [&[melhor], outras].concat();
+        let s = Site {
+            place: melhor.seen,
+            known: true,
+            split: false,
+            passes,
+        };
+        let c = s.usual(&melhor).seen;
+        (c.brake_m, c.min_speed_kmh, c.throttle_m)
+    };
+    let so_a_melhor = (1_000.0, 100.0, 1_150.0);
+    let terceira = passa(3, 40.0, -20.0, 0.0, 0.0);
+    assert_eq!(trava(&[terceira, boa]), (995.0, 102.0, 1_153.0));
+    assert_eq!(trava(&[]), so_a_melhor);
+    let gasto = |wear: f32, damage: u8| {
+        Some(CarForm {
+            wear_pct: Some(wear),
+            damage_pct: [damage, 0, 0, 0, 0],
+            ..MACIOS
+        })
+    };
+    // Com a asa partida, com pneus muito mais gastos, suja, ou da mesma volta: não entra.
+    let nao = [
+        Pass {
+            car: gasto(5.0, 80),
+            ..boa
+        },
+        Pass {
+            car: gasto(45.0, 0),
+            ..boa
+        },
+        Pass { car: None, ..boa },
+        Pass {
+            clean: false,
+            ..boa
+        },
+        Pass { lap: 1, ..boa },
+    ];
+    for p in nao {
+        assert_eq!(trava(&[p]), so_a_melhor, "{p:?}");
+        assert_eq!(trava(&[p, terceira]).0, 990.0, "{p:?}");
+    }
+    // Numa travou e na outra só levantou o pé: ao meio disso não há nada.
+    let mut levantou = boa;
+    levantou.seen.braked = false;
+    assert_eq!(trava(&[levantou]), so_a_melhor);
+}
+
+/// A sombra diz quantas passagens não contaram e porquê: sem isto não se sabe o que calou o engenheiro numa
+/// corrida a sério.
+#[test]
+fn the_shadow_says_why_the_passes_did_not_count() {
+    let valor = |c: &Corrida, nome: &str| {
+        let mut v = c.contadas.values.iter();
+        v.find(|v| v.0 == nome).map(|v| v.1 as usize)
+    };
+    let confere = |c: &Corrida, esperado: &[(&str, usize)]| {
+        assert_eq!(c.contadas.rule, PASSES_RULE);
+        for (nome, v) in &c.contadas.values {
+            let e = esperado.iter().find(|e| e.0 == *nome).map_or(0, |e| e.1);
+            assert_eq!(*v as usize, e, "{nome}: {:?}", c.contadas);
+        }
+        assert_eq!(valor(c, "curvas"), Some(6));
+    };
+    let mut c = Corrida::com(&[], 0);
+    confere(&c, &[("curvas", 6), ("contaram", 6)]);
+    // Um carro à frente antes da 8, que continua lá na 11 com outro atrás, e uma ordem na 3.
+    c.orders = Orders {
+        fuel: true,
+        tyres: false,
+        lift: vec![3],
+    };
+    let l = volta(3, &[]);
+    c.troco(&l, 0.0..onde(8) - 150.0);
+    c.p.dirty_by(3, onde(8) - 150.0, Why::Ahead);
+    for d in [onde(11) - 100.0, onde(11) - 80.0] {
+        c.p.dirty_by(3, d, Why::Ahead);
+        c.p.dirty_by(3, d, Why::Behind);
+    }
+    c.fecha(&l);
+    let esperado = [
+        ("curvas", 6),
+        ("contaram", 3),
+        ("carro_frente", 2),
+        ("carro_atras", 1),
+        ("levantar", 1),
+    ];
+    confere(&c, &esperado);
+    assert_eq!(c.contadas.lap, 3);
+    // Anulada, com um carro ao lado na 5.
+    c.orders = Orders::default();
+    let l = volta(4, &[]);
+    c.p.dirty_by(4, onde(5), Why::Beside);
+    c.p.void_lap(4, 1_000.0);
+    (c.carro, c.perto) = (None, None);
+    c.fecha_como(&l, false);
+    let esperado = [
+        ("curvas", 6),
+        ("carro_lado", 1),
+        ("anulada", 6),
+        ("sem_estado_do_carro", 1),
+        ("sem_os_outros_carros", 1),
+    ];
+    confere(&c, &esperado);
+    // Safety Car: a volta toda, e não é culpa de ninguém.
+    (c.carro, c.perto) = (Some(MACIOS), Some(false));
+    let l = volta(5, &[]);
+    c.p.dirty(5, onde(2));
+    c.fecha_como(&l, false);
+    confere(&c, &[("curvas", 6), ("devagar", 1), ("volta_a_parte", 6)]);
+    // Só se mede: nada disto fala nem entra nas outras linhas.
+    assert!(c.ditas.is_empty() && c.p.take_shadow().is_empty());
+}
+
+/// O que se diria a quem fez estas passagens, pela ordem em que se corrige.
+fn pedidos(passes: &[Pass]) -> Vec<String> {
+    let todos = repetidos(passes).into_iter();
+    let texto = todos.map(|(f, perda, alvo, _)| advice(8, &alvo.seen, &f, perda).message);
+    texto.map(|t| t.replace("Curva 8: ", "")).collect()
+}
+
+/// Só acertou a curva uma vez, e a segunda melhor passagem já traz o erro: os metros são os que faltam para
+/// a boa, e não metade.
+#[test]
+fn who_got_it_right_only_once_hears_every_metre() {
+    let com = |trava: f32, minima: f32, acelera: f32| {
+        let mas = [2, 3, 4, 5].map(|n| passa(n, 300.0, trava, minima, acelera));
+        pedidos(&[&[passa(1, 0.0, 0.0, 0.0, 0.0)][..], &mas].concat())
+    };
+    assert_eq!(com(30.0, -12.0, 0.0), ["trava 30 metros mais cedo."]);
+    assert_eq!(com(60.0, -12.0, 0.0), ["trava 60 metros mais cedo."]);
+    assert_eq!(
+        com(0.0, 0.0, 50.0),
+        ["acelera a fundo 50 metros mais cedo."]
+    );
+    // Uma só passagem pode ter sido sorte: um atraso pequeno no acelerador ou uns km/h a menos, vistos só
+    // contra ela, ainda não chegam.
+    assert_eq!(com(0.0, 0.0, 35.0), [""; 0]);
+    assert_eq!(com(0.0, -8.0, 0.0), [""; 0]);
+    // Com duas boas, chegam.
+    let duas = |minima: f32, acelera: f32| {
+        let boas = [1, 2].map(|n| passa(n, 0.0, 0.0, 0.0, 0.0));
+        let mas = [3, 4, 5].map(|n| passa(n, 300.0, 0.0, minima, acelera));
+        pedidos(&[&boas[..], &mas].concat())
+    };
+    assert_eq!(duas(0.0, 35.0), ["acelera a fundo 35 metros mais cedo."]);
+    assert_eq!(duas(-8.0, 0.0), ["leva mais velocidade."]);
+    // Mais metros do que os que se dizem: já não é a mesma maneira de fazer a curva.
+    assert_eq!(com(0.0, 0.0, 110.0), [""; 0]);
+}
+
+/// A melhor passagem travou aos 1000 m e a segunda aos 1018. Nas más trava aos 1014 e passa devagar por isso:
+/// "mais velocidade" era o contrário do que ele precisa.
+#[test]
+fn a_late_second_best_does_not_turn_late_braking_into_slow_corners() {
+    let com = |segunda: f32, mas: f32| {
+        let boas = [
+            passa(1, 0.0, 0.0, 0.0, 0.0),
+            passa(2, 60.0, segunda, -2.0, 0.0),
+        ];
+        let mas = [3, 4, 5].map(|n| passa(n, 400.0, mas, -12.0, 0.0));
+        pedidos(&[&boas[..], &mas].concat())
+    };
+    assert_eq!(com(18.0, 14.0), [""; 0]);
+    assert_eq!(com(0.0, 14.0), [""; 0]);
+    // Quem trava no sítio passa mesmo devagar.
+    assert_eq!(com(18.0, 0.0), ["leva mais velocidade."]);
+}
+
+/// Nunca se manda travar mais tarde do que ele travou na melhor passagem, nem a quem já trava depois disso.
+#[test]
+fn braking_later_never_goes_past_his_best_pass() {
+    let com = |segunda: f32, mas: f32| {
+        let boas = [
+            passa(1, 0.0, 0.0, 0.0, 0.0),
+            passa(2, 20.0, segunda, 0.0, 0.0),
+        ];
+        let mas = [3, 4, 5].map(|n| passa(n, 300.0, mas, 0.0, 0.0));
+        pedidos(&[&boas[..], &mas].concat())
+    };
+    assert_eq!(com(0.0, -20.0), ["trava 15 metros mais tarde."]);
+    assert_eq!(com(80.0, 10.0), [""; 0]);
+    assert_eq!(com(80.0, -10.0), [""; 0]);
+    // Já travou mais tarde do que na melhor, e até duas vezes, mas foi pior.
+    let mais_tarde = |mas: f32| {
+        let boas = [(1, 0.0, 0.0), (2, 20.0, 18.0), (3, 100.0, 25.0)];
+        let boas = boas.map(|(n, perde, trava)| passa(n, perde, trava, 0.0, 0.0));
+        let mas = [4, 5, 6].map(|n| passa(n, 300.0, mas, 0.0, 0.0));
+        pedidos(&[&boas[..], &mas].concat())
+    };
+    assert_eq!(mais_tarde(-8.0), [""; 0]);
+    assert_eq!(mais_tarde(-20.0), ["trava 15 metros mais tarde."]);
+}
+
+/// Um erro que se viu em todas as más passagens passa à frente de outro que só se viu em duas.
+#[test]
+fn what_was_seen_every_time_comes_first() {
+    // Nas três acelera 40 m tarde. Em duas, ou nas três, passa devagar, e trava também tarde ou não.
+    let com = |trava: f32, minima: f32| {
+        let boas = [1, 2].map(|n| passa(n, 0.0, 0.0, 0.0, 0.0));
+        let mas = [(3, -9.0), (4, -8.0), (5, minima)];
+        let mas = mas.map(|(n, v)| passa(n, 300.0, trava, v, 40.0));
+        pedidos(&[&boas[..], &mas].concat())
+    };
+    let (trava, velocidade, acelera) = (
+        "trava 25 metros mais cedo.",
+        "leva mais velocidade.",
+        "acelera a fundo 40 metros mais cedo.",
+    );
+    assert_eq!(com(0.0, 0.0), [acelera, velocidade]);
+    assert_eq!(com(25.0, 0.0), [acelera, trava]);
+    // Os dois sempre: a causa antes do efeito, como dantes.
+    assert_eq!(com(0.0, -8.0), [velocidade, acelera]);
+    assert_eq!(com(25.0, -8.0), [trava, acelera]);
+}
+
+/// Corrigiu só metade: não se elogia enquanto a curva ainda custar o que fazia dela prioridade, e a segunda
+/// vez pede o que falta, e não outra vez o mesmo.
+#[test]
+fn the_second_time_it_asks_for_what_is_still_missing() {
+    let cena = |erro: Erro, custa: f32| {
+        let mut c = Corrida::com(&[(8, erro, custa)], 3);
+        c.ditas.clear();
+        c
+    };
+    for (antes, depois, primeira, segunda) in [
+        (
+            Tarde(60.0),
+            Tarde(25.0),
+            "A seguir, curva 8: trava 60 metros mais cedo.",
+            "A seguir, curva 8: trava 25 metros mais cedo.",
+        ),
+        (
+            Acelera(60.0),
+            Acelera(30.0),
+            "A seguir, curva 8: acelera a fundo 60 metros mais cedo.",
+            "A seguir, curva 8: acelera a fundo 30 metros mais cedo.",
+        ),
+    ] {
+        let mut c = cena(antes, 600.0);
+        c.mais(&[(8, depois, 300.0)], 2);
+        c.confere(&[(6, primeira), (7, segunda)]);
+        // Um flashback para antes da curva apaga o que ele tinha melhorado: pede-se outra vez tudo.
+        let mut c = cena(antes, 600.0);
+        c.da(&[(8, antes, 600.0)]);
+        c.ditas.clear();
+        c.troco(&volta(7, &[(8, depois, 300.0)]), 0.0..onde(11));
+        c.p.on_flashback(7, 10.0);
+        c.troco(&volta(7, &[(8, antes, 600.0)]), 10.0..onde(8));
+        c.confere(&[(7, primeira), (7, primeira)]);
+    }
+    // Travou onde se pediu e ainda perde 300 ms: não está bem, e pedir o mesmo não serve de nada.
+    let mut c = cena(Tarde(60.0), 600.0);
+    c.mais(&[(8, Nada, 300.0)], 4);
+    c.confere(&[(6, "A seguir, curva 8: trava 60 metros mais cedo.")]);
+    // Perde menos do que o que fazia dela prioridade: melhorou.
+    let mut c = cena(Tarde(60.0), 600.0);
+    c.mais(&[(8, Nada, 100.0)], 2);
+    c.confere(&[
+        (6, "A seguir, curva 8: trava 60 metros mais cedo."),
+        (7, "boa travagem"),
+    ]);
+}
+
+/// Já ouviu o conselho e entretanto fez a curva melhor do que nunca: o elogio e a segunda vez contam com essa.
+#[test]
+fn after_the_tip_the_target_is_still_his_best_pass() {
+    let mut c = Corrida::com(&[TRAVA_TARDE], 3);
+    c.ditas.clear();
+    c.da(&[]);
+    let antes = c.p.open.as_ref().unwrap().c.target;
+    // Trava 20 metros mais cedo do que nunca e ganha 200 ms às melhores.
+    let mut l = volta(7, &[(8, Cedo(20.0), 0.0)]);
+    let mut s = l.samples().to_vec();
+    for x in s.iter_mut().filter(|x| x.distance_m > onde(8)) {
+        x.time_ms -= 200;
+    }
+    l = Lap::new(7, l.time_ms - 200, true, LEN, s);
+    c.p.open.as_mut().unwrap().judged.clear();
+    c.troco(&l, 0.0..LEN);
+    c.fecha(&l);
+    let alvo = c.p.open.as_ref().unwrap().c.target;
+    assert!(alvo.ms < antes.ms - 150.0, "{} {}", alvo.ms, antes.ms);
+    assert!((15.0..25.0).contains(&(antes.seen.brake_m - alvo.seen.brake_m)));
+    // Volta ao erro: os metros são até essa, e não até onde travava dantes.
+    let metros = |c: &Corrida| match c.p.open.as_ref().unwrap().asks().finding {
+        Finding::BrakesLate { by_m } => by_m,
+        f => panic!("{f:?}"),
+    };
+    let dantes = metros(&c);
+    c.troco(&volta(8, &[TRAVA_TARDE]), 0.0..onde(11));
+    let agora = metros(&c);
+    assert!((15.0..25.0).contains(&(agora - dantes)), "{dantes} {agora}");
+}
+
+/// Já se mandou parar nesta volta: um conselho para a seguinte era para outros pneus.
+#[test]
+fn nothing_is_asked_for_the_lap_after_the_stop() {
+    let corre = |curva: u8, boxes: bool, quando: CallTiming| {
+        let erro = (curva, Acelera(40.0), 200.0);
+        let mut c = Corrida::com(&[], 0);
+        c.prefs.race_timing = quando;
+        c.mais(&[erro], 3);
+        c.ditas.clear();
+        c.boxes = boxes;
+        c.da(&[erro]);
+        c.ditas.iter().filter(|d| d.1 > 0.0).count()
+    };
+    use CallTiming::{AfterCorner, BeforeCorner};
+    // A primeira curva diz-se antes da meta, para a volta a seguir.
+    assert_eq!([false, true].map(|b| corre(2, b, BeforeCorner)), [1, 0]);
+    assert_eq!([false, true].map(|b| corre(8, b, AfterCorner)), [1, 0]);
+    // A 8 ainda se faz nesta volta.
+    assert_eq!([false, true].map(|b| corre(8, b, BeforeCorner)), [1, 1]);
+}
+
+/// Uma chicane que se lia como uma curva só custou muito, e depois passou a ler-se como duas. O que lá se
+/// perdeu não desaparece: enquanto contar, não é verdade que se perdeu mais noutra curva.
+#[test]
+fn what_a_chicane_cost_before_it_was_two_corners_still_counts() {
+    let curvas = [
+        (2, 350.0),
+        (3, 950.0),
+        (5, 1_550.0),
+        (8, 2_150.0),
+        (9, 2_280.0),
+        (11, 2_850.0),
+        (12, 3_450.0),
+    ];
+    let pista = curvas.map(|c| spec(c.1, 90.0, 2));
+    let corre = |na_chicane: f32| {
+        let mut c = Corrida::nova();
+        let oficial = |(number, at_m)| OfficialCorner { number, at_m };
+        c.coach.set_official(curvas.map(oficial).to_vec());
+        for n in 1..=6 {
+            let erros = match n {
+                1 => vec![(350.0, Nada, 2_000.0)],
+                2 => vec![(2_280.0, Nada, na_chicane)],
+                3 => vec![],
+                _ => vec![(3_450.0, Acelera(40.0), 200.0)],
+            };
+            let mut l = volta_com(n, &pista, &erros);
+            if n <= 2 {
+                // Leva o travão da 8 até à 9: lê-se uma curva só.
+                let mut s = l.samples().to_vec();
+                for x in &mut s {
+                    if (2_151.0..2_279.0).contains(&x.distance_m) {
+                        (x.brake, x.throttle) = (0.2, 0.0);
+                        x.speed_kmh = x.speed_kmh.min(95.0);
+                    }
+                }
+                l = Lap::new(n, l.time_ms, true, LEN, s);
+            }
+            c.troco(&l, 0.0..LEN);
+            c.fecha_como(&l, n > 1);
+            assert_eq!(c.coach.corners().len(), if n < 3 { 6 } else { 7 }, "{n}");
+        }
+        assert!(c.p.sites.iter().any(|s| s.split));
+        c.frases()
+    };
+    // Na 12 perdeu 600 ms ao todo.
+    assert_eq!(corre(900.0), []);
+    assert_eq!(corre(400.0), [(7, "anúncio 12".into())]);
+}
+
+/// Fez a curva outra vez mal e já se pedem outros metros: na mesma volta, conta-se de novo onde cabe a frase
+/// nova.
+#[test]
+fn the_new_phrase_has_to_fit_too() {
+    let corre = |nova_ms: u32| {
+        let mut c = Corrida::com(&[(2, Tarde(60.0), 600.0)], 3);
+        // A dos 25 metros só cabe se começar antes da meta.
+        let ms = move |t: &str| match t {
+            t if t.contains(" 25 ") => Some(2_500),
+            t if t.contains(" 35 ") => Some(nova_ms),
+            _ => Some(800),
+        };
+        c.p.set_recorded(Recorded::new(|_| true).with_ms(ms));
+        // Na volta 6 passa um carro no fim, e a frase fica por dizer.
+        let l = volta(6, &[(2, Tarde(25.0), 300.0)]);
+        c.troco(&l, 1.0..onde(12));
+        c.fecha(&l);
+        let l = volta(7, &[(2, Tarde(45.0), 300.0)]);
+        c.troco(&l, 0.0..onde(3));
+        let cabe = c.p.open.as_ref().unwrap().slot;
+        assert!(cabe.is_some_and(|(n, s)| n == 7 && s.is_some() == (nova_ms < 10_000)));
+        c.troco(&l, onde(3)..LEN);
+        let ditas = c.frases().into_iter().map(|f| f.1);
+        ditas.collect::<Vec<_>>()
+    };
+    let pede = |m: u8| format!("A seguir, curva 2: trava {m} metros mais cedo.");
+    // Ao meio das duas passagens que fez desde que o ouviu.
+    assert_eq!(corre(800), [pede(60), pede(35)]);
+    assert_eq!(corre(30_000), [pede(60)]);
 }
