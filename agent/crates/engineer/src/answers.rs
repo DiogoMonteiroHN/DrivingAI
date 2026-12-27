@@ -10,8 +10,8 @@ use crate::race_follow::WINDOW_OPEN;
 use crate::speech::Recorded;
 use crate::speech::corrida::{
     BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, LONGE_DO_DA_FRENTE,
-    LONGE_DO_DE_TRAS, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PNEUS_BEM, SEM_VOLTA_VALIDA, VER_PAINEL,
-    com_numero, ultima_volta,
+    LONGE_DO_DE_TRAS, MODO_MEDIO, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PNEUS_BEM, SEM_VOLTA_VALIDA,
+    VER_PAINEL, com_numero, ultima_volta,
 };
 use crate::stint::{READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
 use crate::voice_request::{Question, best_lap_call};
@@ -65,6 +65,10 @@ pub struct Facts {
     /// corrida, ao ritmo medido.
     pub tyres_end: Option<(Option<f32>, f32)>,
     pub battery_pct: Option<f32>,
+    /// O gasto e o recuperado (MJ) na última volta que fechou.
+    pub battery_lap: Option<(f32, f32)>,
+    /// Deixou o modo de energia forte ligado sem razão ([`crate::energy::EnergyCoach::forgot_mode`]).
+    pub mode_left_on: bool,
 }
 
 /// Uma resposta: o que se ouve (texto em PT-PT, sempre gravado) e o que o ecrã mostra (na língua da
@@ -581,10 +585,28 @@ fn battery(f: &Facts, l: Lingua) -> Reply {
     } else if pct >= BATTERY_FULL_PCT {
         Some(BATERIA_CHEIA)
     } else {
-        BATTERY_HALF_PCT.contains(&pct).then_some(BATERIA_A_MEIO)
+        // Nem baixa, nem a meio, nem cheia: o que há a fazer, se há, serve-lhe mais do que o painel.
+        let half = BATTERY_HALF_PCT.contains(&pct).then_some(BATERIA_A_MEIO);
+        half.or_else(|| f.mode_left_on.then_some(MODO_MEDIO))
     };
     let sinal = if l == Lingua::EnGb { "%" } else { " %" };
-    let screen = format!("{nome}: {}{sinal}.", pct.round() as u8);
+    let mut screen = format!("{nome}: {}{sinal}.", pct.round() as u8);
+    if let Some((spent, got)) = f.battery_lap {
+        let mj = |x: f32| format!("{x:.1}").replace('.', &l.decimal().to_string());
+        let (spent, got) = (mj(spent), mj(got));
+        screen += &match l {
+            Lingua::PtPt => format!(" Na última volta gastaste {spent} MJ e recuperaste {got} MJ."),
+            Lingua::PtBr => {
+                format!(" Na última volta você gastou {spent} MJ e recuperou {got} MJ.")
+            }
+            Lingua::EsEs => {
+                format!(" En la última vuelta gastaste {spent} MJ y recuperaste {got} MJ.")
+            }
+            Lingua::EnGb => {
+                format!(" On the last lap you used {spent} MJ and recovered {got} MJ.")
+            }
+        };
+    }
     (say.map(Into::into), screen)
 }
 

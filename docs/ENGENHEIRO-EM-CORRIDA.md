@@ -29,7 +29,7 @@ Nada foi mudado no repositório e nenhum teste do projeto foi corrido para este 
    Um erro que anda à volta do limite também serve, se as 3 perderam tempo e a curva custa 250 ms ou mais (secção 5). Para pedir outra mudança, não.
 9. **Falam já:** prioridades, pedidos por voz, Overtake, modo esquecido, pneus e combustível com contas certas.
    **Ficam em sombra** (mede, guarda no PC, não fala): levantar para recarregar, bateria baixa ou cheia, "modo de energia máximo", asa ativa, bloqueio, patinagem,
-   subviragem, repartição, diferencial e asa. "Ficou sem bateria numa reta" pode falar já na 0.2.4 se a análise das voltas guardadas o confirmar (secção 7).
+   subviragem, repartição, diferencial e asa. "Ficou sem bateria numa reta" também, até a análise das voltas guardadas o confirmar (secção 7).
 10. **A paragem nunca parece pedida.** A resposta certa é "Entendido. A paragem pede-se no jogo.", por gravar. Nunca se responde só "Entendido.".
 
 ---
@@ -568,7 +568,7 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 | "quando paramos?" | "Paramos na volta doze." `pit.on_lap` + `lap.end.12`; com a janela aberta, `plan.pit_window_open` | Painel, também depois da primeira paragem |
 | "como estão os pneus?" | "Os pneus estão bem." `tyres.ok`; com 60 % ou mais, ou a 2 voltas disso, `tyres.worn`; se a ordem de os poupar vale, `mode.save_tyres`; se a que vale é a da traseira, `tyres.rear_exit` | Painel com os 4 desgastes |
 | "os pneus aguentam até ao fim?" | "Os pneus estão bem." só se, ao ritmo medido, acabam a corrida com menos de 45 % | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim, ou "Ainda não se sabe se chegam ao fim." |
-| "como está a bateria?" | `energy.battery_low`, `energy.battery_full` ou "Bateria a meio." `energy.battery_half` | Painel com a percentagem |
+| "como está a bateria?" | `energy.battery_low`, `energy.battery_full` ou "Bateria a meio." `energy.battery_half`; onde nenhuma serve, "Volta ao modo de energia médio." `energy.medium`, se o deixou esquecido (P3) | Painel com a percentagem. O ecrã diz também o gasto e o recuperado na última volta |
 | os pneus, o combustível, a bateria, os tempos ou a paragem de outro carro | "Tens os detalhes no painel." | Painel: "Dos outros carros só sei a distância." |
 | "repete" | A última frase, se ainda for verdade. Se foi a resposta a uma pergunta, responde-se outra vez com o que há agora | Painel: "Não há nada para repetir agora." |
 | Um pedido que não se percebe | `prefs.not_understood` (como hoje) | |
@@ -700,26 +700,44 @@ menu das boxes; e se a regra dos dois compostos se aplica nas corridas em que o 
 Desde a 0.2.3 a app grava em cada volta, de 5 em 5 metros, a energia (canal 3), o modo (4), a potência elétrica (6), a asa ativa (8) e o Overtake ativo (9), além da velocidade e dos pedais.
 **Não é preciso esperar por corridas novas:** corre-se a regra "ficou sem bateria numa reta" sobre essas voltas, fora do repositório e só em leitura, e veem-se 20 a 30 casos à mão.
 
-- Se 8 em cada 10 casos estiverem certos e nenhum disser uma coisa falsa, a frase fala já na 0.2.4.
+- Se 8 em cada 10 casos estiverem certos e nenhum disser uma coisa falsa, a frase passa a falar (`RAN_OUT`).
 - Se não, fica em sombra, e o resumo do fim diz só o facto.
-- A mesma análise responde a: quanto recupera ele por volta, em que retas acaba a bateria, e que valores de repartição e de diferencial aparecem (mínimo, máximo e passo).
+- A mesma análise responde a: quanto recupera ele por volta, e em que retas acaba a bateria. Os valores de repartição e de diferencial ficam para o P5: a ferramenta não os mostra.
 
-O que não está gravado, e por isso não se pode confirmar assim: o limite de recuperação da volta, quando o Overtake fica disponível, e as distâncias que o jogo publica.
+**Por fazer (27/12/2026):** faltam os ficheiros das voltas. Por isso a frase está em sombra. A ferramenta está pronta e só foi vista com voltas inventadas:
+`cargo run --release -p drivingai-pipeline --example bateria_nas_voltas -- <pasta> [números das sessões]` (dentro de `agent/`).
+Lê a pasta da fila da app ou uma cópia dos ficheiros do servidor, sem rede e sem escrever nada. Diz, reta a reta e volta a volta, onde ficou sem bateria e se a regra falaria. É a mesma regra da corrida (`RanOut`), e não outra igual.
+As voltas são dados pessoais do piloto: corre-se fora do repositório, e o que sai dela não se junta a ele.
+
+- **Só contam corridas com carros de 2026**, que é onde a regra vale: num treino ou na qualificação gasta-se a bateria de propósito. Na fila da app é o `sessao.json` que o diz; as outras sessões mostram-se à parte.
+- **As cópias do servidor não dizem que sessão foi.** Mostram-se, mas ficam fora do total até o piloto as confirmar: escrevem-se os números delas depois da pasta.
+- **Um ficheiro estragado pode não se notar**, porque os formatos não têm soma de controlo. Recusa-se uma volta com os canais de outra (número, pista ou tempo diferentes),
+  e fica de fora, com aviso, a volta em que a carga salta mais do que é possível entre dois pontos (mais de 500 kW e 150 kJ de folga [nosso]; o regulamento de 2026 fica nos 350 kW).
+
+O que não está gravado, e por isso não se pode confirmar assim: o limite de recuperação da volta, quando o Overtake fica disponível, as distâncias que o jogo publica, os pneus de cada volta, onde iam os outros carros,
+e se havia Safety Car ou bandeira amarela.
+Na ferramenta, uma volta "parecida" é só a que saiu da curva à mesma velocidade: um caso com carros à volta tem de se ver à mão. As curvas têm lá o número da ordem das travagens, que pode não ser o oficial: valem os metros.
 
 ### O que o piloto ouve já
 
 | Situação | Frase (ids) | Quando | Quando se cala |
 |---|---|---|---|
-| O Overtake ficou disponível e há bateria para o usar | "Overtake disponível." `energy.overtake_available`. Com o sítio certo: + `energy.overtake_use_exit` + `corner.end.8` | Na primeira reta, uma vez por abertura e no máximo de 2 em 2 voltas | Já ativo; carro ao lado; Safety Car; qualificação; menos de 15 % de bateria; Overtake desligado pela direção de prova (`OVDI`); ele usou-o sozinho nas 2 últimas aberturas |
-| Modo forte esquecido | "Volta ao modo de energia médio." `energy.medium` | Regra em baixo | Overtake ativo; carro a menos de 1 s; 2 últimas voltas; ajuda de ERS ligada. Repete só ao fim de 3 voltas |
-| Ficou sem bateria numa reta (**se a análise o confirmar**) | "Guarda energia na reta para a saída da curva oito." `energy.save_for` + `corner.end.8` | Na meta ou na reta antes, uma vez por volta e 2 vezes por corrida em cada reta | Carro a menos de 1,5 s; ajuda de ERS ligada; não perdeu tempo com isso |
+| O Overtake ficou disponível e há bateria para o usar | "Overtake disponível." `energy.overtake_available`. Com o sítio certo: + `energy.overtake_use_exit` + `corner.end.8` | Na primeira reta, uma vez por abertura e no máximo de 2 em 2 voltas | Já ativo; carro ao lado; bandeira amarela; Safety Car; qualificação; menos de 15 % de bateria; Overtake desligado pela direção de prova (`OVDI`); ele usou-o sozinho nas 2 últimas aberturas |
+| Modo forte esquecido | "Volta ao modo de energia médio." `energy.medium` | Regra em baixo | Overtake ativo, ou disponível e por usar; piloto em modo Atacar ou Defender; carro a menos de 1,5 s, ou não se sabe onde andam; carro ao lado; bandeira amarela; 2 últimas voltas; ajuda de ERS ligada. Repete só ao fim de 3 voltas |
+| Ficou sem bateria numa reta (**em sombra até a análise o confirmar**) | "Guarda energia na reta para a saída da curva oito." `energy.save_for` + `corner.end.8` | Na meta ou na reta antes, uma vez por volta e 2 vezes por corrida em cada reta | Carro a menos de 1,5 s; ajuda de ERS ligada; não perdeu tempo com isso |
 
-- **O sítio do Overtake** só se diz se a energia de agora, mais o que ele costuma recuperar até lá, chegar para o gasto normal dele nessa reta. Senão sai só "Overtake disponível.".
-  A saída sugerida é a da curva que abre a reta onde ele mais ganhou nas próprias voltas; sem 2 voltas parecidas, a que abre a reta mais comprida; sem número certo, só a primeira parte.
+- **O sítio do Overtake** só se diz se a energia de agora, com o que ele costuma gastar e recuperar até lá, chegar para o gasto normal dele nessa reta. Senão sai só "Overtake disponível.".
+  A saída sugerida é a da curva que abre a reta onde ele mais ganhou nas próprias voltas; sem 2 passagens parecidas, a que abre a reta mais comprida. Contam as que faltam nesta volta: se a melhor é a reta em que já vai, sai só a primeira parte.
+  Também sai só a primeira parte numa pista sem números oficiais, sem 1 volta limpa para saber o gasto dele, ou se a frase não acabar antes da travagem dessa curva.
 - **"Overtake indisponível." não se diz.** Gasta uma frase por volta e o piloto não faz nada com ela.
 - **Modo esquecido:** modo 2 ou 3 ligado em 2 travagens seguidas, com uma **reta inteira de 300 m ou mais entre as duas** e energia a descer. Duas travagens a 150 m uma da outra
   não contam. Diz-se quando a velocidade já subiu menos de 5 km/h no último segundo, ou quando a potência elétrica está a zero: nunca no meio de uma reta em que o boost ainda ajuda.
-  A potência ainda desce até 3,5 s depois de largar o botão [EA].
+  **Isto vale onde a frase se ouve, e não só onde nasce.** Se já não cabe antes da travagem, sai da fila e tenta-se na reta seguinte em que caiba: não se guarda para a saída da curva.
+  A potência ainda desce até 3,5 s depois de largar o botão [EA]. Um zero só conta como "sem potência" depois de o jogo já ter dado potência nessa sessão: um canal em falta não é o mesmo.
+- **Quem está a lutar com um carro gasta a bateria de propósito** [nosso]. Por isso a frase do modo cala-se com o Overtake disponível (o engenheiro acabou de o anunciar) e nos modos Atacar e Defender.
+  No Defender também, porque é nas retas que se defende, e com o modo forte. Com o Overtake desligado pela direção de prova, a disponibilidade não conta.
+- **Quem conduz de forma irregular ouve o mesmo.** Nem o Overtake nem o modo esquecido precisam de voltas iguais. "Ficou sem bateria" também não: além da passagem parecida, conta o mínimo que perdeu
+  na própria passagem, que é o tempo a mais por andar mais devagar do que ia quando a potência acabou.
 
 ### O que fica em sombra, por ordem de interesse
 
@@ -730,57 +748,98 @@ O que não está gravado, e por isso não se pode confirmar assim: o limite de r
 | Fim da corrida com bateria a mais | `energy.max_from` + `corner.end.N` | 2 últimas voltas, energia acima do gasto normal dele | O piloto dizer que percebe "modo de energia máximo" como o boost |
 | O de trás tem Overtake e está a menos de 1 s | "Defende o interior." `mode.defend` | À entrada de uma reta de 600 m ou mais | Que `overtake_available` dos outros carros é de confiança |
 | Bateria baixa | `energy.battery_low` | 15 % ou menos na meta | Que andar perto do vazio custa mesmo tempo |
-| Bateria cheia | `energy.battery_full` | No máximo visto e sem subir em 2 travagens fortes | O que faz o contador do recuperado com a bateria cheia |
+| Bateria cheia | `energy.battery_full` | No máximo visto e sem subir em 2 travagens fortes seguidas | O que faz o contador do recuperado com a bateria cheia |
 | Boost que não rende | `energy.save_for` + `corner.end.N` | Gastou mais e não foi mais rápido, 2 vezes, contra voltas parecidas | 2 corridas com a ficha por reta |
 | Distância até ao Overtake (`overtake_distance_m`) | sem frase | Valor do jogo | Ver o que o número quer dizer |
 
 No resumo do fim entram os factos medidos, sem conselho: "Passaste N de M metas com menos de 15 % da bateria." e "Ficaste sem bateria no fim da reta para a curva N em X voltas."
+O primeiro só com a corrida vista desde a volta 1, com 2 metas ou mais e pelo menos 1 em cada 5; o segundo a partir de 2 voltas, e só a reta onde aconteceu mais vezes [nosso]. São texto na janela, nas 4 línguas.
 
 ### Regras comuns
 - Uma frase de bateria por volta, por esta ordem: Overtake, ficou sem bateria, modo esquecido.
-- Com a ajuda de ERS ligada (`m_ERSAssist`, que hoje se lê e deita fora) só fica a frase do Overtake.
-- Só F1 25 e carros de 2026. Cala na volta 1, em Safety Car, nas boxes, a ver outro carro (`is_spectating`) e depois de um flashback até fechar uma volta limpa.
-- **Uma só percentagem:** a que se mostra e a que decide "baixa" saem da mesma função que o ecrã ao vivo já usa (`BATERIA_J`, 4 MJ [código]). O máximo visto na sessão não serve para dizer que está cheia (P2).
+- Com a ajuda de ERS ligada (`m_ERSAssist`) só fica a frase do Overtake. Na sombra ficam os factos (bateria baixa, sem bateria, asa) sem conselho.
+- Só F1 25 e carros de 2026. Cala na volta 1, com bandeira amarela, em Safety Car, nas boxes, depois de acabar a corrida, a ver outro carro (`is_spectating`) e depois de um flashback até fechar uma volta limpa.
+  Um flashback também desfaz o que a direção de prova disse do Overtake depois desse ponto.
+  Uma volta anulada pelos limites da pista conta como limpa: gastou a mesma bateria.
+- **Uma só percentagem:** o ecrã ao vivo, a resposta por voz, o resumo e estas regras usam a mesma função, `energy::battery_pct` (4 MJ [código]). O máximo visto na sessão não serve para dizer que está cheia (P2).
+  Antes de se ver carga na sessão não há percentagem: o ecrã não a mostra, e o resumo não conta metas nem retas.
+- **"Na última volta gastaste…" é da volta que acabou agora.** Se essa não se mediu, não se mostra a de antes.
+- **Uma frase que sai da fila volta sempre a quem a criou**, também se o piloto entretanto passou para o modo Qualificação: sem isso, o conselheiro esperava por ela e calava-se até ao fim da corrida.
+- **A resposta e a frase são a mesma verdade, uma só vez.** Quem pergunta pela bateria com o modo esquecido, e ouve "Volta ao modo de energia médio.", não o ouve outra vez do engenheiro antes de passarem 3 voltas.
 - Nunca se diz "hotlap" em corrida.
 
 ### Contratos
 
-`engineer/src/energy.rs` (novo, puro)
+`engineer/src/energy.rs` (puro)
 ```rust
-pub struct EnergyNow { pub lap: u8, pub laps_left: Option<u8>, pub d: f32, pub speed_kmh: f32, pub throttle: f32, pub brake: f32, pub store_j: f32, pub mode: u8,
-    pub deployed_j: f32, pub harvested_j: f32, pub harvest_limit_j: f32, pub mguk_w: f32, pub overtake: Option<Overtake>, pub car_near: Option<bool>, pub ers_assist: bool, pub racing: bool }
-pub struct Overtake { pub available: bool, pub active: bool, pub disabled: bool }     // só com regulations_2026; disabled vem de OVDI/OVEN
-/// Uma reta: da saída a fundo de uma curva até à travagem da seguinte (300 m ou mais [nosso]).
-pub struct StraightSheet { pub lap: u8, pub from: u8, pub to: u8, pub exit_kmh: f32, pub max_kmh: f32, pub time_ms: u32, pub store_in_j: f32, pub store_out_j: f32,
-    pub spent_j: f32, pub harvested_j: f32, pub mode: u8, pub no_power_from_m: Option<f32>, pub wing_closed_m: f32, pub traffic: bool }
+pub const BATTERY_J: f32 = 4.0e6;
+pub fn battery_pct(store_j: f32) -> Option<f32>;                     // a única conta da percentagem
+pub struct EnergyNow { pub lap: u8, pub laps_left: Option<u8>, pub d: f32, pub t_ms: f32, pub speed_kmh: f32, pub throttle: f32, pub brake: f32, pub store_j: f32, pub mode: u8,
+    pub deployed_j: f32, pub harvested_j: f32, pub harvest_limit_j: f32, pub mguk_w: f32, pub wing_closed: bool, pub compound: u8,  // store_j e mguk_w a NaN: não se sabe
+    pub hold: bool,                                                  // carro ao lado ou bandeira amarela
+    pub traffic: bool,                                               // carro a menos de 1,5 s, ou não se sabe onde andam
+    pub fighting: bool,                                              // modo Atacar ou Defender
+    pub chased: bool, pub ers_assist: bool, pub racing: bool }
+pub struct Overtake { pub available: bool, pub active: bool, pub disabled: bool, pub distance_m: u16 }  // só com regulations_2026; disabled vem de OVDI/OVEN
 pub enum EnergyCall { OvertakeAvailable { exit: Option<u8> }, SaveFor { exit: u8 }, ForgotMode }
-impl EnergyCall { pub fn text(self) -> String; }
-pub const RAN_OUT: Voice = Voice::Shadow;                            // passa a Speaks no mesmo passo, se a análise o confirmar
+impl EnergyCall { pub fn text(self) -> String; pub fn key(self) -> &'static str; }
+pub const RAN_OUT: Voice = Voice::Shadow;                            // passa a Speaks num PR próprio, se a análise o confirmar
+/// "Ficou sem bateria numa reta": a mesma regra na corrida e na ferramenta. `sheets`: as passagens dessa reta, por ordem.
+pub struct RanOut { pub straight: Straight, pub laps: usize, pub lost_like_ms: Option<f32>, pub lost_alone_ms: f32 }
+impl RanOut { pub fn of(sheets: &[&StraightSheet]) -> Option<Self>;  pub fn speaks(&self) -> bool; }
 impl EnergyCoach {
-    pub fn on_now(&mut self, n: &EnergyNow, corners: &[Corner]) -> Option<EnergyCall>;
-    pub fn on_lap(&mut self, lap: u8, clean: bool) -> Vec<ShadowLine>;
+    pub fn set_track(&mut self, zones: &[Corner], named: &[Corner], track_m: f32);   // as retas da volta de referência
+    pub fn on_overtake(&mut self, o: Option<Overtake>);              // uma vez por pacote 16; None: não o tem
+    pub fn on_now(&mut self, n: &EnergyNow) -> Option<EnergyCall>;
+    pub fn on_lap(&mut self, lap: u8, clean: bool) -> Vec<ShadowLine>;  // pode chegar já na volta seguinte, com o tempo oficial
     pub fn heard(&mut self, key: &str, lap: u8);  pub fn unheard(&mut self, key: &str);
-    pub fn on_flashback(&mut self, lap: u8, d: f32);  pub fn new_session(&mut self);
+    pub fn still_true(&self, key: &str) -> bool;                     // a frase que espera pela vez: ainda é verdade, e ainda é altura
+    pub fn forgot_mode(&self) -> bool;                               // para a resposta por voz
+    pub fn on_flashback(&mut self, lap: u8, d: f32);  pub fn away(&mut self);  pub fn new_session(&mut self);
     pub fn facts(&self) -> EnergyFacts;                              // para o resumo
+    pub fn last_lap(&self, now: u8) -> Option<(f32, f32)>;           // gasto e recuperado (J) na volta antes da `now`, para o ecrã
 }
 ```
-- "Ficou sem bateria": potência elétrica a zero, acelerador a fundo, 150 m ou mais antes da travagem, em 2 de 3 voltas, e 80 ms ou mais perdidos contra uma volta parecida dele em que chegou.
-- "Voltas parecidas": mesmo composto, saída da curva com 3 km/h de diferença no máximo, sem carro a menos de 1,5 s.
-- "Overtake disponível" exige o sinal em 2 pacotes seguidos e sai da fila se deixar de ser verdade. Chaves `energia.overtake`, `energia.reta`, `energia.modo`.
+`engineer/src/energy/sheet.rs` (puro): as retas e a ficha de cada passagem
+```rust
+/// Da saída a fundo de uma curva até à travagem da seguinte (300 m ou mais [nosso]). Pode atravessar a meta.
+pub struct Straight { pub from_m: f32, pub to_m: f32, pub exit: Option<u8>, pub to: Option<u8> }
+pub fn straights(zones: &[Corner], named: &[Corner], track_m: f32) -> Vec<Straight>;
+impl StraightSheet {   // velocidades, tempo, carga à entrada e à saída, gasto, recuperado, onde acabou a potência, metros com a asa fechada, carros à volta
+    pub fn of(straight: Straight, lap: u8, compound: u8, points: &[Point]) -> Option<Self>;  // None: falta um bocado, ou não foi uma reta como as outras
+    pub fn without_power_m(&self) -> f32;  pub fn ran_out(&self) -> bool;
+}
+```
+- "Ficou sem bateria": potência elétrica a zero **e carga no fundo (5 % ou menos)**, acelerador a fundo, 150 m ou mais antes da travagem, em 2 de 3 voltas, e 80 ms ou mais perdidos: contra uma passagem parecida em que chegou, ou só nessa passagem.
+  A carga entra porque em 2026 o regulamento também corta a potência elétrica a velocidades altas, com bateria. ⚠️ Os 5 % são [nosso], por confirmar no jogo. Um tremer do pedal ou da potência até 10 m não interrompe a conta.
+- "Passagens parecidas": mesmo composto, saída da curva com 3 km/h de diferença no máximo, as duas a fundo, sem carro a menos de 1,5 s.
+- "Overtake disponível" exige o sinal em 2 pacotes seguidos e sai da fila se deixar de ser verdade. Sem o pacote 16 há mais de 2 s, já não se sabe se está disponível. Chaves `energia.overtake`, `energia.reta`, `energia.modo`.
+- Na sombra: `energia.reta`, `.baixa`, `.cheia`, `.recarregar`, `.sobra`, `.boost`, `.asa`, `.defende` e `.distancia`, no máximo 24 linhas por volta.
+- A reta que passa a meta mede-se com o relógio das duas voltas: a duração da que acabou vê-se no último ponto dela, sem esperar pelo tempo oficial, que pode chegar segundos depois.
 - A ficha por reta usa as mesmas unidades e regras de validade que os canais guardados em `extras`: **um teste corre as duas sobre a mesma volta e compara.**
+  As duas não são iguais ao joule: em pista a velocidade e a carga podem ser as do pacote de antes, e os canais guardados são de 5 em 5 metros.
 - `telemetry-f1/src/packets/session.rs`: `pub ers_assist: bool` no lugar de `_ers_assist`.
 
 ### Ficheiros
-`engineer/src/energy.rs` e testes, `pipeline/src/conselheiros/energia.rs`, `pipeline/src/painel.rs` (a função da percentagem passa a ser partilhada), `telemetry-f1/src/packets/session.rs`,
-`engineer/src/summary.rs` (duas linhas do resumo).
+`engineer/src/energy.rs`, `energy/{sheet,tests}.rs`, `pipeline/src/conselheiros/energia.rs`, `pipeline/src/painel.rs` (a função da percentagem passa a ser partilhada), `telemetry-f1/src/packets/session.rs`,
+`engineer/src/summary.rs` (duas linhas do resumo), `engineer/src/answers.rs` e `pipeline/src/pedidos.rs` (a resposta da bateria), `pipeline/examples/bateria_nas_voltas/` (a ferramenta).
 
 ### Testes
 - Overtake 0, 1, 1: uma frase. 0, 1, 0: nenhuma. Aberto 5 voltas seguidas: 3 frases no máximo. Com `OVDI`: nenhuma.
 - Bateria a 5 %: nenhuma frase de Overtake. A 30 % com a melhor reta longe: "Overtake disponível." sem sítio.
 - Modo 3 num toque de 2 s: silêncio. Em 2 travagens com 150 m entre elas: silêncio. Em 2 travagens com uma reta de 500 m: uma frase, e não no meio da reta em que ainda acelera.
+- Onde a frase do modo se **ouve**: com retas curtas entre curvas nunca à saída de uma curva, também quando o jogo não dá a potência elétrica.
+- Modo forte com o Overtake disponível, nos modos Atacar e Defender, ou a 1,2 s do carro da frente: silêncio. A 2 s: uma frase. Com amarela: silêncio.
+- Frase à espera e passagem pelo modo Qualificação, ou por ver outro carro: volta a ouvir-se. O pacote 16 parou a meio: a frase do Overtake não sai.
+- Tempo oficial da volta 5 e 60 pacotes depois da meta: as mesmas fichas da reta da meta.
+- Flashback: deita fora as fichas das retas que desfez, e o que a direção de prova disse depois.
 - Carro de 2025 e F2: nada de Overtake. Pacote 16 em falta: nada, sem erro. A ver outro carro: nada.
 - A percentagem do resumo, da resposta por voz e do ecrã ao vivo é a mesma.
 - Bateria sempre quase vazia na meta: zero frases de "bateria baixa", uma linha de sombra por volta, e o facto no resumo.
+- Quem perguntou pela bateria e ouviu para voltar ao modo médio não o ouve outra vez a seguir.
+- Uma frase cortada por um aviso, e que já não se repetiu, não conta como ouvida: diz-se outra vez, se ainda for verdade.
+- A ferramenta, com voltas inventadas: diz as mesmas retas e as mesmas voltas que o resumo; fala à segunda vez e nunca com carga na bateria; não junta a volta de uma sessão aos canais de outra, nem de outra tentativa; não segue atalhos nem escreve na pasta;
+  só soma as corridas com carros de 2026 e as que o piloto confirmar; deixa de fora a volta em que a carga salta mais do que é possível.
 
 ---
 
@@ -1043,22 +1102,22 @@ Medir no PC do piloto, com autorização para gastar: 20 frases de 40 letras e 2
 `janela: (u8, u8)`, `vicios: Vec<(u8, Vicio)>`, `ers: PerfilErs`, `overtake_nas_voltas: Vec<u8>`, `combustivel_kg: f32`, `gasto_kg: f32`, `desgaste: [f32; 4]`, `transito: f32`.
 O volante também tem de seguir a pista (hoje é só ruído). Todos os valores são inventados.
 
-O teste conta as frases **ouvidas** por especialista (`team_summary`) e por volta. Os intervalos são os do conjunto P1, P2 e P4; entre parênteses, o que se mediu em 27/12/2026 na conversa normal:
+O teste conta as frases **ouvidas** por especialista (`team_summary`) e por volta. Os intervalos são os do conjunto P1 a P4; entre parênteses, o que se mediu em 27/12/2026 na conversa normal:
 
 | Cena (22 voltas) | Performance | Energia | Pneus | Estratega | Total sem segurança |
 |---|---|---|---|---|---|
-| **Cheia:** 2 vícios, Overtake em 4 voltas, modo esquecido 1 vez, falta combustível, traseira a gastar mais | 2 a 10 (2) | 7 a 12 (10) | 2 a 5 (3 e 4) | 2 a 6 (3) | 14 a 28 (18 e 19) |
+| **Cheia:** 2 vícios, Overtake em 4 voltas, modo esquecido 1 vez, falta combustível, traseira a gastar mais | 2 a 10 (2) | 10 a 17 (14: 10 de combustível, 3 de Overtake e o modo esquecido) | 2 a 5 (3 e 4) | 2 a 6 (3) | 14 a 28 (22 e 23) |
 | **Limpa:** sem vícios, tudo em ordem | 0 a 3 (1) | 1 a 3 (1) | 2 a 4 (3) | 2 a 6 (3) | 6 a 14 (8) |
-| **Trânsito:** sempre com carro a 0,7 s, falta combustível | 0 (0) | 5 a 8 (7: a frase geral de combustível e a leitura a meio; nunca onde levantar) | 2 a 4 (3) | 3 a 7 (6) | 12 a 18 (16) |
+| **Trânsito:** sempre com carro a 0,7 s, falta combustível | 0 (0) | 7 a 12 (10: a frase geral de combustível e a leitura a meio, 7, e 3 de Overtake; nunca onde levantar) | 2 a 4 (3) | 3 a 7 (6) | 14 a 22 (19) |
 | **Bateria vazia e combustível a mais** | 0 a 3 (1) | 1 a 3 (1), nenhuma de Overtake | 2 a 4 (3) | 2 a 6 (3) | 6 a 14 (8), e o resumo com os 2 factos |
 | **Safety Car a meio** | 2 a 10 (6), 0 durante | 0 durante (1) | 0 durante (3) | `plan.sc_pit` (4) | (14) |
 
-Na cena cheia há dois números porque se corre em duas línguas, com frases de durações diferentes. "Só o essencial" fica em 12 e "mais detalhe" em 19.
+Na cena cheia há dois números porque se corre em duas línguas, com frases de durações diferentes. "Só o essencial" fica em 15 e "mais detalhe" em 23. O Overtake abre em 4 voltas e ouve-se 3 vezes: a que falta é a da volta de saída das boxes. O modo esquecido ouve-se uma vez.
 
 **Pedidos do piloto (P2), em todas as cenas de 22 voltas:** 3 perguntas, "box" na volta da paragem e um lembrete: 5 respostas, nem mais nem menos. As respostas são do Engenheiro e não entram nas colunas; o
 lembrete é do Estratega e conta na dele. Do "box" até às boxes, zero conselhos de curva e de pneus, e nada de "levanta o pé"; na volta seguinte, com os pneus novos frios, um "Volta de saída".
 
-O combustível é hoje da voz da Energia e continua a ser. O P3 e o P5 voltam a medir quando entrarem.
+O combustível é hoje da voz da Energia e continua a ser. O P5 volta a medir quando entrar.
 
 Em todas as cenas, em todas as línguas:
 1. Nunca mais de 3 frases não obrigatórias numa volta (1 em "só o essencial", 5 em "mais detalhe").
@@ -1133,8 +1192,8 @@ Só faltam as duas da asa (5). As 6 frases em 4 línguas eram 24 gravações: 1 
 | `engineer/speech.rs`, `speech/corrida.rs`, `live.rs` | a | | | | | | |
 | `engineer/prefs.rs` | a (`race_timing`) | | queixa, na vaga 0 | | | | |
 | `engineer/priorities.rs`, `praise.rs` | vazio | x | | | | | |
-| `engineer/voice_request.rs`, `answers.rs` | vazio | | x | | | | |
-| `engineer/energy.rs` | vazio | | | x | | | |
+| `engineer/voice_request.rs`, `answers.rs` | vazio | | x | a resposta da bateria | | | |
+| `engineer/energy.rs`, `energy/sheet.rs` | vazio | | | x | | | |
 | `engineer/stint.rs`, `tyres.rs`, `car_health.rs`, `fuel_lift.rs`, `pipeline/especialistas.rs` | vazio | | | | x | | |
 | `engineer/summary.rs` | | | | 2 linhas | 1 linha | | |
 | `engineer/grip.rs` | vazio | | | | | x | |

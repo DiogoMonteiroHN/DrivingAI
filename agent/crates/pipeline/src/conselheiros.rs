@@ -26,6 +26,7 @@ mod energia;
 mod pneus;
 mod prioridades;
 
+pub(crate) use energia::da_bateria;
 pub use pneus::CarroNaJanela;
 #[cfg(test)]
 pub(crate) use pneus::LEVANTOU;
@@ -273,6 +274,7 @@ impl Pipeline {
             ANNOUNCE_KEY | CONFIRM_KEY => {}
             k if k.starts_with(CORNER_KEY) => {}
             LEVANTAR | CHEGA | SAIDA => {}
+            k if da_bateria(k) => {}
             _ => volta = false,
         }
         if volta {

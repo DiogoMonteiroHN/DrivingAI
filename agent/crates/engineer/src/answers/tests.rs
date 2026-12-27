@@ -433,6 +433,56 @@ fn the_battery_in_three_steps() {
     }
 }
 
+/// O que está certo não muda por se saber mais; só onde não havia nada a dizer se ouve o que fazer.
+#[test]
+fn a_mode_left_on_only_fills_the_silence() {
+    let com = |pct, mode_left_on| {
+        let f = Facts {
+            battery_pct: Some(pct),
+            mode_left_on,
+            ..factos()
+        };
+        diz(Question::Battery, &f)
+    };
+    for pct in [5.0, 15.0, 30.0, 50.0, 70.0, 90.0, 100.0] {
+        assert_eq!(com(pct, true), com(pct, false), "{pct}");
+    }
+    for pct in [20.0, 80.0] {
+        assert_eq!(com(pct, true), MODO_MEDIO);
+        assert_eq!(com(pct, false), VER_PAINEL);
+    }
+}
+
+#[test]
+fn the_screen_shows_what_the_last_lap_used() {
+    let f = Facts {
+        battery_pct: Some(52.4),
+        battery_lap: Some((7.94, 8.06)),
+        ..factos()
+    };
+    for (l, certo) in [
+        (
+            Lingua::PtPt,
+            "Bateria: 52 %. Na última volta gastaste 7,9 MJ e recuperaste 8,1 MJ.",
+        ),
+        (
+            Lingua::PtBr,
+            "Bateria: 52 %. Na última volta você gastou 7,9 MJ e recuperou 8,1 MJ.",
+        ),
+        (
+            Lingua::EsEs,
+            "Batería: 52 %. En la última vuelta gastaste 7,9 MJ y recuperaste 8,1 MJ.",
+        ),
+        (
+            Lingua::EnGb,
+            "Battery: 52%. On the last lap you used 7.9 MJ and recovered 8.1 MJ.",
+        ),
+    ] {
+        let a = answer(Question::Battery, &f, &gravadas(l, &[]), l);
+        assert_eq!(a.screen, certo);
+    }
+}
+
 /// Nunca um "Entendido." sozinho (parecia que a app parava o carro) nem uma ordem para entrar.
 #[test]
 fn asking_for_a_stop_never_sounds_like_the_app_does_it() {

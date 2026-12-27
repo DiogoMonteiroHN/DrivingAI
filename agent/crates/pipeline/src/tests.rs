@@ -10,6 +10,7 @@ mod conselheiros;
 mod corrida_inteira;
 mod cruzamentos;
 mod diretor;
+mod energia;
 mod especialistas;
 mod justo;
 mod meta;

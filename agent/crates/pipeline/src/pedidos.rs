@@ -345,6 +345,8 @@ impl Pedidos {
             tyres_doubt: ordem || p.pneus_por_ver(),
             tyres_end: p.stint().wear_at_the_end(&stint).filter(|_| corrida),
             battery_pct: bateria,
+            battery_lap: p.bateria_da_volta().filter(|_| bateria.is_some()),
+            mode_left_on: p.modo_esquecido(),
         }
     }
 

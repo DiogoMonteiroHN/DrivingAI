@@ -3,6 +3,7 @@
 
 use super::*;
 use drivingai_engineer::car_health::{HealthCall, WORN_PCT};
+use drivingai_engineer::energy::LOW_RULE;
 use drivingai_engineer::praise::GOOD_LAP;
 use drivingai_engineer::priorities::PASSES_RULE;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
@@ -792,7 +793,8 @@ fn a_phrase_that_runs_into_the_braking_is_measured_in_practice() {
         assert_eq!(ouvidas.len(), 1, "{ouvidas:?}");
         let mut linhas = a.take_shadow();
         assert!(a.take_shadow().is_empty(), "lê-se uma vez");
-        linhas.retain(|l| l.rule != PASSES_RULE); // uma por volta, em corrida
+        // Em corrida as outras regras também medem: as passagens por curva, e a bateria (aqui vai a zero).
+        linhas.retain(|l| l.rule != PASSES_RULE && l.rule != LOW_RULE);
         linhas
     };
     // A 121 m da travagem, com 2,6 s por dizer.

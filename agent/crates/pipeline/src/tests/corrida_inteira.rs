@@ -12,6 +12,7 @@ use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMP
 use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs, Vicio};
 use drivingai_engineer::arbiter::REPLY_WAIT_MS;
 use drivingai_engineer::car_health::{FUEL_REPEAT_LAPS, SAVE_FUEL};
+use drivingai_engineer::energy::{MODE_EVERY, MODE_KEY, OVERTAKE_EVERY, OVERTAKE_KEY};
 use drivingai_engineer::praise;
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, MAX_PER_STINT, MAX_TOLD};
 use drivingai_engineer::race_follow::SC_PIT;
@@ -260,6 +261,12 @@ impl Ouvinte {
 
     fn disse(&self, isto: &str) -> bool {
         self.ditas.iter().any(|d| d.m.text.contains(isto))
+    }
+
+    /// Quantas vezes se ouviu até ao fim uma frase com esta chave.
+    fn vezes(&self, chave: &str) -> usize {
+        let ditas = self.ditas.iter().filter(|d| !d.cortada());
+        ditas.filter(|d| d.m.key == chave).count()
     }
 
     /// Quantas vezes se disse onde levantar o pé.
@@ -518,6 +525,8 @@ fn intervalo(m: &Message) -> (String, Option<u8>) {
         k @ COMBUSTIVEL => (k.into(), Some(FUEL_EVERY_LAPS)),
         k @ DISTANCIA => (k.into(), Some(GAP_EVERY_LAPS)),
         k @ ELOGIO => (k.into(), Some(praise::EVERY_LAPS)),
+        k @ OVERTAKE_KEY => (k.into(), Some(OVERTAKE_EVERY)),
+        k @ MODE_KEY => (k.into(), Some(MODE_EVERY)),
         // Quantas voltas o depósito dá, quando passa a chegar: as leituras contam a partir daí.
         CHEGA => (COMBUSTIVEL.into(), Some(1)),
         // Cada curva uma vez, enquanto faltar combustível: nestas corridas falta sempre ou nunca.
@@ -771,9 +780,9 @@ fn a_race_with_everything_to_say() {
     );
     let c = Colunas {
         performance: 2..=10,
-        // O Overtake e o modo esquecido só se dizem com o P3: hoje é tudo combustível. A frase geral de
-        // três em três voltas e a leitura a meio são 7; onde levantar o pé, mais três.
-        energia: 7..=12,
+        // Combustível: a frase geral de três em três voltas e a leitura a meio são 7; onde levantar o pé,
+        // mais três. O resto é a bateria: o Overtake em três ou quatro das voltas em que abre, e o modo.
+        energia: 10..=17,
         // A traseira, poupar, a volta de saída e a traseira outra vez.
         pneus: 2..=5,
         estratega: 2..=6,
@@ -783,6 +792,11 @@ fn a_race_with_everything_to_say() {
     for o in &o[..2] {
         c.confere(o);
         assert_eq!(o.levantar(), 3, "{}", o.guiao());
+        // Abre em quatro voltas, uma delas a de saída das boxes.
+        assert!((3..=4).contains(&o.vezes(OVERTAKE_KEY)), "{}", o.guiao());
+        assert_eq!(o.vezes(MODE_KEY), 1, "{}", o.guiao());
+        let modo = o.ditas.iter().find(|d| d.m.key == MODE_KEY).unwrap();
+        assert!((8..=9).contains(&modo.volta), "{}", o.guiao());
     }
     // "Só o essencial" não é ensinado curva a curva.
     assert_eq!(o[2].levantar(), 0, "{}", o[2].guiao());
@@ -859,15 +873,22 @@ fn a_race_in_traffic() {
     );
     let c = Colunas {
         performance: 0..=0,
-        // Só a frase geral, de três em três voltas, e a leitura a meio: nunca onde levantar o pé.
-        energia: 5..=8,
+        // A frase geral do combustível, de três em três voltas, a leitura a meio e o Overtake: nunca onde
+        // levantar o pé.
+        energia: 7..=12,
         pneus: 2..=4,
         // As distâncias, a janela e o lembrete da paragem que ele pediu.
         estratega: 3..=7,
-        total: 12..=18,
+        total: 14..=22,
     };
     c.confere(&o[0]);
     assert_eq!(o[0].levantar(), 0, "{}", o[0].guiao());
+    assert!(
+        (3..=4).contains(&o[0].vezes(OVERTAKE_KEY)),
+        "{}",
+        o[0].guiao()
+    );
+    assert_eq!(o[0].vezes(MODE_KEY), 0, "{}", o[0].guiao());
     assert!(!o[0].disse("trava "), "{}", o[0].guiao());
 }
 
@@ -896,8 +917,14 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
     };
     c.confere(&o[0]);
     assert!(!o[0].disse("Overtake"), "{}", o[0].guiao());
-    // O combustível que sobrou diz-se depois da corrida, e nunca em pista. (O da bateria é do P3.)
+    // "Bateria baixa" fica em sombra: nem uma vez, com a meta sempre passada quase sem ela.
+    assert!(!o[0].disse("Bateria"), "{}", o[0].guiao());
+    // O combustível que sobrou diz-se depois da corrida, e nunca em pista. A bateria também, só o que se mediu.
     let r = &o[0].resumo;
+    let metas = "You crossed the line with less than 15% battery on 22 of 22 laps.";
+    assert!(r.iter().any(|t| t == metas), "{r:?}");
+    let reta = "You ran out of battery at the end of the straight into Turn ";
+    assert_eq!(r.iter().filter(|t| t.starts_with(reta)).count(), 1, "{r:?}");
     let sobrou =
         "You finished with 4.0 laps of fuel left. For a race like this you can carry 3 laps less.";
     assert!(r.iter().any(|t| t == sobrou), "{r:?}");
