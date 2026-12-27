@@ -36,6 +36,7 @@
 //! furo (só a percentagem de dano de cada pneu): "Furo." não se diz.
 
 use crate::fuel_lift::fuel_laps;
+use crate::speech::corrida::POUPA_MAIS;
 
 /// Desgaste (%) do pneu mais gasto a partir do qual se diz "pneus gastos".
 pub const WORN_PCT: f32 = 60.0;
@@ -77,6 +78,11 @@ pub const WORN: &str = "Pneus gastos, estamos a perder aderência.";
 pub const FRONT_WING: &str = "Dano na asa da frente.";
 pub const SAVE_FUEL: &str = "Poupa combustível, levanta o pé antes das travagens.";
 
+/// Esta frase pede para poupar combustível: da primeira vez, ou a quem já o ouviu e continua a não chegar?
+pub fn asks_to_save_fuel(text: &str) -> bool {
+    text == SAVE_FUEL || text == POUPA_MAIS
+}
+
 /// As frases e o pedaço gravado de cada uma.
 pub const PHRASES: [(&str, &str); 3] = [
     (WORN, "tyres.worn"),
@@ -95,7 +101,10 @@ pub enum HealthCall {
 impl HealthCall {
     /// O aviso com este texto.
     pub fn from_text(text: &str) -> Option<Self> {
-        [Self::TyresWorn, Self::FrontWing, Self::SaveFuel]
+        if asks_to_save_fuel(text) {
+            return Some(Self::SaveFuel);
+        }
+        [Self::TyresWorn, Self::FrontWing]
             .into_iter()
             .find(|c| c.text() == text)
     }
@@ -152,6 +161,13 @@ pub fn fuel_tolerance(left: f32, race_rules: bool) -> f32 {
     } else {
         FUEL_MARGIN_LAPS
     }
+}
+
+/// Em corrida, dizer quantas voltas inteiras o depósito dá prometia o fim (`to_go` voltas), com menos folga do
+/// que o erro da medida?
+pub fn fuel_too_close(laps: f32, to_go: f32) -> bool {
+    let error = fuel_tolerance(to_go, true).max(FUEL_SPARE_LAPS);
+    laps.floor() >= to_go && laps - to_go < error
 }
 
 /// A pista e o tipo de pneu que houve antes, e a volta em que mudaram.
@@ -270,6 +286,8 @@ pub struct CarHealth {
     /// Infinito: a pista ficou mais seca do que era, e o que se gasta nela sem poupar nunca se mediu
     /// ([`Self::unsaved`]).
     before_kg: Option<f32>,
+    /// O mesmo, de quando se lhe disse que já chega: volta, se a frase foi cortada.
+    told_kg: Option<f32>,
     /// A pista e os pneus com que se mede o consumo, e o que houve antes deles.
     grip: Option<Grip>,
     old_paces: Vec<OldPace>,
@@ -333,7 +351,12 @@ impl CarHealth {
 
     /// O consumo (kg) das voltas normais com esta pista e este tipo de pneus, da última para a primeira.
     fn this_pace(&self) -> impl Iterator<Item = f32> {
-        let since = self.old_paces.last().map_or(0, |o| o.lap);
+        self.this_pace_after(0)
+    }
+
+    /// O mesmo, só das voltas depois da volta `lap`.
+    fn this_pace_after(&self, lap: u8) -> impl Iterator<Item = f32> {
+        let since = self.old_paces.last().map_or(0, |o| o.lap).max(lap);
         let mine = self.fuel_used.iter().rev().filter(move |u| u.0 > since);
         mine.map(|u| u.1)
     }
@@ -341,6 +364,15 @@ impl CarHealth {
     /// O das últimas.
     fn recent(&self) -> Vec<f32> {
         self.this_pace().take(FUEL_SAMPLES).collect()
+    }
+
+    /// Só ao que ele gastou depois da volta `lap`, o depósito não chega às `left` voltas que faltam? Sem voltas
+    /// medidas que cheguem não se sabe: `false`.
+    pub fn short_since(&self, lap: u8, left: f32) -> bool {
+        let used: Vec<f32> = self.this_pace_after(lap).take(FUEL_SAMPLES).collect();
+        let tank = self.tank.filter(|_| used.len() >= FUEL_MIN_SAMPLES);
+        tank.and_then(|t| fuel_laps(t.1, &used))
+            .is_some_and(|n| n + fuel_tolerance(left, true) < left)
     }
 
     /// O que se conta que ele gaste por volta (kg) se deixar de poupar: o que se mediu ou, sem medida, a volta
@@ -401,13 +433,15 @@ impl CarHealth {
     /// conta o que se gasta. Dá com que consumo se fez a conta, para [`Self::enough_unheard`].
     pub fn enough_told(&mut self) -> Option<f32> {
         let kg = self.unsaved();
-        self.before_kg = None;
+        self.told_kg = self.before_kg.take();
         kg
     }
 
-    /// Afinal não o soube (a frase foi cortada).
+    /// Afinal não o soube (a frase foi cortada). O que se contou por cima, por nunca se ter medido, não passa a
+    /// ser uma medida.
     pub fn enough_unheard(&mut self, before_kg: Option<f32>) {
-        self.before_kg = self.before_kg.or(before_kg);
+        let told = self.told_kg.take().filter(|_| before_kg.is_some());
+        self.before_kg = self.before_kg.or(told).or(before_kg);
     }
 
     /// Na volta `lap` disse-se quantas voltas o depósito dá: "poupa combustível" conta a partir daí as suas
@@ -917,6 +951,10 @@ mod tests {
         let kg = h.enough_told().unwrap();
         assert!((kg - 1.35 * UNSAVED_FACTOR).abs() < 1e-3, "{kg}");
         assert!(!h.unsaved_unknown());
+        // Cortaram-lhe a frase: continua por medir, e o que se contou por cima não passa a medida.
+        h.enough_unheard(Some(kg));
+        assert!(h.unsaved_unknown());
+        assert_eq!(h.enough_told(), Some(kg));
     }
 
     /// Só a pista, ou só o pneu: o que se mediu com um não serve para o outro, a não ser que gaste pelo menos o

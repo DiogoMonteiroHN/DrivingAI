@@ -251,3 +251,18 @@ fixas:
   energy.battery_half: "Bateria pela metade."
   wing.front_more: "Asa dianteira mais um."
   wing.front_less: "Asa dianteira menos um."
+  # Engenheiro em corrida: o que uma curva acabou de custar. Dizem-se depois de corner.N + delta.plus.N
+  # ("Curva oito, mais três décimas. Travaste tarde."). Ainda sem áudio.
+  pass.late: "Você freou tarde."
+  pass.early: "Você freou cedo."
+  pass.slow: "Você passou devagar."
+  pass.throttle: "Você acelerou tarde."
+  # Engenheiro em corrida: o que ele sabe e hoje só o painel diz, e o segundo pedido para poupar combustível.
+  # Ainda sem áudio.
+  fuel.still_short: "Assim você não chega ao fim. Poupe mais combustível."
+  fuel.just_enough: "Você tem combustível no limite."
+  tyres.not_to_end: "Os pneus não aguentam até o fim."
+  pit.already: "Você já parou."
+  gap.leading: "Você está em primeiro."
+  energy.above_half: "Você ainda tem mais da metade da bateria."
+  energy.below_half: "Você tem menos da metade da bateria."

@@ -1526,3 +1526,14 @@ frases:
   - {id: energy.battery_half, tipo: fim, texto: "Bateria pela metade."}
   - {id: wing.front_more, tipo: fim, texto: "Asa dianteira mais um."}
   - {id: wing.front_less, tipo: fim, texto: "Asa dianteira menos um."}
+  - {id: pass.late, tipo: fim, texto: "Você freou tarde."}
+  - {id: pass.early, tipo: fim, texto: "Você freou cedo."}
+  - {id: pass.slow, tipo: fim, texto: "Você passou devagar."}
+  - {id: pass.throttle, tipo: fim, texto: "Você acelerou tarde."}
+  - {id: fuel.still_short, tipo: fim, texto: "Assim você não chega ao fim. Poupe mais combustível."}
+  - {id: fuel.just_enough, tipo: fim, texto: "Você tem combustível no limite."}
+  - {id: tyres.not_to_end, tipo: fim, texto: "Os pneus não aguentam até o fim."}
+  - {id: pit.already, tipo: fim, texto: "Você já parou."}
+  - {id: gap.leading, tipo: fim, texto: "Você está em primeiro."}
+  - {id: energy.above_half, tipo: fim, texto: "Você ainda tem mais da metade da bateria."}
+  - {id: energy.below_half, tipo: fim, texto: "Você tem menos da metade da bateria."}

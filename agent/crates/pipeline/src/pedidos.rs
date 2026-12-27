@@ -13,7 +13,7 @@ use std::ops::RangeInclusive;
 use drivingai_engineer::answers::{self, Answer, Facts, Stop};
 use drivingai_engineer::arbiter::CORNER_KEY;
 use drivingai_engineer::car_health::FuelState;
-use drivingai_engineer::priorities::ANNOUNCE_KEY;
+use drivingai_engineer::priorities::{ANNOUNCE_KEY, SLIP_KEY};
 use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_MIN_LAPS};
 use drivingai_engineer::voice_request::{self, NOT_UNDERSTOOD, Question, StopLap, VoiceRequest};
@@ -189,11 +189,12 @@ fn so(frase: impl Into<String>) -> Answer {
     }
 }
 
-/// Conselhos de ritmo e de pneus, e onde levantar o pé: não se dizem na volta em que ele para. (A volta de
-/// saída é depois da paragem.)
+/// Conselhos de ritmo e de pneus, onde levantar o pé e o que uma curva acabou de custar: não se dizem na volta
+/// em que ele para. (A volta de saída é depois da paragem.)
 fn de_ritmo_ou_pneus(chave: &str) -> bool {
     let chaves = [
         ANNOUNCE_KEY,
+        SLIP_KEY,
         STINT,
         DESGASTE,
         TEMPERATURA,
@@ -303,13 +304,38 @@ impl Pedidos {
         }
     }
 
+    /// Os compostos que ele já usou, sem repetir.
+    fn compostos_usados(&self, p: &Pipeline) -> Vec<&'static str> {
+        let formula = p.formula().map_or(u8::MAX, |f| f.0);
+        let mut compostos = Vec::new();
+        for &(real, visual) in &self.compostos {
+            // Um que não se conhece: não se sabe quantos foram.
+            let Some(nome) = painel::composto(formula, real, visual).0 else {
+                return Vec::new();
+            };
+            if !compostos.contains(&nome) {
+                compostos.push(nome);
+            }
+        }
+        compostos
+    }
+
+    /// Só usou um composto de seco e a regra dos dois compostos aplica-se. A regra é a da F1 a seco. O jogo não diz
+    /// se a aplica: conta-se com ela quando ele conta com uma paragem. ⚠️ Por confirmar no jogo.
+    fn falta_composto(&self, p: &Pipeline) -> bool {
+        self.houve_janela
+            && p.f1_tyres()
+            && !p.coach.condition().is_wet()
+            && matches!(self.compostos_usados(p)[..], ["macio" | "medio" | "duro"])
+    }
+
     /// O que se sabe agora, para responder.
     fn factos(&self, p: &Pipeline) -> Facts {
         let volta = p.corrida.lap;
         let (corrida, f1) = (p.is_race(), p.source.game == Game::F1_25);
         // O que se mediu é do início da volta: tira-se a parte que já se andou. Medido a poupar, é quantas dá a
         // quem deixar de o fazer.
-        let andou = p.parte_da_volta().unwrap_or(1.0);
+        let andou = p.andou();
         let medido = p.car_health.fuel_laps(volta).map(|v| v - andou);
         let combustivel = p.voltas_sem_poupar().or(medido);
         let painel = p.painel.painel();
@@ -348,6 +374,7 @@ impl Pedidos {
                 && voltas.laps().iter().all(|l| !l.valid),
             pit_window: p.corrida.window().filter(|_| corrida),
             pit_stops: p.corrida.pit_stops,
+            compound_due: corrida && f1 && self.falta_composto(p),
             asked_stop: self.quer.parar.map(|q| q.alvo),
             late_in_lap: p.tarde_na_volta(),
             wear: desgaste.filter(|_| painel.pneus.is_some()),
@@ -362,8 +389,14 @@ impl Pedidos {
             tyres_end: p.stint().wear_at_the_end(&stint).filter(|_| corrida),
             tyres_soon: p.stint().wear_soon(&stint).filter(|_| corrida),
             battery_pct: bateria,
+            battery_lap: p.bateria_da_volta().filter(|_| bateria.is_some()),
+            mode_left_on: p.modo_esquecido(),
             compares_corners: p.em_corrida(),
             losses: p.conselheiros.onde_perde().filter(|_| p.em_corrida()),
+            just_lost: p
+                .conselheiros
+                .acabou_de_perder(p)
+                .filter(|_| p.em_corrida()),
         }
     }
 
@@ -511,16 +544,18 @@ impl Pipeline {
     }
 
     /// Ele disse o que quer da paragem: o que se lhe estava a dizer sobre ela, e ele cortou para responder, não
-    /// se diz outra vez. Se decidiu para esta volta, também não o que ainda esperava pela vez.
+    /// se diz outra vez. O que ainda não ouviu só sai se a decisão dele já o diz: quem pede "box" sem saber
+    /// que chove tem de ouvir para que pneus.
     fn sabe_da_paragem(&mut self, pede: &VoiceRequest) {
-        let decidiu = match pede {
+        let decidiu: &[&str] = match pede {
             VoiceRequest::HowToStop => return,
-            VoiceRequest::WantsStop | VoiceRequest::BoxNextLap | VoiceRequest::BoxOn(_) => false,
-            _ => true,
+            VoiceRequest::WantsStop | VoiceRequest::BoxNextLap | VoiceRequest::BoxOn(_) => &[],
+            VoiceRequest::BoxNow => &[PLANO_SC, PLANO_ULTIMA, BOX],
+            _ => &[PLANO_ULTIMA, BOX],
         };
         for k in [PLANO_SC, PLANO_CHUVA, PLANO_ULTIMA, BOX] {
             let mut fila = self.arbiter.pending().iter();
-            if fila.any(|m| m.key == k && (decidiu || m.is_repeat())) {
+            if fila.any(|m| m.key == k && (m.is_repeat() || decidiu.contains(&k))) {
                 self.ja_ouvida(k);
             }
         }
@@ -751,7 +786,8 @@ impl Pipeline {
 
     /// Larga o conselho de que o piloto se queixou (o desta curva, se a disse). `false`: não havia nenhum.
     fn larga_o_conselho(&mut self, topic: Topic, corner: Option<u8>) -> bool {
-        let largou = self.em_corrida() && self.conselheiros.larga(topic, corner);
+        let aqui = (self.corrida.lap, self.distancia_volta);
+        let largou = self.em_corrida() && self.conselheiros.larga(topic, corner, aqui);
         if largou {
             self.arbiter
                 .forget(|m| m.key.starts_with(CORNER_KEY) || m.key == ANNOUNCE_KEY);
@@ -785,6 +821,11 @@ impl Pipeline {
         let len = self.tracker.track_length_m().filter(|l| *l > 0.0)?;
         let x = self.distancia_volta / len;
         x.is_finite().then(|| x.clamp(0.0, 1.0))
+    }
+
+    /// O que já se andou desta volta, para contar combustível: sem se saber, conta-se como toda.
+    pub(crate) fn andou(&self) -> f32 {
+        self.parte_da_volta().unwrap_or(1.0)
     }
 
     /// A primeira volta em que ele ainda pode entrar nas boxes.
@@ -829,24 +870,6 @@ impl Pipeline {
             return None;
         }
         let pedidos = &self.conselheiros.pedidos;
-        let formula = self.formula().map_or(u8::MAX, |f| f.0);
-        let mut compostos: Vec<&'static str> = Vec::new();
-        for &(real, visual) in &pedidos.compostos {
-            // Um que não se conhece: não se sabe quantos foram.
-            let Some(nome) = painel::composto(formula, real, visual).0 else {
-                compostos.clear();
-                break;
-            };
-            if !compostos.contains(&nome) {
-                compostos.push(nome);
-            }
-        }
-        // A regra é a da F1 a seco. O jogo não diz se a aplica: conta-se com ela quando ele conta com uma
-        // paragem. ⚠️ Por confirmar no jogo.
-        let falta_composto = pedidos.houve_janela
-            && self.f1_tyres()
-            && !self.coach.condition().is_wet()
-            && matches!(compostos[..], ["macio" | "medio" | "duro"]);
         let danos = self.car_damage();
         let gasto = danos.and_then(|d| {
             let maior = pneu_mais_gasto(d).filter(|w| *w > 0.0)?;
@@ -861,8 +884,8 @@ impl Pipeline {
                 .corrida
                 .window()
                 .filter(|_| self.corrida.pit_stops == 0),
-            compostos,
-            falta_composto,
+            compostos: pedidos.compostos_usados(self),
+            falta_composto: pedidos.falta_composto(self),
             gasto,
             dano_asa: dano_asa.filter(|p| *p <= 100),
             asa: self.setup.map(|s| s.front_wing).filter(|a| *a > 0),

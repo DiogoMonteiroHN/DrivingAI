@@ -328,11 +328,13 @@ dependencies = [
  "drivingai-core",
  "drivingai-engineer",
  "drivingai-extras",
+ "drivingai-lapfile",
  "drivingai-live",
  "drivingai-recording",
  "drivingai-session",
  "drivingai-telemetry-f1",
  "drivingai-voice",
+ "serde_json",
 ]
 
 [[package]]

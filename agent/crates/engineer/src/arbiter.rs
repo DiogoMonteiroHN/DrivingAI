@@ -27,7 +27,9 @@
 //! - há um orçamento de frases por volta ([`crate::budget`]), a partir do momento em que quem chama
 //!   diz em que volta vai ([`Arbiter::on_lap`]).
 //!
-//! Nada disto atrasa nem cala a segurança, as regras, as penalizações, a chuva ou um dano.
+//! Nada disto atrasa nem cala a segurança, as regras, as penalizações, a chuva ou um dano. Há uma exceção, de
+//! propósito: "Com esta chuva, trava mais cedo." espera pela ordem de parar que esteja na fila, uns
+//! segundos (o aviso de que chove não espera).
 
 use std::cell::OnceCell;
 
@@ -607,6 +609,16 @@ impl Arbiter {
         self.hear_out_ms = 0;
     }
 
+    /// Ele cortou a frase com esta chave e quer ouvi-la: já não espera, e serve pelo menos até `until_ms`, por
+    /// muito que tenha esperado antes de se dizer.
+    pub fn wanted_again(&mut self, key: &str, until_ms: u64) {
+        self.driver_heard();
+        let cut = self.queue.iter_mut().filter(|m| m.is_repeat());
+        for m in cut.filter(|m| m.key == key) {
+            m.expires_ms = m.expires_ms.max(until_ms);
+        }
+    }
+
     /// Foi o piloto que a cortou, e ainda não se sabe o que ele disse. Nunca se perde por esperar.
     fn hears_out(&self, m: &Message, now_ms: u64) -> bool {
         // (Mais do que isto é o relógio que voltou atrás.)
@@ -719,8 +731,13 @@ impl Arbiter {
                 })
                 .map(|(i, _)| i)
         };
-        // O que não espera pela frase que está a tocar passa à frente do que espera.
-        let now = |m: &Message| m.priority == Priority::Critical || self.breaks_in(m, &s);
+        // O que não espera pela frase que está a tocar, nem pelo intervalo depois dela, passa à frente do que
+        // espera. Só "Com esta chuva, trava mais cedo.", que não é urgente, dá a vez à ordem de parar quando já
+        // ninguém tem de esperar.
+        let free = !s.speaking && gap_over(self.last_said_ms, s.now_ms);
+        let first = |m: &Message| !free || m.priority == Priority::High;
+        let now =
+            |m: &Message| m.priority == Priority::Critical || first(m) && self.breaks_in(m, &s);
         let i = best(&now).or_else(|| best(&|_| true))?;
         let priority = self.queue[i].priority;
 

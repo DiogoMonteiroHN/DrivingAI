@@ -603,6 +603,87 @@ fn safety_and_rules_go_ahead_of_an_older_reply() {
     }
 }
 
+/// Começa a chover: o aviso, a ordem de parar e só depois o conselho de conduzir. Com um conselho a meio, o
+/// aviso corta-o na mesma e o resto sai pela mesma ordem.
+#[test]
+fn the_call_to_stop_goes_before_the_rain_tip() {
+    let p = DriverPrefs::default();
+    for a_falar in [false, true] {
+        let mut a = arbitro();
+        if a_falar {
+            a.push(dura("dica", 3_000, Priority::Normal, 0), &p);
+            let d = a.poll_at(em_corrida(0), &faltam(20_000), &p);
+            assert_eq!(said(d).as_deref(), Some("dica"));
+        }
+        for (key, topic, prioridade) in [
+            ("chuva", Topic::Safety, Priority::High),
+            ("trava-mais-cedo", Topic::Safety, Priority::Normal),
+            ("parar", Topic::Tyres, Priority::High),
+        ] {
+            let mut m = dura(key, 2_000, prioridade, 1_000);
+            m.topic = topic;
+            a.push(m, &p);
+        }
+        let (mut ditas, mut ate) = (Vec::new(), if a_falar { 3_000 } else { 0 });
+        for t in (1_000..20_000).step_by(100) {
+            let s = DrivingState {
+                speaking: t < ate,
+                ..em_corrida(t)
+            };
+            if t == ate {
+                a.finished_speaking(t);
+            }
+            if let Some(k) = said(a.poll_at(s, &faltam(20_000), &p)) {
+                ate = t + 2_000;
+                ditas.push((t, k));
+            }
+        }
+        let corta = if a_falar { "!chuva" } else { "chuva" };
+        let certo = [
+            (1_000, corta),
+            (5_500, "parar"),
+            (10_000, "trava-mais-cedo"),
+        ];
+        assert_eq!(ditas, certo.map(|(t, k)| (t, k.to_string())));
+    }
+}
+
+/// Com a voz livre, uma ordem de parar que chegou primeiro não passa à frente de um aviso de segurança ou de
+/// regras: ele saía segundos depois, ou caducava e ninguém o ouvia.
+#[test]
+fn a_warning_does_not_wait_for_an_older_call_to_stop() {
+    let p = DriverPrefs::default();
+    for (topic, vale) in [(Topic::Safety, 5_000), (Topic::TrackLimits, 20_000)] {
+        let mut a = arbitro();
+        // Ouve uma resposta até aos 2 s. Entretanto chegam a ordem e, logo a seguir, o aviso.
+        a.push(resposta(2_000, 0), &p);
+        assert!(a.poll_at(em_corrida(0), &faltam(20_000), &p).is_some());
+        let mut parar = dura("parar", 2_000, Priority::High, 1_000);
+        (parar.topic, parar.expires_ms) = (Topic::Tyres, 21_000);
+        let mut aviso = dura("aviso", 2_000, Priority::High, 1_200);
+        (aviso.topic, aviso.expires_ms) = (topic, 1_200 + vale);
+        a.push(parar, &p);
+        a.push(aviso, &p);
+        a.finished_speaking(2_000);
+        let (mut ditas, mut ate) = (Vec::new(), 0);
+        for t in (2_000..20_000).step_by(100) {
+            let s = DrivingState {
+                speaking: t < ate,
+                ..em_corrida(t)
+            };
+            if t == ate {
+                a.finished_speaking(t);
+            }
+            if let Some(k) = said(a.poll_at(s, &faltam(20_000), &p)) {
+                ate = t + 2_000;
+                ditas.push((t, k));
+            }
+        }
+        let certo = [(4_500, "aviso"), (9_000, "parar")];
+        assert_eq!(ditas, certo.map(|(t, k)| (t, k.to_string())), "{topic:?}");
+    }
+}
+
 /// Entre conselhos, os da paragem, dos pneus e do combustível saem antes das dicas de curva.
 #[test]
 fn stopping_and_saving_go_ahead_of_a_corner_tip() {

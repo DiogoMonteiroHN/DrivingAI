@@ -20,8 +20,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493) e as prioridades (#497) já estão no `main`. A seguir: pedidos por voz com pneus e combustível — ramo `passo/corrida-pneus` (traz também o `passo/corrida-pedidos`); a frase sobre a passagem que acabou de custar tempo — ramo `passo/corrida-passagem`; bateria — ramo `passo/corrida-bateria` (Conta A, 27/12)
-- Ouvir e perceber o piloto, para a App 0.2.5: reconhecimento de voz novo (Parakeet) e pedidos mal ouvidos — ramo `passo/corrida-ouvir` (traz também o `passo/corrida-perceber`; parte do #499, já no `main`) (Conta A, 27/12)
+- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493), as prioridades (#497), os pedidos por voz, pneus e combustível (#499), a bateria e o que uma curva acabou de custar (#500) já estão no `main`. Falta gravar 11 frases curtas nas 4 línguas (os 4 fins `pass.*` e 7 respostas, secção 12 do desenho) e ver no jogo (Conta A, 27/12)
+- Ouvir e perceber o piloto, para a App 0.2.5: reconhecimento de voz novo (Parakeet), pedidos mal ouvidos e o microfone que não corta o início da frase — ramo `passo/corrida-ouvir` (traz também o `passo/corrida-perceber` e o `passo/corrida-microfone`) (Conta A, 27/12)
 
 ## Conta B (línguas, vozes, marketing)
 

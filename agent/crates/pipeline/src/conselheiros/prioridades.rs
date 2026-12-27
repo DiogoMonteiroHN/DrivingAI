@@ -7,14 +7,16 @@ use drivingai_core::Lap;
 use drivingai_engineer::answers::Losses;
 use drivingai_engineer::arbiter::{CORNER_KEY, CORNER_TIP_TTL_MS};
 use drivingai_engineer::car_health::{CarChange, CarForm};
-use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, Why};
+use drivingai_engineer::priorities::{
+    ANNOUNCE_KEY, CONFIRM_KEY, SLIP_KEY, SLIP_LAST_M, SLIP_WAIT_MS, Slip, Why, slip_text,
+};
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::speech::corrida::{
     BOA_TRAVAGEM, BOA_VOLTA_MAS, IGUAL_A_REFERENCIA, ISSO_MESMO, PERDESTE_MAIS, com_numero,
 };
-use drivingai_engineer::spotter::close_ahead_in_time;
+use drivingai_engineer::spotter::{AHEAD_MAX_M, close_ahead_in_time};
 use drivingai_engineer::{
-    Condition, Here, LapEnd, Message, Priorities, Priority, PriorityCall, Topic, praise,
+    Condition, Here, LapEnd, Message, Orders, Priorities, Priority, PriorityCall, Topic, praise,
 };
 use drivingai_telemetry_f1::{Event, Packet};
 
@@ -24,6 +26,8 @@ use crate::{Pipeline, curvas_da_sessao, forma_do_carro};
 
 /// Validade (ms) do que se diz na meta sobre a volta que acabou.
 const ANUNCIO_TTL_MS: u64 = 12_000;
+/// Quanto (ms) espera o anúncio pelo estado do carro na volta nova.
+const ESPERA_ESTADO_MS: u64 = 500;
 /// O conselho espera na reta pela vez dele; quem o tira da fila é a janela.
 const CONSELHO_TTL_MS: u64 = 20_000;
 
@@ -37,6 +41,19 @@ pub(crate) struct Prioridades {
     /// Vai um carro à frente a menos de um segundo, contado no tempo? `None`: ainda não há volta com que o
     /// contar.
     a_frente: Option<bool>,
+    /// A passagem que acabou de custar tempo, a da última frase dessas que se pôs na fila (cortada a meio, a
+    /// frase volta para lá).
+    passagem: Option<Slip>,
+    /// A de uma das últimas curvas da volta, que espera pela meta: ainda se pode ir às boxes.
+    na_meta: Option<Slip>,
+    /// A volta dela já fechou bem: espera pelos primeiros metros da nova. Sem eles não se sabe quanto falta
+    /// para travar.
+    na_volta_nova: Option<Slip>,
+    /// O anúncio da volta que fechou, e quando. As ordens para poupar da volta nova só vêm com o estado do
+    /// carro, um instante depois: espera por ele.
+    anuncio: Option<(PriorityCall, u64)>,
+    /// Onde se viu por último um carro parado ou lento mais à frente (volta e metros).
+    lento: Option<(u8, f32)>,
 }
 
 impl Prioridades {
@@ -45,8 +62,10 @@ impl Prioridades {
         self.gravadas = gravadas;
     }
 
-    pub(super) fn larga(&mut self, topic: Topic, corner: Option<u8>) -> bool {
-        self.regras.drop_corner(corner, topic)
+    /// `aqui`: a volta e os metros a que ele vai.
+    pub(super) fn larga(&mut self, topic: Topic, corner: Option<u8>, aqui: (u8, f32)) -> bool {
+        let custou = self.regras.drop_slip(corner, topic, aqui.0, aqui.1);
+        self.regras.drop_corner(corner, topic) || custou
     }
 
     /// Há amarela na curva da prioridade? Lá abranda-se: não é altura de falar dela. (Conta o sítio: o
@@ -94,8 +113,80 @@ impl Prioridades {
         p.arbiter.push(msg, &p.prefs);
     }
 
+    /// O anúncio que esperava pelas ordens da volta nova, se ainda leva a um conselho.
+    fn diz_o_anuncio(&mut self, p: &mut Pipeline, now_ms: u64) {
+        let serve = self
+            .regras
+            .announce_serves(&p.ordens_e_na_fila(), p.prefs.mode);
+        if let Some((call, _)) = self.anuncio.take().filter(|_| serve) {
+            self.diz(p, call, now_ms);
+        }
+    }
+
+    /// Põe na fila "Curva N: mais três décimas. Travaste tarde." Cede a tudo o resto.
+    fn diz_a_passagem(&mut self, p: &mut Pipeline, s: Slip, now_ms: u64) {
+        self.passagem = Some(s);
+        let mut m = nova(SLIP_KEY, s.topic(), slip_text(&s), now_ms, SLIP_WAIT_MS);
+        m.priority = Priority::Low;
+        p.arbiter.push(m, &p.prefs);
+    }
+
+    /// Já há metros da volta nova: a de uma das últimas curvas da anterior vai para a fila, se ainda servir.
+    fn diz_a_da_meta(&mut self, p: &mut Pipeline, volta: u8, d: f32, now_ms: u64) {
+        let minha = |s: &Slip| volta == s.lap.wrapping_add(1) && !p.spotter.track_is_yellow();
+        let Some(s) = self.na_volta_nova.take().filter(minha) else {
+            return;
+        };
+        let ordens = p.ordens_e_na_fila();
+        let aqui = Self::aqui(p, &ordens, volta, d);
+        if self.regras.slip_can_go(&s, &aqui, &p.coach, &p.prefs) {
+            self.diz_a_passagem(p, s, now_ms);
+        }
+    }
+
+    /// Tinha um carro parado ou lento à frente nesta curva, ou pouco antes dela? Abrandou por ele, talvez
+    /// porque o engenheiro o avisou: não errou.
+    fn abrandou(&self, p: &Pipeline, s: &Slip) -> bool {
+        let comprimento = p.tracker.track_length_m().unwrap_or(0.0);
+        self.lento.is_some_and(|(volta, d)| {
+            let d = match s.lap.wrapping_sub(volta) {
+                0 => d,
+                1 => d - comprimento,
+                _ => return false,
+            };
+            d >= s.from_m - AHEAD_MAX_M
+        })
+    }
+
+    /// O carro saiu de uma curva que custou tempo? E a que espera pela vez, ainda se pode dizer?
+    fn ve_a_passagem(&mut self, p: &mut Pipeline, volta: u8, d: f32, tem_vez: bool, now_ms: u64) {
+        let ordens = p.ordens_e_na_fila();
+        let aqui = Self::aqui(p, &ordens, volta, d);
+        let amarela = p.spotter.track_is_yellow();
+        let espera = self.passagem.filter(|_| p.arbiter.waiting(SLIP_KEY));
+        let serve = |s: &Slip| self.regras.slip_serves(s, &aqui, &p.coach, &p.prefs);
+        let velha = espera.is_some_and(|s| amarela || !serve(&s));
+        // (Mesmo sem ter vez, porque as prioridades falaram agora mesmo, conta-se o que a curva custou.)
+        let amostras = p.tracker.current_samples();
+        let agora = self.regras.slip(amostras, &aqui, &p.coach, &p.prefs);
+        if velha {
+            p.arbiter.withdraw(|m| m.key == SLIP_KEY);
+        }
+        // Na volta em que o Safety Car recolhe os pneus e os travões ainda estão frios.
+        let pode = tem_vez && !amarela && !p.volta_a_parte(volta);
+        let Some(s) = agora.filter(|s| pode && !self.abrandou(p, s)) else {
+            return;
+        };
+        let comprimento = p.tracker.track_length_m();
+        if comprimento.is_some_and(|m| s.end_m <= m - SLIP_LAST_M) {
+            self.diz_a_passagem(p, s, now_ms);
+        } else {
+            self.na_meta = Some(s);
+        }
+    }
+
     /// O que se passa com o piloto, a `d` metros da volta `volta`.
-    fn aqui(p: &Pipeline, volta: u8, d: f32) -> Here<'_> {
+    fn aqui<'a>(p: &Pipeline, ordens: &'a Orders, volta: u8, d: f32) -> Here<'a> {
         Here {
             d,
             lap: volta,
@@ -108,13 +199,14 @@ impl Prioridades {
                 p.faltam(volta)
             },
             box_now: p.para_nesta_volta(),
-            orders: &p.conselheiros.ordens,
+            orders: ordens,
         }
     }
 
     /// Pode-se pedir agora o que a prioridade em curso pede, a meio de uma frase que não é o conselho?
     fn pode_pedir(&self, p: &Pipeline) -> bool {
-        let aqui = Self::aqui(p, p.corrida.lap, p.distancia_volta);
+        let ordens = p.ordens_e_na_fila();
+        let aqui = Self::aqui(p, &ordens, p.corrida.lap, p.distancia_volta);
         !p.spotter.track_is_yellow() && self.regras.could_ask(&aqui, &p.coach, &p.prefs)
     }
 
@@ -123,9 +215,15 @@ impl Prioridades {
         Losses::of(&self.regras.losses())
     }
 
+    /// A curva que ele ouviu há pouco que lhe custou tempo, e quanto (ms).
+    pub(super) fn acabou_de_perder(&self, p: &Pipeline) -> Option<(u8, f32)> {
+        self.regras.just_lost(p.corrida.lap, p.distancia_volta)
+    }
+
     /// O que a prioridade em curso pede (PT-PT), se se lhe puder pedir agora.
     pub(super) fn o_que_fazer(&self, p: &Pipeline) -> Option<String> {
-        let aqui = Self::aqui(p, p.corrida.lap, p.distancia_volta);
+        let ordens = p.ordens_e_na_fila();
+        let aqui = Self::aqui(p, &ordens, p.corrida.lap, p.distancia_volta);
         self.regras.what_to_do(&aqui, &p.coach, &p.prefs)
     }
 
@@ -163,8 +261,9 @@ fn nova(chave: &str, tema: Topic, texto: String, now_ms: u64, ttl_ms: u64) -> Me
 }
 
 impl Conselheiro for Prioridades {
-    fn pacote(&mut self, p: &mut Pipeline, pacote: &Packet, _now_ms: u64) {
+    fn pacote(&mut self, p: &mut Pipeline, pacote: &Packet, now_ms: u64) {
         match pacote {
+            Packet::CarStatus(_) => self.diz_o_anuncio(p, now_ms),
             Packet::Session(_) => {
                 let agora = p.coach.condition();
                 if self
@@ -208,10 +307,21 @@ impl Conselheiro for Prioridades {
         if !p.em_corrida() {
             return;
         }
-        // Já se ouviu "poupa": o que esperava pela vez e gastava mais não se diz.
-        let ordens = &p.conselheiros.ordens;
-        if self.regras.contradicts(ordens, p.prefs.mode) || self.com_amarela(p) {
+        if self
+            .anuncio
+            .as_ref()
+            .is_some_and(|a| now_ms >= a.1.saturating_add(ESPERA_ESTADO_MS))
+        {
+            self.diz_o_anuncio(p, now_ms);
+        }
+        // Já se ouviu "poupa", ou é o que se vai ouvir a seguir: o que esperava pela vez e gastava mais não se
+        // diz, nem o anúncio de uma curva que ficava sem conselho.
+        let ordens = p.ordens_e_na_fila();
+        if self.regras.contradicts(&ordens, p.prefs.mode) || self.com_amarela(p) {
             p.arbiter.withdraw(|m| m.key.starts_with(CORNER_KEY));
+        }
+        if !self.regras.announce_serves(&ordens, p.prefs.mode) {
+            p.arbiter.withdraw(|m| m.key == ANNOUNCE_KEY);
         }
         self.so_o_elogio(p);
         if p.a_andar_devagar(volta) || p.spotter.yellow_at(d) {
@@ -220,10 +330,16 @@ impl Conselheiro for Prioridades {
         for porque in p.carros_perto(self.a_frente.unwrap_or(p.logo_atras)) {
             self.regras.dirty_by(volta, d, porque);
         }
+        if p.spotter.slow_ahead() {
+            self.lento = Some((volta, d));
+        }
+        self.diz_a_da_meta(p, volta, d, now_ms);
         let amostras = p.tracker.current_samples();
-        let aqui = Self::aqui(p, volta, d);
+        let ordens = p.ordens_e_na_fila();
+        let aqui = Self::aqui(p, &ordens, volta, d);
         let call = self.regras.on_progress(amostras, &aqui, &p.coach, &p.prefs);
         self.mudou(p, antes);
+        self.ve_a_passagem(p, volta, d, call.is_none(), now_ms);
         if let Some(c) = call {
             self.diz(p, c, now_ms);
         }
@@ -250,6 +366,7 @@ impl Conselheiro for Prioridades {
         let curvas = curvas_da_sessao(&p.coach, &mut p.session_corners);
         let perto = p.carro_perto();
         let devagar = p.pista_neutra() || p.corrida.in_pits;
+        let ordens = p.ordens_e_na_fila();
         let fim = LapEnd {
             lap: volta,
             corners: &curvas,
@@ -261,7 +378,7 @@ impl Conselheiro for Prioridades {
             },
             car: carro,
             car_near: p.colado_atras.map(|_| perto),
-            orders: &p.conselheiros.ordens,
+            orders: &ordens,
         };
         let antes = self.regras.current_id();
         let call = self.regras.on_lap(&fim, &p.coach, &p.prefs);
@@ -269,8 +386,13 @@ impl Conselheiro for Prioridades {
         self.mudou(p, antes);
         self.sombra(p);
         p.para_sombra(sujas);
-        if let Some(c) = call {
-            self.diz(p, c, now_ms);
+        let na_meta = self.na_meta.take();
+        let na_meta = na_meta.filter(|s| s.lap == n && limpa && !devagar);
+        self.na_volta_nova = na_meta.filter(|_| call.is_none());
+        match call {
+            Some(c @ PriorityCall::Announce { .. }) => self.anuncio = Some((c, now_ms)),
+            Some(c) => self.diz(p, c, now_ms),
+            None => {}
         }
     }
 
@@ -278,7 +400,11 @@ impl Conselheiro for Prioridades {
         // Sem amostras é o princípio da volta: o jogo ainda não deu os metros dela.
         let d = p.tracker.current_samples().last().map(|s| s.distance_m);
         if let Some(volta) = p.tracker.current_lap() {
-            self.regras.heard(&m.key, volta, d.unwrap_or(0.0));
+            let d = d.unwrap_or(0.0);
+            self.regras.heard(&m.key, volta, d);
+            if let Some(s) = self.passagem.filter(|_| m.key == SLIP_KEY) {
+                self.regras.slip_heard(&s, volta, d);
+            }
         }
         // Perguntou onde perde tempo: o anúncio da mesma curva era repetir-lho.
         let pior = self.regras.losses().first().and_then(|z| z.0);
@@ -291,28 +417,38 @@ impl Conselheiro for Prioridades {
 
     fn por_ouvir(&mut self, _p: &mut Pipeline, m: &Message) {
         self.regras.unheard(&m.key);
+        // Já lá vai a curva: não se tenta outra vez.
+        if let Some(s) = self.passagem.take_if(|_| m.key == SLIP_KEY) {
+            self.regras.slip_unheard(&s);
+        }
     }
 
     fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
         let devagar = p.pista_neutra() || p.corrida.in_pits;
         match chave {
-            ANNOUNCE_KEY => Some(!devagar && !p.spotter.track_is_yellow()),
+            ANNOUNCE_KEY | SLIP_KEY => Some(!devagar && !p.spotter.track_is_yellow()),
             CONFIRM_KEY => Some(!devagar),
             _ => None,
         }
     }
 
-    fn flashback(&mut self, _p: &mut Pipeline, volta: u8, d: f32) {
+    fn flashback(&mut self, p: &mut Pipeline, volta: u8, d: f32) {
         // Voltou para antes de entrar nas boxes: não foi uma saída. (Se ainda lá está, o próximo pacote
         // di-lo.)
         self.nas_boxes = false;
         self.regras.on_flashback(volta, d);
+        // A passagem de que ela fala pode já não ter acontecido.
+        (self.passagem, self.na_meta, self.na_volta_nova) = (None, None, None);
+        self.anuncio = None;
+        self.lento.take_if(|l| *l > (volta, d));
+        p.arbiter.forget(|m| m.key == SLIP_KEY);
     }
 
     /// O que se mediu da corrida que acabou ainda se escreve.
     fn sessao_nova(&mut self, p: &mut Pipeline) {
         self.regras.finish();
         self.sombra(p);
+        p.arbiter.forget(|m| m.key == SLIP_KEY);
         let gravadas = std::mem::take(&mut self.gravadas);
         *self = Self::default();
         self.set_recorded(gravadas);
@@ -333,7 +469,7 @@ impl Pipeline {
     }
 
     /// Já se disse que é nesta volta que se para (a última da janela, ou a que o piloto pediu)?
-    fn para_nesta_volta(&self) -> bool {
+    pub(super) fn para_nesta_volta(&self) -> bool {
         let (c, pedidos) = (&self.corrida, &self.conselheiros.pedidos);
         c.pit_stops == 0 && c.window_ends_this_lap() && !pedidos.fica_em(c.lap)
             || pedidos.para_em(c.lap)
@@ -384,7 +520,8 @@ impl Pipeline {
                     && self.em_corrida()
                     && !self.prefs.is_muted(Topic::Fatigue) =>
             {
-                // Diz a mesma curva: o anúncio era dizê-lo duas vezes.
+                // Diz a mesma curva: o anúncio, na fila ou ainda por entregar, era dizê-lo duas vezes.
+                self.conselheiros.prioridades.anuncio = None;
                 self.arbiter.withdraw(|m| m.key == ANNOUNCE_KEY);
                 t
             }

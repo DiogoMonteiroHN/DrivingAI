@@ -40,6 +40,7 @@ mod momentos;
 mod painel;
 mod pedidos;
 pub use conselheiros::CarroNaJanela;
+use conselheiros::da_bateria;
 pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 pub use momentos::{CONFIRMA_S, MomentoCorrida, TipoMomento};
@@ -1724,14 +1725,15 @@ impl Pipeline {
         }
         // O que saiu da fila sem se ouvir volta a quem o criou. Fora de corrida, como sempre: só a
         // "Pista livre.", que ainda faz falta ao piloto se a pista continuar livre (sem bandeira
-        // vermelha).
+        // vermelha), e a frase da bateria, que ficou de uma corrida em que ele mudou de modo: sem a
+        // receber de volta, o conselheiro dela esperava-a até ao fim.
         for m in self.arbiter.take_unheard() {
             if m.key == TRACK_CLEAR_KEY && !self.spotter.track_is_yellow() && !self.corrida_parada()
             {
                 self.spotter.track_clear_unheard();
                 self.arbiter.handed_back(&m);
             }
-            if racing {
+            if racing || da_bateria(&m.key) {
                 self.conselheiros_por_ouvir(&m);
             }
         }
@@ -1896,7 +1898,7 @@ impl Pipeline {
                     especialistas::COMBUSTIVEL,
                     Topic::Fuel,
                     Priority::Normal,
-                    c.text(),
+                    self.pede_combustivel(),
                     now_ms,
                     HEALTH_TTL_MS,
                 ),
@@ -2338,7 +2340,8 @@ impl Pipeline {
         }
         let volta = |m: &Message| m.is_repeat() && m.key == last.key && m.text == last.text;
         if self.arbiter.pending().iter().any(volta) {
-            self.arbiter.driver_heard();
+            self.arbiter
+                .wanted_again(&last.key, now_ms.saturating_add(REPEAT_TTL_MS));
         } else if last.conversa {
             self.repetir_conversa = Some(last.text.clone());
         } else if last.key == SIDE_KEY {
@@ -2839,6 +2842,7 @@ impl Pipeline {
                 },
                 official: self.coach.official(),
                 fuel_left: self.combustivel_a_mais().filter(|_| ended),
+                energy: self.factos_da_bateria().filter(|_| ended),
             },
             &self.session_corners,
             ended,
@@ -3572,7 +3576,7 @@ impl Pipeline {
             match m.key.as_str() {
                 BANDEIRA => self.conditions.bandeira_por_ouvir(),
                 CHUVA => self.conditions.chuva_por_ouvir(),
-                _ if self.em_corrida() => self.conselheiros_por_ouvir(&m),
+                k if self.em_corrida() || da_bateria(k) => self.conselheiros_por_ouvir(&m),
                 _ => {
                     if let Some(c) = HealthCall::from_text(&m.text) {
                         self.car_health.unheard(c);

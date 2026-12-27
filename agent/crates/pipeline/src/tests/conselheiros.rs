@@ -3,6 +3,7 @@
 
 use super::*;
 use drivingai_engineer::car_health::{HealthCall, WORN_PCT};
+use drivingai_engineer::energy::LOW_RULE;
 use drivingai_engineer::praise::GOOD_LAP;
 use drivingai_engineer::priorities::PASSES_RULE;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
@@ -511,9 +512,9 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
         (4, WINDOW_OPEN.into()),
         (5, penalizacao.into()),
         (6, WINDOW_LAST.into()),
-        (7, HealthCall::SaveFuel.text().into()),
     ];
-    // Combustível: em vez da leitura à justa, onde levantar o pé. Enquanto falta não se diz quantas voltas dá.
+    // Combustível: em vez da leitura à justa, onde levantar o pé. Enquanto falta não se diz quantas voltas dá, e da
+    // segunda vez que se pede diz-se que assim não chega.
     let com = |mais: &[(u8, &str)]| {
         let mut v = resto.clone();
         v.extend(mais.iter().map(|&(n, t)| (n, t.to_string())));
@@ -526,13 +527,17 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     };
     assert_eq!(
         por_ordem(antes),
-        com(&[(5, "Tens combustível para mais oito voltas.")])
+        com(&[
+            (5, "Tens combustível para mais oito voltas."),
+            (7, HealthCall::SaveFuel.text()),
+        ])
     );
     assert_eq!(
         por_ordem(agora),
         com(&[
             (5, "Levanta o pé antes da curva 1."),
             (6, "Levanta o pé antes da curva 2."),
+            (7, "Assim não chegas ao fim. Poupa mais combustível."),
             (8, "Levanta o pé antes da curva 3."),
         ])
     );
@@ -792,7 +797,8 @@ fn a_phrase_that_runs_into_the_braking_is_measured_in_practice() {
         assert_eq!(ouvidas.len(), 1, "{ouvidas:?}");
         let mut linhas = a.take_shadow();
         assert!(a.take_shadow().is_empty(), "lê-se uma vez");
-        linhas.retain(|l| l.rule != PASSES_RULE); // uma por volta, em corrida
+        // Em corrida as outras regras também medem: as passagens por curva, e a bateria (aqui vai a zero).
+        linhas.retain(|l| l.rule != PASSES_RULE && l.rule != LOW_RULE);
         linhas
     };
     // A 121 m da travagem, com 2,6 s por dizer.

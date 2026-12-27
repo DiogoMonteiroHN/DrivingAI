@@ -9,8 +9,9 @@ use super::*;
 use drivingai_engineer::car_health::WORN;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
 use drivingai_engineer::speech::corrida::{
-    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, PARAGEM_NO_JOGO,
-    PNEUS_BEM, SEM_VOLTA_VALIDA, VER_PAINEL,
+    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, JA_PARASTE,
+    MAIS_DE_METADE, MENOS_DE_METADE, PARAGEM_NO_JOGO, PNEUS_BEM, PNEUS_NAO_AGUENTAM,
+    SEM_VOLTA_VALIDA, VER_PAINEL,
 };
 use drivingai_engineer::stint::SAVE_TYRES;
 use drivingai_engineer::voice_request::{NOT_UNDERSTOOD, VoiceRequest};
@@ -314,7 +315,7 @@ fn the_ideal_lap_is_only_told_before_it() {
     assert_eq!(com(5, 0), WINDOW_OPEN);
     assert_eq!(com(7, 0), VER_PAINEL);
     for volta in [3, 5] {
-        assert_eq!(com(volta, 1), VER_PAINEL);
+        assert_eq!(com(volta, 1), JA_PARASTE);
     }
     // Já disse em que volta para: é essa.
     let mut e = em(3, 500.0, (6, 9));
@@ -414,8 +415,9 @@ fn the_battery_answer_follows_the_level() {
         (3.8, BATERIA_CHEIA),
         (0.5, BATERIA_BAIXA),
         (2.0, BATERIA_A_MEIO),
-        // Nem baixa, nem meio, nem cheia: o número está no painel.
-        (3.0, VER_PAINEL),
+        // Nem baixa, nem meio, nem cheia.
+        (3.0, MAIS_DE_METADE),
+        (1.0, MENOS_DE_METADE),
         // Acima do que o regulamento deixa usar: não se sabe a percentagem.
         (4.5, VER_PAINEL),
     ] {
@@ -518,18 +520,47 @@ fn outside_a_race_box_is_answered_and_not_remembered() {
     assert_eq!(e.p.paragem(), None);
 }
 
+/// Os jogos de pneus que ele já usou, pelo composto que se vê.
+fn jogos(visuais: &[u8]) -> Vec<u8> {
+    let mut b = historico(0, &[60_000, 61_000]);
+    b[31] = visuais.len() as u8;
+    // Depois das 100 voltas (29 + 7 + 100 × 14): volta em que acabou, composto real e visual.
+    for (k, v) in visuais.iter().enumerate() {
+        b[1436 + 3 * k..1439 + 3 * k].copy_from_slice(&[255, 18, *v]);
+    }
+    b
+}
+
+/// Parou só por um dano e voltou com o mesmo composto: a paragem obrigatória ainda está por fazer, e "Já
+/// paraste." soava a feita. O ecrã diz o que falta.
+#[test]
+fn a_stop_for_damage_is_not_the_compulsory_one() {
+    let com = |visuais: &[u8]| {
+        let mut e = Ensaio::corrida();
+        e.cena.janela = (9, 12);
+        e.voltas(1..=2, &TRACK);
+        e.cena.paragens = 1;
+        e.cena.ja = vec![jogos(visuais)];
+        e.troco(3, &TRACK, 0.0..600.0, |_, _| ());
+        let falta = e.p.paragem().unwrap().falta_composto;
+        // A resposta espera por uma reta: o que se ouve é o mesmo.
+        e.p.set_conversation_duration(e.now, Duration::from_secs(3));
+        let r = pede(&mut e, "Quando paramos?");
+        acaba(&mut e, 3, 600.0);
+        assert_eq!(e.quando(&r), [3], "{:?}", e.falas);
+        (falta, r, e.p.ultima_resposta().unwrap().to_string())
+    };
+    let (falta, r, ecra) = com(&[16, 16]);
+    assert_eq!((falta, r.as_str()), (true, VER_PAINEL));
+    assert_eq!(ecra, "Já paraste. Falta usar outro composto.");
+    let (falta, r, ecra) = com(&[16, 18]);
+    assert_eq!((falta, r.as_str()), (false, JA_PARASTE));
+    assert!(!ecra.contains("composto"), "{ecra}");
+}
+
 /// Antes de parar vê-se só o que o jogo diz.
 #[test]
 fn the_facts_before_the_stop_come_from_the_game() {
-    let jogos = |visuais: &[u8]| {
-        let mut b = historico(0, &[60_000, 61_000]);
-        b[31] = visuais.len() as u8;
-        // Depois das 100 voltas (29 + 7 + 100 × 14): volta em que acabou, composto real e visual.
-        for (k, v) in visuais.iter().enumerate() {
-            b[1436 + 3 * k..1439 + 3 * k].copy_from_slice(&[255, 18, *v]);
-        }
-        b
-    };
     let com = |visuais: &[u8], tempo: u8, janela: (u8, u8)| {
         let mut e = Ensaio::corrida();
         (e.cena.janela, e.cena.tempo, e.cena.asa) = (janela, tempo, 12);
@@ -868,7 +899,10 @@ fn the_tyre_answer_follows_the_rule_that_gives_the_order() {
     assert_eq!(pede(&mut sem, PNEUS), PNEUS_BEM);
     let ecra = sem.p.ultima_resposta().unwrap();
     assert!(ecra.contains("A este ritmo, "), "{ecra}");
-    assert_eq!(pede(&mut sem, "Os pneus aguentam até ao fim?"), VER_PAINEL);
+    assert_eq!(
+        pede(&mut sem, "Os pneus aguentam até ao fim?"),
+        PNEUS_NAO_AGUENTAM
+    );
     assert!(sem.quando(SAVE_TYRES).is_empty(), "{:?}", sem.falas);
     // Para já na próxima: já não há nada para poupar, e nesta volta muito menos.
     pede(&mut e, "Box na próxima volta.");

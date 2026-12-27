@@ -6,14 +6,18 @@
 //! Os intervalos são os do desenho. Onde o código de hoje ainda não os cumpre, está o que ele dá, com o
 //! do desenho ao lado e o passo que o traz: esse passo aperta-o.
 
+use super::radio::dura;
 use super::*;
 use crate::conselheiros::{CHEGA, LEVANTAR, SAIDA};
 use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMPERATURA};
 use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs, Vicio};
 use drivingai_engineer::arbiter::REPLY_WAIT_MS;
 use drivingai_engineer::car_health::{FUEL_REPEAT_LAPS, SAVE_FUEL};
+use drivingai_engineer::energy::{MODE_EVERY, MODE_KEY, OVERTAKE_EVERY, OVERTAKE_KEY};
 use drivingai_engineer::praise;
-use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, MAX_PER_STINT, MAX_TOLD};
+use drivingai_engineer::priorities::{
+    ANNOUNCE_KEY, CONFIRM_KEY, MAX_PER_STINT, MAX_TOLD, SLIP_KEY,
+};
 use drivingai_engineer::race_follow::SC_PIT;
 use drivingai_engineer::speech::corrida::{
     BOX_NESTA_VOLTA, PARAGEM_NO_JOGO, SEM_VOLTA_VALIDA, VER_PAINEL,
@@ -23,7 +27,7 @@ use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 use drivingai_engineer::{Detail, Lingua, speech};
 use drivingai_telemetry_f1::{CarMotion, CarTelemetry, LapData, WeatherForecast};
 use drivingai_voice::Library;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::RangeInclusive;
 use std::path::Path;
 
@@ -135,15 +139,28 @@ const LINGUAS: [(Lingua, &str); 4] = [
     (Lingua::EnGb, "en-GB"),
 ];
 
-/// As gravações de uma língua, com o tempo que cada frase demora, como na app.
+/// O que ainda não tem áudio e estas corridas já dizem, com um tempo a fingir (ms, e a pausa a seguir). Um
+/// pedaço que já esteja gravado fica com o tempo dele.
+const POR_GRAVAR: [(&str, (u32, u32)); 4] = [
+    ("pass.late", (950, 300)),
+    ("pass.early", (950, 300)),
+    ("pass.slow", (950, 300)),
+    ("pass.throttle", (950, 300)),
+];
+
+/// As gravações de uma língua, com o tempo que cada frase demora, como na app, e o que falta gravar.
 fn voz(id: &str) -> Recorded {
+    voz_com(id, &POR_GRAVAR)
+}
+
+fn voz_com(id: &str, mais: &[(&str, (u32, u32))]) -> Recorded {
     let pasta = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
     let lib = Library::load(&pasta.join(id)).unwrap();
     let ms = |d: Duration| d.as_millis() as u32;
-    let pedacos: HashMap<String, (u32, u32)> = lib
-        .durations()
-        .map(|(i, dura, pausa)| (i.into(), (ms(dura), ms(pausa))))
-        .collect();
+    let mais = mais.iter().map(|&(i, t)| (i.to_string(), t));
+    let ha = lib.durations();
+    let ha = ha.map(|(i, dura, pausa)| (i.into(), (ms(dura), ms(pausa))));
+    let pedacos: HashMap<String, (u32, u32)> = mais.chain(ha).collect();
     let pedacos = Arc::new(pedacos);
     let tem = pedacos.clone();
     Recorded::new(move |t| {
@@ -262,6 +279,12 @@ impl Ouvinte {
 
     fn disse(&self, isto: &str) -> bool {
         self.ditas.iter().any(|d| d.m.text.contains(isto))
+    }
+
+    /// Quantas vezes se ouviu até ao fim uma frase com esta chave.
+    fn vezes(&self, chave: &str) -> usize {
+        let ditas = self.ditas.iter().filter(|d| !d.cortada());
+        ditas.filter(|d| d.m.key == chave).count()
     }
 
     /// Quantas vezes se disse onde levantar o pé.
@@ -468,11 +491,16 @@ fn avisos(volta: u8, d: f64, pk: &mut Packet) {
     }
 }
 
+/// O número da curva de que uma frase fala.
+fn curva(texto: &str) -> Option<u8> {
+    let (_, resto) = texto.split_once("urva ")?;
+    let n: String = resto.chars().take_while(char::is_ascii_digit).collect();
+    n.parse().ok()
+}
+
 /// A curva de que uma frase fala, e o que manda fazer lá: (curva, coisa, mais ou menos). A mesma coisa
 /// com sinais diferentes são ordens opostas.
 fn ordem(texto: &str) -> Option<(u8, &'static str, bool)> {
-    let (_, resto) = texto.split_once("urva ")?;
-    let n: String = resto.chars().take_while(char::is_ascii_digit).collect();
     let tem = |x: &str| texto.contains(x);
     let (coisa, mais) = if tem("acelera ") {
         ("acelerador", !tem("mais tarde") && !tem("suavidade"))
@@ -483,7 +511,7 @@ fn ordem(texto: &str) -> Option<(u8, &'static str, bool)> {
     } else {
         return None;
     };
-    Some((n.parse().ok()?, coisa, mais))
+    Some((curva(texto)?, coisa, mais))
 }
 
 #[test]
@@ -520,6 +548,8 @@ fn intervalo(m: &Message) -> (String, Option<u8>) {
         k @ COMBUSTIVEL => (k.into(), Some(FUEL_EVERY_LAPS)),
         k @ DISTANCIA => (k.into(), Some(GAP_EVERY_LAPS)),
         k @ ELOGIO => (k.into(), Some(praise::EVERY_LAPS)),
+        k @ OVERTAKE_KEY => (k.into(), Some(OVERTAKE_EVERY)),
+        k @ MODE_KEY => (k.into(), Some(MODE_EVERY)),
         // Quantas voltas o depósito dá, quando passa a chegar: as leituras contam a partir daí.
         CHEGA => (COMBUSTIVEL.into(), Some(1)),
         // Cada curva uma vez, enquanto faltar combustível: nestas corridas falta sempre ou nunca.
@@ -527,13 +557,15 @@ fn intervalo(m: &Message) -> (String, Option<u8>) {
         STINT | DESGASTE | SAIDA => (m.text.clone(), None),
         // Uma prioridade é do stint: depois da paragem os pneus são outros e pode voltar a ser a mesma.
         ANNOUNCE_KEY | CONFIRM_KEY => (m.text.clone(), None),
+        // O que uma curva acabou de custar: a mesma curva só passadas cinco voltas.
+        SLIP_KEY => (m.text.split(':').next().unwrap_or_default().into(), Some(5)),
         // O conselho diz-se outra vez na volta seguinte se não melhorou. Quantas ao todo, vê-se na 8.
         k if k.starts_with(CORNER_KEY) => (k.into(), Some(1)),
         _ => (m.text.clone(), NUNCA_MAIS),
     }
 }
 
-/// As oito regras de todas as corridas, em todas as línguas. `sem`: a mesma corrida, sem conselheiros.
+/// As nove regras de todas as corridas, em todas as línguas. `sem`: a mesma corrida, sem conselheiros.
 fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
     let guiao = o.guiao();
     // 1. Tantas frases por volta, no máximo, como o piloto pediu.
@@ -571,7 +603,7 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
         let mut iguais = ditas.filter(|d| d.m.text == l.would_say);
         assert!(iguais.next().is_none(), "{l:?}\n{guiao}");
     }
-    // 5. Tudo o que se disse está gravado, nas quatro línguas.
+    // 5. Tudo o que se disse está gravado, nas quatro línguas (ou espera por isso: [`POR_GRAVAR`]).
     for (_, id) in LINGUAS {
         let v = voz(id);
         for d in &o.ditas {
@@ -619,6 +651,24 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
     for curvas in faladas.values() {
         assert!(curvas.len() <= usize::from(MAX_PER_STINT), "{guiao}");
         assert!(curvas.values().all(|n| *n <= MAX_TOLD), "{guiao}");
+    }
+    // 9. O que uma curva acabou de custar: no máximo oito vezes por corrida e uma por volta, e nunca com o
+    //    último lugar das frases da volta. Nada nas duas últimas voltas.
+    let passagens = || primeiras().filter(|d| d.m.key == SLIP_KEY);
+    assert!(passagens().count() <= 8, "{guiao}");
+    let voltas: BTreeSet<u8> = passagens().map(|d| d.volta).collect();
+    assert_eq!(voltas.len(), passagens().count(), "{guiao}");
+    for d in passagens() {
+        let antes = o.ditas.iter().take_while(|x| x.de_ms < d.de_ms);
+        let antes = antes.filter(|x| x.volta == d.volta && x.gasta_a_volta());
+        assert!(antes.count() + 1 < max, "volta {}\n{guiao}", d.volta);
+        assert_eq!(d.m.priority, Priority::Low);
+        assert!(fim == 0 || d.volta + 2 <= fim, "volta {}\n{guiao}", d.volta);
+        // Onde se mandou levantar o pé (nestas corridas a ordem fica até ao fim), quem fez perder tempo foi a
+        // ordem.
+        let aqui = |x: &&Dita| x.m.key == LEVANTAR && curva(&x.m.text) == curva(&d.m.text);
+        let mandou = o.ditas.iter().take_while(|x| x.de_ms < d.de_ms).find(aqui);
+        assert!(mandou.is_none(), "volta {}\n{guiao}", d.volta);
     }
 }
 
@@ -741,7 +791,14 @@ fn na_volta_da_paragem(o: &Ouvinte) {
         lembrete.m.created_ms >= pedido.m.created_ms + 20_000,
         "{guiao}"
     );
-    let calados = [ANNOUNCE_KEY, STINT, DESGASTE, TEMPERATURA, LEVANTAR];
+    let calados = [
+        ANNOUNCE_KEY,
+        SLIP_KEY,
+        STINT,
+        DESGASTE,
+        TEMPERATURA,
+        LEVANTAR,
+    ];
     let mau = o.ditas.iter().find(|d| {
         let conselho = d.m.key.starts_with(CORNER_KEY) || calados.contains(&d.m.key.as_str());
         conselho && d.volta == PARA && d.paragens == 0 && d.de_ms > pedido.m.created_ms
@@ -776,9 +833,9 @@ fn a_race_with_everything_to_say() {
     );
     let c = Colunas {
         performance: 2..=10,
-        // O Overtake e o modo esquecido só se dizem com o P3: hoje é tudo combustível. A frase geral de
-        // três em três voltas são 6; onde levantar o pé, mais três.
-        energia: 7..=12,
+        // Combustível: a frase geral de três em três voltas são 6; onde levantar o pé, mais três. O resto é a
+        // bateria: o Overtake em três ou quatro das voltas em que abre, e o modo.
+        energia: 10..=17,
         // A traseira, poupar, a volta de saída e a traseira outra vez.
         pneus: 2..=5,
         estratega: 2..=6,
@@ -788,6 +845,11 @@ fn a_race_with_everything_to_say() {
     for o in &o[..2] {
         c.confere(o);
         assert_eq!(o.levantar(), 3, "{}", o.guiao());
+        // Abre em quatro voltas, uma delas a de saída das boxes.
+        assert!((3..=4).contains(&o.vezes(OVERTAKE_KEY)), "{}", o.guiao());
+        assert_eq!(o.vezes(MODE_KEY), 1, "{}", o.guiao());
+        let modo = o.ditas.iter().find(|d| d.m.key == MODE_KEY).unwrap();
+        assert!((8..=9).contains(&modo.volta), "{}", o.guiao());
     }
     // "Só o essencial" não é ensinado curva a curva.
     assert_eq!(o[2].levantar(), 0, "{}", o[2].guiao());
@@ -864,15 +926,22 @@ fn a_race_in_traffic() {
     );
     let c = Colunas {
         performance: 0..=0,
-        // Só a frase geral, de três em três voltas: nunca onde levantar o pé, nem quantas voltas tem.
-        energia: 5..=8,
+        // A frase geral do combustível, de três em três voltas, e o Overtake: nunca onde levantar o pé, nem
+        // quantas voltas tem.
+        energia: 7..=12,
         pneus: 2..=4,
         // As distâncias, a janela e o lembrete da paragem que ele pediu.
         estratega: 3..=7,
-        total: 12..=18,
+        total: 14..=22,
     };
     c.confere(&o[0]);
     assert_eq!(o[0].levantar(), 0, "{}", o[0].guiao());
+    assert!(
+        (3..=4).contains(&o[0].vezes(OVERTAKE_KEY)),
+        "{}",
+        o[0].guiao()
+    );
+    assert_eq!(o[0].vezes(MODE_KEY), 0, "{}", o[0].guiao());
     assert!(!o[0].disse("trava "), "{}", o[0].guiao());
 }
 
@@ -901,12 +970,128 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
     };
     c.confere(&o[0]);
     assert!(!o[0].disse("Overtake"), "{}", o[0].guiao());
-    // O combustível que sobrou diz-se depois da corrida, e nunca em pista. (O da bateria é do P3.)
+    // "Bateria baixa" fica em sombra: nem uma vez, com a meta sempre passada quase sem ela.
+    assert!(!o[0].disse("Bateria"), "{}", o[0].guiao());
+    // O combustível que sobrou diz-se depois da corrida, e nunca em pista. A bateria também, só o que se mediu.
     let r = &o[0].resumo;
+    let metas = "You crossed the line with less than 15% battery on 22 of 22 laps.";
+    assert!(r.iter().any(|t| t == metas), "{r:?}");
+    let reta = "You ran out of battery at the end of the straight into Turn ";
+    assert_eq!(r.iter().filter(|t| t.starts_with(reta)).count(), 1, "{r:?}");
     let sobrou =
         "You finished with 4.0 laps of fuel left. For a race like this you can carry 3 laps less.";
     assert!(r.iter().any(|t| t == sobrou), "{r:?}");
     assert!(!o[0].disse("fuel left"), "{}", o[0].guiao());
+}
+
+/// Os outros testes não dão a estas frases menos tempo do que elas demoram.
+#[test]
+fn the_short_tests_give_these_phrases_their_real_time() {
+    for (_, id) in LINGUAS {
+        for curva in 1..=3 {
+            for decimas in [
+                "uma décima",
+                "duas décimas",
+                "três décimas",
+                "quatro décimas",
+            ] {
+                let t = format!("Curva {curva}: mais {decimas}. Travaste tarde.");
+                let ms = u64::from(voz(id).ms(&t));
+                assert!(ms > 2_000 && ms <= dura(&t), "{id} {t} {ms}");
+            }
+        }
+    }
+}
+
+/// Um erro em cada volta, da 5 à 19, cada vez noutra curva.
+fn soltos() -> Vec<(u8, u8, Vicio)> {
+    let erros = [Vicio::TravaAntes(40), Vicio::AceleraTarde];
+    let curvas = [5, 1, 3, 7].into_iter().cycle();
+    let erros = erros.into_iter().cycle().skip(1).step_by(3);
+    let todos = (5..20).zip(curvas).zip(erros);
+    todos.map(|((v, curva), erro)| (v, curva, erro)).collect()
+}
+
+/// O mesmo piloto, com falta de combustível, a traseira a gastar mais, Overtake em quatro voltas e o modo de ataque
+/// esquecido: tudo o que há para dizer, menos as prioridades.
+#[test]
+fn a_race_where_loose_mistakes_meet_the_battery_and_the_fuel() {
+    let o = Opcoes {
+        soltos: soltos(),
+        ers: PerfilErs::ModoEsquecido(8),
+        overtake_nas_voltas: vec![4, 9, 14, 18],
+        combustivel_kg: 1.6 * 21.5,
+        desgaste: [4.0, 4.0, 2.6, 2.6],
+        ..corrida()
+    };
+    let (o, _) = corre(
+        o,
+        vec![
+            Ouvinte::novo("normal", 0, Detail::Normal),
+            Ouvinte::novo("normal", 3, Detail::Normal),
+            Ouvinte::novo("mais detalhe", 2, Detail::Full),
+            Ouvinte::novo("só o essencial", 1, Detail::Minimal),
+            Ouvinte::so_avisos(0),
+        ],
+    );
+    let c = Colunas {
+        // O que uma curva custou, até as ordens de poupar explicarem o que ele perde; e o ritmo.
+        performance: 1..=6,
+        energia: 10..=17,
+        pneus: 2..=5,
+        estratega: 2..=6,
+        total: 14..=28,
+    };
+    for o in &o[..3] {
+        c.confere(o);
+        assert!((1..=4).contains(&o.vezes(SLIP_KEY)), "{}", o.guiao());
+        assert!((3..=4).contains(&o.vezes(OVERTAKE_KEY)), "{}", o.guiao());
+        assert_eq!(o.vezes(MODE_KEY), 1, "{}", o.guiao());
+        assert_eq!(o.levantar(), 3, "{}", o.guiao());
+        assert!(!o.disse("Travaste cedo"), "{}", o.guiao());
+    }
+    assert_eq!(o[3].vezes(SLIP_KEY), 0);
+}
+
+/// Um piloto que quase não repete os erros: um em cada volta, cada vez noutra curva. As prioridades não têm
+/// nada para dizer; ouve o que cada um lhe custou, a seguir à curva. Quem ainda não tem os quatro pedaços
+/// gravados não ouve nada disso, nem metade, e o resto é igual.
+#[test]
+fn a_race_with_mistakes_that_never_come_back() {
+    let o = Opcoes {
+        soltos: soltos(),
+        ..corrida()
+    };
+    let mut por_gravar = Ouvinte::novo("por gravar", 0, Detail::Normal);
+    por_gravar.p.set_recorded(voz_com("pt-PT", &[]));
+    let (o, _) = corre(
+        o,
+        vec![
+            Ouvinte::novo("normal", 0, Detail::Normal),
+            por_gravar,
+            Ouvinte::novo("mais detalhe", 3, Detail::Full),
+            Ouvinte::novo("só o essencial", 1, Detail::Minimal),
+            Ouvinte::so_avisos(0),
+        ],
+    );
+    let passagens = |o: &Ouvinte| o.ditas.iter().filter(|d| d.m.key == SLIP_KEY).count();
+    let [normal, por_gravar, detalhe, essencial] = &o[..] else {
+        unreachable!()
+    };
+    let c = Colunas {
+        performance: 4..=10,
+        energia: 1..=3,
+        pneus: 2..=4,
+        estratega: 2..=6,
+        total: 9..=20,
+    };
+    c.confere(normal);
+    c.confere(detalhe);
+    assert!((4..=8).contains(&passagens(normal)), "{}", normal.guiao());
+    assert!((4..=8).contains(&passagens(detalhe)), "{}", detalhe.guiao());
+    assert_eq!(passagens(essencial), 0);
+    // (Quando os quatro estiverem gravados, este também as diz.)
+    assert!([0, passagens(normal)].contains(&passagens(por_gravar)));
 }
 
 /// O Safety Car sai a meio da volta 9 e recolhe a meio da 11, com a paragem por fazer: ainda há uma volta

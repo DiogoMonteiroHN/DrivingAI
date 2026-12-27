@@ -28,7 +28,7 @@
 //! jogo atualiza a distância para o carro da frente, e se depois da primeira paragem a janela
 //! (`m_pitStopWindowIdealLap`) passa a ser a da paragem seguinte.
 
-use crate::car_health::{WORN, WORN_PCT, fuel_tolerance};
+use crate::car_health::{WORN, WORN_PCT, fuel_tolerance, fuel_too_close};
 use crate::lingua::Lingua;
 use crate::para_voz::{extenso, feminino};
 use crate::shadow::ShadowLine;
@@ -279,6 +279,11 @@ struct GapTold {
     gap: Option<Gap>,
 }
 
+/// As décimas que se dizem de uma distância.
+fn spoken_tenths(ms: u32) -> u8 {
+    u8::try_from((ms.saturating_add(50)) / 100).unwrap_or(u8::MAX)
+}
+
 impl GapTold {
     /// Este carro está mais longe ou mais perto [`GAP_NEWS_MS`] do que o que se disse, já é outro, ou passou
     /// para baixo de [`GAP_CLOSE_MS`]?
@@ -287,10 +292,15 @@ impl GapTold {
         same.is_none_or(|s| s.ms.abs_diff(g.ms) >= GAP_NEWS_MS) || self.under_a_second(g)
     }
 
-    /// Disse-se que este carro estava a um segundo ou mais, e já não está?
+    /// Disse-se que este carro estava a um segundo ou mais, e já não está? (Se o número que ele ouve for outro:
+    /// 1,04 s e 0,99 s dizem-se os dois "um segundo".)
     fn under_a_second(&self, g: &Gap) -> bool {
         let same = self.gap.filter(|s| s.car == g.car);
-        same.is_some_and(|s| s.ms >= GAP_CLOSE_MS && g.ms < GAP_CLOSE_MS)
+        same.is_some_and(|s| {
+            s.ms >= GAP_CLOSE_MS
+                && g.ms < GAP_CLOSE_MS
+                && spoken_tenths(s.ms) != spoken_tenths(g.ms)
+        })
     }
 
     /// Está mais perto [`CLOSING_MS`] do que o que se disse?
@@ -701,6 +711,10 @@ impl Stint {
         if to_go < 2 || spare < 0.0 && (now.race_rules || spare >= -error) {
             return None;
         }
+        // "Para mais cinco voltas", com cinco por fazer e menos folga do que o erro da medida: não se promete.
+        if now.race_rules && fuel_too_close(has, to_go.into()) {
+            return None;
+        }
         let rested = self
             .told
             .fuel
@@ -736,7 +750,7 @@ impl Stint {
         let closing = |g: &Gap, before: Option<Gap>| {
             before.is_some_and(|b| b.car == g.car && b.ms >= g.ms + CLOSING_MS)
         };
-        let tenths = |g: Gap| ((g.ms + 50) / 100) as u8;
+        let tenths = |g: Gap| spoken_tenths(g.ms);
         // Aproxima-se, e é notícia. (O descanso é por carro: saber do da frente não cala o de trás.)
         let arrives = |g: &Gap, before: Option<Gap>, said: &GapTold| {
             if !now.race_rules {

@@ -51,6 +51,7 @@ fn session(len: u16, uid: u64) -> Packet {
         steering_assist: 0,
         braking_assist: 0,
         gearbox_assist: 1,
+        ers_assist: false,
         dynamic_racing_line: 0,
         game_mode: 0,
         rule_set: 0,
