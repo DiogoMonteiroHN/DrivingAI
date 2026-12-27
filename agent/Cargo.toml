@@ -16,3 +16,8 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Os testes com corridas inteiras simuladas fazem muitas contas: com alguma otimização correm
+# bem mais depressa. As verificações de debug (somas que passam do limite, `debug_assert`) ficam.
+[profile.test]
+opt-level = 1
