@@ -70,6 +70,8 @@ pub(crate) struct DeParar {
     pub(super) nega_caixa: bool,
     /// "Já não" é o mesmo que "não", e não "nesta volta não".
     pub(super) ja_nao: &'static str,
+    /// "Já não vou parar" ouve-se "então vou parar": um pedido que começa assim tanto pode ser um como o outro.
+    pub(super) talvez_nao: Lista,
     /// O "não" que vale sozinho: "não, fico em pista", "nesta não".
     pub(super) nao_solto: Lista,
     /// Destes, os que nunca negam o que vem a seguir: "no, staying out".
@@ -97,6 +99,12 @@ pub(crate) struct DeParar {
 }
 
 type Lista = &'static [&'static str];
+
+impl DeParar {
+    pub(super) fn enche_o_pedido(&self, w: &str) -> bool {
+        self.a_volta.contains(&w)
+    }
+}
 
 /// Uma palavra da frase.
 #[derive(Debug, Clone, Copy)]
@@ -167,6 +175,9 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
             w.remove(i - 1);
         }
     }
+    if talvez_nao(&w, f, lingua) {
+        return None;
+    }
     let le = |w: &[Palavra]| decide(&Frase { f, w, lingua }.pecas()?);
     let dos_pneus = |w: &[Palavra]| w.iter().any(|p| f.porque.contains(&p.w));
     let porque = |w: &[Palavra]| {
@@ -185,6 +196,16 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
         .or_else(|| meio.clone().rev().find_map(antes))
         // "Esquece os pneus" não é sobre a paragem.
         .filter(|p| *p != Paragem::Cancela || !dos_pneus(&w))
+}
+
+/// "Então (eu) vou parar": nas gravações de teste em português de Portugal foi quase sempre "já não vou parar"
+/// mal ouvido. Na dúvida não se combina uma paragem ao contrário: pede-se para repetir. "Então, box" vale.
+fn talvez_nao(w: &[Palavra], f: &DeParar, lingua: Lingua) -> bool {
+    if !w.first().is_some_and(|p| f.talvez_nao.contains(&p.w)) {
+        return false;
+    }
+    let i = 1 + usize::from(w.get(1).is_some_and(|p| p.w == "eu"));
+    Frase { f, w, lingua }.quer(i).is_some()
 }
 
 impl Frase<'_> {
