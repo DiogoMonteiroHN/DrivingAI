@@ -23,8 +23,8 @@ use drivingai_telemetry_f1::Packet;
 use crate::conselheiros::{Conselheiro, LEVANTAR};
 use crate::especialistas::{DESGASTE, STINT, TEMPERATURA, vizinhos};
 use crate::{
-    FOLGA_RESPOSTA_MS, Game, PLANO_JANELA, PLANO_ULTIMA, Pipeline, REPEAT_TTL_MS, REPETE,
-    SessionPhase, lap_before, painel, pneu_mais_gasto,
+    FOLGA_RESPOSTA_MS, Game, PLANO_CHUVA, PLANO_JANELA, PLANO_SC, PLANO_ULTIMA, Pipeline,
+    REPEAT_TTL_MS, REPETE, SessionPhase, lap_before, painel, pneu_mais_gasto,
 };
 
 /// Princípio da chave de uma resposta. Cada assunto tem a sua ([`chave`]): a dois pedidos seguidos
@@ -353,6 +353,7 @@ impl Pedidos {
             late_in_lap: p.tarde_na_volta(),
             wear: desgaste.filter(|_| painel.pneus.is_some()),
             fuel_only_saving: corrida && p.so_chega_a_poupar(),
+            fuel_unmeasured: p.car_health.unsaved_unknown(),
             fuel_short: p.em_corrida() && p.car_health.fuel_state() == Some(FuelState::Short),
             tyres_worn: regra == Some(StintCall::TyresWorn),
             save_tyres: poupa,
@@ -360,6 +361,7 @@ impl Pedidos {
             tyres_said_fine: p.stint().said_fine(),
             tyres_doubt: ordem || p.pneus_por_ver(),
             tyres_end: p.stint().wear_at_the_end(&stint).filter(|_| corrida),
+            tyres_soon: p.stint().wear_soon(&stint).filter(|_| corrida),
             battery_pct: bateria,
             battery_lap: p.bateria_da_volta().filter(|_| bateria.is_some()),
             mode_left_on: p.modo_esquecido(),
@@ -488,7 +490,9 @@ impl Pipeline {
             }
             r => r,
         };
+        self.arbiter.driver_heard();
         if let Some(a) = self.paragem_pedida(&pede, now_ms) {
+            self.sabe_da_paragem(&pede);
             return Some(self.entrega(Assunto::Paragem, a, now_ms));
         }
         let a = match pede {
@@ -505,6 +509,28 @@ impl Pipeline {
             _ => so(NOT_UNDERSTOOD),
         };
         Some(self.entrega(Assunto::Outro, a, now_ms))
+    }
+
+    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou): o que ele cortou já não espera por
+    /// isso.
+    pub fn on_driver_not_heard(&mut self) {
+        self.arbiter.driver_heard();
+    }
+
+    /// Ele disse o que quer da paragem: o que se lhe estava a dizer sobre ela, e ele cortou para responder, não
+    /// se diz outra vez. Se decidiu para esta volta, também não o que ainda esperava pela vez.
+    fn sabe_da_paragem(&mut self, pede: &VoiceRequest) {
+        let decidiu = match pede {
+            VoiceRequest::HowToStop => return,
+            VoiceRequest::WantsStop | VoiceRequest::BoxNextLap | VoiceRequest::BoxOn(_) => false,
+            _ => true,
+        };
+        for k in [PLANO_SC, PLANO_CHUVA, PLANO_ULTIMA, BOX] {
+            let mut fila = self.arbiter.pending().iter();
+            if fila.any(|m| m.key == k && (decidiu || m.is_repeat())) {
+                self.ja_ouvida(k);
+            }
+        }
     }
 
     /// O que ele disse sobre parar nas boxes, e a resposta. `None`: não é sobre isso, ou é um "cancela"
@@ -722,7 +748,6 @@ impl Pipeline {
         };
         let m = self.distancia_volta;
         self.conselheiros.pedidos.muda(agora, m, quer);
-        self.arbiter.withdraw(|m| m.key == BOX);
         match fica {
             Fica::Nesta(_) => {
                 answers::not_this_lap(parar.map(|q| q.alvo), &self.gravadas, self.lingua)

@@ -663,15 +663,15 @@ fn who_asks_right_after_counts_this_lap_too() {
     c.custa(&[POUCO]);
     c.custa(&[POUCO]);
     let pior = |c: &Corrida| c.p.losses()[0];
-    assert_eq!((c.custos(), pior(&c).0), (vec![], 3));
+    assert_eq!((c.custos(), pior(&c).0), (vec![], Some(3)));
     let l = volta_que_custa(6, &[TARDE]);
     c.troco(&l, 0.0..onde(8) - 100.0);
-    assert_eq!((pior(&c).0, c.p.just_lost(6, onde(8))), (3, None));
+    assert_eq!((pior(&c).0, c.p.just_lost(6, onde(8))), (Some(3), None));
     c.troco(&l, onde(8) - 100.0..onde(8) + 250.0);
     assert_eq!(c.voltas(), [6]);
     // 330 ms em seis voltas, e o que se disse.
     let (curva, ms) = pior(&c);
-    assert_eq!(curva, 8);
+    assert_eq!(curva, Some(8));
     assert!((ms - 55.0).abs() < 5.0, "{ms}");
     let (d, s) = (c.passagens[0].1, c.passagens[0].2);
     let ouviu = Some((8, s.said_ms));
@@ -682,7 +682,8 @@ fn who_asks_right_after_counts_this_lap_too() {
     antes.custa(&[POUCO]);
     antes.troco(&l, 0.0..onde(8) + 250.0);
     antes.p.on_flashback(6, onde(8) - 300.0);
-    assert_eq!((pior(&antes).0, antes.p.just_lost(6, onde(8))), (3, None));
+    let agora = (pior(&antes).0, antes.p.just_lost(6, onde(8)));
+    assert_eq!(agora, (Some(3), None));
     c.troco(&l, onde(8) + 250.0..LEN);
     c.fecha(&l);
     assert!((pior(&c).1 - ms).abs() < 5.0, "{:?}", c.p.losses());

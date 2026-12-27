@@ -478,6 +478,8 @@ pub struct CarroNaJanela {
     pub nao_chega: bool,
     /// Só dá tantas porque o piloto está a poupar, como o engenheiro pediu.
     pub a_poupar: bool,
+    /// Dá tantas a poupar, e com a pista assim ainda não se mediu quantas dá sem poupar.
+    pub sem_medida: bool,
 }
 
 impl Pipeline {
@@ -519,6 +521,7 @@ impl Pipeline {
             return CarroNaJanela::default();
         }
         let volta = self.corrida.lap;
+        let (poupa, sem_medida) = (self.so_chega_a_poupar(), self.car_health.unsaved_unknown());
         CarroNaJanela {
             pneus: self.especialistas.pneus(),
             combustivel: self
@@ -526,7 +529,8 @@ impl Pipeline {
                 .fuel_laps(volta)
                 .map(|n| (n, self.faltam(volta))),
             nao_chega: self.car_health.fuel_state() == Some(FuelState::Short),
-            a_poupar: self.so_chega_a_poupar(),
+            a_poupar: poupa && !sem_medida,
+            sem_medida: poupa && sem_medida,
         }
     }
 

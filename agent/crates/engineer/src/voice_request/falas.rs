@@ -289,7 +289,9 @@ fn frase_inteira(words: &[&str], f: &Falas, marcada: bool) -> Option<Question> {
     if uma_de(&frase, f.onde_perco) {
         return Some(Question::WhereLosing);
     }
-    if uma_de(&frase, f.da_corrida) {
+    // "Quantas voltas faltam para o pit?" está a duas letras de "para o fim", e é pela paragem.
+    let da_paragem = f.paramos.iter().any(|x| onde(words, x).is_some());
+    if !da_paragem && uma_de(&frase, f.da_corrida) {
         return Some(Question::Race);
     }
     let (pneus, bateria, combustivel) = (f.pneus.nome, f.bateria.nome, f.combustivel.nome);

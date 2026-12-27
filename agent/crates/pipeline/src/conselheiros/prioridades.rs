@@ -194,12 +194,7 @@ impl Prioridades {
 
     /// Onde o piloto perde tempo, para lhe responder. `None`: ainda não há voltas que cheguem.
     pub(super) fn onde_perde(&self) -> Option<Losses> {
-        let curvas = self.regras.losses();
-        let mut worst = [None; 3];
-        for (w, c) in worst.iter_mut().zip(&curvas) {
-            *w = Some(*c);
-        }
-        (!curvas.is_empty()).then_some(Losses { worst })
+        Losses::of(&self.regras.losses())
     }
 
     /// A curva que ele ouviu há pouco que lhe custou tempo, e quanto (ms).
@@ -377,7 +372,7 @@ impl Conselheiro for Prioridades {
             }
         }
         // Perguntou onde perde tempo: o anúncio da mesma curva era repetir-lho.
-        let pior = self.regras.losses().first().map(|c| c.0);
+        let pior = self.regras.losses().first().and_then(|z| z.0);
         if let Some(n) =
             pior.filter(|&n| e_resposta(&m.key) && m.text == com_numero(PERDESTE_MAIS, n))
         {

@@ -510,6 +510,7 @@ pub(super) const PT: Falas = Falas {
         "aguentam",
         "aguenta",
         "aguentar",
+        "aguento",
         "duram",
         "dura",
         "durar",
@@ -525,6 +526,7 @@ pub(super) const PT: Falas = Falas {
         "acabar",
         "vai ate",
         "vao ate",
+        "ir ate",
         "voltas tenho",
     ],
     outro: &[
@@ -1273,6 +1275,8 @@ pub(super) const ES: Falas = Falas {
         "aguanta",
         "aguantar",
         "aguantaran",
+        "aguanto",
+        "aguantare",
         "duran",
         "dura",
         "durar",
@@ -2037,7 +2041,7 @@ pub(super) const EN: Falas = Falas {
     ],
     tenho: &["how", "much", "do", "i", "have", "is"],
     como_vai: &["how", "hows", "is", "doing", "guy", "car"],
-    falta: &["until", "till", "before", "left"],
+    falta: &["until", "till", "before", "left", "laps to", "long to"],
     quanto: &["how"],
     janela: &["pit window", "window"],
     quando: &[

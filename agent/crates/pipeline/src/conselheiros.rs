@@ -206,7 +206,7 @@ impl Pipeline {
 
     /// O piloto já ouviu o mesmo que a frase com esta chave lhe ia dizer: sai da fila, e não volta a quem a
     /// criou.
-    fn ja_ouvida(&mut self, chave: &str) {
+    pub(crate) fn ja_ouvida(&mut self, chave: &str) {
         let vazia = Message::new(chave, Topic::Safety, Priority::Low, "", 0, 0);
         self.arbiter.push(vazia, &self.prefs);
     }

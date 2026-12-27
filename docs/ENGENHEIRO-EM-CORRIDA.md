@@ -53,6 +53,8 @@ Treino em modo Corrida e corrida em modo Qualificação ficam como hoje.
 - **Conta-se uma vez.** Uma frase cortada por um aviso e dita outra vez conta como uma. Uma frase que o piloto corta ao carregar no botão conta como ouvida, a não ser que seja um aviso:
 - **Um aviso que o piloto corta ao carregar no botão não foi ouvido:** segurança, regras e o que é importante (`High`) voltam a dizer-se do princípio quando ele acabar de falar, se ainda forem verdade. O que é
   crítico nem se cala. (Fora das regras de corrida fica como sempre.)
+- **Primeiro percebe-se o que ele disse.** O que ele cortou só volta depois de reconhecida a frase dele, ou 4 s depois de largar o botão [nosso] (`HEAR_OUT_MS`); os outros avisos não esperam por isso. Se a frase era sobre
+  a paragem, o que se lhe dizia dela já não volta (secção 6). Se foi "repete", ouve-a uma vez, e não duas.
 - **Só o essencial:** salta-se o anúncio da prioridade e diz-se logo o conselho.
 - **Porquê 3:** as frases gravadas duram 1 a 3,9 s [calc]. Três são cerca de 9 s, perto de 10 % de uma volta de 90 s. O número é [nosso].
 
@@ -692,15 +694,15 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 | "não paro nesta volta", "mais uma volta" | A mesma | No painel, a volta em que para, se já a tinha pedido |
 | "quanto combustível tenho?" | "Tens combustível para mais doze voltas." `fuel.laps.12`: voltas inteiras a contar do sítio onde vai, arredondadas para baixo. Se não chega, ou só chega por ele estar a poupar, `mode.save_fuel` | Painel: "Ainda sem medida. Precisa de duas voltas normais." Fora de uma corrida do F1 25: "Sem medida nesta sessão." Se falta tão pouco que pode ser o erro da medida: "À justa para chegar ao fim." |
 | "preciso de poupar?", "preciso de poupar combustível?" | A mesma resposta (com "a bateria" ou "os pneus", a resposta deles) | Igual |
-| "onde estou a perder tempo?", "onde posso ganhar tempo?", "o que posso melhorar?" | "Onde perdeste mais tempo foi na curva oito." `summary.lost_most` + `corner.end.8` | Painel, e lá porquê: ainda não há 3 voltas para comparar, perde pouco em todas, ou não é uma corrida |
+| "onde estou a perder tempo?", "onde posso ganhar tempo?", "o que posso melhorar?" | "Onde perdeste mais tempo foi na curva oito." `summary.lost_most` + `corner.end.8` | Painel, e lá porquê: ainda não há 3 voltas limpas para comparar, perde pouco em todas, a pior zona não tem um número de curva certo (e as outras curvas), ou não é uma corrida |
 | A mesma, a quem ouviu há menos de uma volta o que uma curva lhe custou (secção 5) | A conta inclui a volta em curso, e diz-se a pior mesmo que por volta custe pouco | O ecrã começa por "Há pouco perdeste 0,2 s na curva 8." |
 | "quantas voltas faltam?", "em que lugar estou?", "como estou?" | "Tens os detalhes no painel." | Painel: "Vais em 5.º lugar. Faltam 12 voltas, a contar com esta." |
 | "a quanto está o da frente?" / "o de trás?" | "Estás a um segundo e duas décimas do carro da frente." `gap.start` + `gap.ahead.12` (ou `gap.behind.12`, `gap.ahead.many`) | Painel |
 | "última volta" | "A tua última volta foi de…" `voice.last_lap` + `time.*` | "Ainda não tens nenhuma volta válida." `voice.no_valid_lap`, só se a app viu todas as voltas da sessão e nenhuma é válida; se não viu todas, painel |
 | "melhor volta" | `summary.best_lap.N` + `time.*` | O mesmo |
-| "quando paramos?" | "Paramos na volta doze." `pit.on_lap` + `lap.end.12`; com a janela aberta, `plan.pit_window_open` | Painel, também depois da primeira paragem |
+| "quando paramos?", "quantas voltas faltam para o pit?" | "Paramos na volta doze." `pit.on_lap` + `lap.end.12`; com a janela aberta, `plan.pit_window_open` | Painel, também depois da primeira paragem |
 | "como estão os pneus?" | "Os pneus estão bem." `tyres.ok`; com 60 % ou mais, ou a 2 voltas disso, `tyres.worn`; se a ordem de os poupar vale, `mode.save_tyres`; se a que vale é a da traseira, `tyres.rear_exit` | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim |
-| "os pneus aguentam até ao fim?" | "Os pneus estão bem." só se, ao ritmo medido, acabam a corrida com menos de 45 % | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim, ou "Ainda não se sabe se chegam ao fim." |
+| "os pneus aguentam até ao fim?", "aguento até ao fim com estes pneus?" | "Os pneus estão bem." só se, ao ritmo medido, acabam a corrida com menos de 45 % | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim, ou "Ainda não se sabe se chegam ao fim." |
 | "como está a bateria?" | `energy.battery_low`, `energy.battery_full` ou "Bateria a meio." `energy.battery_half`; onde nenhuma serve, "Volta ao modo de energia médio." `energy.medium`, se o deixou esquecido (P3) | Painel com a percentagem. O ecrã diz também o gasto e o recuperado na última volta |
 | os pneus, o combustível, a bateria, os tempos ou a paragem de outro carro | "Tens os detalhes no painel." | Painel: "Dos outros carros só sei a distância." |
 | "repete" | A última frase, se ainda for verdade. Se foi a resposta a uma pergunta, responde-se outra vez com o que há agora | Painel: "Não há nada para repetir agora." |
@@ -711,13 +713,15 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 - "Paramos na volta doze." é a volta ideal que o jogo publica (`m_pitStopWindowIdealLap`): só antes da primeira paragem e enquanto essa volta não passou. Se ele já pediu para parar, é a volta que
   pediu; na própria volta, "Box nesta volta." até aos 85 % dela, e depois painel.
 - **"Os pneus estão bem" só com dados e nada contra:** menos de 45 % gastos, sem furo, bolhas, pneus frios ou quentes, chuva ou pneus de chuva, e só com pneus da F1. Na dúvida, painel. Se se sabe em que volta para
-  e a este ritmo lá chegam com 45 % ou mais, também não se diz: a leitura a meio ia pedir para os poupar. **Sem se saber onde para, estão bem agora:** é o que se responde, e o ecrã mostra com quanto acabam.
+  e a este ritmo lá chegam com 45 % ou mais, também não se diz: a leitura a meio ia pedir para os poupar. **Sem se saber onde para, estão bem agora:** é o que se responde se não chegam aos 60 % nas próximas 5 voltas [nosso] (`FINE_LAPS`), ou até ao fim da corrida se é antes; e o ecrã mostra com quanto acabam. (Sem
+  isto, quem gastava 7 % por volta ouvia que estavam bem e, duas voltas depois, "Pneus gastos".)
   (Antes, quase toda a gente ouvia só "Tens os detalhes no painel." com pneus quase novos.)
 - **Um ponto não muda a resposta.** Quem já ouviu que estão bem só deixa de o ouvir com 50 % previstos [nosso]: a conta mexe de volta para volta, e dizia uma coisa numa e o contrário na outra.
 - **Os pneus são os que lá estão agora.** O ritmo de desgaste lê-se na meta. Quem os troca depois dela ouve a resposta pelo desgaste de agora, e nunca pela conta dos outros; e "Pneus gastos" só conta como dito se for
   verdade destes: o aviso do segundo jogo continua por dizer.
-- **Onde perde tempo** é a curva em que perdeu mais ao todo nas últimas 6 voltas deste stint, contra a melhor passagem limpa dele: a mesma conta do anúncio da secção 5. Não pede um erro que se repita, e por isso também
-  serve a quem erra em curvas diferentes. O número de cada curva é a média por volta, e abaixo de 0,06 s não se diz [nosso]. O ecrã mostra as três piores e, se há uma prioridade, o que fazer nela. Quem o
+- **Onde perde tempo** é a curva em que perdeu mais ao todo nas últimas 6 voltas deste stint, contra a melhor passagem limpa dele. Ao contrário do anúncio da secção 5, só conta as passagens limpas: o que perdeu com uma amarela,
+  atrás de um carro ou onde se lhe mandou levantar o pé não é culpa dele. Não pede um erro que se repita, e por isso também
+  serve a quem erra em curvas diferentes. Se a pior zona afinal são duas curvas, não se diz a seguinte como se fosse a pior: o painel diz que essa não tem número certo, e mostra as outras. O número de cada curva é a média por volta, e abaixo de 0,06 s não se diz [nosso]. O ecrã mostra as três piores e, se há uma prioridade, o que fazer nela. Quem o
   ouviu não ouve o anúncio dessa curva; o conselho sai na mesma.
 - **"Poupa os pneus" é uma ordem, e não uma resposta.** Só se responde com ela se já está em vigor ou se a regra dos pneus a dava agora: sabe-se onde o stint acaba, faltam 3 voltas ou mais, e ele não vai
   parar nesta volta nem vai atrás do Safety Car. Senão, painel. O mesmo para "Cuidado com a traseira". E só uma ordem tira os conselhos de travar mais tarde: quem só perguntou não os perde.
@@ -737,13 +741,15 @@ As duas usam as mesmas contas (`Stint::asks`) e a mesma dúvida (`pneus_por_ver`
 | "Pneus gastos" | Não se diz outra vez neste jogo de pneus |
 | "Tens combustível para mais N voltas." | A leitura que esperava sai da fila, e a seguinte conta 4 voltas a partir daí. Não gasta a leitura a meio da corrida nem adia "Poupa combustível" |
 | "Poupa combustível" | A ordem fica em vigor, a que esperava sai da fila, e a seguinte conta 3 voltas a partir daí |
-| A distância para um carro | A leitura que esperava sai da fila, e conta como uma: a seguinte só com outro carro ou meio segundo de diferença |
+| A distância para um carro | A leitura que esperava sai da fila, e conta como uma: a seguinte para esse carro só com outro carro, meio segundo de diferença, ou se ele se aproxima. A do outro carro não espera por esta |
 
 - **Um número de voltas quer sempre dizer que chega ao fim.** Se não chega, a resposta é a ordem e o painel diz quanto falta ("Combustível para mais 12,3 voltas. Falta para 1,4 voltas."); e nem a leitura a meio
   da corrida o diz.
 - **A resposta do combustível nunca o faz deixar de poupar.** Enquanto só chega por estar a poupar, a resposta é a ordem ("Poupa combustível, levanta o pé antes das travagens.") e o painel diz "Combustível: só chega se
-  continuares a poupar.". Quando já chega, ouve o mesmo número de "já chega" (o que dá a quem deixar de poupar) e isso conta como dito, se dá para as voltas que faltam. Nessa volta e nas duas seguintes, o número continua a contar
+  continuares a poupar.". Se nunca se mediu quanto gasta sem poupar com a pista assim, o painel não diz "só": diz que a poupar chega, e que sem poupar ainda não se mediu. Quando já chega, ouve o mesmo número de "já chega" (o que dá a quem deixar de poupar) e isso conta como dito, se dá para as voltas que faltam. Nessa volta e nas duas seguintes, o número continua a contar
   com o que ele gastava antes de poupar: a média medida ainda é a de quem poupava.
+- **Respondeu sobre a paragem:** com "box", "fico em pista" ou "mais uma volta" saem da fila, sem voltar, "Safety Car: boa altura para parar.", "Está a chover: paramos para intermédios.", "Última volta da janela" e o lembrete
+  "Box nesta volta.". Se só disse que para noutra volta, sai o que ele cortou para responder, e o que ainda não ouviu fica.
 - **Um furo enquanto as duas esperam:** a leitura sai da fila e a resposta passa a painel.
 - **Um flashback** para antes do pedido de paragem e da leitura desfaz os dois: a leitura volta a contar com a janela do jogo e diz-se uma vez, na volta certa. Para depois do pedido, este fica.
 
@@ -801,9 +807,9 @@ As perguntas estão em `voice_request/falas.rs`, os pedidos de paragem em `falas
 ```rust
 #[derive(Default)] pub struct Facts { pub lap: u8, pub measures_fuel: bool, pub fuel_laps: Option<f32>, pub position: u8, pub ahead_ms: Option<u32>, pub behind_ms: Option<u32>,
     pub last: Option<u32>, pub best: Option<(u8, u32)>, pub no_valid_lap: bool, pub pit_window: Option<(u8, u8)>, pub pit_stops: u8, pub asked_stop: Option<u8>, pub late_in_lap: bool,
-    pub fuel_only_saving: bool, pub fuel_short: bool, pub fuel_to_go: Option<f32>, pub laps_to_go: Option<u8>,   // só chega por estar a poupar; não chega; o que falta
-    pub tyres_said_fine: bool, pub compares_corners: bool, pub losses: Option<Losses>,                          // `Losses { worst: [Option<(curva, ms por volta)>; 3] }`
-    pub wear: Option<[f32; 4]>, pub tyres_worn: bool, pub save_tyres: bool, pub rear_tyres: bool, pub tyres_doubt: bool, pub tyres_end: Option<(Option<f32>, f32)>, pub battery_pct: Option<f32>,
+    pub fuel_only_saving: bool, pub fuel_unmeasured: bool, pub fuel_short: bool, pub fuel_to_go: Option<f32>, pub laps_to_go: Option<u8>,   // só chega por estar a poupar; não chega; o que falta
+    pub tyres_said_fine: bool, pub compares_corners: bool, pub losses: Option<Losses>,                          // `Losses { worst: [Option<(curva, ms por volta)>; 3], unnamed: Option<ms> }`: a pior zona não tem número
+    pub wear: Option<[f32; 4]>, pub tyres_worn: bool, pub save_tyres: bool, pub rear_tyres: bool, pub tyres_doubt: bool, pub tyres_end: Option<(Option<f32>, f32)>, pub tyres_soon: Option<f32>, pub battery_pct: Option<f32>,
     pub battery_lap: Option<(f32, f32)>, pub mode_left_on: bool,         // da bateria (P3): gasto e recuperado (MJ) na volta que acabou; modo forte esquecido
     pub just_lost: Option<(u8, f32)> }                                   // a curva que ouviu há pouco que lhe custou tempo, e os ms
 pub struct Answer { pub say: String, pub screen: String }             // `say` tem sempre áudio: o pior caso é "Tens os detalhes no painel."
@@ -835,6 +841,7 @@ App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com
 - Duas corridas seguidas: a intenção da primeira não passa para a segunda. O mesmo com bandeira vermelha e flashback.
 - Depois de parar, "quando paramos?" nunca responde com a volta ideal da primeira paragem.
 - Quem erra cada volta numa curva diferente não ouve conselhos, e ouve onde perdeu mais quando pergunta. Um aviso cortado pelo botão volta a dizer-se; um conselho não.
+- Cortado o aviso da paragem e respondido "box" ou "fico em pista", com o reconhecimento a demorar de 0,3 a 3 s: o aviso não se diz outra vez, e a frase a seguir é a resposta. Cortado e "repete": uma vez.
 - `pipeline/src/tests/pedidos_e_pneus.rs`: tudo o que se cruza com o P4 (a mesma frase uma só vez, a ordem em vigor, o combustível a poupar, a volta da paragem, a paragem daqui a poucas voltas e o flashback que desfaz as duas coisas).
 
 ### O que confirma no jogo
@@ -1027,7 +1034,9 @@ impl StraightSheet {   // velocidades, tempo, carga à entrada e à saída, gast
 | Falta combustível | menos do que as voltas que faltam, para lá do erro da medida: 3 % delas, no máximo 0,3 voltas (a 0,3 fixos, na última volta calava-se com um terço de volta a menos) | [nosso] |
 | Já chega: quanto tem de sobrar para o dizer | 0,2 voltas | [nosso] `FUEL_SPARE_LAPS`, medido em corridas inventadas (em baixo) |
 | Repetir a frase geral | de 3 em 3 voltas | [código] `FUEL_REPEAT_LAPS` |
-| A mesma distância outra vez | só com outro carro, ou 0,5 s de diferença | [nosso] `GAP_NEWS_MS` |
+| A mesma distância outra vez | só com outro carro, ou 0,5 s de diferença; de quem se aproxima, 0,2 s mais perto ou ter passado para baixo de 1 s | [nosso] `GAP_NEWS_MS`, `CLOSING_MS`, `GAP_CLOSE_MS` |
+| Descanso entre duas distâncias | 3 voltas para o mesmo lado (frente ou trás); a leitura das voltas calmas, 5 voltas depois de qualquer uma | [código], por lado [nosso] |
+| Sem medida do que gasta sem poupar (a corrida começou à chuva e secou) | conta-se com 1,2 vezes a volta que gastou mais desde que a pista mudou | [nosso] `UNSAVED_FACTOR`, medido em corridas inventadas (em baixo) |
 | Onde levantar | as 3 travagens com mais velocidade à chegada e 450 m ou mais de reta | [calc] |
 | Levantar 50 m a 320 km/h | poupa 12 a 17 g e custa cerca de 0,03 s | [calc], conta genérica: **por medir no jogo** |
 | Combustível a mais no resumo | desconta-se 1 volta de segurança | [nosso] |
@@ -1044,7 +1053,11 @@ A diferença entre o lado esquerdo e o direito vai só para a janela, a partir d
 
 **O combustível conta-se com a mesma pista e o mesmo tipo de pneu.** Se começa ou para de chover, ou se troca de seco para chuva, o consumo mede-se outra vez, com duas voltas inteiras.
 **Mas quem já está a poupar por ordem continua a poupar.** O que gasta daí em diante é a poupar, e não diz o que gastava antes: a ordem só acaba quando chega ao maior consumo que se mediu sem ele poupar numa pista igual ou
-mais seca. Se não se mediu nenhum (a chuva parou e a corrida começou à chuva), não se diz que já chega. À chuva gasta-se menos: contar com o consumo a seco é o lado seguro.
+mais seca. À chuva gasta-se menos: contar com o consumo a seco é o lado seguro.
+**Se não se mediu nenhum** (a corrida começou à chuva, e secou), conta-se por cima: a volta que gastou mais desde que a pista mudou, e mais um quinto. Se chega assim, com a mesma sobra, já chega. Até lá a ordem continua, e o ecrã e a janela
+dizem que a poupar chega e que sem poupar ainda não se mediu. (Antes não acabava nunca: poupava até ao fim, por mais que sobrasse.) Em 8 000 corridas inventadas que começam à chuva e secam, com
+pilotos que poupam de 3 a 15 %, ouviram a seco que já chegava 3 799, e nenhum desses ficou sem combustível nem voltou a ouvir para poupar; a poupar de 15 a 20 %, dos 2 834 que o ouviram
+3 ficaram sem ele e 40 voltaram a ouvir; a poupar de 20 a 25 %, dos 2 822, 55 e 537 [sim]. Falta ver no jogo quanto se poupa mesmo.
 **Nunca se diz "já chega" sem sobra.** Ninguém gasta o mesmo em todas as voltas. Em 160 corridas inventadas com o consumo a variar 3 %, sem
 margem 131 pilotos ouviam que já chegava, 12 deles acabavam sem combustível e 16 voltavam a ouvir para poupar. Com 0,2 voltas de sobra ouvem-no 115, e nenhum desses 115 fica sem combustível nem volta a ouvir para poupar [sim]. Com chuva pelo meio (60 corridas) era pior: dos 54 que o ouviam, 16 acabavam sem
 combustível; agora ouvem-no 41, e nenhum desses acaba sem ele [sim].
@@ -1054,7 +1067,7 @@ Um flashback não faz esquecer que o piloto está a poupar: se já chega, diz-se
 
 **Uma corrida em modo de qualificação fica como antes** (secção 2): sem "Os pneus estão bem.", sem onde levantar o pé, sem "já chega", e o combustível nunca para mais voltas do que as que faltam.
 
-**A janela só diz "faltam N voltas" quando a voz também o diz** (o mesmo erro da medida). Enquanto só chega por ele estar a poupar, diz também "Só chega se continuares a poupar.": o número que mostra é a esse ritmo.
+**A janela só diz "faltam N voltas" quando a voz também o diz** (o mesmo erro da medida). Enquanto só chega por ele estar a poupar, diz também "Só chega se continuares a poupar.": o número que mostra é a esse ritmo. Sem a medida do que gasta sem poupar, diz "A poupar, chega. Sem poupar, com a pista assim, ainda não se mediu.".
 
 **Um tema calado conta uma vez** no resumo da equipa por paragem e por fecho da conta, e não uma vez por pacote.
 
@@ -1069,7 +1082,7 @@ ou uma corrida feita mais de metade atrás de outro carro, nem se a app não a v
 
 `engineer/src/stint.rs`: `REAR_MORE_PCT` passa a 1,5; `Stint::unheard(StintCall)` (chega: o que não volta foi ouvido); `Stint::view() -> Option<StintView { worst_now, worst_at_end: Option, left_right_diff }>`; `Stint::asks(&LapStart) -> Option<StintCall>` (o que se pede agora, dito ou não; `None` se os pneus já não são os que se leram na meta) e `answered(texto)` / `fuel_answered(volta)` / `gap_answered(volta, à frente?, distância)` (ouviu-o por perguntar).
 `StintCall::SaveTyres` (60 %, prioridade normal) e `EaseTyres` (45 a 60 %, baixa) têm a mesma frase.
-`engineer/src/car_health.rs`: fica o dono do aviso de falta de combustível; ganha `fuel_state() -> Enough, Saving ou Short`, `fuel_laps_now(volta)` (o que o depósito dá neste momento a quem deixar de poupar), `fuel_laps_using(volta, kg)` (o mesmo, a gastar isso por volta) e `enough_told()` (o piloto já o sabe: até lá guarda-se o que se gastava antes).
+`engineer/src/car_health.rs`: fica o dono do aviso de falta de combustível; ganha `fuel_state() -> Enough, Saving ou Short`, `fuel_laps_now(volta)` (o que o depósito dá neste momento a quem deixar de poupar), `fuel_laps_using(volta, kg)` (o mesmo, a gastar isso por volta), `unsaved_unknown()` (o gasto sem poupar nunca se mediu com a pista assim) e `enough_told()` (o piloto já o sabe: até lá guarda-se o que se gastava antes).
 `FuelNow` leva a chuva e o tipo de pneu (`grip`); `FuelNow` e `LapStart` levam `race_rules`.
 `engineer/src/fuel_lift.rs` (novo, puro)
 ```rust

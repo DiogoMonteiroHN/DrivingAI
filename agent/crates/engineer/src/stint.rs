@@ -60,6 +60,9 @@ pub const NEW_SET_PCT: f32 = 1.0;
 /// pontos (%) do que [`READING_PCT`]: a conta mexe um pouco de volta para volta, e dizia uma coisa numa e o
 /// contrário na outra.
 pub const FINE_SLACK_PCT: f32 = 5.0;
+/// Sem se saber da paragem, só se diz que estão bem se não chegarem a gastos ([`WORN_PCT`]) nestas voltas
+/// [nosso].
+pub const FINE_LAPS: u8 = 5;
 
 /// Combustível à justa: menos do que estas voltas de folga.
 pub const FUEL_TIGHT_LAPS: f32 = 1.0;
@@ -76,11 +79,15 @@ pub const AHEAD_MS: u32 = 3_000;
 pub const BEHIND_MS: u32 = 1_500;
 /// Numa volta calma, a leitura vai até aqui (ms).
 pub const CALM_GAP_MS: u32 = 5_000;
-/// Voltas entre duas distâncias, e entre duas leituras calmas.
+/// Voltas entre duas distâncias para o carro do mesmo lado (o da frente ou o de trás), e entre uma distância
+/// qualquer e uma leitura calma.
 pub const GAP_EVERY_LAPS: u8 = 3;
 pub const GAP_CALM_LAPS: u8 = 5;
-/// A distância para o mesmo carro só se diz outra vez se mudou pelo menos isto (ms).
+/// A distância para o mesmo carro só se diz outra vez se mudou pelo menos isto (ms). A quem se aproxima basta
+/// estar [`CLOSING_MS`] mais perto do que o que se disse, ou ter passado para baixo de [`GAP_CLOSE_MS`].
 pub const GAP_NEWS_MS: u32 = 500;
+/// A menos disto (ms) já pode tentar passar.
+pub const GAP_CLOSE_MS: u32 = 1_000;
 /// Menos do que isto (ms) é estar lado a lado: é com o spotter.
 const GAP_MIN_MS: u32 = 150;
 /// Nas primeiras voltas o pelotão ainda se está a arrumar.
@@ -259,11 +266,37 @@ struct Told {
     fuel: Option<u8>,
     fuel_count: u8,
     half: bool,
-    gap: Option<u8>,
     gap_count: u8,
     /// A última distância dita para o carro da frente, e para o de trás.
-    ahead: Option<Gap>,
-    behind: Option<Gap>,
+    ahead: GapTold,
+    behind: GapTold,
+}
+
+/// Uma distância que se disse, e em que volta.
+#[derive(Debug, Clone, Copy, Default)]
+struct GapTold {
+    lap: Option<u8>,
+    gap: Option<Gap>,
+}
+
+impl GapTold {
+    /// Este carro está mais longe ou mais perto [`GAP_NEWS_MS`] do que o que se disse, já é outro, ou passou
+    /// para baixo de [`GAP_CLOSE_MS`]?
+    fn news(&self, g: &Gap) -> bool {
+        let same = self.gap.filter(|s| s.car == g.car);
+        same.is_none_or(|s| s.ms.abs_diff(g.ms) >= GAP_NEWS_MS) || self.under_a_second(g)
+    }
+
+    /// Disse-se que este carro estava a um segundo ou mais, e já não está?
+    fn under_a_second(&self, g: &Gap) -> bool {
+        let same = self.gap.filter(|s| s.car == g.car);
+        same.is_some_and(|s| s.ms >= GAP_CLOSE_MS && g.ms < GAP_CLOSE_MS)
+    }
+
+    /// Está mais perto [`CLOSING_MS`] do que o que se disse?
+    fn nearer(&self, g: &Gap) -> bool {
+        self.gap.is_some_and(|s| s.ms >= g.ms + CLOSING_MS)
+    }
 }
 
 #[derive(Debug, Default)]
@@ -313,10 +346,8 @@ impl Stint {
             StintCall::FuelLaps(_) => {
                 (t.fuel, t.fuel_count, t.half) = (before.fuel, before.fuel_count, before.half);
             }
-            StintCall::GapAhead(_) | StintCall::GapBehind(_) => {
-                (t.gap, t.gap_count) = (before.gap, before.gap_count);
-                (t.ahead, t.behind) = (before.ahead, before.behind);
-            }
+            StintCall::GapAhead(_) => (t.ahead, t.gap_count) = (before.ahead, before.gap_count),
+            StintCall::GapBehind(_) => (t.behind, t.gap_count) = (before.behind, before.gap_count),
             _ => {
                 (t.worn, t.save) = (before.worn, before.save);
                 (t.reading, t.fine) = (before.reading, before.fine);
@@ -398,8 +429,8 @@ impl Stint {
     /// Disse-se uma distância na volta `lap`.
     fn gap_told(&mut self, lap: u8, ahead: bool, gap: Option<Gap>) {
         let t = &mut self.told;
-        t.gap = Some(lap);
-        *(if ahead { &mut t.ahead } else { &mut t.behind }) = gap;
+        let lap = Some(lap);
+        *(if ahead { &mut t.ahead } else { &mut t.behind }) = GapTold { lap, gap };
     }
 
     fn read_wear(&mut self, now: &LapStart) {
@@ -507,6 +538,13 @@ impl Stint {
         Some((stop, after(race)))
     }
 
+    /// O desgaste (%) do pior daqui a [`FINE_LAPS`] voltas, ou no fim da corrida se é antes, ao ritmo medido.
+    pub fn wear_soon(&self, now: &LapStart) -> Option<f32> {
+        Self::laps_left(now).filter(|_| self.same_tyres(now))?;
+        let race = now.total_laps - now.lap + 1;
+        Some(self.worst(now)? + self.wear_rate()? * f32::from(race.min(FINE_LAPS)))
+    }
+
     /// Voltas até à paragem ou até ao fim, contando com esta. `None` fora de uma corrida.
     pub fn laps_left(now: &LapStart) -> Option<u8> {
         let racing = now.lap > 0 && now.lap <= now.total_laps;
@@ -573,8 +611,11 @@ impl Stint {
     /// esta: vale como uma leitura.
     pub fn gap_answered(&mut self, lap: u8, ahead: bool, gap: Gap) {
         self.gap_told(lap, ahead, Some(gap));
-        self.last_call
-            .take_if(|(c, _)| matches!(c, StintCall::GapAhead(_) | StintCall::GapBehind(_)));
+        self.last_call.take_if(|(c, _)| match c {
+            StintCall::GapAhead(_) => ahead,
+            StintCall::GapBehind(_) => !ahead,
+            _ => false,
+        });
     }
 
     /// O pneu mais gasto no início desta volta (%).
@@ -684,13 +725,11 @@ impl Stint {
         } else {
             (now.ahead, now.behind)
         };
-        let since = self.told.gap.map(|l| now.lap.saturating_sub(l));
+        let (ahead, behind) = (self.told.ahead, self.told.behind);
+        let rested = |l: Option<u8>, laps: u8| l.is_none_or(|l| now.lap.saturating_sub(l) >= laps);
+        let any = ahead.lap.max(behind.lap);
         let max = (now.total_laps / 3).clamp(2, 8);
-        if quiet
-            || now.lap < FIRST_GAP_LAP
-            || self.told.gap_count >= max
-            || since.is_some_and(|s| s < GAP_EVERY_LAPS)
-        {
+        if quiet || now.lap < FIRST_GAP_LAP || self.told.gap_count >= max {
             return None;
         }
         let near = |g: Option<Gap>, max: u32| g.filter(|g| (GAP_MIN_MS..=max).contains(&g.ms));
@@ -698,23 +737,28 @@ impl Stint {
             before.is_some_and(|b| b.car == g.car && b.ms >= g.ms + CLOSING_MS)
         };
         let tenths = |g: Gap| ((g.ms + 50) / 100) as u8;
-        let calm = since.is_none_or(|s| s >= GAP_CALM_LAPS);
-        // O mesmo carro à mesma distância: já o sabe.
-        let news = |g: Option<Gap>, said: Option<Gap>| {
-            let same = |s: Gap, g: &Gap| s.car == g.car && s.ms.abs_diff(g.ms) < GAP_NEWS_MS;
-            g.filter(|g| !(now.race_rules && said.is_some_and(|s| same(s, g))))
+        // Aproxima-se, e é notícia. (O descanso é por carro: saber do da frente não cala o de trás.)
+        let arrives = |g: &Gap, before: Option<Gap>, said: &GapTold| {
+            if !now.race_rules {
+                return rested(any, GAP_EVERY_LAPS) && closing(g, before);
+            }
+            rested(said.lap, GAP_EVERY_LAPS)
+                && (said.under_a_second(g)
+                    || closing(g, before) && (said.news(g) || said.nearer(g)))
         };
-        let ahead = news(now.ahead, self.told.ahead);
-        let behind = news(now.behind, self.told.behind);
-        if let Some(g) = near(behind, BEHIND_MS).filter(|g| closing(g, before.1)) {
+        // Numa volta calma, o mesmo carro à mesma distância já o sabe.
+        let calm = |g: &Gap, said: &GapTold| {
+            rested(any, GAP_CALM_LAPS) && (!now.race_rules || said.news(g))
+        };
+        if let Some(g) = near(now.behind, BEHIND_MS).filter(|g| arrives(g, before.1, &behind)) {
             Some(StintCall::GapBehind(tenths(g)))
-        } else if let Some(g) = near(ahead, AHEAD_MS).filter(|g| closing(g, before.0)) {
+        } else if let Some(g) = near(now.ahead, AHEAD_MS).filter(|g| arrives(g, before.0, &ahead)) {
             Some(StintCall::GapAhead(tenths(g)))
-        } else if let Some(g) = near(ahead, CALM_GAP_MS).filter(|_| calm) {
+        } else if let Some(g) = near(now.ahead, CALM_GAP_MS).filter(|g| calm(g, &ahead)) {
             Some(StintCall::GapAhead(tenths(g)))
         } else {
-            near(behind, CALM_GAP_MS)
-                .filter(|_| calm)
+            near(now.behind, CALM_GAP_MS)
+                .filter(|g| calm(g, &behind))
                 .map(|g| StintCall::GapBehind(tenths(g)))
         }
     }

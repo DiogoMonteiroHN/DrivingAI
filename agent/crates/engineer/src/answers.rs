@@ -32,6 +32,21 @@ pub const LOSS_WORTH_MS: f32 = 60.0;
 pub struct Losses {
     /// Da curva que perde mais para a que perde menos: o número e os ms por volta.
     pub worst: [Option<(u8, f32)>; 3],
+    /// Perde mais numa zona que não se sabe de que curva é (afinal são duas): os ms por volta.
+    pub unnamed: Option<f32>,
+}
+
+impl Losses {
+    /// Das zonas que [`crate::Priorities::losses`] dá, da pior para a menos má. `None`: ainda não há voltas que
+    /// cheguem.
+    pub fn of(places: &[(Option<u8>, f32)]) -> Option<Self> {
+        let first = places.first()?;
+        let mut named = places.iter().filter_map(|p| Some((p.0?, p.1)));
+        Some(Self {
+            worst: std::array::from_fn(|_| named.next()),
+            unnamed: first.0.is_none().then_some(first.1),
+        })
+    }
 }
 
 /// O que se sabe agora. `None`: não se mediu, ou o jogo não o diz.
@@ -47,6 +62,9 @@ pub struct Facts {
     pub fuel_laps: Option<f32>,
     /// Só chega ao fim por se estar a poupar, como o engenheiro pediu.
     pub fuel_only_saving: bool,
+    /// Está a poupar, e nunca se mediu o que gasta sem poupar com a pista assim: não se sabe se só chega por
+    /// isso.
+    pub fuel_unmeasured: bool,
     /// Não chega ao fim, e o engenheiro pede para poupar.
     pub fuel_short: bool,
     /// Voltas que faltam até ao fim, a contar do mesmo sítio. `None`: não se sabe.
@@ -82,6 +100,8 @@ pub struct Facts {
     /// O desgaste (%) do pior com que chegam à paragem, se é antes do fim e se sabe quando, e ao fim da
     /// corrida, ao ritmo medido.
     pub tyres_end: Option<(Option<f32>, f32)>,
+    /// O do pior daqui a umas voltas, ou no fim da corrida se é antes ([`crate::stint::Stint::wear_soon`]).
+    pub tyres_soon: Option<f32>,
     pub battery_pct: Option<f32>,
     /// O gasto e o recuperado (MJ) na última volta que fechou.
     pub battery_lap: Option<(f32, f32)>,
@@ -298,12 +318,21 @@ fn fuel(f: &Facts, l: Lingua) -> Reply {
     let nome = escolhe(l, ["Combustível", "Combustível", "Combustible", "Fuel"]);
     if f.fuel_only_saving {
         // Quem ouvisse que chega deixava de poupar, e voltava a faltar. A ordem está em vigor.
-        let t = [
-            "só chega se continuares a poupar.",
-            "só chega se você continuar poupando.",
-            "solo llega si sigues ahorrando.",
-            "only enough if you keep saving.",
-        ];
+        let t = if f.fuel_unmeasured {
+            [
+                "a poupar, chega. Sem poupar, com a pista assim, ainda não se mediu.",
+                "poupando, chega. Sem poupar, com a pista assim, ainda não foi medido.",
+                "ahorrando, llega. Sin ahorrar, con la pista así, aún no se ha medido.",
+                "enough while you save. Without saving, on a track like this, not measured yet.",
+            ]
+        } else {
+            [
+                "só chega se continuares a poupar.",
+                "só chega se você continuar poupando.",
+                "solo llega si sigues ahorrando.",
+                "only enough if you keep saving.",
+            ]
+        };
         return (Some(SAVE_FUEL.into()), format!("{nome}: {}", escolhe(l, t)));
     }
     let Some(laps) = f.fuel_laps.filter(|v| v.is_finite() && *v >= 0.0) else {
@@ -549,7 +578,7 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
 /// `last`: perguntou se aguentam até ao fim. Estarem bem agora não chega para lhe dizer que sim, nem
 /// aguentarem só até à paragem. A quem pergunta como estão, também não se diz que estão bem se se sabe quando
 /// para e lá não chegam bem: a leitura a meio do stint ia dizer o contrário. Sem se saber da paragem, estão
-/// bem agora, e o ecrã mostra como chegam ao fim.
+/// bem se não chegam a gastos nas próximas voltas, e o ecrã mostra como chegam ao fim.
 fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
     let known = |w: &[f32; 4]| w.iter().all(|x| x.is_finite() && (0.0..=100.0).contains(x));
     let Some(w) = f.wear.filter(known) else {
@@ -572,8 +601,12 @@ fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
         } else {
             0.0
         };
-        let stop = end.and_then(|e| e.0);
-        worst < READING_PCT && stop.is_none_or(|e| e < READING_PCT + slack)
+        let ahead = match end.and_then(|e| e.0) {
+            Some(stop) => stop < READING_PCT + slack,
+            // Dizia-se que estavam bem, e duas voltas depois "Pneus gastos".
+            None => f.tyres_soon.is_none_or(|e| e < WORN_PCT),
+        };
+        worst < READING_PCT && ahead
     };
     // "Poupa os pneus" é uma ordem: só quando a regra dela a dava. Quem só pergunta vê os números.
     let say = if worst >= WORN_PCT || f.tyres_worn {
@@ -664,10 +697,10 @@ fn where_on_average(f: &Facts, l: Lingua) -> Reply {
     let Some(losses) = f.losses else {
         let t = if f.compares_corners {
             [
-                "Ainda não há voltas que cheguem para comparar as tuas curvas.",
-                "Ainda não há voltas suficientes para comparar as suas curvas.",
-                "Todavía no hay vueltas suficientes para comparar tus curvas.",
-                "Not enough laps yet to compare your corners.",
+                "Ainda não há voltas limpas que cheguem para comparar as tuas curvas.",
+                "Ainda não há voltas limpas suficientes para comparar as suas curvas.",
+                "Todavía no hay vueltas limpias suficientes para comparar tus curvas.",
+                "Not enough clean laps yet to compare your corners.",
             ]
         } else {
             [
@@ -680,16 +713,6 @@ fn where_on_average(f: &Facts, l: Lingua) -> Reply {
         return (None, escolhe(l, t).into());
     };
     let worst: Vec<(u8, f32)> = losses.worst.into_iter().flatten().collect();
-    let worth = |w: &&(u8, f32)| w.1 >= LOSS_WORTH_MS || f.just_lost.is_some() && w.1 > 0.0;
-    let Some(&(corner, _)) = worst.first().filter(worth) else {
-        let t = [
-            "Nenhuma curva se destaca: perdes pouco em todas.",
-            "Nenhuma curva se destaca: você perde pouco em todas.",
-            "Ninguna curva destaca: pierdes poco en todas.",
-            "No corner stands out: you lose little in all of them.",
-        ];
-        return (None, escolhe(l, t).into());
-    };
     let curva = escolhe(l, ["curva", "curva", "curva", "corner"]);
     let todas = worst.iter().filter(|w| w.1 >= LOSS_WORTH_MS / 2.0);
     let todas = todas.map(|(n, ms)| format!("{curva} {n} ({} s)", decimal(ms / 1_000.0, l)));
@@ -703,6 +726,34 @@ fn where_on_average(f: &Facts, l: Lingua) -> Reply {
             "Where you lose most time per lap",
         ],
     );
+    if let Some(ms) = losses.unnamed.filter(|&ms| ms >= LOSS_WORTH_MS) {
+        // A curva a seguir não é onde ele perde mais: não se diz que é.
+        let s = decimal(ms / 1_000.0, l);
+        let zona = match l {
+            Lingua::PtPt => format!("uma zona sem número de curva certo ({s} s)."),
+            Lingua::PtBr => format!("um trecho sem número de curva certo ({s} s)."),
+            Lingua::EsEs => format!("una zona sin número de curva claro ({s} s)."),
+            Lingua::EnGb => format!("a section without a clear corner number ({s} s)."),
+        };
+        let depois = escolhe(l, ["Depois", "Depois", "Después", "Then"]);
+        let resto = match todas.as_str() {
+            "" => String::new(),
+            t => format!(" {depois}: {t}."),
+        };
+        return (None, format!("{nome}: {zona}{resto}"));
+    }
+    // (A quem ouviu há pouco o que uma curva custou diz-se a pior, mesmo que por volta custe pouco.)
+    let just_heard = f.just_lost.is_some() && losses.unnamed.is_none();
+    let worth = |w: &&(u8, f32)| w.1 >= LOSS_WORTH_MS || just_heard && w.1 > 0.0;
+    let Some(&(corner, _)) = worst.first().filter(worth) else {
+        let t = [
+            "Nenhuma curva se destaca: perdes pouco em todas.",
+            "Nenhuma curva se destaca: você perde pouco em todas.",
+            "Ninguna curva destaca: pierdes poco en todas.",
+            "No corner stands out: you lose little in all of them.",
+        ];
+        return (None, escolhe(l, t).into());
+    };
     // (Só vem vazia a quem ouviu há pouco o que uma curva custou: vê isso.)
     let screen = if todas.is_empty() {
         todas

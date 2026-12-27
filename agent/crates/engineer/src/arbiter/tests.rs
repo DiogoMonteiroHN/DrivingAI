@@ -442,6 +442,70 @@ fn what_the_driver_cut_comes_back_if_it_matters() {
     );
 }
 
+/// Enquanto o piloto falava por cima da penalização antiga, chegou outra: é essa que se ouve.
+#[test]
+fn what_the_driver_cut_does_not_replace_the_new_one() {
+    let p = DriverPrefs::default();
+    let com = |texto: &str, now| {
+        let (tema, alta) = (Topic::TrackLimits, Priority::High);
+        Message::new("pen", tema, alta, texto, now, 20_000)
+    };
+    let mut a = Arbiter::new();
+    a.push(com("cinco", 0), &p);
+    assert!(a.poll(st(0), &p).is_some());
+    a.push(com("dez", 400), &p);
+    a.driver_cuts(500, |_| true);
+    let fila: Vec<&str> = a.pending().iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(fila, ["dez"]);
+    assert!(!a.pending()[0].is_repeat());
+}
+
+/// O que ele cortou espera por se saber o que disse: pode ter respondido. As outras não esperam por isso, e a
+/// que ia caducar também não.
+#[test]
+fn what_the_driver_cut_waits_for_what_he_said() {
+    let p = DriverPrefs::default();
+    let pen = |ttl| {
+        let (tema, alta) = (Topic::TrackLimits, Priority::High);
+        Message::new("pen", tema, alta, "pen", 0, ttl)
+    };
+    let cortada = |ttl| {
+        let mut a = Arbiter::new();
+        a.push(pen(ttl), &p);
+        assert!(a.poll(st(0), &p).is_some());
+        a.driver_cuts(500, |_| true);
+        a.finished_speaking(2_000);
+        a.driver_done(2_000);
+        a
+    };
+    let quando = |mut a: Arbiter, ouviu: Option<u64>| {
+        (20..=200u64).map(|k| k * 100).find(|&t| {
+            if ouviu == Some(t) {
+                a.driver_heard();
+            }
+            a.poll(st(t), &p).is_some()
+        })
+    };
+    // Sem se saber o que ele disse, ao fim de um prazo curto; sabendo-se, já (passado o intervalo).
+    assert_eq!(quando(cortada(20_000), None), Some(2_000 + HEAR_OUT_MS));
+    assert_eq!(quando(cortada(20_000), Some(5_000)), Some(5_000));
+    assert_eq!(
+        quando(cortada(20_000), Some(2_300)),
+        Some(2_000 + MIN_GAP_MS)
+    );
+    // Caducava à espera: não espera.
+    assert_eq!(quando(cortada(5_000), None), Some(2_000 + MIN_GAP_MS));
+    // Outra que chegue entretanto sai à hora dela.
+    let mut a = cortada(20_000);
+    a.push(msg("asa", Topic::Safety, Priority::High, 3_000), &p);
+    let ditas = (30..=60u64).filter_map(|k| said(a.poll(st(k * 100), &p)));
+    assert_eq!(ditas.collect::<Vec<_>>(), ["asa"]);
+    // O relógio voltou atrás: não fica presa.
+    let mut a = cortada(200_000);
+    a.driver_done(90_000);
+    assert_eq!(quando(a, None), Some(2_000 + MIN_GAP_MS));
+}
+
 /// Um flashback esvazia a fila, mas a bandeira que se está a dizer acaba de se dizer, se ainda for
 /// verdade: um carro ao lado espera por ela, como sempre. O aviso de lado não: esse carro já lá não
 /// está. Nem a bandeira que o flashback desfez.
