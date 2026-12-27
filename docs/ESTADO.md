@@ -10,7 +10,7 @@
 
 ## App 0.2.5 (por publicar): engenheiro em corrida
 
-**Ainda não publicar:** a base (#493) e as prioridades (#497) já estão no `main`, mas sozinhas dão pouca ajuda a quem não repete os erros. A versão sai com os pedidos por voz, os pneus e o combustível, a bateria, e a frase sobre a passagem que custou tempo, já juntos no ramo `passo/corrida-passagem`. **Antes de publicar falta gravar 4 fins de frase nas 4 línguas** (secção 12 do desenho): sem eles essa última frase não se ouve. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
+**Ainda não publicar:** a base (#493), as prioridades (#497) e os pedidos por voz, os pneus e o combustível (#499) já estão no `main`. A versão sai também com a bateria e a frase sobre a passagem que custou tempo, juntas no ramo `passo/corrida-passagem`, e com o reconhecimento de voz novo. **Antes de publicar falta gravar 4 fins de frase nas 4 línguas** (secção 12 do desenho): sem eles essa última frase não se ouve. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
 
 - **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
   - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
