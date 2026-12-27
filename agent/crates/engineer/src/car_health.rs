@@ -20,9 +20,11 @@
 //!   [`fuel_tolerance`]), diz para poupar; no máximo de [`FUEL_REPEAT_LAPS`] em
 //!   [`FUEL_REPEAT_LAPS`] voltas. Enquanto só chegar porque o piloto está a poupar
 //!   ([`FuelState::Saving`]), a ordem continua, calada: se ele deixasse, voltava a faltar. A conta
-//!   só fecha ([`FuelState::Enough`]) quando chega também ao que se gastava antes, e esse consumo
-//!   guarda-se até o piloto ouvir que já chega ([`CarHealth::enough_told`]). À chuva, ou com outro tipo
-//!   de pneus, gasta-se outra coisa: a conta recomeça.
+//!   só fecha ([`FuelState::Enough`]) quando chega também ao que se gastava antes, com
+//!   [`FUEL_SPARE_LAPS`] de sobra, e esse consumo guarda-se até o piloto ouvir que já chega
+//!   ([`CarHealth::enough_told`]). À chuva, ou com outro tipo de pneus, gasta-se outra coisa: a medida
+//!   recomeça. Mas quem está a poupar continua a poupar: o que ele gasta à chuva não diz o que gastava sem
+//!   poupar, e a conta só fecha com o que se gastou numa pista pelo menos tão seca.
 //!   As voltas que restam ([`CarHealth::fuel_laps`]) diz-as o [`crate::stint`], que também
 //!   adianta "Pneus gastos" quando mede o ritmo de desgaste ([`CarHealth::claim_worn`]).
 //!
@@ -44,6 +46,9 @@ pub const WING_FIXED_PCT: u8 = 5;
 /// O erro da conta do combustível, em voltas: no máximo isto, e esta parte das que faltam.
 pub const FUEL_MARGIN_LAPS: f32 = 0.3;
 const FUEL_MARGIN_PART: f32 = 0.03;
+/// Voltas a mais que o depósito tem de dar para se dizer que já chega a quem está a poupar: o consumo mede-se
+/// com um erro, e quem deixa de poupar já não volta atrás.
+pub const FUEL_SPARE_LAPS: f32 = 0.2;
 /// Mudanças de pista ou de tipo de pneu que se guardam, para um flashback as poder desfazer.
 const MAX_PACES: usize = 16;
 /// "Poupa combustível" não se repete antes de tantas voltas.
@@ -144,12 +149,14 @@ pub fn fuel_tolerance(left: f32, race_rules: bool) -> f32 {
     }
 }
 
-/// O que se gastava antes de mudar a pista ou o tipo de pneu, e a volta em que mudou.
+/// A pista e o tipo de pneu que houve antes, e a volta em que mudaram.
 #[derive(Debug, Clone, Copy)]
 struct OldPace {
     lap: u8,
     grip: Grip,
     before_kg: Option<f32>,
+    /// O que lá se gastava por volta (kg) sem poupar. `None`: não se sabe.
+    normal_kg: Option<f32>,
 }
 
 /// A volta em curso: o combustível com que começou, se se viu, e se está a ser normal.
@@ -255,6 +262,7 @@ pub struct CarHealth {
     /// A última conta: chega ao fim?
     fuel: Option<FuelState>,
     /// O que se gastava por volta (kg) antes de se pedir para poupar. Fica até o piloto saber que já chega.
+    /// Infinito: a pista ficou mais seca do que era, e o que se gasta nela sem poupar nunca se mediu.
     before_kg: Option<f32>,
     /// A pista e os pneus com que se mede o consumo, e o que houve antes deles.
     grip: Option<Grip>,
@@ -289,18 +297,32 @@ impl CarHealth {
         }
     }
 
-    /// Começou ou parou de chover, ou são outros pneus: o que se gastava até aqui já não serve de medida,
-    /// nem esta volta.
-    fn other_pace(&mut self, lap: u8, grip: Grip) {
+    /// Começou ou parou de chover, ou são outros pneus (era `old`, é `new`): o que se gastava até aqui já não
+    /// serve de medida, nem esta volta. A ordem de poupar, se está em vigor, continua.
+    fn other_pace(&mut self, lap: u8, old: Grip, new: Grip) {
+        let measured = Some(self.recent()).filter(|r| r.len() >= FUEL_MIN_SAMPLES);
+        let measured = measured.map(|r| r.iter().sum::<f32>() / r.len() as f32);
+        let known = |b: f32| b.is_finite().then_some(b);
         if self.old_paces.len() >= MAX_PACES {
             self.old_paces.remove(0);
         }
         self.old_paces.push(OldPace {
             lap,
-            grip,
-            before_kg: self.before_kg.take(),
+            grip: old,
+            before_kg: self.before_kg,
+            normal_kg: self.before_kg.map_or(measured, known),
         });
+        self.before_kg = self.before_kg.map(|_| self.most_used(new));
         (self.fuel_laps, self.fuel) = (None, None);
+    }
+
+    /// O que se gasta no máximo por volta (kg), sem poupar, com esta pista e estes pneus: o que se gastou
+    /// noutra pelo menos tão seca. Infinito: não se sabe.
+    fn most_used(&self, g: Grip) -> f32 {
+        let as_dry = |o: &&OldPace| o.grip.0 <= g.0 && o.grip.1 <= g.1;
+        let all = self.old_paces.iter().filter(as_dry);
+        let most = all.filter_map(|o| o.normal_kg).reduce(f32::max);
+        most.unwrap_or(f32::INFINITY)
     }
 
     /// O consumo (kg) das últimas voltas normais, com esta pista e este tipo de pneus.
@@ -339,9 +361,10 @@ impl CarHealth {
         self.fuel_laps_using(lap, self.before_kg)
     }
 
-    /// As mesmas voltas, a gastar `per_lap` kg em cada uma, ou o de agora se for mais.
+    /// As mesmas voltas, a gastar `per_lap` kg em cada uma, ou o de agora se for mais. `None`: não se sabe.
     pub fn fuel_laps_using(&self, lap: u8, per_lap: Option<f32>) -> Option<f32> {
-        let (_, kg) = self.tank.filter(|t| t.0 == lap)?;
+        let known = per_lap.is_none_or(f32::is_finite);
+        let (_, kg) = self.tank.filter(|t| known && t.0 == lap)?;
         let now = fuel_laps(kg, &self.recent())?;
         Some(per_lap.map_or(now, |b| now.min(kg / b)))
     }
@@ -368,9 +391,11 @@ impl CarHealth {
         self.fuel_used.iter().find(|u| u.0 == lap).map(|u| u.1)
     }
 
-    /// Quanto se gastava por volta (kg) antes de se pedir para poupar.
+    /// Quanto se gastava por volta (kg) antes de se pedir para poupar, com esta pista e estes pneus. `None`:
+    /// não se mediu com eles.
     pub fn fuel_before(&self) -> Option<f32> {
-        self.before_kg
+        let here = self.old_paces.last().is_none_or(|o| o.before_kg.is_none());
+        self.before_kg.filter(|_| here)
     }
 
     /// Voltas de combustível que sobraram na última volta (`total`), ao consumo médio da corrida toda.
@@ -448,7 +473,7 @@ impl CarHealth {
         if let Some(g) = now.grip
             && let Some(old) = self.grip.replace(g).filter(|old| *old != g)
         {
-            self.other_pace(lap, old);
+            self.other_pace(lap, old, g);
         }
         if let Some(l) = &mut self.fuel_lap {
             // Também com a mudança de volta: se está assim ao passar a meta, já vinha assim.
@@ -504,12 +529,16 @@ impl CarHealth {
         None
     }
 
-    /// Gasta-se `per_lap` kg por volta e faltam `left`: o depósito chega?
+    /// Gasta-se `per_lap` kg por volta e faltam `left`: o depósito chega? A quem está a poupar só se diz que
+    /// sim com [`FUEL_SPARE_LAPS`] de sobra.
     fn fuel_reaches(&mut self, tank_kg: f32, per_lap: f32, left: f32, rules: bool) -> FuelState {
         if tank_kg / per_lap + fuel_tolerance(left, rules) < left {
             self.before_kg = Some(self.before_kg.unwrap_or(per_lap).max(per_lap));
             FuelState::Short
-        } else if self.before_kg.is_some_and(|b| tank_kg / b < left) {
+        } else if self
+            .before_kg
+            .is_some_and(|b| tank_kg / b < left + FUEL_SPARE_LAPS)
+        {
             FuelState::Saving
         } else {
             FuelState::Enough
@@ -671,10 +700,11 @@ mod tests {
             .map(|(_, e)| *e)
             .collect();
         assert_eq!(muda, [Short, Saving, Enough], "{v:?}");
-        // Fecha quando chega para as que faltam, mesmo que ele deixe de poupar. A poupar dava para mais.
+        // Fecha quando chega para as que faltam e mais um bocado, mesmo que ele deixe de poupar. A poupar dava
+        // para mais.
         let (lap, _, a_poupar, tem, _) = *v.iter().find(|x| x.1 == Enough).unwrap();
-        let faltam = f32::from(21 - lap);
-        assert!((faltam..faltam + 0.1).contains(&tem), "{v:?}");
+        let precisa = f32::from(21 - lap) + FUEL_SPARE_LAPS;
+        assert!((precisa..precisa + 0.1).contains(&tem), "{v:?}");
         assert!(a_poupar > tem, "{v:?}");
         // Enquanto poupa e chega, não se repete a frase.
         let ditas: Vec<u8> = v.iter().filter(|x| x.4.is_some()).map(|x| x.0).collect();
@@ -711,13 +741,13 @@ mod tests {
     #[test]
     fn a_flashback_does_not_forget_what_was_used_before_saving() {
         let mut h = CarHealth::new();
-        let kg = a_poupar_ate(&mut h, 14);
+        let kg = a_poupar_ate(&mut h, 17);
         assert_eq!(h.fuel_state(), Some(FuelState::Enough));
-        h.on_flashback(14);
-        assert_eq!((h.fuel_state(), h.fuel_laps_now(14)), (None, None));
-        h.on_status(&start(15, kg));
+        h.on_flashback(17);
+        assert_eq!((h.fuel_state(), h.fuel_laps_now(17)), (None, None));
+        h.on_status(&start(18, kg));
         assert_eq!(h.fuel_state(), Some(FuelState::Enough));
-        assert!((h.fuel_laps_now(15).unwrap() - kg / 1.5).abs() < 1e-3);
+        assert!((h.fuel_laps_now(18).unwrap() - kg / 1.5).abs() < 1e-3);
         // Mais para trás ainda não chegava sem poupar.
         h.on_flashback(8);
         h.on_status(&start(9, 1.5 * 11.9));
@@ -732,30 +762,42 @@ mod tests {
         assert_eq!(h.fuel_state(), Some(FuelState::Enough));
     }
 
-    /// À chuva gasta-se menos sem poupar: a conta recomeça com as voltas à chuva, e a de antes só serve se
-    /// um flashback voltar lá.
+    fn com(lap: u8, kg: f32, grip: Option<Grip>) -> FuelNow {
+        FuelNow {
+            grip,
+            ..start(lap, kg)
+        }
+    }
+
+    /// À chuva, ou com outros pneus, a medida recomeça. Mas quem está a poupar por ordem só pode deixar de o
+    /// fazer quando chegar ao que se gastava antes: a pista pode voltar a secar. (Mudou de propósito: a conta
+    /// esquecia esse consumo, e dizia que já chegava a quem ainda lhe faltava quase uma volta.)
     #[test]
-    fn rain_or_other_tyres_start_the_fuel_count_again() {
+    fn rain_or_other_tyres_do_not_forget_what_was_used_before_saving() {
         for novo in [(1, false), (0, true)] {
             let mut h = CarHealth::new();
             let mut kg = a_poupar_ate(&mut h, 7);
-            let com = |lap: u8, kg: f32, grip| FuelNow {
-                grip,
-                ..start(lap, kg)
-            };
             assert_eq!(h.fuel_state(), Some(FuelState::Saving));
             // Começa a meio da 7; a 8 e a 9 já são inteiras.
             let mut meio = com(7, kg + 0.5, Some(novo));
             meio.at_start = false;
             h.on_status(&meio);
+            assert_eq!((h.fuel_state(), h.fuel_before()), (None, None));
             let mut estados = Vec::new();
-            for lap in 8..=11u8 {
+            for lap in 8..=20u8 {
                 h.on_status(&com(lap, kg, Some(novo)));
-                estados.push((h.fuel_state(), h.fuel_before()));
+                let precisa = f32::from(21 - lap) + FUEL_SPARE_LAPS;
+                let chega = kg / 1.5 >= precisa;
+                match h.fuel_state() {
+                    None => assert!(lap < 10, "volta {lap}"),
+                    Some(FuelState::Enough) => assert!(chega, "volta {lap}"),
+                    e => assert!(e == Some(FuelState::Saving) && !chega, "volta {lap}"),
+                }
+                estados.push(h.fuel_state());
                 kg -= 1.38;
             }
-            let chega = (Some(FuelState::Enough), None);
-            assert_eq!(estados, [(None, None), (None, None), chega, chega]);
+            assert!(estados.contains(&Some(FuelState::Saving)), "{estados:?}");
+            assert_eq!(estados.last(), Some(&Some(FuelState::Enough)));
             // Volta à 6, ainda a seco: vale o que se gastava lá. (Logo a seguir ainda não se sabe que
             // tempo faz.)
             h.on_flashback(6);
@@ -765,6 +807,47 @@ mod tests {
             assert_eq!(h.fuel_before(), Some(1.5));
             assert_eq!(h.fuel_state(), Some(FuelState::Short));
         }
+        // Sem ordem nenhuma em vigor, vale o que se gasta agora.
+        let mut h = CarHealth::new();
+        for lap in 2..=20u8 {
+            let grip = Some((u8::from(lap >= 6), false));
+            h.on_status(&com(lap, 1.5 * f32::from(21 - lap), grip));
+            assert!(matches!(h.fuel_state(), None | Some(FuelState::Enough)));
+        }
+    }
+
+    /// A ordem nasceu à chuva, e a pista secou: gasta-se mais, e quanto só se sabe se já se tinha andado a seco.
+    #[test]
+    fn a_drying_track_uses_what_was_measured_in_the_dry() {
+        const SECO: Option<Grip> = Some((0, false));
+        let corre = |a_seco_antes: bool| {
+            let mut h = CarHealth::new();
+            // A seco gasta 1,5 kg por volta. À chuva 1,4, e falta-lhe uma volta.
+            for lap in 2..=5u8 {
+                let grip = SECO.filter(|_| a_seco_antes).or(Some((1, true)));
+                h.on_status(&com(lap, 1.5 * f32::from(21 - lap), grip));
+            }
+            for lap in 6..=11u8 {
+                h.on_status(&com(lap, 1.4 * f32::from(20 - lap), Some((1, true))));
+            }
+            assert_eq!(h.fuel_state(), Some(FuelState::Short));
+            // Seca, e ele poupa: gasta 1,35.
+            let mut out = Vec::new();
+            for lap in 12..=15u8 {
+                let kg = 14.0 - 1.35 * f32::from(lap - 12);
+                h.on_status(&com(lap, kg, SECO));
+                out.push((h.fuel_state(), h.fuel_laps_now(lap), kg));
+            }
+            out
+        };
+        // Já se mediu a seco: conta-se com isso.
+        let v = corre(true);
+        let (estado, voltas, kg) = v[3];
+        assert_eq!(estado, Some(FuelState::Enough), "{v:?}");
+        assert!((voltas.unwrap() - kg / 1.5).abs() < 1e-3, "{v:?}");
+        // Nunca se mediu: não se diz que chega, nem quantas voltas dá.
+        let v = corre(false);
+        assert_eq!((v[3].0, v[3].1), (Some(FuelState::Saving), None));
     }
 
     #[test]

@@ -7,7 +7,10 @@ use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs};
 use drivingai_engineer::energy::{
     LOW_RULE, MODE_KEY, OVERTAKE_KEY, STRAIGHT_KEY, StraightSheet, battery_pct,
 };
-use drivingai_engineer::speech::corrida::{BATERIA_A_MEIO, MODO_MEDIO, OVERTAKE, VER_PAINEL};
+use drivingai_engineer::speech::corrida::{
+    BATERIA_A_MEIO, BATERIA_CHEIA, BOX_NESTA_VOLTA, MODO_MEDIO, OVERTAKE, PARAGEM_NO_JOGO,
+    VER_PAINEL,
+};
 use drivingai_extras::formato::{Canais, Ficheiro};
 use drivingai_telemetry_f1::{CarTelemetry2, MAX_CARS, PacketCarTelemetry2};
 use std::path::Path;
@@ -167,57 +170,73 @@ fn overtake_stays_silent() {
     calado("bateria a 5 %", corre(&corrida(4), true, vazia, nada).1);
 }
 
+const VOLTAS_SAKHIR: u8 = 14;
+
+/// Cinco voltas numa pista com números oficiais, com o Overtake a abrir na quinta. `mj`: a carga ao abrir; em cada
+/// volta desce 1 MJ do princípio ao fim. `muda` mexe no agente antes de cada pacote, com os metros da quinta volta.
+fn abre_em_sakhir(mj: f32, mut muda: impl FnMut(&mut Pipeline, f32, u64)) -> Pipeline {
+    let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+    let mut sessao = session_at(3, SAKHIR_LEN);
+    (sessao[32], sessao[35]) = (VOLTAS_SAKHIR, CORRIDA);
+    p.on_datagram(&sessao, 0);
+    evento(&mut p, b"LGOT", 0);
+    let (mut now, mut last) = (10, 0);
+    for n in 1..=5 {
+        let (pacotes, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
+        for (i, (ts, b)) in pacotes.into_iter().enumerate() {
+            now = ts;
+            let mut pk = parse(&b).unwrap();
+            if let Packet::LapData(l) = &mut pk {
+                (l.cars[0].result_status, l.cars[0].driver_status) = (2, 4);
+            }
+            if n == 5 {
+                let d = p.distancia_volta;
+                muda(&mut p, d, ts);
+            }
+            p.on_packet(&pk, ts);
+            if i % 90 != 2 {
+                continue;
+            }
+            p.on_datagram(&sessao, ts);
+            let d = p.distancia_volta;
+            let Ok(Packet::CarStatus(mut c)) = parse(&car_status_fuel(16, n, 100.0, 0.0, 80.0))
+            else {
+                unreachable!()
+            };
+            let cheia = if n == 5 { mj } else { 3.0 };
+            c.cars[0].ers_store_energy = (cheia * 1.0e6 - d / SAKHIR_LEN * 1.0e6).max(0.0);
+            c.cars[0].ers_deploy_mode = 1;
+            c.cars[0].engine_power_mguk = 200_000.0;
+            p.on_packet(&Packet::CarStatus(c), ts);
+            let mut cars = [CarTelemetry2::default(); MAX_CARS];
+            cars[0].regulations_2026 = true;
+            cars[0].overtake_available = n == 5 && d > 700.0;
+            let Packet::CarStatus(c) = parse(&car_status(16, 3, 100.0, 1.0)).unwrap() else {
+                unreachable!()
+            };
+            let header = c.header;
+            let dezasseis = PacketCarTelemetry2 { header, cars };
+            p.on_packet(&Packet::CarTelemetry2(Box::new(dezasseis)), ts);
+        }
+        last = t + u32::from(n);
+    }
+    p
+}
+
+/// A frase do Overtake que se ouviu.
+fn do_overtake(p: &Pipeline) -> Said {
+    let mut s = p.said.iter().filter(|s| s.key == OVERTAKE_KEY);
+    let uma = s.next().cloned().expect("disse que o tem");
+    assert!(s.next().is_none());
+    uma
+}
+
 /// Numa pista com números oficiais diz-se também o sítio: a saída da curva que abre a reta mais comprida das que
 /// faltam, se a bateria lá chega, e antes de ele a passar.
 #[test]
 fn the_place_has_the_official_number() {
-    // `mj`: a carga ao abrir. Em cada volta desce 1 MJ do princípio ao fim.
-    let diz = |mj: f32| {
-        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
-        let mut sessao = session_at(3, SAKHIR_LEN);
-        (sessao[32], sessao[35]) = (VOLTAS_SAKHIR, CORRIDA);
-        p.on_datagram(&sessao, 0);
-        evento(&mut p, b"LGOT", 0);
-        let (mut now, mut last) = (10, 0);
-        for n in 1..=5 {
-            let (pacotes, t) = lap_of(SAKHIR_LEN, n, &SAKHIR, last, now);
-            for (i, (ts, b)) in pacotes.into_iter().enumerate() {
-                now = ts;
-                let mut pk = parse(&b).unwrap();
-                if let Packet::LapData(l) = &mut pk {
-                    (l.cars[0].result_status, l.cars[0].driver_status) = (2, 4);
-                }
-                p.on_packet(&pk, ts);
-                if i % 90 != 2 {
-                    continue;
-                }
-                p.on_datagram(&sessao, ts);
-                let d = p.distancia_volta;
-                let Ok(Packet::CarStatus(mut c)) = parse(&car_status_fuel(16, n, 100.0, 0.0, 80.0))
-                else {
-                    unreachable!()
-                };
-                let cheia = if n == 5 { mj } else { 3.0 };
-                c.cars[0].ers_store_energy = (cheia * 1.0e6 - d / SAKHIR_LEN * 1.0e6).max(0.0);
-                c.cars[0].ers_deploy_mode = 1;
-                c.cars[0].engine_power_mguk = 200_000.0;
-                p.on_packet(&Packet::CarStatus(c), ts);
-                let mut cars = [CarTelemetry2::default(); MAX_CARS];
-                cars[0].regulations_2026 = true;
-                cars[0].overtake_available = n == 5 && d > 700.0;
-                let Packet::CarStatus(c) = parse(&car_status(16, 3, 100.0, 1.0)).unwrap() else {
-                    unreachable!()
-                };
-                let header = c.header;
-                let dezasseis = PacketCarTelemetry2 { header, cars };
-                p.on_packet(&Packet::CarTelemetry2(Box::new(dezasseis)), ts);
-            }
-            last = t + u32::from(n);
-        }
-        let s = p.said.iter().find(|s| s.key == OVERTAKE_KEY).cloned();
-        (p, s.expect("disse que o tem"))
-    };
-    let (p, s) = diz(3.0);
+    let p = abre_em_sakhir(3.0, |_, _, _| ());
+    let s = do_overtake(&p);
     let (_, n) = s.text.split_once("Usa-o à saída da curva ").expect(&s.text);
     let n: u8 = n.trim_end_matches('.').parse().unwrap();
     let curva = p.coach.corners().iter().find(|c| c.number == n).unwrap();
@@ -227,9 +246,34 @@ fn the_place_has_the_official_number() {
         s.distance_m
     );
     // Com menos de 1 MJ não chega lá: diz-se só que o tem.
-    assert_eq!(diz(0.9).1.text, OVERTAKE);
+    let p = abre_em_sakhir(0.9, |_, _, _| ());
+    assert_eq!(do_overtake(&p).text, OVERTAKE);
 }
-const VOLTAS_SAKHIR: u8 = 14;
+
+/// Pede "box" na volta em que o Overtake fica disponível: ouve a resposta, que o tem, e o lembrete. O sítio não se
+/// diz, nem que já estivesse à espera de vez: a melhor saída podia ser a da reta das boxes.
+#[test]
+fn on_the_lap_he_stops_overtake_has_no_place() {
+    for a_espera in [false, true] {
+        let (mut pediu, mut com_sitio) = (false, false);
+        let p = abre_em_sakhir(3.0, |p, d, ts| {
+            let na_fila = |m: &&Message| m.key == OVERTAKE_KEY && m.text != OVERTAKE;
+            com_sitio |= p.arbiter.pending().iter().any(|m| na_fila(&m));
+            if a_espera && !pediu && d > 100.0 {
+                p.speaking_until_ms = ts + 100;
+            }
+            let ja = if a_espera { com_sitio } else { d > 200.0 };
+            if ja && !std::mem::replace(&mut pediu, true) {
+                p.on_driver_said("Box nesta volta.", ts);
+            }
+        });
+        assert_eq!((pediu, com_sitio), (true, a_espera));
+        assert_eq!(do_overtake(&p).text, OVERTAKE);
+        let ouviu = |t: &str| p.said.iter().position(|s| s.text == t).expect(t);
+        assert!(ouviu(PARAGEM_NO_JOGO) < ouviu(OVERTAKE));
+        assert!(ouviu(OVERTAKE) < ouviu(BOX_NESTA_VOLTA));
+    }
+}
 
 /// A direção de prova desliga-o na volta 3 e volta a ligá-lo na 5.
 #[test]
@@ -658,6 +702,42 @@ fn asking_about_the_battery_uses_what_is_known() {
     assert_eq!(resposta(1, 3.4).0, VER_PAINEL);
     // O que já estava certo não muda.
     assert_eq!(resposta(3, 2.4).0, BATERIA_A_MEIO);
+}
+
+/// Cheia, pode gastar: quem o ouviu por perguntar não ouve logo a seguir para voltar ao modo médio, mesmo que ela
+/// entretanto já não esteja cheia. Na volta seguinte, se continua no modo forte, ouve. Também quem pergunta se tem de
+/// a poupar ouve o que a bateria tem.
+#[test]
+fn being_told_to_spend_is_not_followed_by_the_opposite() {
+    let cheia_a_descer = |n: u8, d: f32| Jogo {
+        // (Desce 50 J por metro: passa os 90 % aos 1400 m da volta 3, antes de se ver que o modo ficou ligado.)
+        mj: if n == 3 { 3.67 } else { 2.4 },
+        ..forte(3)(n, d)
+    };
+    let com = |pergunta: Option<&'static str>| {
+        let mut por_dizer = pergunta;
+        let mut minimo = 100.0_f32;
+        let (p, ditas) = corre(&corrida(6), true, cheia_a_descer, |p, n, ts, _| {
+            if (n, p.corrida.lap) == (3, 3) && p.distancia_volta > 850.0 {
+                if let Some(t) = por_dizer.take() {
+                    p.on_driver_said(t, ts);
+                }
+                let pct = p.car_status().and_then(|c| battery_pct(c.ers_store_energy));
+                minimo = minimo.min(pct.unwrap_or(100.0));
+            }
+        });
+        assert!(minimo < 90.0, "já não estava cheia: {minimo}");
+        let r = p.said.iter().find(|s| s.key.starts_with("voice_reply"));
+        let voltas: Vec<u8> = ditas.iter().map(|d| d.0).collect();
+        (r.map(|s| s.text.clone()), voltas)
+    };
+    let (_, sem) = com(None);
+    for t in ["Como está a bateria?", "Preciso de poupar a bateria?"] {
+        let (r, voltas) = com(Some(t));
+        assert_eq!(r.as_deref(), Some(BATERIA_CHEIA), "{t}");
+        assert_eq!(voltas[0], 4, "{t}: {voltas:?}, sem perguntar {sem:?}");
+    }
+    assert_eq!(sem[0], 3, "sem perguntar ouve-se quando já não está cheia");
 }
 
 /// Os factos só se dizem no fim, e só se se viu a corrida desde a primeira volta.

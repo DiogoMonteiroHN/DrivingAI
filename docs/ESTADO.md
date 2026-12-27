@@ -18,6 +18,11 @@
 - **Prioridades (P1, #497).** Só fala de uma curva quando o mesmo erro se repete e custa tempo. Medido em corridas simuladas: 49 em cada 100 ouvem o que fazer (eram 37 antes da afinação), e 9 em cada 100 corridas sem erros repetidos ouvem um conselho a mais (o limite que se queria era 8).
   - **Limite importante:** a quem não repete os erros quase não diz nada. Por isso a 0.2.5 leva também os pedidos por voz, os pneus e o combustível, e uma frase sobre a passagem que acabou de custar tempo.
   - **Por ver no jogo:** Safety Car, flashbacks, ar sujo atrás de outro carro, e as corridas curtas, onde quase não há voltas para comparar.
+- **Perguntas por voz (P2).** Sem dado, ouve "Tens os detalhes no painel." e o ecrã diz porquê. A app nunca pede a paragem no jogo: só lembra.
+  - **Limites:** nunca se experimentou com microfone e jogo a correr. As falas dos testes foram escritas por nós. Sem resposta própria ainda: "aguento com estes pneus até ao fim?", "como está o carro?", "que pneus ponho?". Depois de "fico em pista" não se ouve "Última volta da janela" até ele voltar a pedir a paragem.
+- **Pneus e combustível (P4).** Em corridas simuladas em que falta combustível e o piloto obedece, 28 em 160 ainda acabam sem ele (na 0.2.4 eram 138); nenhuma delas depois de ouvir que já chegava.
+  - **Limites:** os números (45 % e 60 % de desgaste, 0,2 voltas de folga) são nossos. A temperatura dos pneus à saída das boxes, a janela de paragem e o combustível no fim da corrida estão por ver no jogo. No iRacing, ACC e LMU só fala do que o jogo publica.
+  - **Por decidir:** com um carro a menos de 1 s, mesmo só atrás, as prioridades não dão conselhos de curva (secção 16 do desenho).
 
 ## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (publicada a 26/12/2026, #495)
 

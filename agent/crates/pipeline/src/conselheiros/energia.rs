@@ -8,7 +8,7 @@ use drivingai_engineer::arbiter::{BEFORE_BRAKE_MS, HURRIED_MS, SayWindow};
 use drivingai_engineer::energy::{
     EnergyCall, EnergyCoach, EnergyFacts, EnergyNow, MODE_KEY, OVERTAKE_KEY, Overtake, STRAIGHT_KEY,
 };
-use drivingai_engineer::speech::corrida::MODO_MEDIO;
+use drivingai_engineer::speech::corrida::{BATERIA_CHEIA, MODO_MEDIO, OVERTAKE};
 use drivingai_engineer::{DrivingMode, Gap, Message, Priority, Topic};
 use drivingai_telemetry_f1::{CarTelemetry2, Event, Formula, MAX_CARS, Packet};
 
@@ -141,6 +141,11 @@ impl Energia {
         }
     }
 
+    /// É nesta volta que ele disse que para?
+    fn para_nesta(p: &Pipeline) -> bool {
+        p.conselheiros.pedidos.para_em(p.corrida.lap)
+    }
+
     /// Pode-se falar da bateria agora?
     fn pode(&self, p: &Pipeline) -> bool {
         let devagar = p.a_andar_devagar(p.corrida.lap);
@@ -153,7 +158,9 @@ impl Energia {
             Message::new(call.key(), tema, normal, texto, now_ms, VALE_MS)
         };
         let m = match call {
+            // Na volta em que para, a reta dessa saída pode ser a das boxes.
             EnergyCall::OvertakeAvailable { exit } => exit
+                .filter(|_| !Self::para_nesta(p))
                 .and_then(|n| self.com_sitio(p, n, call.text()))
                 .map(|(texto, onde)| nova(texto).within(onde))
                 .unwrap_or_else(|| nova(EnergyCall::OvertakeAvailable { exit: None }.text())),
@@ -265,6 +272,7 @@ impl Conselheiro for Energia {
                 p.ja_ouvida(MODE_KEY);
                 self.motor.heard(MODE_KEY, volta);
             }
+            k if e_resposta(k) && m.text == BATERIA_CHEIA => self.motor.told_to_spend(volta),
             _ => {}
         }
     }
@@ -276,7 +284,13 @@ impl Conselheiro for Energia {
     fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
         da_bateria(chave).then(|| {
             let desligado = self.desligado && chave == OVERTAKE_KEY;
-            self.pode(p) && !desligado && self.motor.still_true(chave)
+            // Pediu para parar com o sítio à espera: sai, e diz-se só que o tem.
+            let sem_sitio = || {
+                let mut fila = p.arbiter.pending().iter();
+                !fila.any(|m| m.key == OVERTAKE_KEY && m.text != OVERTAKE)
+            };
+            let para = chave == OVERTAKE_KEY && Self::para_nesta(p) && !sem_sitio();
+            self.pode(p) && !desligado && !para && self.motor.still_true(chave)
         })
     }
 

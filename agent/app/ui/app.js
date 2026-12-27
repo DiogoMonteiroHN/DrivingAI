@@ -160,6 +160,7 @@
       c.push(t("carro.combustivel", { n: n1(comb.voltas) }));
       if (comb.faltam != null) c.push(t("carro.porFazer", { n: comb.faltam }));
       if (comb.em_falta != null) c.push(t("carro.emFalta", { n: n1(comb.em_falta) }));
+      if (comb.a_poupar) c.push(t("carro.aPoupar"));
     }
     $("carro-pneus").textContent = p.join(" ");
     $("carro-pneus").hidden = !p.length;

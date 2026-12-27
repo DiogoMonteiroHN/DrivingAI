@@ -12,7 +12,7 @@
 //!   fica na sombra ([`UNSURE`]). O que se mede está sempre na janela ([`Stint::view`]).
 //! - **Energia.** "Tens combustível para mais N voltas." a meio da corrida e quando está à
 //!   justa (menos de uma volta de folga), com as voltas que o depósito dá mesmo. O consumo é
-//!   o de [`crate::car_health`], e enquanto se poupa é ele que fala.
+//!   o de [`crate::car_health`], e enquanto falta, ou se poupa, é ele que fala.
 //! - **Estratega.** A distância para o carro da frente ou de trás quando está a encurtar, e
 //!   de vez em quando numa volta calma (o jogo publica-a: `m_deltaToCarInFront`).
 //!
@@ -56,8 +56,10 @@ const MAX_WEAR_PER_LAP: f32 = 15.0;
 /// O desgaste nunca desce no mesmo jogo de pneus: se desceu isto (pontos), é outro.
 pub const NEW_SET_PCT: f32 = 1.0;
 
-/// "Os pneus estão bem." não se diz por si a quem o ouviu, por perguntar, há menos voltas do que estas.
-pub const FINE_EVERY_LAPS: u8 = 3;
+/// Quem já ouviu que estes pneus estão bem só ouve outra coisa se vierem a acabar o stint com mais tantos
+/// pontos (%) do que [`READING_PCT`]: a conta mexe um pouco de volta para volta, e dizia uma coisa numa e o
+/// contrário na outra.
+pub const FINE_SLACK_PCT: f32 = 5.0;
 
 /// Combustível à justa: menos do que estas voltas de folga.
 pub const FUEL_TIGHT_LAPS: f32 = 1.0;
@@ -77,6 +79,8 @@ pub const CALM_GAP_MS: u32 = 5_000;
 /// Voltas entre duas distâncias, e entre duas leituras calmas.
 pub const GAP_EVERY_LAPS: u8 = 3;
 pub const GAP_CALM_LAPS: u8 = 5;
+/// A distância para o mesmo carro só se diz outra vez se mudou pelo menos isto (ms).
+pub const GAP_NEWS_MS: u32 = 500;
 /// Menos do que isto (ms) é estar lado a lado: é com o spotter.
 const GAP_MIN_MS: u32 = 150;
 /// Nas primeiras voltas o pelotão ainda se está a arrumar.
@@ -192,15 +196,19 @@ pub fn fuel_laps_said(text: &str) -> Option<u8> {
         .then(|| (1..=FUEL_LAPS_MAX).find(|&n| fuel_text(n.into()) == text))?
 }
 
+/// Esta frase diz a distância para o carro da frente (`true`) ou para o de trás? `None`: não é uma dessas.
+pub fn gap_said_ahead(text: &str) -> Option<bool> {
+    let who = [(AHEAD, true), (BEHIND, false)];
+    let who = who.into_iter().find(|(w, _)| text.ends_with(w))?;
+    text.starts_with("Estás a ").then_some(who.1)
+}
+
 /// Os pedaços gravados das frases com números, ou `None` se não for uma delas.
 pub fn pieces(text: &str) -> Option<Vec<String>> {
     if let Some(n) = fuel_laps_said(text) {
         return Some(vec![format!("fuel.laps.{n}")]);
     }
-    if !text.starts_with("Estás a ") {
-        return None;
-    }
-    let (who, family) = if text.ends_with(AHEAD) {
+    let (who, family) = if gap_said_ahead(text)? {
         (AHEAD, "gap.ahead")
     } else {
         (BEHIND, "gap.behind")
@@ -246,13 +254,16 @@ struct Told {
     worn: bool,
     save: bool,
     reading: bool,
-    /// Perguntou pelos pneus nesta volta, e ouviu que estão bem.
-    fine: Option<u8>,
+    /// Já ouviu, por perguntar ou não, que estes pneus estão bem.
+    fine: bool,
     fuel: Option<u8>,
     fuel_count: u8,
     half: bool,
     gap: Option<u8>,
     gap_count: u8,
+    /// A última distância dita para o carro da frente, e para o de trás.
+    ahead: Option<Gap>,
+    behind: Option<Gap>,
 }
 
 #[derive(Debug, Default)]
@@ -304,8 +315,12 @@ impl Stint {
             }
             StintCall::GapAhead(_) | StintCall::GapBehind(_) => {
                 (t.gap, t.gap_count) = (before.gap, before.gap_count);
+                (t.ahead, t.behind) = (before.ahead, before.behind);
             }
-            _ => (t.worn, t.save, t.reading) = (before.worn, before.save, before.reading),
+            _ => {
+                (t.worn, t.save) = (before.worn, before.save);
+                (t.reading, t.fine) = (before.reading, before.fine);
+            }
         }
     }
 
@@ -339,9 +354,7 @@ impl Stint {
         if let Some(w) = self.wear.last_mut().filter(|_| quiet) {
             w.odd = true;
         }
-        // Outros pneus: os que se mediram na meta já não são estes.
-        let least = self.view.map_or(0.0, |v| v.worst_now - NEW_SET_PCT);
-        if now.pit_stops != self.stops || now.wear.is_some_and(|w| w.iter().all(|x| *x < least)) {
+        if !self.same_tyres(now) {
             self.view = None;
         }
         if self.lap.replace(now.lap) == Some(now.lap) {
@@ -361,7 +374,8 @@ impl Stint {
             .or(gap)?;
         match call {
             StintCall::GapAhead(_) | StintCall::GapBehind(_) => {
-                self.told.gap = Some(now.lap);
+                let ahead = matches!(call, StintCall::GapAhead(_));
+                self.gap_told(now.lap, ahead, if ahead { now.ahead } else { now.behind });
                 self.told.gap_count += 1;
             }
             StintCall::FuelLaps(_) => {
@@ -372,6 +386,20 @@ impl Stint {
         }
         self.last_call = Some((call, before));
         Some(call)
+    }
+
+    /// Os pneus de agora são os que se leram na última passagem pela meta? Quem os troca já depois dela traz
+    /// outros, e as contas feitas com os de antes não são destes.
+    fn same_tyres(&self, now: &LapStart) -> bool {
+        let least = self.wear.last().map_or(0.0, |w| w.worst - NEW_SET_PCT);
+        now.pit_stops == self.stops && !now.wear.is_some_and(|w| w.iter().all(|x| *x < least))
+    }
+
+    /// Disse-se uma distância na volta `lap`.
+    fn gap_told(&mut self, lap: u8, ahead: bool, gap: Option<Gap>) {
+        let t = &mut self.told;
+        t.gap = Some(lap);
+        *(if ahead { &mut t.ahead } else { &mut t.behind }) = gap;
     }
 
     fn read_wear(&mut self, now: &LapStart) {
@@ -393,7 +421,7 @@ impl Stint {
             self.wear.clear();
             self.first_lap = now.lap;
             let t = &mut self.told;
-            (t.worn, t.save, t.reading, t.fine) = (false, false, false, None);
+            (t.worn, t.save, t.reading, t.fine) = (false, false, false, false);
             self.unsure_set = false;
             // O que se disse era dos pneus de antes.
             self.last_call = None;
@@ -469,9 +497,9 @@ impl Stint {
     }
 
     /// Com que desgaste (%) chegam estes pneus à paragem, se é antes do fim e se sabe quando, e ao fim da
-    /// corrida, ao ritmo medido. `None`: não se sabe quanto se gasta por volta.
+    /// corrida, ao ritmo medido. `None`: não se sabe quanto se gasta por volta, ou são outros desde a meta.
     pub fn wear_at_the_end(&self, now: &LapStart) -> Option<(Option<f32>, f32)> {
-        let to_go = Self::laps_left(now)?;
+        let to_go = Self::laps_left(now).filter(|_| self.same_tyres(now))?;
         let (worst, rate) = (self.worst(now)?, self.wear_rate()?);
         let after = |laps: u8| worst + rate * f32::from(laps);
         let race = now.total_laps - now.lap + 1;
@@ -487,9 +515,9 @@ impl Stint {
 
     /// O que nesta volta se pede ou se avisa destes pneus, tenha-se dito ou não: as contas de
     /// [`Self::tyres_urgent`] e de [`Self::tyres_reading`], para quem pergunta ouvir o mesmo. `None`: não há
-    /// nada a pedir, ou não se sabe.
+    /// nada a pedir, ou não se sabe (são outros desde a meta).
     pub fn asks(&self, now: &LapStart) -> Option<StintCall> {
-        Self::laps_left(now)?;
+        Self::laps_left(now).filter(|_| self.same_tyres(now))?;
         let (worst, rate) = (self.worst(now)?, self.wear_rate()?);
         let (to_go, known) = Self::laps_to_go(now);
         if worst + WORN_AHEAD_LAPS * rate >= WORN_PCT && to_go >= 2 {
@@ -503,16 +531,26 @@ impl Stint {
         } else if half && now.wear.is_some_and(|w| rear_wears_more(w, now.race_rules)) {
             Some(StintCall::RearTyres)
         } else {
-            (save && half && end >= READING_PCT).then_some(StintCall::EaseTyres)
+            (save && half && end >= self.ease_from()).then_some(StintCall::EaseTyres)
         }
     }
 
-    /// O piloto perguntou pelos pneus na volta `lap` e ouviu isto ([`StintCall::text`]): conta como dito
-    /// daqui, para não o ouvir outra vez.
-    pub fn answered(&mut self, text: &str, lap: u8) {
+    /// O piloto já ouviu que estes pneus estão bem.
+    pub fn said_fine(&self) -> bool {
+        self.told.fine
+    }
+
+    /// Desgaste (%) no fim do stint a partir do qual a leitura a meio pede para poupar.
+    fn ease_from(&self) -> f32 {
+        READING_PCT + if self.told.fine { FINE_SLACK_PCT } else { 0.0 }
+    }
+
+    /// O piloto perguntou pelos pneus e ouviu isto ([`StintCall::text`]): conta como dito daqui, para não o
+    /// ouvir outra vez.
+    pub fn answered(&mut self, text: &str) {
         let t = &mut self.told;
         match text {
-            PNEUS_BEM => t.fine = Some(lap),
+            PNEUS_BEM => t.fine = true,
             SAVE_TYRES => (t.save, t.reading) = (true, true),
             REAR_TYRES => t.reading = true,
             WORN => (t.worn, t.save) = (true, true),
@@ -529,6 +567,14 @@ impl Stint {
         self.told.fuel = Some(lap);
         self.last_call
             .take_if(|(c, _)| matches!(c, StintCall::FuelLaps(_)));
+    }
+
+    /// Quem perguntou, na volta `lap`, a que distância está o carro da frente (`ahead`) ou o de trás ouviu
+    /// esta: vale como uma leitura.
+    pub fn gap_answered(&mut self, lap: u8, ahead: bool, gap: Gap) {
+        self.gap_told(lap, ahead, Some(gap));
+        self.last_call
+            .take_if(|(c, _)| matches!(c, StintCall::GapAhead(_) | StintCall::GapBehind(_)));
     }
 
     /// O pneu mais gasto no início desta volta (%).
@@ -582,21 +628,14 @@ impl Stint {
         } else if to_go < SAVE_MIN_LAPS {
             // Já não muda nada.
             return None;
-        } else if end < READING_PCT {
+        } else if end < self.ease_from() {
             // Contou-se até onde eles podem ter de ir: mesmo sem se saber da paragem, é verdade.
             if now.tyre_trouble {
                 return None;
             }
-            if self
-                .told
-                .fine
-                .is_some_and(|l| now.lap.saturating_sub(l) < FINE_EVERY_LAPS)
-            {
-                // Perguntou por eles há pouco, e ouviu isto mesmo.
-                self.told.reading = true;
-                return None;
-            }
-            StintCall::TyresOk
+            self.told.reading = true;
+            // Quem perguntou por eles já ouviu isto mesmo, e continua a ser verdade.
+            return (!std::mem::replace(&mut self.told.fine, true)).then_some(StintCall::TyresOk);
         } else if sure {
             self.told.save = true;
             StintCall::EaseTyres
@@ -615,9 +654,10 @@ impl Stint {
         let spare = has - f32::from(to_go);
         let half = !self.told.half && u16::from(now.lap) * 2 > u16::from(now.total_laps);
         let tight = spare < FUEL_TIGHT_LAPS && !now.saving_fuel;
-        // Falta tão pouco que é o erro da medida: na dúvida, cala-se.
+        // Em corrida o número quer dizer que chega: se não chega, quem fala é "Poupa combustível". Senão, só se
+        // cala quando falta tão pouco que é o erro da medida.
         let error = fuel_tolerance(to_go.into(), now.race_rules);
-        if to_go < 2 || (-error..0.0).contains(&spare) {
+        if to_go < 2 || spare < 0.0 && (now.race_rules || spare >= -error) {
             return None;
         }
         let rested = self
@@ -628,7 +668,7 @@ impl Stint {
             return None;
         }
         self.told.half |= half;
-        // O número verdadeiro, mesmo que faltem menos: é com ele que o piloto decide.
+        // O número verdadeiro, mesmo que faltem menos voltas: é com ele que o piloto decide.
         let mut says = has as u8;
         if !now.race_rules {
             says = says.min(to_go);
@@ -659,14 +699,21 @@ impl Stint {
         };
         let tenths = |g: Gap| ((g.ms + 50) / 100) as u8;
         let calm = since.is_none_or(|s| s >= GAP_CALM_LAPS);
-        if let Some(g) = near(now.behind, BEHIND_MS).filter(|g| closing(g, before.1)) {
+        // O mesmo carro à mesma distância: já o sabe.
+        let news = |g: Option<Gap>, said: Option<Gap>| {
+            let same = |s: Gap, g: &Gap| s.car == g.car && s.ms.abs_diff(g.ms) < GAP_NEWS_MS;
+            g.filter(|g| !(now.race_rules && said.is_some_and(|s| same(s, g))))
+        };
+        let ahead = news(now.ahead, self.told.ahead);
+        let behind = news(now.behind, self.told.behind);
+        if let Some(g) = near(behind, BEHIND_MS).filter(|g| closing(g, before.1)) {
             Some(StintCall::GapBehind(tenths(g)))
-        } else if let Some(g) = near(now.ahead, AHEAD_MS).filter(|g| closing(g, before.0)) {
+        } else if let Some(g) = near(ahead, AHEAD_MS).filter(|g| closing(g, before.0)) {
             Some(StintCall::GapAhead(tenths(g)))
-        } else if let Some(g) = near(now.ahead, CALM_GAP_MS).filter(|_| calm) {
+        } else if let Some(g) = near(ahead, CALM_GAP_MS).filter(|_| calm) {
             Some(StintCall::GapAhead(tenths(g)))
         } else {
-            near(now.behind, CALM_GAP_MS)
+            near(behind, CALM_GAP_MS)
                 .filter(|_| calm)
                 .map(|g| StintCall::GapBehind(tenths(g)))
         }

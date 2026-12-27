@@ -43,6 +43,12 @@ fn factos() -> Facts {
         pit_window: Some((12, 16)),
         wear: Some([22.0, 24.0, 18.0, 19.0]),
         battery_pct: Some(50.0),
+        compares_corners: true,
+        laps_to_go: Some(12),
+        fuel_to_go: Some(11.6),
+        losses: Some(Losses {
+            worst: [Some((7, 412.0)), Some((3, 180.0)), Some((9, 12.0))],
+        }),
         ..Facts::default()
     }
 }
@@ -70,6 +76,8 @@ fn each_question_has_its_phrase() {
         (PitWindow, "Paramos na volta 12."),
         (Tyres, "Os pneus estão bem."),
         (Battery, "Bateria a meio."),
+        (WhereLosing, "Onde perdeste mais tempo foi na curva 7."),
+        (Race, VER_PAINEL),
     ] {
         assert_eq!(diz(q, &f), quer);
     }
@@ -100,6 +108,11 @@ fn an_answer_always_has_audio() {
             wear: Some([900.0; 4]),
             battery_pct: Some(f32::NAN),
             tyres_end: Some((Some(f32::NAN), f32::NAN)),
+            fuel_to_go: Some(f32::NAN),
+            laps_to_go: Some(0),
+            losses: Some(Losses {
+                worst: [Some((200, f32::INFINITY)), None, None],
+            }),
             lap: 255,
             ..factos()
         },
@@ -108,6 +121,9 @@ fn an_answer_always_has_audio() {
             wear: Some([100.0; 4]),
             tyres_end: Some((Some(200.0), 400.0)),
             battery_pct: Some(0.0),
+            fuel_short: true,
+            losses: Some(Losses::default()),
+            position: 0,
             asked_stop: Some(9),
             pit_stops: 1,
             ..factos()
@@ -182,6 +198,7 @@ fn the_fuel_is_never_rounded_up() {
     let com = |laps| {
         let f = Facts {
             fuel_laps: Some(laps),
+            fuel_to_go: None,
             ..factos()
         };
         diz(Question::Fuel, &f)
@@ -191,6 +208,96 @@ fn the_fuel_is_never_rounded_up() {
     // Menos de uma volta, ou mais do que as gravadas: só no painel.
     assert_eq!(com(0.99), VER_PAINEL);
     assert_eq!(com(61.0), VER_PAINEL);
+}
+
+/// O número quer sempre dizer que chega. Se falta mesmo, ouve-se a ordem, e o ecrã diz quanto; se pode ser só
+/// o erro da medida, só o ecrã.
+#[test]
+fn a_number_of_laps_always_means_enough() {
+    let com = |tem: f32, short: bool, l: Lingua| {
+        let f = Facts {
+            fuel_laps: Some(tem),
+            fuel_to_go: Some(13.7),
+            fuel_short: short,
+            ..factos()
+        };
+        let a = answer(Question::Fuel, &f, &gravadas(l, &[]), l);
+        (a.say, a.screen)
+    };
+    let falta = [
+        "Combustível para mais 12,3 voltas. Falta para 1,4 voltas.",
+        "Combustível para mais 12,3 voltas. Falta para 1,4 voltas.",
+        "Combustible para 12,3 vueltas más. Falta para 1,4 vueltas.",
+        "Fuel for 12.3 more laps. Short by 1.4 laps.",
+    ];
+    for (l, ecra) in LINGUAS.into_iter().zip(falta) {
+        assert_eq!(com(12.3, true, l), (SAVE_FUEL.into(), ecra.into()));
+    }
+    let justo = com(13.5, false, Lingua::PtPt);
+    assert_eq!(justo.0, VER_PAINEL);
+    assert!(
+        justo.1.ends_with("À justa para chegar ao fim."),
+        "{justo:?}"
+    );
+    let chega = com(13.8, false, Lingua::PtPt);
+    assert_eq!(chega.0, "Tens combustível para mais treze voltas.");
+    assert_eq!(chega.1, "Combustível para mais 13,8 voltas.");
+}
+
+/// Onde perde tempo, com o que se mediu; ou porque não se sabe. Quantas voltas faltam e em que lugar vai,
+/// no ecrã.
+#[test]
+fn where_he_loses_time_and_how_the_race_goes() {
+    let com = |q, f: Facts, l| answer(q, &f, &gravadas(l, &[]), l);
+    let onde = |losses, compares_corners, l| {
+        let f = Facts {
+            losses,
+            compares_corners,
+            ..factos()
+        };
+        com(Question::WhereLosing, f, l)
+    };
+    let perde = factos().losses;
+    let ecra = [
+        "Onde perdes mais tempo por volta: curva 7 (0,4 s), curva 3 (0,2 s).",
+        "Onde você perde mais tempo por volta: curva 7 (0,4 s), curva 3 (0,2 s).",
+        "Donde pierdes más tiempo por vuelta: curva 7 (0,4 s), curva 3 (0,2 s).",
+        "Where you lose most time per lap: corner 7 (0.4 s), corner 3 (0.2 s).",
+    ];
+    for (l, ecra) in LINGUAS.into_iter().zip(ecra) {
+        let a = onde(perde, true, l);
+        assert_eq!(a.say, "Onde perdeste mais tempo foi na curva 7.");
+        assert_eq!(a.screen, ecra);
+        // Perde pouco em todas, ou ainda não se sabe: só o ecrã, que diz porquê.
+        let pouco = Losses {
+            worst: [Some((7, 59.0)), None, None],
+        };
+        let porque = [
+            onde(Some(pouco), true, l),
+            onde(None, true, l),
+            onde(None, false, l),
+        ];
+        assert!(porque.iter().all(|a| a.say == VER_PAINEL), "{porque:?}");
+        assert_ne!(porque[0].screen, porque[1].screen);
+        assert_ne!(porque[1].screen, porque[2].screen);
+    }
+    let corrida = |position, laps_to_go, l| {
+        let f = Facts {
+            position,
+            laps_to_go,
+            ..factos()
+        };
+        com(Question::Race, f, l).screen
+    };
+    let pt = |p, n| corrida(p, n, Lingua::PtPt);
+    let tudo = "Vais em 5.º lugar. Faltam 12 voltas, a contar com esta.";
+    assert_eq!(pt(5, Some(12)), tudo);
+    assert_eq!(pt(0, Some(1)), "É a última volta.");
+    assert_eq!(pt(5, None), "Vais em 5.º lugar.");
+    assert_eq!(
+        corrida(5, Some(2), Lingua::EnGb),
+        "You are P5. 2 laps to go, counting this one."
+    );
 }
 
 #[test]
@@ -306,7 +413,8 @@ fn the_tyres_are_fine_only_when_they_are() {
 }
 
 /// A mesma verdade da leitura a meio do stint: a ordem que está em vigor, "Pneus gastos" umas voltas antes do
-/// limite, e "estão bem" só se também acabam bem.
+/// limite, e "estão bem" só se também chegam bem à paragem que se conhece. (Mudou de propósito: sem se saber da
+/// paragem contava-se até ao fim da corrida, e pneus com 10 % nunca estavam bem.)
 #[test]
 fn the_answer_about_the_tyres_does_not_contradict_the_readings() {
     let com = |f: Facts| diz(Question::Tyres, &f);
@@ -321,7 +429,26 @@ fn the_answer_about_the_tyres_does_not_contradict_the_readings() {
     assert_eq!(com(base()), PNEUS_BEM);
     assert_eq!(com(bem_ate(Some(44.0), 80.0)), PNEUS_BEM);
     assert_eq!(com(bem_ate(Some(46.0), 80.0)), VER_PAINEL);
-    assert_eq!(com(bem_ate(None, 46.0)), VER_PAINEL);
+    // Quem já ouviu que estavam bem não ouve outra coisa por um ponto.
+    let ja_ouviu = |f: Facts| Facts {
+        tyres_said_fine: true,
+        ..f
+    };
+    assert_eq!(com(ja_ouviu(bem_ate(Some(49.0), 80.0))), PNEUS_BEM);
+    assert_eq!(com(ja_ouviu(bem_ate(Some(51.0), 80.0))), VER_PAINEL);
+    // Não se sabe quando para: estão bem agora, e o ecrã diz como chegam ao fim.
+    for end in [46.0, 98.0] {
+        let f = bem_ate(None, end);
+        assert_eq!(com(f), PNEUS_BEM);
+        let ecra = answer(
+            Question::Tyres,
+            &f,
+            &gravadas(Lingua::PtPt, &[]),
+            Lingua::PtPt,
+        );
+        let fim = format!("A este ritmo, {end} % no fim da corrida.");
+        assert!(ecra.screen.ends_with(&fim), "{}", ecra.screen);
+    }
     let traseira = Facts {
         rear_tyres: true,
         ..base()
@@ -530,9 +657,11 @@ fn asking_for_a_stop_never_sounds_like_the_app_does_it() {
 #[test]
 fn a_question_without_its_phrase_is_not_announced() {
     for l in LINGUAS {
-        assert_eq!(announced(&gravadas(l, &[])), Question::ALL);
+        // "Quantas voltas faltam?" nunca tem frase: vê-se no ecrã.
+        let todas = Question::ALL.into_iter().filter(|q| *q != Question::Race);
+        assert_eq!(announced(&gravadas(l, &[])), todas.collect::<Vec<_>>());
         let sem = announced(&gravadas(l, &NOVAS));
-        assert_eq!(sem.len(), 6, "{l:?}");
+        assert_eq!(sem.len(), 7, "{l:?}");
         assert!(!sem.contains(&Question::Tyres) && !sem.contains(&Question::Battery));
     }
 }

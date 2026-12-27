@@ -22,7 +22,7 @@ use drivingai_telemetry_f1::Packet;
 use super::Conselheiro;
 use crate::especialistas::{COMBUSTIVEL, STINT};
 use crate::pedidos::e_resposta;
-use crate::{HEALTH_TTL_MS, Pipeline, TYRES_TTL_MS};
+use crate::{HEALTH_TTL_MS, Pipeline, TYRES_TTL_MS, lap_before};
 
 /// "Volta de saída, aquece os pneus."
 pub(crate) const SAIDA: &str = "pneus.saida";
@@ -37,8 +37,6 @@ pub(crate) const LEVANTOU: &str = "combustivel.levantou";
 const LEVANTAR_TTL_MS: u64 = 20_000;
 /// Na última volta já não há onde poupar.
 const LEVANTAR_MIN_VOLTAS: u8 = 2;
-/// "Já chega" diz-se com as voltas contadas da meta: até esta parte da volta ainda é o mesmo número.
-const DESDE_A_META: f32 = 0.1;
 /// Tantas voltas depois de deixar de poupar, o consumo medido já não tem nenhuma a poupar.
 const VOLTAS_DA_MEDIA: u8 = 3;
 /// A asa ativa fecha-se poucas vezes por volta.
@@ -56,8 +54,9 @@ pub(crate) struct Pneus {
     a_dizer: Option<u8>,
     /// A volta em que se ouviu "levanta o pé", e a curva.
     levantou: Option<(u8, u8)>,
-    /// O piloto ouviu "poupa combustível", e ainda não ouviu que já chega.
+    /// O piloto ouviu "poupa combustível", e ainda não ouviu que já chega. E a volta em que o ouviu.
     mandou_poupar: bool,
+    mandou_na: Option<u8>,
     /// A última vez que se entregou "já chega": a volta, e para quantas voltas. E a volta em que se ouviu, com
     /// o que se gastava em cada uma (kg) antes de poupar.
     chega: Option<(u8, u8)>,
@@ -177,15 +176,18 @@ impl Pneus {
     /// ou já vai longe na volta e só se podia dizer um número menor do que as que faltam; espera-se pela meta.
     fn chega_para(p: &Pipeline) -> Option<u8> {
         let volta = p.corrida.lap;
-        let n = (p.car_health.fuel_laps_now(volta)? + DESDE_A_META).floor();
+        let n = p.car_health.fuel_laps_now(volta)?.floor();
         let faltam = p.faltam(volta).filter(|&f| f > 0)?;
         (n >= f32::from(faltam)).then_some(n as u8)
     }
 
     /// O combustível passou a chegar: di-lo com o número deste momento, até o piloto o ouvir.
     fn ja_chega(&mut self, p: &mut Pipeline, now_ms: u64) {
-        if !self.mandou_poupar && p.car_health.fuel_state() != Some(FuelState::Short) {
-            // Nunca soube que faltava.
+        if !self.mandou_poupar
+            && p.car_health.fuel_state() != Some(FuelState::Short)
+            && !p.arbiter.waiting(COMBUSTIVEL)
+        {
+            // Nunca soube que faltava, nem o vai ouvir.
             p.car_health.enough_told();
         }
         if !p.em_corrida() || !self.por_dizer_que_chega(p) {
@@ -215,13 +217,21 @@ impl Pneus {
         }
     }
 
+    /// O piloto ouviu "poupa combustível" nesta volta.
+    fn manda_poupar(&mut self, volta: u8) {
+        if !std::mem::replace(&mut self.mandou_poupar, true) {
+            self.mandou_na = Some(volta);
+        }
+    }
+
     fn sabe_que_chega(&mut self, p: &mut Pipeline) {
         self.mandou_poupar = false;
         let volta = p.corrida.lap;
         self.gastava = p.car_health.enough_told().map(|kg| (volta, kg));
     }
 
-    /// Acabou de sair das boxes, em corrida, com os pneus frios.
+    /// Acabou de sair das boxes, em corrida, com os pneus frios. (Não gasta a vez do tema: o combustível pode
+    /// já a ter gasto na meta, e na volta seguinte já não serve.)
     fn volta_de_saida(&mut self, p: &mut Pipeline, inner_c: [u8; 4], now_ms: u64) {
         let frios = self.saida.on_telemetry(inner_c, p.corrida.in_pits, now_ms);
         self.de_saida = frios
@@ -243,7 +253,7 @@ impl Pneus {
                 now_ms,
                 TYRES_TTL_MS,
             );
-            p.arbiter.push(m, &p.prefs);
+            p.arbiter.push(m.off_budget(), &p.prefs);
             if !p.arbiter.waiting(SAIDA) {
                 // Não entrou (o tema está calado, ou não há gravação): não se entrega outra vez a cada pacote.
                 self.saida.heard();
@@ -281,10 +291,12 @@ impl Pneus {
         }
     }
 
-    /// Na sombra, o que se poupou na volta que acabou, com a ordem do combustível em vigor.
+    /// Na sombra, o que se poupou na volta que acabou, se ela começou já com a ordem do combustível em vigor.
     fn mede(&mut self, p: &mut Pipeline) {
         let n = p.corrida.lap.wrapping_sub(1);
-        if self.medida == Some(n) || !p.conselheiros.ordens.fuel || !p.em_corrida() {
+        let a_poupar =
+            p.conselheiros.ordens.fuel && self.mandou_na.is_some_and(|v| lap_before(v, n));
+        if self.medida == Some(n) || !a_poupar || !p.em_corrida() {
             return;
         }
         let conta = p.car_health.fuel_before().zip(p.car_health.fuel_used_in(n));
@@ -362,7 +374,7 @@ impl Conselheiro for Pneus {
             COMBUSTIVEL => {
                 self.falou = Some(volta);
                 if m.text == SAVE_FUEL {
-                    self.mandou_poupar = true;
+                    self.manda_poupar(volta);
                 } else if p.em_corrida() {
                     p.car_health.fuel_told(volta);
                 }
@@ -384,6 +396,13 @@ impl Conselheiro for Pneus {
                 p.especialistas.combustivel_dito(volta);
             }
             SAIDA => self.saida.heard(),
+            // Perguntou quanto combustível tem, e ouviu a ordem: está em vigor, como se a ouvisse na meta.
+            k if e_resposta(k) && p.em_corrida() && m.text == SAVE_FUEL => {
+                self.falou = Some(volta);
+                self.manda_poupar(volta);
+                p.conselheiros.ordens.fuel = true;
+                p.car_health.fuel_told(volta);
+            }
             // Perguntou quanto combustível tem, e ouviu que dá para as voltas que faltam: já o sabe.
             k if e_resposta(k)
                 && p.em_corrida()
@@ -437,6 +456,7 @@ impl Conselheiro for Pneus {
         self.atras_de_outro.retain(|&n| !depois(n));
         self.nesta = (volta, 0, 0);
         self.falou = self.falou.filter(|&n| n <= volta);
+        self.mandou_na = self.mandou_na.map(|n| n.min(volta));
         self.levantou = self.levantou.filter(|l| l.0 < volta);
         self.tentadas = Default::default();
         // O que se ouviu continua ouvido: se está a poupar e já chega, falta dizer-lho.
@@ -456,6 +476,8 @@ pub struct CarroNaJanela {
     pub combustivel: Option<(f32, Option<u8>)>,
     /// Não chega ao fim: a mesma conta da voz, com o mesmo erro da medida.
     pub nao_chega: bool,
+    /// Só dá tantas porque o piloto está a poupar, como o engenheiro pediu.
+    pub a_poupar: bool,
 }
 
 impl Pipeline {
@@ -484,10 +506,7 @@ impl Pipeline {
     pub(crate) fn voltas_sem_poupar(&self) -> Option<f32> {
         let volta = self.corrida.lap;
         if self.combustivel_sem_leitura() {
-            let voltas = self.car_health.fuel_laps_now(volta)?;
-            // Se já se lhe pode dizer que chega, é o mesmo número.
-            let chega = Pneus::chega_para(self).map_or(0.0, f32::from);
-            return Some(voltas.max(chega));
+            return self.car_health.fuel_laps_now(volta);
         }
         let (ouviu, kg) = self.conselheiros.pneus.gastava?;
         (volta < ouviu.saturating_add(VOLTAS_DA_MEDIA))
@@ -507,6 +526,7 @@ impl Pipeline {
                 .fuel_laps(volta)
                 .map(|n| (n, self.faltam(volta))),
             nao_chega: self.car_health.fuel_state() == Some(FuelState::Short),
+            a_poupar: self.so_chega_a_poupar(),
         }
     }
 

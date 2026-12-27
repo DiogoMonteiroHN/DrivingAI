@@ -514,7 +514,7 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
         (6, WINDOW_LAST.into()),
         (7, HealthCall::SaveFuel.text().into()),
     ];
-    // Combustível: em vez da leitura à justa, onde levantar o pé. A leitura fica para o meio da corrida.
+    // Combustível: em vez da leitura à justa, onde levantar o pé. Enquanto falta não se diz quantas voltas dá.
     let com = |mais: &[(u8, &str)]| {
         let mut v = resto.clone();
         v.extend(mais.iter().map(|&(n, t)| (n, t.to_string())));
@@ -534,7 +534,7 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
         com(&[
             (5, "Levanta o pé antes da curva 1."),
             (6, "Levanta o pé antes da curva 2."),
-            (8, "Tens combustível para mais cinco voltas."),
+            (8, "Levanta o pé antes da curva 3."),
         ])
     );
 }

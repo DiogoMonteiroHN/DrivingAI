@@ -271,6 +271,49 @@ fn the_corner_that_goes_wrong_again_and_again_is_the_priority() {
     c.confere(&[]);
 }
 
+/// Quem erra cada volta numa curva não tem prioridade nenhuma; mas, se perguntar, sabe-se onde perdeu mais.
+#[test]
+fn who_never_repeats_a_mistake_can_still_ask_where_he_loses_time() {
+    let mut c = Corrida::com(&[], 0);
+    assert_eq!(c.p.losses(), [], "ainda só duas voltas");
+    c.da(&[(3, Nada, 500.0)]);
+    c.da(&[(8, Acelera(40.0), 300.0)]);
+    c.da(&[(11, Cedo(40.0), 250.0)]);
+    c.da(&[(8, Devagar(6.0), 360.0)]);
+    c.confere(&[]);
+    assert_eq!(c.p.current(), None);
+    let perde = c.p.losses();
+    assert_eq!(perde.len(), NUMEROS.len());
+    let onde: Vec<u8> = perde.iter().take(3).map(|x| x.0).collect();
+    assert_eq!(onde, [8, 3, 11], "{perde:?}");
+    // 660 ms em seis voltas.
+    assert!((perde[0].1 - 110.0).abs() < 5.0, "{perde:?}");
+    // Os pneus gastos pioram as curvas todas: não é onde ele perde.
+    let todas = NUMEROS.map(|n| (n, Nada, 150.0));
+    let c = Corrida::com(&todas, 4);
+    assert!(c.p.losses().iter().all(|x| x.1 < 5.0), "{:?}", c.p.losses());
+    // Outra pista, ou um stint novo: volta a contar.
+    let mut c = Corrida::com(&[TARDE_NA_8], 3);
+    assert_eq!(c.p.losses()[0].0, 8);
+    c.p.new_stint(c.n, 10.0);
+    assert_eq!(c.p.losses(), []);
+}
+
+/// Perguntou, e ouviu que é na 8: o anúncio não se repete, e o conselho sai na mesma.
+#[test]
+fn the_answer_takes_the_place_of_the_announcement() {
+    let com = |ouviu: u8| {
+        let mut c = Corrida::com(&[TARDE_NA_8], 2);
+        assert_eq!(c.p.losses()[0].0, 8);
+        c.p.answered(ouviu);
+        c.mais(&[TARDE_NA_8], 2);
+        c
+    };
+    com(8).confere(&[(6, ACELERA_8)]);
+    // Outra curva ainda se anuncia.
+    com(3).confere(&[(6, "anúncio 8"), (6, ACELERA_8)]);
+}
+
 /// A melhor volta também tem o erro: comparada com ela, a curva não perdia nada.
 #[test]
 fn a_habit_that_is_also_in_the_best_lap_is_found() {
@@ -1733,14 +1776,16 @@ fn the_shadow_says_why_the_passes_did_not_count() {
     };
     let mut c = Corrida::com(&[], 0);
     confere(&c, &[("curvas", 6), ("contaram", 6)]);
-    // Um carro à frente antes da 8, que continua lá na 11 com outro atrás, e uma ordem na 3.
+    // Um carro só atrás na 2; um à frente antes da 8, que continua lá na 11 com outro atrás; e uma ordem na 3.
     c.orders = Orders {
         fuel: true,
         tyres: false,
         lift: vec![3],
     };
     let l = volta(3, &[]);
-    c.troco(&l, 0.0..onde(8) - 150.0);
+    c.troco(&l, 0.0..onde(2));
+    c.p.dirty_by(3, onde(2), Why::Behind);
+    c.troco(&l, onde(2)..onde(8) - 150.0);
     c.p.dirty_by(3, onde(8) - 150.0, Why::Ahead);
     for d in [onde(11) - 100.0, onde(11) - 80.0] {
         c.p.dirty_by(3, d, Why::Ahead);
@@ -1749,9 +1794,10 @@ fn the_shadow_says_why_the_passes_did_not_count() {
     c.fecha(&l);
     let esperado = [
         ("curvas", 6),
-        ("contaram", 3),
+        ("contaram", 2),
         ("carro_frente", 2),
-        ("carro_atras", 1),
+        ("carro_atras", 2),
+        ("so_carro_atras", 1),
         ("levantar", 1),
     ];
     confere(&c, &esperado);

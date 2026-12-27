@@ -7,11 +7,14 @@
 //! Tudo isto só fala em corrida ([`Pipeline::em_corrida`]): cada conselheiro tem de o perguntar.
 
 use drivingai_core::Lap;
+use drivingai_engineer::answers::Losses;
 use drivingai_engineer::arbiter::CORNER_KEY;
-use drivingai_engineer::car_health::{HealthCall, WORN};
+use drivingai_engineer::car_health::{HealthCall, WORN, WORN_PCT};
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY};
 use drivingai_engineer::speech::Recorded;
-use drivingai_engineer::stint::{NEW_SET_PCT, REAR_TYRES, SAVE_TYRES, fuel_laps_said};
+use drivingai_engineer::stint::{
+    NEW_SET_PCT, REAR_TYRES, SAVE_TYRES, fuel_laps_said, gap_said_ahead,
+};
 use drivingai_engineer::{
     Detail, DrivingMode, Message, Orders, Priority, ShadowLine, StintCall, Topic,
 };
@@ -126,6 +129,16 @@ impl Conselheiros {
         self.prioridades.larga(topic, corner)
     }
 
+    /// Onde o piloto perde tempo nas últimas voltas.
+    pub(crate) fn onde_perde(&self) -> Option<Losses> {
+        self.prioridades.onde_perde()
+    }
+
+    /// O que se pede agora na curva da prioridade (PT-PT), se se pode pedir.
+    pub(crate) fn o_que_fazer(&self, p: &Pipeline) -> Option<String> {
+        self.prioridades.o_que_fazer(p)
+    }
+
     /// Dos pneus, o que se mandou foi ter cuidado com a traseira, e não poupá-los.
     pub(crate) fn ordem_e_da_traseira(&self) -> bool {
         self.poupa_pneus.is_some_and(|p| p.traseira)
@@ -231,10 +244,14 @@ impl Pipeline {
         }
         let ordem = self.resposta_e_ordem(&m.text);
         let voltas = fuel_laps_said(&m.text).is_some();
+        let distancia = gap_said_ahead(&m.text);
         let mesmo = |x: &Message| match x.key.as_str() {
             STINT | DESGASTE => x.text == m.text,
             // (As voltas que o combustível dá, contadas de outro sítio, são o mesmo.)
             COMBUSTIVEL => x.text == m.text || voltas && fuel_laps_said(&x.text).is_some(),
+            // A distância de agora para o mesmo carro.
+            DISTANCIA => distancia.is_some() && gap_said_ahead(&x.text) == distancia,
+            ANNOUNCE_KEY => x.text == m.text,
             _ => false,
         };
         let pendentes = self.arbiter.pending().iter();
@@ -249,10 +266,25 @@ impl Pipeline {
             // Só respondeu: se um dia for mesmo para dizer, diz-se.
             return;
         }
+        if m.text == WORN && !self.pneus_gastos_agora() {
+            // Já não são os pneus de que se falava: o aviso destes ainda está por dizer.
+            return;
+        }
         if m.text == WORN {
             self.car_health.claim_worn();
         }
-        self.especialistas.respondido(&m.text, self.corrida.lap);
+        let volta = self.corrida.lap;
+        if let Some((a_frente, g)) = distancia.and_then(|f| Some((f, self.distancia_para(f)?))) {
+            self.especialistas.distancia_dita(volta, a_frente, g);
+        }
+        self.especialistas.respondido(&m.text, volta);
+    }
+
+    /// "Pneus gastos" é verdade destes: já passaram o limite, ou estão a uma ou duas voltas dele.
+    fn pneus_gastos_agora(&self) -> bool {
+        let gasto = self.car_damage().and_then(pneu_mais_gasto);
+        gasto.is_some_and(|w| w >= WORN_PCT)
+            || self.stint().asks(&self.inicio_da_volta(None)) == Some(StintCall::TyresWorn)
     }
 
     /// Uma frase saiu da fila sem se ouvir: quem a criou pode voltar a dizê-la, se ainda for verdade.

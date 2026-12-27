@@ -4,7 +4,7 @@
 use super::conselheiros::{CORRIDA, Cena, TREINO, VOLTAS};
 use super::*;
 use crate::conselheiros::{CHEGA, LEVANTOU};
-use drivingai_engineer::car_health::SAVE_FUEL;
+use drivingai_engineer::car_health::{FUEL_SPARE_LAPS, SAVE_FUEL};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::tyres::{COLD, OUT_LAP};
 use drivingai_engineer::{Detail, ShadowLine};
@@ -46,11 +46,11 @@ pub(super) const FALTA: Deposito = Deposito {
     depois: 2.0,
 };
 
-/// O mesmo, mas ouve o pedido na volta 4 e passa a gastar menos 7 %.
+/// O mesmo, mas ouve o pedido na volta 4 e passa a gastar um oitavo a menos.
 const POUPA: Deposito = Deposito {
     sobra: -0.5,
     desde: 5,
-    depois: 1.86,
+    depois: 1.75,
 };
 
 fn corrida() -> Cena {
@@ -99,6 +99,16 @@ impl Ouvida {
 pub(super) fn obedece(
     sobra: f32,
     poupa: f32,
+    muda: impl FnMut(&mut Pipeline, u8, u64, &mut Packet),
+) -> (f32, Vec<Ouvida>) {
+    obedece_a_variar(sobra, poupa, |_| 1.0, muda)
+}
+
+/// O mesmo, a gastar em cada volta `vezes` isso: ninguém gasta sempre o mesmo.
+fn obedece_a_variar(
+    sobra: f32,
+    poupa: f32,
+    vezes: impl Fn(u8) -> f32,
     mut muda: impl FnMut(&mut Pipeline, u8, u64, &mut Packet),
 ) -> (f32, Vec<Ouvida>) {
     let mut kg = 2.0 * (f32::from(VOLTAS) + sobra);
@@ -124,7 +134,7 @@ pub(super) fn obedece(
                 let d = l.cars[0].lap_distance_m;
                 let andou = (d - antes).rem_euclid(LEN);
                 antes = d;
-                kg -= andou / LEN * if a_poupar { poupa } else { 2.0 };
+                kg -= andou / LEN * vezes(n) * if a_poupar { poupa } else { 2.0 };
             }
             Packet::CarStatus(s) => s.cars[0].fuel_in_tank = kg.max(0.0),
             _ => {}
@@ -138,7 +148,7 @@ pub(super) fn obedece(
 /// verdade no momento em que se ouve.
 #[test]
 fn a_driver_who_stops_saving_when_told_reaches_the_end() {
-    for (sobra, poupa) in [(-0.4, 1.88), (-0.4, 1.9), (-0.5, 1.86), (-0.6, 1.8)] {
+    for (sobra, poupa) in [(-0.4, 1.8), (-0.4, 1.83), (-0.5, 1.8), (-0.6, 1.7)] {
         let (kg, ouvidas) = obedece(sobra, poupa, |_, _, _, _| ());
         assert!(kg >= 0.0, "{sobra} {poupa}: {kg}, {ouvidas:?}");
         let chega: Vec<_> = ouvidas.iter().filter(|o| o.chega()).collect();
@@ -147,13 +157,37 @@ fn a_driver_who_stops_saving_when_told_reaches_the_end() {
         // E depois disso não se volta a pedir.
         assert!(ouvidas.last().unwrap().chega(), "{ouvidas:?}");
     }
+    // Poupa tão pouco que a folga só aparece na última volta, ou nunca: chega na mesma, a poupar até lá.
+    for (sobra, poupa) in [(-0.4, 1.88), (-0.4, 1.9), (-0.5, 1.86)] {
+        let (kg, ouvidas) = obedece(sobra, poupa, |_, _, _, _| ());
+        assert!(kg >= 0.0, "{sobra} {poupa}: {kg}, {ouvidas:?}");
+        let cedo = ouvidas.iter().find(|o| o.chega() && o.volta < VOLTAS);
+        assert!(cedo.is_none(), "{sobra} {poupa}: {ouvidas:?}");
+    }
+}
+
+/// Ninguém gasta o mesmo em todas as voltas: com 3 % para cima e para baixo, quem deixa de poupar quando lho
+/// dizem também acaba a corrida, e não lho voltam a pedir.
+#[test]
+fn enough_leaves_some_to_spare_for_laps_that_are_never_the_same() {
+    let mut chegou = 0;
+    for k in 0..12u8 {
+        let vezes = |n: u8| 1.0 + 0.03 * (f32::from(n) * 2.3 + f32::from(k) * 0.9).sin();
+        let (kg, ouvidas) = obedece_a_variar(-0.4, 1.78, vezes, |_, _, _, _| ());
+        assert!(kg >= 0.0, "{k}: {kg}, {ouvidas:?}");
+        if let Some(i) = ouvidas.iter().position(Ouvida::chega) {
+            chegou += 1;
+            assert_eq!(i + 1, ouvidas.len(), "{k}: {ouvidas:?}");
+        }
+    }
+    assert!(chegou >= 9, "{chegou}");
 }
 
 /// O número dito nunca passa do que o depósito dá, a gastar 2 kg por volta, no momento em que se diz.
 pub(super) fn numeros_verdadeiros(ouvidas: &[Ouvida]) {
     for o in ouvidas {
         if let Some(n) = o.voltas() {
-            assert!(f32::from(n) <= o.kg / 2.0 + 0.11, "{ouvidas:?}");
+            assert!(f32::from(n) <= o.kg / 2.0, "{ouvidas:?}");
         }
     }
 }
@@ -187,7 +221,7 @@ fn enough_that_waits_past_the_line_is_said_with_the_new_number() {
     let (_, ouvidas) = obedece(-0.5, 1.8, |p, n, _, pk| {
         if let Packet::CarDamage(d) = pk {
             // Pouco antes do fecho começam a gastar-se depressa.
-            let depressa = f32::from(n.saturating_sub(fecho - 3)) * 8.0;
+            let depressa = f32::from(n.saturating_sub(fecho - 3)) * 12.0;
             d.cars[0].tyres_wear = [f32::from(n - 1) + depressa; 4];
         }
         if pneus.is_none() && p.said.iter().any(|s| s.text == SAVE_TYRES) {
@@ -250,33 +284,40 @@ fn a_flashback_does_not_lose_that_it_is_enough() {
     assert_eq!(*ordem.last().unwrap(), fecho + 1, "{ordem:?}");
 }
 
-/// Faltava a seco; na volta 6 começa a chover e gasta-se menos, sem ninguém poupar. Com duas voltas à chuva
-/// já se sabe que chega.
+/// Começa a chover, ou trocam-se os pneus por outro tipo, com o piloto a poupar por lhe terem pedido: o que se
+/// gasta daí em diante não diz o que ele gastava sem poupar. A ordem acaba quando acabava, e não duas voltas
+/// depois; e se deixar de poupar nessa altura chega ao fim.
 #[test]
-fn in_the_rain_the_fuel_order_ends_when_the_wet_laps_are_measured() {
-    let chuva = Deposito {
-        sobra: -0.5,
-        desde: 6,
-        depois: 1.82,
-    };
-    let com = |chove: bool| {
-        let mut ordem = Vec::new();
-        let (_, ditas) = chuva.corre(&corrida(), |p, n, _, pk| {
-            if let Packet::Session(s) = pk {
-                s.weather = if chove && n >= 6 { 3 } else { 0 };
+fn rain_or_other_tyres_do_not_end_the_fuel_order_early() {
+    let com = |muda: fn(&mut Packet)| {
+        let mut ordem = 0;
+        let (kg, ouvidas) = obedece(-0.5, 1.8, |p, n, _, pk| {
+            if n >= 6 {
+                muda(pk);
             }
-            if p.conselheiros.ordens.fuel && ordem.last() != Some(&n) {
-                ordem.push(n);
+            if p.conselheiros.ordens.fuel {
+                ordem = n;
             }
         });
-        let v = combustivel(&ditas);
-        let chega = v.iter().find(|x| x.1.starts_with(TENS)).map(|x| x.0);
-        (chega, *ordem.last().unwrap())
+        assert!(kg >= 0.0, "{kg}, {ouvidas:?}");
+        numeros_verdadeiros(&ouvidas);
+        let chega = ouvidas.iter().find(|o| o.chega()).unwrap().volta;
+        assert_eq!(chega, ordem);
+        chega
     };
-    // A volta em que começou a chover não conta.
-    assert_eq!(com(true), (Some(9), 9));
-    // A seco, quem gasta menos é porque está a poupar: só acaba quando já não precisa.
-    assert_eq!(com(false), (Some(12), 12));
+    let a_seco = com(|_| ());
+    assert_eq!(a_seco, volta_do_fecho(-0.5, 1.8));
+    let chove = com(|pk| {
+        if let Packet::Session(s) = pk {
+            s.weather = 3;
+        }
+    });
+    let intermedios = com(|pk| {
+        if let Packet::CarStatus(s) = pk {
+            s.cars[0].visual_tyre_compound = 7;
+        }
+    });
+    assert_eq!((chove, intermedios), (a_seco, a_seco));
 }
 
 /// Com o tema calado nada se diz, e cada paragem ou fecho conta uma observação no resumo da equipa, não uma
@@ -394,28 +435,30 @@ fn a_short_tank_is_said_every_three_laps_with_a_corner_in_between() {
     let (_, ditas) = FALTA.corre(&corrida(), |_, _, _, _| ());
     let v = combustivel(&ditas);
     let geral: Vec<u8> = v.iter().filter(|x| x.1 == SAVE_FUEL).map(|x| x.0).collect();
-    // A leitura a meio da corrida é na 8: a frase geral conta três voltas a partir daí.
-    assert_eq!(geral, [4, 7, 11, 14], "{v:?}");
+    assert_eq!(geral, [4, 7, 10, 13], "{v:?}");
     let curvas: Vec<&(u8, &str)> = v.iter().filter(|x| x.1.starts_with("Levanta")).collect();
     assert_eq!(curvas.len(), 3, "{v:?}");
+    // Quantas voltas tem não se diz a meio da corrida: o número quer dizer que chega, e não chega.
+    assert_eq!(geral.len() + curvas.len(), v.len(), "{v:?}");
     // Uma por volta, nunca na da frase geral, e cada curva uma vez.
     for (i, c) in curvas.iter().enumerate() {
         assert!(v.iter().filter(|x| x.0 == c.0).count() == 1, "{v:?}");
         assert!(curvas[..i].iter().all(|x| x.1 != c.1), "{v:?}");
     }
     assert_eq!((curvas[0].0, curvas[1].0), (5, 6), "{v:?}");
-    assert!(
-        v.contains(&(8, "Tens combustível para mais seis voltas.")),
-        "{v:?}"
-    );
 }
 
 #[test]
 fn when_it_is_enough_it_is_said_once_and_then_nothing() {
-    let mut ordem = Vec::new();
+    let (mut ordem, mut na_janela) = (Vec::new(), Vec::new());
     let (mut p, ditas) = POUPA.corre(&corrida(), |p, n, _, _| {
         if p.conselheiros.ordens.fuel && ordem.last() != Some(&n) {
             ordem.push(n);
+        }
+        let c = p.carro_na_janela();
+        assert!(!(c.a_poupar && c.nao_chega), "volta {n}");
+        if c.a_poupar && na_janela.last() != Some(&n) {
+            na_janela.push(n);
         }
     });
     let v = combustivel(&ditas);
@@ -424,21 +467,26 @@ fn when_it_is_enough_it_is_said_once_and_then_nothing() {
     assert_eq!(v[0], (4, SAVE_FUEL), "{v:?}");
     assert!(v[1].0 == 5 && v[1].1.starts_with("Levanta"), "{v:?}");
     let fecho = v.last().unwrap().0;
-    let de_poupar =
-        (1..=VOLTAS).find(|&n| n > 5 && POUPA.na_volta(n) / 2.0 >= f32::from(VOLTAS - n + 1));
+    // Com duas décimas de volta de sobra.
+    let precisa = |n: u8| f32::from(VOLTAS - n + 1) + FUEL_SPARE_LAPS;
+    let de_poupar = (6..=VOLTAS).find(|&n| POUPA.na_volta(n) / 2.0 >= precisa(n));
     assert_eq!(Some(fecho), de_poupar, "{v:?}");
     let chega: Vec<_> = v.iter().filter(|x| x.1.starts_with(TENS)).collect();
-    assert_eq!(chega, [&(13, "Tens combustível para mais duas voltas.")]);
+    assert_eq!(chega, [&(11, "Tens combustível para mais quatro voltas.")]);
     assert_eq!(ordem, (4..=fecho).collect::<Vec<_>>());
+    // A janela mostra as voltas que tem a poupar: diz também que só chega assim, até lhe dizerem que já chega.
+    assert_eq!(na_janela, (6..=fecho).collect::<Vec<_>>());
     assert!(p.conselheiros.ordens.lift.is_empty());
-    // Na sombra, quanto se poupou em cada volta com a ordem em vigor: 2 menos 1,86 kg.
+    // Na sombra, quanto se poupou em cada volta com a ordem em vigor: 2 menos 1,75 kg. A volta em que a ouviu
+    // já ia começada, e não conta.
     let mut linhas = p.take_shadow();
     linhas.retain(|l| l.rule == LEVANTOU);
     assert!(linhas.len() >= 3, "{linhas:?}");
+    assert!(linhas.iter().all(|l| l.lap >= 5), "{linhas:?}");
     let valor = |l: &ShadowLine, nome: &str| l.values.iter().find(|v| v.0 == nome).map(|v| v.1);
     for l in linhas.iter().filter(|l| l.lap > 5) {
         let g = valor(l, "poupou_g").unwrap();
-        assert!((g - 140.0).abs() < 1.0, "{l:?}");
+        assert!((g - 250.0).abs() < 1.0, "{l:?}");
         assert!(l.would_say.is_empty());
     }
     let da_5 = linhas.iter().find(|l| l.lap == 5).unwrap();
@@ -745,6 +793,13 @@ fn at_every_stop_the_driver_is_told_to_warm_the_tyres() {
         let (_, ditas) = com_paragens(&corrida(), &[5, 10], graus);
         assert!(quando(&ditas, OUT_LAP).is_empty(), "{graus}: {ditas:?}");
     }
+    // Passou a meta nas boxes, e nela ouviu que o combustível já chega: ouvem-se as duas.
+    let (_, ditas) = POUPA.corre(&corrida(), |_, n, _, pk| para_nas_boxes(&[10], 60, n, pk));
+    assert!(
+        ditas.iter().any(|d| d.0 == 11 && d.1.starts_with(TENS)),
+        "{ditas:?}"
+    );
+    assert_eq!(quando(&ditas, OUT_LAP), [11], "{ditas:?}");
     // Num treino fica a frase de sempre.
     let (_, ditas) = com_paragens(&Cena::nova(TREINO, 8), &[5], 60);
     assert!(quando(&ditas, OUT_LAP).is_empty(), "{ditas:?}");

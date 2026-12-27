@@ -417,6 +417,31 @@ fn what_safety_cut_is_said_again_once_from_the_start() {
     assert_eq!(a.poll(st(9_000), &p), None);
 }
 
+/// O piloto carrega no botão a meio de uma frase: volta à fila a que quem chama disser, também à segunda vez,
+/// para se dizer do princípio. O que só valia naquele instante, e o que é crítico, não.
+#[test]
+fn what_the_driver_cut_comes_back_if_it_matters() {
+    let p = DriverPrefs::default();
+    let com = |m: Message, volta: bool| {
+        let mut a = Arbiter::new();
+        a.push(m, &p);
+        let mut ditas = 0;
+        for now in [0, 4_000, 8_000] {
+            ditas += u8::from(a.poll(st(now), &p).is_some());
+            a.driver_cuts(now + 500, |_| volta);
+            assert_eq!(a.poll(st(now + 600), &p), None, "respeita o intervalo");
+        }
+        ditas
+    };
+    let pen = || msg("pen", Topic::TrackLimits, Priority::High, 0);
+    assert_eq!((com(pen(), true), com(pen(), false)), (3, 1));
+    assert_eq!(com(pen().only_now(), true), 1);
+    assert_eq!(
+        com(msg("sc", Topic::Safety, Priority::Critical, 0), true),
+        1
+    );
+}
+
 /// Um flashback esvazia a fila, mas a bandeira que se está a dizer acaba de se dizer, se ainda for
 /// verdade: um carro ao lado espera por ela, como sempre. O aviso de lado não: esse carro já lá não
 /// está. Nem a bandeira que o flashback desfez.

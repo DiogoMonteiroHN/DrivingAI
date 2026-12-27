@@ -15,7 +15,7 @@ mod tests;
 
 use std::collections::VecDeque;
 
-use crate::answers::BATTERY_LOW_PCT;
+use crate::answers::{BATTERY_FULL_PCT, BATTERY_LOW_PCT};
 use crate::corners::Corner;
 use crate::shadow::{ShadowLine, Voice};
 use crate::speech::corrida::{
@@ -321,6 +321,8 @@ pub struct EnergyCoach {
     brim: Brim,
     /// "Guarda energia" à espera da reta certa.
     save: Option<u8>,
+    /// A volta em que ouviu, por perguntar, que pode gastar.
+    may_spend: Option<u8>,
     /// Vezes que gastou mais sem ganhar tempo, por reta (onde ela começa).
     boost: Vec<(f32, u8)>,
     shadow: Vec<ShadowLine>,
@@ -356,6 +358,7 @@ impl Default for EnergyCoach {
             pace: VecDeque::new(),
             brim: Brim::default(),
             save: None,
+            may_spend: None,
             boost: Vec::new(),
             shadow: Vec::new(),
             lines: Vec::new(),
@@ -742,7 +745,8 @@ impl EnergyCoach {
     }
 
     /// Ainda se pode dizer que se esqueceu do modo forte ligado? Com um carro perto, a atacar ou a defender, ou
-    /// com o Overtake por usar, gasta-a de propósito.
+    /// com o Overtake por usar, gasta-a de propósito. Com ela cheia pode gastar: é o que se responde a quem
+    /// pergunta, e quem o ouviu nesta volta não ouve o contrário.
     fn mode_left_on(&self, n: &EnergyNow) -> bool {
         let overtake = self.overtake.is_some_and(|o| o.available && !o.disabled);
         self.strong.forgotten
@@ -752,6 +756,8 @@ impl EnergyCoach {
             && !n.traffic
             && !n.fighting
             && !overtake
+            && !battery_pct(n.store_j).is_some_and(|p| p >= BATTERY_FULL_PCT)
+            && self.may_spend != Some(n.lap)
             && n.laps_left.is_some_and(|l| l > MODE_LAST_LAPS)
     }
 
@@ -1017,6 +1023,11 @@ impl EnergyCoach {
             MODE_KEY => self.strong = Strong::default(),
             _ => self.save = None,
         }
+    }
+
+    /// Perguntou pela bateria na volta `lap`, e ouviu que está cheia e pode gastar.
+    pub fn told_to_spend(&mut self, lap: u8) {
+        self.may_spend = Some(lap);
     }
 
     /// Saiu da fila sem se ouvir: se ainda for verdade, volta-se a dizer.

@@ -114,6 +114,14 @@ struct Falas {
     pedir: &'static [&'static str],
     saber: &'static [&'static str],
     como_quanto: &'static [&'static str],
+    /// Frases inteiras, sem as palavras de `enche`: onde perde tempo ou o que pode melhorar…
+    onde_perco: &'static [&'static str],
+    /// … quantas voltas faltam, ou em que lugar vai…
+    da_corrida: &'static [&'static str],
+    /// … e se tem de poupar, com ou sem um dos nomes de cima ("preciso de poupar os pneus?").
+    poupar: &'static [&'static str],
+    enche: &'static [&'static str],
+    artigos: &'static [&'static str],
 }
 
 impl Falas {
@@ -159,6 +167,9 @@ pub(super) fn quer_saber(words: &[&str], lingua: Lingua) -> bool {
 pub(super) fn pergunta(words: &[&str], lingua: Lingua, marcada: bool) -> Option<Pergunta> {
     use Pergunta::{ComoParar, OutroCarro, Sobre};
     let f = Falas::de(lingua);
+    if let Some(q) = frase_inteira(words, f, marcada) {
+        return Some(Sobre(q));
+    }
     let ficar_sem = f.ficar_sem.iter().find_map(|x| onde(words, x));
     let nega = |(i, w): (usize, &&str)| {
         f.negam.contains(w) && !ficar_sem.is_some_and(|(a, k)| (a..a + k).contains(&i))
@@ -260,6 +271,36 @@ pub(super) fn pergunta(words: &[&str], lingua: Lingua, marcada: bool) -> Option<
     }
     let tempo = !outro && tem(f.que_tempo) && !tem(f.volta);
     (da_volta || tempo).then_some(Sobre(Question::LastLap))
+}
+
+/// As perguntas que se dizem quase sempre com as mesmas palavras: a frase toda tem de ser uma delas. Uma
+/// ordem ("poupar combustível") só é pergunta com o ponto de interrogação.
+fn frase_inteira(words: &[&str], f: &Falas, marcada: bool) -> Option<Question> {
+    if words.len() > MAX_PALAVRAS {
+        return None;
+    }
+    let frase: Vec<char> = sem(words, &[f.enche]).chars().collect();
+    let uma_de = |frase: &[char], l: &[&str]| {
+        l.iter().any(|x| {
+            let x: Vec<char> = x.chars().collect();
+            distance(&x, frase) <= super::allowed_errors(x.len())
+        })
+    };
+    if uma_de(&frase, f.onde_perco) {
+        return Some(Question::WhereLosing);
+    }
+    if uma_de(&frase, f.da_corrida) {
+        return Some(Question::Race);
+    }
+    let (pneus, bateria, combustivel) = (f.pneus.nome, f.bateria.nome, f.combustivel.nome);
+    let nomes = [f.enche, f.artigos, pneus, bateria, combustivel];
+    let resto: Vec<char> = sem(words, &nomes).chars().collect();
+    let de = |nome: &[&str]| words.iter().any(|w| nome.contains(w));
+    (marcada && uma_de(&resto, f.poupar)).then(|| match () {
+        () if de(pneus) => Question::Tyres,
+        () if de(bateria) => Question::Battery,
+        () => Question::Fuel,
+    })
 }
 
 /// "Os pneus do Hamilton", "Hamilton's tyres": `nome` (os pneus, a volta) são de quem?
