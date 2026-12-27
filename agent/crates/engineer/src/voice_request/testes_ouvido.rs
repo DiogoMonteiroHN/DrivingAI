@@ -73,6 +73,21 @@ fn a_misheard_box_is_still_a_box() {
         (EnGb, BoxNow, &["Boks.", "Fox this lap.", "Box this slap."]),
         (
             EnGb,
+            BoxNow,
+            &["Unboxing this lab.", "Fox now, please.", "Fox, box!"],
+        ),
+        (EnGb, WantsStop, &["A box."]),
+        // Começa como um aviso do engenheiro, mas é um pedido.
+        (
+            EnGb,
+            BoxNow,
+            &[
+                "It's raining, box for inters.",
+                "It's raining: box for inters.",
+            ],
+        ),
+        (
+            EnGb,
             BoxNextLap,
             &["Fox next slap.", "I'm coming next slap."],
         ),
@@ -111,6 +126,254 @@ fn a_misheard_no_still_cancels_the_stop() {
     ]);
 }
 
+/// "I won't box" ouve-se "I will box" ou "I want box", "not boxing" ouve-se "no boxing", e "nã vou parar" ouve-se
+/// "na vou parar". Mais vale pedir para repetir do que combinar uma paragem ao contrário.
+#[test]
+fn a_refusal_never_becomes_a_box() {
+    percebe(&[
+        (
+            EnGb,
+            StayOut,
+            &[
+                "No boxing.",
+                "No boxes.",
+                "No pitting.",
+                "No pits.",
+                "No stopping.",
+                "No coming in.",
+                "I will not box.",
+            ],
+        ),
+        (EnGb, VoiceRequest::NotThisLap, &["No boxing this lap."]),
+        // "No, box!" continua a ser um pedido.
+        (EnGb, BoxNow, &["No, boxing.", "No, coming in."]),
+        // Quem quer parar diz isto, e percebe-se.
+        (
+            EnGb,
+            WantsStop,
+            &["I'll box.", "I want to box.", "I want a box."],
+        ),
+        (
+            EnGb,
+            WantsStop,
+            &["I want new tyres.", "I will need to box."],
+        ),
+        (EnGb, BoxNow, &["I'll box this lap.", "We'll box this lap."]),
+        (PtPt, BoxNextLap, &["Na próxima vou parar."]),
+        (PtPt, WantsStop, &["Vou parar na box.", "Voa às boxes."]),
+        (PtPt, BoxNextLap, &["Então, paragem na próxima volta."]),
+    ]);
+    let duvidas: [(Lingua, &[&str]); 3] = [
+        (
+            EnGb,
+            &[
+                "I will box this lap.",
+                "I will box this lab.",
+                "I will stop this slap.",
+                "We will box this lap.",
+                "We will pit next lap.",
+                "I will box.",
+                "I want box.",
+                "We want box.",
+                "We were box.",
+                "I'm in box now.",
+                "I will come in.",
+                "Okay, I will box this lap.",
+                "The box.",
+                "The box this lap.",
+                "The pits.",
+                "And unboxing.",
+                "And a boxing.",
+                "And I want to pit this lap.",
+                // "Boxing now": também não se combina ficar em pista.
+                "Boxing no.",
+                "Box no.",
+            ],
+        ),
+        (
+            PtPt,
+            &[
+                "Na vou parar.",
+                "No vou parar.",
+                "Na vou às boxes.",
+                "Na voa às boxes.",
+                "Eu na quero parar.",
+                "Já na vou parar.",
+                "Na paro nesta volta.",
+                "Na box.",
+                "E vou parar.",
+            ],
+        ),
+        (PtBr, &["Na vou parar.", "E vou parar.", "No vou pro box."]),
+    ];
+    for (l, frases) in duvidas {
+        for t in frases {
+            let r = interpret(t, l);
+            assert!(!ordem(&r), "{l:?} {t}: {r:?}");
+        }
+    }
+}
+
+/// "Só vou parar se chover" não é "vou parar", bem ou mal escrito ("parar de chover").
+#[test]
+fn a_stop_with_a_condition_is_not_a_stop() {
+    let nada: [(Lingua, &[&str]); 4] = [
+        (
+            PtPt,
+            &[
+                "Só vou parar se chover.",
+                "Vou parar se chover.",
+                "Só vou parar se os pneus estão mortos.",
+                "Vou parar se tenho danos.",
+                "Vou parar se na próxima volta chover.",
+                "Fox se chover.",
+                "Box se chover.",
+                "Só vou parar de chover.",
+                "Vou parar a chover.",
+                "Vou às boxes de chuva.",
+                // O "se" some-se depois de um S.
+                "Vou às boxes chover.",
+                "Vou parar na próxima. Chover.",
+            ],
+        ),
+        (
+            PtBr,
+            &[
+                "Eu só vou parar se chover.",
+                "Eu só vou parar de chover.",
+                "Vou para o boxe chover.",
+            ],
+        ),
+        (
+            EsEs,
+            &[
+                "Solo voy a parar si llueve.",
+                "Voy a boxes si llueve.",
+                "Voy a boxes, si llueve.",
+                "Voy a boxes y llueve.",
+                "Voy a boxes llueve.",
+                "Voy a parar si los neumáticos están muertos.",
+                "Box en esta vuelta si llueve.",
+            ],
+        ),
+        (EnGb, &["I'll box if it rains.", "A box if it rains."]),
+    ];
+    for (l, frases) in nada {
+        for t in frases {
+            let r = interpret(t, l);
+            assert!(!ordem(&r), "{l:?} {t}: {r:?}");
+        }
+    }
+    percebe(&[
+        (
+            PtPt,
+            WantsStop,
+            &[
+                "Vou parar-se.",
+                "Vou parar, está a chover.",
+                "Vou parar porque está a chover.",
+                "Vou parar, a asa está partida.",
+                "Vou parar a asa está partida.",
+            ],
+        ),
+        (PtPt, BoxNow, &["Quero parar-se nesta volta."]),
+        (PtPt, BoxNextLap, &["Fox-se na próxima volta."]),
+        (
+            EsEs,
+            WantsStop,
+            &[
+                "Sí, voy a parar.",
+                "Vale, sí voy a parar.",
+                "Voy a parar, sí.",
+            ],
+        ),
+        (EsEs, BoxNextLap, &["No paro en esta, sí en la próxima."]),
+        (EsEs, WantsStop, &["Voy a boxes, está lloviendo."]),
+    ]);
+}
+
+/// "O da frente está em modo atacar" mudava o modo dele, e "ele vai mais depressa" a voz do engenheiro.
+#[test]
+fn what_the_other_car_does_changes_nothing() {
+    let nada: [(Lingua, &[&str]); 4] = [
+        (
+            PtPt,
+            &[
+                "O da frente está em modo atacar.",
+                "Ou da frente tem modo atacar.",
+                "O detrás tem modo ataque.",
+                "O de trás está em modo de atacar.",
+                "O Hamilton está em modo atacar.",
+                "Ele ataca nas retas.",
+                "Ele vai mais depressa nas retas.",
+                "O Hamilton vai mais depressa.",
+                "Eu vou mais devagar aqui.",
+                "O motor está mais alto.",
+            ],
+        ),
+        (
+            PtBr,
+            &["O cara da frente tá em modo ataque.", "Ele tá mais rápido."],
+        ),
+        (
+            EsEs,
+            &[
+                "El de delante va más rápido.",
+                "El de delante está en modo atacar.",
+                "Hamilton va más rápido.",
+            ],
+        ),
+        (
+            EnGb,
+            &[
+                "He's in attack mode.",
+                "They are in race mode.",
+                "Hamilton is in attack mode.",
+                "The engine is louder.",
+            ],
+        ),
+    ];
+    for (l, frases) in nada {
+        for t in frases {
+            let r = interpret(t, l);
+            assert!(!ordem(&r), "{l:?} {t}: {r:?}");
+        }
+    }
+    // O que ele pede continua a valer, mesmo que a seguir fale do outro.
+    let cmd = VoiceRequest::Command;
+    percebe(&[
+        (
+            PtPt,
+            cmd("modo atacar"),
+            &[
+                "Modo atacar, ele está perto.",
+                "Ele está perto, modo atacar!",
+            ],
+        ),
+        (PtPt, cmd("modo defender"), &["Modo defender do de trás."]),
+        (
+            PtPt,
+            cmd("modo poupar pneus"),
+            &["Poupa os pneus da frente."],
+        ),
+        (PtBr, cmd("fala mais devagar"), &["Vai mais devagar."]),
+        (PtPt, cmd("modo corrida"), &["Esta volta em modo corrida."]),
+        (EsEs, cmd("modo atacar"), &["Modo atacar, está cerca."]),
+        (EnGb, cmd("modo corrida"), &["Go back to race mode."]),
+        (EnGb, cmd("modo atacar"), &["Attack mode, he's close."]),
+    ]);
+    for (t, modo) in [
+        ("Ataca, ele está perto.", "Modo atacar."),
+        ("Ele está em modo atacar, modo defender.", "Modo defender."),
+    ] {
+        let VoiceRequest::Free(r) = interpret(t, PtPt) else {
+            panic!("{t}");
+        };
+        let mudou = crate::DriverPrefs::default().apply_command(&r);
+        assert_eq!(mudou, crate::PrefChange::Applied(modo.into()), "{t}");
+    }
+}
+
 /// "Já não vou parar" ouve-se "então eu vou parar". Não se combina uma paragem ao contrário.
 #[test]
 fn then_i_will_stop_is_not_an_order() {
@@ -122,12 +385,20 @@ fn then_i_will_stop_is_not_an_order() {
         "Então paro nesta volta.",
         "Então vou às boxes.",
         "Então, para a próxima.",
+        // "Nã vou parar", com uma vírgula que ele não disse.
+        "Não, vou parar nesta volta.",
+        "Não, vou entrar nas boxes.",
     ] {
         let r = interpret(t, PtPt);
         assert!(!ordem(&r), "{t}: {r:?}");
     }
     assert_eq!(interpret("Então, box.", PtPt), BoxNow);
+    // No Brasil não se ouviu essa troca, e é assim que se diz.
+    assert_eq!(interpret("Então vou pro box.", PtBr), WantsStop);
+    assert_eq!(interpret("Então eu vou pro box agora.", PtBr), BoxNow);
     assert_eq!(interpret("Então não vou parar.", PtPt), StayOut);
+    assert_eq!(interpret("Não, não vou parar.", PtPt), StayOut);
+    assert_eq!(interpret("Não, box!", PtPt), BoxNow);
 }
 
 /// Respondia "Combinado, volto a falar disso.", como a "quero saber dos pneus".
@@ -237,6 +508,7 @@ fn what_only_sounds_like_a_request_is_not_one() {
                 "Focus na próxima volta.",
                 "Passo ele na próxima volta.",
                 "Eles não param nessa volta.",
+                "Quer ir pro box nessa volta.",
                 "Como estão os freios?",
                 "Vou pegar ele.",
             ],
@@ -256,6 +528,12 @@ fn what_only_sounds_like_a_request_is_not_one() {
             EnGb,
             &[
                 "Fox.",
+                "Fox, fox.",
+                // Um palavrão mal ouvido, e o que se passa.
+                "Fox, my tyres are gone.",
+                "Fox, I've got a puncture.",
+                "Fox, it's raining.",
+                "Fox, one more lap.",
                 "Folks.",
                 "He got hit this lap.",
                 "Hit this lap.",
@@ -298,6 +576,8 @@ fn the_engineer_does_not_answer_himself() {
             EnGb => &[
                 "Box, box.",
                 "Box this lap.",
+                // Também a diz o piloto, e o engenheiro cala-se quando ele carrega no botão.
+                "It's raining: box for inters.",
                 "Stay out.",
                 "Volume up.",
                 "Volume down.",

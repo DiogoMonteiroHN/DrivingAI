@@ -31,8 +31,14 @@
     | As mesmas, com ruído forte | 8 → 41 % | 22 → 47 % | 35 → 88 % | 59 → 82 % |
 
     A meta de 70 % em pt-PT não se atingiu. A única voz de Portugal que havia para testar é fraca.
-  - **Trocas:** nenhuma ordem falsa em 2466 gravações de pedidos (as mesmas frases com vários ruídos e vozes) nem em 402 de conversa; 13 pedidos saíram como outra pergunta.
-  - **Tempo e memória:** 0,38 s por pedido, e 9 em cada 10 abaixo de 0,49 s (antes 0,33 e 0,37 s). Com a máquina muito ocupada por outros programas, 1 a 1,5 s. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" ainda não os conta.
+  - **Trocas.** A primeira medida (nenhuma ordem falsa em 2466 gravações de pedidos e 402 de conversa) só tinha 4 vozes inglesas, e enganava: com 20, "I won't box" ouvia-se "I will box" e ficava uma paragem combinada. Corrigido a 27/12:
+    - **Um "não" que não se ouviu.** Em 400 gravações inglesas novas de quem não quer parar, com frases que não serviram para afinar, 38 davam ordem de parar; passaram a 3 e, acertadas essas também, a 0. O inglês "I will box", dito assim, passa a pedir para repetir; "I'll box" percebe-se.
+    - **"Vou parar se chover"** e **o que ele diz de outro carro** ("o da frente está em modo atacar") já não são ordens.
+    - **O preço:** nas mesmas gravações novas, 4 em 160 pedidos ingleses certos passaram a pedir para repetir. Em português e espanhol, nenhum.
+    - Das 20 642 gravações mais antigas, 18 ainda trocam "não paro" por uma paragem. Em todas falta o início do som (ver abaixo).
+  - **Tempo e memória, em Linux e com prioridade normal:** 0,67 s por pedido, e 9 em cada 10 abaixo de 0,75 s. Era 0,37 s com duas threads; passou a uma para tirar menos ao jogo, com o texto igual em 210 gravações. Com a máquina toda ocupada, 1,7 s, e no pior caso 2,4 s. O que demorar mais de 4 s deita-se fora e pede-se para repetir. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" mostra-os numa linha à parte.
+  - **Passa do limite de 100 MB do `PLANO.md`. Por decidir pelo Diogo:** se se aceita, e com que limite.
+  - **A descarga** começa sozinha e pode parar-se na janela; a escolha fica guardada. **Por decidir pelo Diogo:** se deve perguntar primeiro. Ao desinstalar a app, o modelo sai do PC.
   - **O maior risco: o início da frase cortado.** Se ele fala antes de o microfone abrir, perde-se o "não": "Não vou às boxes" passa a "Vou às boxes", e fica uma paragem combinada. Ele ouve "A paragem pede-se no jogo." em vez de "Fica fora.".
 
     | O que se tirou à frase (237 frases) | pt-PT | pt-BR | es-ES | en-GB | Ordens trocadas |
@@ -40,7 +46,7 @@
     | Nada | 60 % | 75 % | 94 % | 94 % | 0 |
     | 100 ms no início | 31 % | 60 % | 77 % | 75 % | 7 |
     | 200 ms no início | 27 % | 42 % | 58 % | 56 % | 10 |
-    | 300 ms no início | 26 % | 33 % | 52 % | 27 % | 9 |
+    | 300 ms no início | 25 % | 33 % | 52 % | 27 % | 9 |
     | 100 ms no fim | 58 % | 69 % | 90 % | 83 % | 0 |
     | 200 ms no fim | 41 % | 65 % | 79 % | 71 % | 0 |
     | 300 ms no fim | 25 % | 46 % | 56 % | 52 % | 1 |
@@ -48,7 +54,7 @@
 
     Com o ruído mais forte do que a voz, não percebe nada e pede para repetir.
   - **Por decidir, para o início cortado** (`stt/src/mic.rs`; nada disto está feito): (1) escrever no registo quantos ms passam entre o botão e o primeiro som, para saber se o problema existe; (2) preparar o microfone no início da corrida, parado, e só o ligar com o botão: continua a não ouvir nada fora dele; (3) se já há fala nos primeiros 50 ms, pedir para repetir em vez de aceitar uma ordem de parar (nas gravações apanhava 22 das 26 erradas e recusava 2 de 174 certas, mas recusa também 27 em 33 de quem fala no instante em que o microfone abre); (4) ouvir mais 200 ms depois de largar o botão. Microfone sempre aberto não se propõe.
-  - **Falta confirmar com um microfone e um piloto a sério:** se percebe a voz do Diogo; quanto demora o microfone a abrir, também com auscultadores Bluetooth; se apanha a voz do engenheiro pelas colunas ("Box, box" e "Modo corrida" são iguais às do piloto); o efeito nos fps. **No Windows nada foi corrido:** a descarga pela app, o processo à parte e o antivírus.
+  - **Falta confirmar com um microfone e um piloto a sério:** se percebe a voz do Diogo; quanto demora o microfone a abrir, também com auscultadores Bluetooth; se apanha a voz do engenheiro pelas colunas ("Box, box" e "Modo corrida" são iguais às do piloto); o efeito nos fps. **No Windows nada foi corrido:** a descarga pela app, o processo à parte, a prioridade dele com um jogo a ocupar o processador, o desinstalador e o antivírus.
 - **Pneus e combustível (P4).** Em corridas simuladas em que falta combustível e o piloto obedece, 28 em 160 ainda acabam sem ele (na 0.2.4 eram 138); nenhuma delas depois de ouvir que já chegava.
   - **Limites:** os números (45 % e 60 % de desgaste, 0,2 voltas de folga) são nossos. A temperatura dos pneus à saída das boxes, a janela de paragem e o combustível no fim da corrida estão por ver no jogo. No iRacing, ACC e LMU só fala do que o jogo publica.
   - **Por decidir:** com um carro a menos de 1 s, mesmo só atrás, as prioridades não dão conselhos de curva (secção 16 do desenho).

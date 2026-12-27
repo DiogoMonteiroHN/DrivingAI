@@ -107,6 +107,8 @@
   <!-- Enquanto o engenheiro ainda não ouve os pedidos por voz: a descarga ou o que falhou. -->
   <p class="muted" id="ouvido" hidden></p>
   <p class="aviso" id="ouvido-erro" role="status"></p>
+  <button type="button" id="ouvido-parar" data-t="ouvido.parar" hidden>Parar a descarga</button>
+  <button type="button" id="ouvido-baixar" data-t="ouvido.baixar" hidden>Descarregar</button>
   <ol>
     <li data-t="volante.comoEscolher">Carrega em "Escolher botão", aqui em baixo.</li>
     <li data-t="volante.comoCarregar">No volante (ou comando), carrega e larga o botão que queres usar. Tens 10 segundos. Escolhe um que não uses no jogo.</li>
@@ -155,6 +157,8 @@
 <section class="card">
   <h2 data-t="pc.titulo">Verificação do PC</h2>
   <p class="muted" id="desempenho"></p>
+  <!-- O processo que percebe os pedidos por voz, enquanto está em memória. -->
+  <p class="muted" id="voz-memoria" hidden></p>
   <button type="button" id="verificar" data-t="pc.verificar">Verificar agora</button>
   <ul id="checks"></ul>
 </section>

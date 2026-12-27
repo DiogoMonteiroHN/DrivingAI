@@ -35,7 +35,8 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "embedBootstrapper" }
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": { "installerHooks": "windows/desinstalar.nsh" }
     },
     "resources": {
       "../voice/pt-PT/manifest.json": "voice/pt-PT/manifest.json",

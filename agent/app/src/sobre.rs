@@ -137,7 +137,14 @@ mod tests {
             assert!(modelo.contains(t), "{t}");
         }
         let motor = textos("transcribe-cpp-sys");
-        for t in ["The transcribe.cpp authors", "The ggml authors", "miniz"] {
+        for t in [
+            "The transcribe.cpp authors",
+            "The ggml authors",
+            "miniz",
+            // Só estão nos próprios ficheiros do código (ver `licencas/transcribe-cpp-sys.txt`).
+            "Copyright 2024 Mozilla Foundation",
+            "Jeffrey Quesnelle and Bowen Peng",
+        ] {
             assert!(motor.contains(t), "{t}");
         }
     }

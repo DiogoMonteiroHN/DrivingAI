@@ -77,13 +77,26 @@ fn the_helper_answers_and_survives_being_killed() {
         args: Vec::new(),
     };
     let mut l = Listener::new(model.clone(), launch, "pt-PT");
+    // Numa máquina muito ocupada a resposta pode chegar tarde e deitar-se fora: pede-se outra vez, como o piloto.
     let ask = |l: &Listener| {
-        l.submit(Audio {
-            mono: sound("pt-PT", "prefs.mode.corrida"),
-            rate: SAMPLE_RATE,
-        })
-        .unwrap();
-        wait(l)
+        let tarde = |h: &Heard| match h {
+            Heard::Late => true,
+            Heard::Failed(e) => e.ends_with("não respondeu a tempo"),
+            _ => false,
+        };
+        let mut heard = Heard::Late;
+        for _ in 0..5 {
+            l.submit(Audio {
+                mono: sound("pt-PT", "prefs.mode.corrida"),
+                rate: SAMPLE_RATE,
+            })
+            .unwrap();
+            heard = wait(l);
+            if !tarde(&heard) {
+                break;
+            }
+        }
+        heard
     };
     let heard = Heard::Text("Modo corrida.".into());
 

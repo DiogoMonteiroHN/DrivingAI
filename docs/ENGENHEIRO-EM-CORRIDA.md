@@ -670,6 +670,12 @@ O texto lê-se primeiro à letra. Em palavras com menos de 10 letras não se ace
 via que vale para ordens, e só se a frase inteira ficar um pedido de paragem. Não muda o modo nem aceita o número de uma volta.
 2. **A pergunta mais parecida pelo som** (`voice_request/parecido.rs`), com um limite e uma margem para a segunda. Só dá perguntas: "passo na próxima volta" está quase colado a "paro na próxima volta".
 
+Na dúvida não é uma ordem, e o engenheiro pede para repetir. Também isto saiu de gravações de teste:
+- **Pode ser o contrário do que ele disse** (`falas/paragem.rs`, listas `talvez_…`): "I won't box" ouve-se "I will box" ou "I want box", "don't box" ouve-se "the box", "nã vou parar" ouve-se "na vou parar",
+"nem vou parar" ouve-se "e vou parar". Quem quer parar diz "I'll box" ou "vou parar", e isso percebe-se.
+- **Só para se acontecer alguma coisa:** "vou parar se chover", também mal escrito ("vou parar de chover", "vou às boxes chover", "voy a boxes y llueve").
+- **Fala de outro carro** (`sobre_ele`): "o da frente está em modo atacar" não muda o modo, e "ele vai mais depressa" não muda a voz. O que ele pedir antes, ou noutra parte da frase, vale.
+
 As frases do próprio engenheiro, apanhadas das colunas, não são pedidos (`voice_request/eco.rs`). "Box, box" e "Modo corrida" são iguais às do piloto e não se distinguem pelo texto. Às vezes, numa
 palavra só, o reconhecimento escreve noutro alfabeto ("Бокс" por "box"): o texto chega como veio, e a lista sabe lê-lo.
 
@@ -704,7 +710,9 @@ Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), 
 ligações. As respostas usam `Message::reply()`, cada pergunta com a sua chave (`voice_reply.fuel`…), e as da paragem com a delas (`voice_reply.box`).
 `Pipeline::escrito(&Message)` dá o texto do ecrã de uma frase; `ultima_resposta()` dá-o logo que ele pergunta; `paragem()` dá os factos de antes de parar.
 `stt`: o modelo é o Parakeet (`model.rs`), num processo à parte (`helper.rs`), carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
-App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
+O que se perceber mais de 4 s depois de ele largar o botão deita-se fora (`listener.rs`, `TOO_LATE`), e um pedido sem resposta não se tenta outra vez. Sempre que não se percebe nada, `on_driver_not_heard` responde
+"Não percebi, podes repetir?"; à terceira vez seguida, a janela diz o que ver.
+App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
 `engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco},answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer}.rs`, `app/src/{main,agent,ouvido}.rs`,

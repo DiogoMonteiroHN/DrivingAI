@@ -30,9 +30,9 @@ impl std::fmt::Display for SttError {
 
 impl std::error::Error for SttError {}
 
-/// Threads do reconhecimento: poucas, para não tirar CPU ao jogo (só corre depois de o piloto
-/// largar o botão, e dura menos de um segundo).
-pub const THREADS: i32 = 2;
+/// Threads do reconhecimento: uma, para tirar o menos possível ao jogo (só corre depois de o piloto largar o
+/// botão). O texto é o mesmo com duas; o que muda é o tempo (medido em `docs/ESTADO.md`, em Linux).
+pub const THREADS: i32 = 1;
 
 /// Som demasiado baixo (RMS) para ser fala: nem se chama a biblioteca.
 const MIN_RMS: f32 = 0.003;

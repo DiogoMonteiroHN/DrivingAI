@@ -630,7 +630,9 @@ fn a_cut_warning_still_comes_back_when_he_said_something_else() {
     let pergunta = volta(&|b| {
         b.p.on_driver_said("Em que volta estamos?", b.pc_ms);
     });
-    let nada = volta(&|b| b.p.on_driver_not_heard());
+    let nada = volta(&|b| {
+        b.p.on_driver_not_heard(b.pc_ms);
+    });
     let sem_saber = volta(&|_| ());
     assert!(pergunta < 3.0 && nada < 3.0, "{pergunta} {nada}");
     assert!((3.9..4.5).contains(&sem_saber), "{sem_saber}");

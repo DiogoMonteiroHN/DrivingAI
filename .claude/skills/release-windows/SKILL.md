@@ -27,7 +27,9 @@ description: Build, assinatura, instalador e atualizações do agente para Windo
 
 ## Desempenho (bloqueia release)
 - Teste de carga: CPU médio < 1%, RAM < 100 MB, 0% GPU durante 30 min a 60 Hz.
+  - O processo que percebe os pedidos por voz (`lapsmate.exe --ouvir`) passa muito disto: 410 MB mais 480 MB do ficheiro do modelo. Mede-se à parte. **O limite dele está por decidir** (`docs/PLANO.md`, orçamento do agente): não publicar sem essa decisão.
 - Prioridade de processo "abaixo do normal"; nenhuma sobreposição no ecrã por defeito.
+  - Esse processo corre com prioridade normal e uma thread até se medir no Windows, com um jogo a correr, quanto demora a responder.
 
 ## Verificação do sistema e relatórios de erros (decidido)
 - Verificação na primeira vez e antes de cada sessão: Windows, WebView2, GPU/driver/codificador de vídeo, CPU/RAM/disco, áudio e microfone, volante/pedais, porta UDP e firewall, chegada real de pacotes do jogo, rede. Resultado verde/amarelo/vermelho; o que falha é desligado em vez de arriscar.

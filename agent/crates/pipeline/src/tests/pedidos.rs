@@ -630,6 +630,25 @@ fn a_question_about_another_car_is_never_answered_with_his_own() {
     assert_eq!((r.as_str(), pedida(&e)), (PARAGEM_NO_JOGO, None));
 }
 
+/// Falou e não se percebeu nada (microfone calado, reconhecimento que falhou): ouve "Não percebi, podes
+/// repetir?", e o que ele tinha pedido antes não muda.
+#[test]
+fn when_nothing_is_heard_he_is_asked_to_repeat() {
+    let mut e = em(3, 400.0, (10, 13));
+    pede(&mut e, "Box!");
+    assert_eq!(pedida(&e), Some(3));
+    e.troco(3, &TRACK, 400.0..700.0, |_, _| ());
+    let ouviu = |e: &Ensaio| {
+        let falas = e.falas.iter();
+        falas.filter(|f| f.2 == NOT_UNDERSTOOD).count()
+    };
+    assert_eq!(ouviu(&e), 0);
+    assert_eq!(e.p.on_driver_not_heard(e.now), NOT_UNDERSTOOD);
+    e.troco(3, &TRACK, 700.0..1500.0, |_, _| ());
+    assert_eq!(ouviu(&e), 1);
+    assert_eq!(pedida(&e), Some(3));
+}
+
 /// "Vou parar" depois de "box" é insistir: fica a volta que ele já tinha pedido.
 #[test]
 fn insisting_with_other_words_keeps_the_lap_he_asked_for() {

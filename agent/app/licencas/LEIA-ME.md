@@ -27,4 +27,11 @@ Não é código nem vai no instalador, mas a app descarrega-o e usa-o. Entra na 
 | `CC-BY-4.0.txt` | O texto da licença, de <https://creativecommons.org/licenses/by/4.0/legalcode.txt> |
 
 As licenças do `transcribe.cpp`, do `ggml` e do resto que ele traz vêm do próprio pacote
-(`LICENSE` e `THIRD-PARTY-LICENSES.md`).
+(`LICENSE` e `THIRD-PARTY-LICENSES.md`). Faltam lá duas, que só estão escritas no próprio código:
+a do llamafile (Mozilla) e a do YaRN. Estão em `transcribe-cpp-sys.txt`: o `build.rs` junta a cada
+pacote o ficheiro desta pasta que tenha o nome dele. Quando a versão do pacote mudar, ver se
+aparecem mais:
+
+```
+grep -rl "Copyright" <pacote>/ggml/src/ggml-cpu <pacote>/src
+```

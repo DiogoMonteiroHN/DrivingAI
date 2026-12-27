@@ -504,10 +504,12 @@ impl Pipeline {
         Some(self.entrega(Assunto::Outro, a, now_ms))
     }
 
-    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou): o que ele cortou já não espera por
-    /// isso.
-    pub fn on_driver_not_heard(&mut self) {
+    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou, ou chegou tarde demais): o que ele
+    /// cortou já não espera por isso, e pede-se-lhe para repetir. Calado, ele ficava a pensar que o "box" dele
+    /// tinha valido. Devolve o que se vai ouvir, como [`Self::on_driver_said`].
+    pub fn on_driver_not_heard(&mut self, now_ms: u64) -> String {
         self.arbiter.driver_heard();
+        self.entrega(Assunto::Outro, so(NOT_UNDERSTOOD), now_ms)
     }
 
     /// Ele disse o que quer da paragem: o que se lhe estava a dizer sobre ela, e ele cortou para responder, não
