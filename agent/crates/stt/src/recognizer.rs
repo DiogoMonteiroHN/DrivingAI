@@ -54,38 +54,35 @@ pub fn whisper_language(code: &str) -> &'static str {
 
 /// Pedidos que o engenheiro sabe responder, ditos como o piloto os diria (dá contexto ao
 /// Whisper: não é o que o piloto disse).
+///
+/// A lista é curta de propósito. Com as perguntas inteiras ("quanto combustível tenho?"), o
+/// modelo pequeno repetia-se ou punha palavras da lista no que o piloto disse, e deixava de
+/// perceber pedidos que já percebia. Das perguntas só ficam as palavras que importam, e no
+/// início: com elas no fim, percebia pior as frases gravadas.
 pub fn vocabulary(code: &str) -> &'static str {
     match code.to_ascii_lowercase().as_str() {
         "pt-br" => {
-            "Rádio da equipe. Modo corrida, modo classificação, modo atacar, modo defender, \
+            "Rádio da equipe. Box, vou parar, combustível, pneus, bateria, última volta, carro da \
+             frente, carro de trás. Modo corrida, modo classificação, modo atacar, modo defender, \
              economizar pneus, economizar combustível, só o essencial, fala mais devagar, \
-             fala mais alto, repete, qual é a minha melhor volta? Box nesta volta, vou parar, \
-             fico na pista, quanto combustível eu tenho? Como estão os pneus? Como está a \
-             bateria? Última volta, carro da frente, carro de trás, quando a gente para? Onde \
-             eu perco tempo? Quantas voltas faltam?"
+             fala mais alto, repete, qual é a minha melhor volta?"
         }
         c if c.starts_with("es") => {
-            "Radio del equipo. Modo carrera, modo clasificación, modo atacar, modo defender, \
-             cuidar los neumáticos, ahorrar combustible, solo lo esencial, habla más despacio, \
-             habla más alto, repite, ¿cuál es mi mejor vuelta? Box en esta vuelta, voy a \
-             parar, me quedo en pista, ¿cuánto combustible tengo? ¿Cómo están los neumáticos? \
-             ¿Cómo está la batería? Última vuelta, coche de delante, coche de detrás, \
-             ¿cuándo paramos? ¿Dónde pierdo tiempo? ¿Cuántas vueltas quedan?"
+            "Radio del equipo. Box, voy a parar, combustible, neumáticos, batería, última vuelta, \
+             coche de delante, coche de detrás. Modo carrera, modo clasificación, modo atacar, \
+             modo defender, cuidar los neumáticos, ahorrar combustible, solo lo esencial, habla \
+             más despacio, habla más alto, repite, ¿cuál es mi mejor vuelta?"
         }
         c if c.starts_with("en") => {
-            "Team radio. Race mode, qualifying mode, attack mode, defend mode, save the tyres, \
-             save fuel, essentials only, speak slower, speak louder, repeat, what's my best lap? \
-             Box this lap, I want to stop, staying out, how much fuel do I have? How are the \
-             tyres? How is the battery? Last lap, car ahead, car behind, when do we stop? \
-             Where am I losing time? How many laps to go?"
+            "Team radio. Box, I want to stop, fuel, tyres, battery, last lap, car ahead, car behind. Race \
+             mode, qualifying mode, attack mode, defend mode, save the tyres, save fuel, \
+             essentials only, speak slower, speak louder, repeat, what's my best lap?"
         }
         _ => {
-            "Rádio da equipa. Modo corrida, modo qualificação, modo atacar, modo defender, \
+            "Rádio da equipa. Box, vou parar, combustível, pneus, bateria, última volta, carro da \
+             frente, carro de trás. Modo corrida, modo qualificação, modo atacar, modo defender, \
              poupar pneus, poupar combustível, só o essencial, fala mais devagar, \
-             fala mais alto, repete, qual é a minha melhor volta? Box nesta volta, vou parar, \
-             fico em pista, quanto combustível tenho? Como estão os pneus? Como está a \
-             bateria? Última volta, carro da frente, carro de trás, quando paramos? Onde perco \
-             tempo? Quantas voltas faltam?"
+             fala mais alto, repete, qual é a minha melhor volta?"
         }
     }
 }
@@ -245,7 +242,31 @@ fn clean(t: &str) -> String {
     }
     let joined = out.split_whitespace().collect::<Vec<_>>().join(" ");
     let short: String = joined.chars().take(300).collect();
-    without_repeats(&short)
+    without_repeats(&without_loop(&short))
+}
+
+/// A frase inteira repetida sem pontuação pelo meio ("modo corrida modo corrida modo c"): fica só a
+/// primeira vez. O último bocado pode vir cortado.
+fn without_loop(t: &str) -> String {
+    let words: Vec<&str> = t.split_whitespace().collect();
+    let keys: Vec<String> = words
+        .iter()
+        .map(|w| {
+            w.chars()
+                .filter(|c| c.is_alphanumeric())
+                .flat_map(char::to_lowercase)
+                .collect()
+        })
+        .collect();
+    let last = keys.len().saturating_sub(1);
+    let repeats = |n: &usize| {
+        (*n..keys.len()).all(|i| {
+            let before = &keys[i - n];
+            *before == keys[i] || i == last && before.starts_with(&keys[i])
+        })
+    };
+    let once = (1..=words.len() / 2).find(repeats).unwrap_or(words.len());
+    words[..once].join(" ")
 }
 
 /// O Whisper às vezes repete a frase ("modo corrida, modo corrida, modo corrida"): fica cada
@@ -315,6 +336,17 @@ mod tests {
             "Qual é a minha melhor volta?"
         );
         assert_eq!(clean(""), "");
+        // Sem pontuação pelo meio, com o fim inteiro ou cortado.
+        assert_eq!(
+            clean("Modo economizar pneus Modo economizar pneus Modo economizar pneus"),
+            "Modo economizar pneus"
+        );
+        assert_eq!(clean("modo corrida Modo corrida modo c"), "modo corrida");
+        // Uma palavra repetida a meio não é a frase toda repetida.
+        assert_eq!(
+            clean("vou parar na volta a seguir à volta doze"),
+            "vou parar na volta a seguir à volta doze"
+        );
     }
 
     #[test]
@@ -339,13 +371,11 @@ mod tests {
             let (_, pedidos) = vocabulary(code).split_once(". ").unwrap();
             let mut perguntas = Vec::new();
             let mut paragem = 0;
-            for t in pedidos.split_inclusive([',', '?']) {
-                let t = t.trim().trim_end_matches(',');
+            for t in pedidos.split_inclusive([',', '.', '?']) {
+                let t = t.trim().trim_end_matches([',', '.']);
                 match interpret(t, lingua) {
                     VoiceRequest::Ask(q) => perguntas.push(q),
-                    VoiceRequest::BoxNow | VoiceRequest::WantsStop | VoiceRequest::StayOut => {
-                        paragem += 1;
-                    }
+                    VoiceRequest::BoxNow | VoiceRequest::WantsStop => paragem += 1,
                     VoiceRequest::Repeat | VoiceRequest::Command(_) => {}
                     VoiceRequest::Free(t) => assert_ne!(
                         DriverPrefs::default().apply_command(&t),
@@ -355,14 +385,23 @@ mod tests {
                     r => panic!("{code}: {t:?} → {r:?}"),
                 }
             }
-            // "Os pneus aguentam até ao fim?" fica de fora: as palavras já lá estão, e a lista é curta.
-            let na_lista = |q: &&Question| **q != Question::TyresLast;
-            let mut todas = Question::ALL.iter().filter(na_lista);
-            assert!(
-                todas.all(|q| perguntas.contains(q)),
-                "{code}: {perguntas:?}"
-            );
-            assert_eq!(paragem, 3, "{code}");
+            for q in [
+                Question::Fuel,
+                Question::Tyres,
+                Question::Battery,
+                Question::LastLap,
+                Question::BestLap,
+                Question::GapAhead,
+                Question::GapBehind,
+            ] {
+                assert!(
+                    perguntas.contains(&q),
+                    "{code}: falta {q:?} em {perguntas:?}"
+                );
+            }
+            assert_eq!(paragem, 2, "{code}");
+            // Mais comprida do que isto, o modelo pequeno começa a repetir-se.
+            assert!(vocabulary(code).chars().count() <= 320, "{code}");
         }
     }
 
