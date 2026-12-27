@@ -69,6 +69,11 @@ impl SayWindow {
             brake_m,
         }
     }
+
+    /// `d` está neste troço, numa volta de `track_m` metros?
+    pub fn contains(self, d: f32, track_m: f32) -> bool {
+        (d - self.from_m).rem_euclid(track_m) < (self.brake_m - self.from_m).rem_euclid(track_m)
+    }
 }
 
 /// Uma mensagem para o rádio.
@@ -109,8 +114,10 @@ pub struct Message {
     /// Não conta para as frases da volta ([`Message::off_budget`]).
     pub(crate) off_budget: bool,
     /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez, a não ser que seja
-    /// [`Priority::High`]).
+    /// [`Priority::High`] ou que o piloto a corte: [`Arbiter::driver_cuts`]).
     cut: bool,
+    /// Foi o piloto que a cortou, para falar.
+    by_driver: bool,
 }
 
 impl Message {
@@ -141,6 +148,7 @@ impl Message {
             reply: false,
             off_budget: false,
             cut: false,
+            by_driver: false,
         }
     }
 
@@ -163,8 +171,8 @@ impl Message {
         self.reply
     }
 
-    /// Diz-se uma vez por corrida e não pode esperar pela volta seguinte ("Janela de paragem
-    /// aberta."): não gasta o lugar das outras na volta, nem precisa dele.
+    /// Diz-se uma vez e não pode esperar pela volta seguinte ("Janela de paragem aberta.", "Volta de
+    /// saída, aquece os pneus."): não gasta o lugar das outras na volta, nem precisa dele.
     pub fn off_budget(mut self) -> Self {
         self.off_budget = true;
         self
@@ -302,6 +310,9 @@ pub const WINDOW_M: f32 = 600.0;
 pub const REPLY_WAIT_MS: u64 = 20_000;
 /// Quanto tempo (ms) vale uma resposta; depois fica só no ecrã.
 pub const REPLY_TTL_MS: u64 = 90_000;
+/// O que o piloto cortou para falar espera isto (ms), depois de ele acabar, por se saber o que disse [nosso]:
+/// pode ter respondido ao que ouviu. O reconhecimento demora menos.
+pub const HEAR_OUT_MS: u64 = 4_000;
 /// Máximo de mensagens guardadas por [`Arbiter::take_unheard`].
 pub const MAX_UNHEARD: usize = 32;
 
@@ -322,6 +333,8 @@ pub struct Arbiter {
     /// O que está a ser dito (se não for crítico e for cortado, volta à fila).
     current_msg: Option<Message>,
     last_critical_ms: Option<u64>,
+    /// Até quando espera o que o piloto cortou ([`HEAR_OUT_MS`]).
+    hear_out_ms: u64,
     dropped: u64,
     /// Saíram da fila sem se ouvirem, por ler.
     unheard: Vec<Message>,
@@ -563,6 +576,54 @@ impl Arbiter {
         self.current = None;
     }
 
+    /// O piloto carregou no botão para falar por cima do que se dizia (que não era crítico): cala-se. O que
+    /// `volta` aceitar ainda não foi ouvido inteiro e volta à fila, para se dizer do princípio quando ele
+    /// acabar ([`Self::driver_done`]); o resto conta como ouvido. Se já lá está outra com a mesma chave, é essa
+    /// que vale.
+    pub fn driver_cuts(&mut self, now_ms: u64, volta: impl Fn(&Message) -> bool) {
+        let said = self.current_msg.clone();
+        self.finished_speaking(now_ms);
+        let back = |m: &Message| m.priority != Priority::Critical && !m.only_now && volta(m);
+        if let Some(mut m) = said.filter(back)
+            && !self.waiting(&m.key)
+        {
+            (m.cut, m.by_driver) = (true, true);
+            if self.queue.len() < MAX_QUEUE {
+                self.queue.push(m);
+            } else {
+                keep_unheard(&mut self.unheard, m);
+            }
+        }
+    }
+
+    /// O piloto acabou de falar: o que ele cortou espera até se saber o que disse ([`Self::driver_heard`]), ou
+    /// [`HEAR_OUT_MS`].
+    pub fn driver_done(&mut self, now_ms: u64) {
+        self.hear_out_ms = now_ms.saturating_add(HEAR_OUT_MS);
+    }
+
+    /// Já se sabe o que ele disse, ou que não se percebeu nada.
+    pub fn driver_heard(&mut self) {
+        self.hear_out_ms = 0;
+    }
+
+    /// Ele cortou a frase com esta chave e quer ouvi-la: já não espera, e serve pelo menos até `until_ms`, por
+    /// muito que tenha esperado antes de se dizer.
+    pub fn wanted_again(&mut self, key: &str, until_ms: u64) {
+        self.driver_heard();
+        let cut = self.queue.iter_mut().filter(|m| m.is_repeat());
+        for m in cut.filter(|m| m.key == key) {
+            m.expires_ms = m.expires_ms.max(until_ms);
+        }
+    }
+
+    /// Foi o piloto que a cortou, e ainda não se sabe o que ele disse. Nunca se perde por esperar.
+    fn hears_out(&self, m: &Message, now_ms: u64) -> bool {
+        // (Mais do que isto é o relógio que voltou atrás.)
+        let left = self.hear_out_ms.saturating_sub(now_ms);
+        m.by_driver && (1..=HEAR_OUT_MS).contains(&left) && self.hear_out_ms < m.expires_ms
+    }
+
     /// Esquece tudo o que estava à espera (ex.: nova sessão, flashback, ida às boxes).
     pub fn clear(&mut self) {
         self.queue.clear();
@@ -573,6 +634,7 @@ impl Arbiter {
         self.current = None;
         self.current_msg = None;
         self.last_critical_ms = None;
+        self.hear_out_ms = 0;
     }
 
     /// Como [`Arbiter::clear`], mas o que `fica` aceitar continua à espera da sua vez ou, se se
@@ -757,6 +819,9 @@ impl Arbiter {
     ) -> bool {
         if m.priority == Priority::Critical {
             return true;
+        }
+        if self.hears_out(m, s.now_ms) {
+            return false;
         }
         if let Some(w) = m.window
             && place(m, w, extra_ms, ms_to) != Some(Place::Now)

@@ -2,7 +2,8 @@
 //!
 //! O reconhecimento local (Whisper *tiny*) erra letras ("mado corrida", "modo carera"), por
 //! isso os pedidos curtos que o engenheiro sabe responder procuram-se com tolerância a
-//! erros pequenos, por língua. O que não for um destes pedidos vai, em PT-PT e PT-BR, para
+//! erros pequenos, por língua. Os de parar nas boxes e as perguntas sobre a corrida estão em
+//! [`falas`]. O que não for um destes pedidos vai, em PT-PT e PT-BR, para
 //! [`crate::prefs::DriverPrefs::apply_command`] (que percebe pedidos mais livres, como "não
 //! me fales dos pneus"). Em ES-ES e EN-GB só vai para lá, já em português, quem pede para
 //! calar um tema ou para voltar a falar dele. O resto não se percebe: o engenheiro diz "Não
@@ -14,15 +15,87 @@
 //! Em pista o engenheiro só responde com frases gravadas nas 4 línguas (regra da voz).
 
 use crate::Lingua;
-use crate::prefs::{Topic, temas};
+use crate::prefs::{DriverPrefs, PrefChange, Topic, temas};
+
+mod falas;
+
+use falas::{Palavra, Paragem, Pergunta};
+
+/// Uma pergunta sobre a corrida. Quem responde é [`crate::answers`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Question {
+    Fuel,
+    GapAhead,
+    GapBehind,
+    LastLap,
+    BestLap,
+    /// "Quando paramos?"
+    PitWindow,
+    Tyres,
+    /// "Os pneus aguentam até ao fim?" Não é o mesmo que estarem bem agora.
+    TyresLast,
+    Battery,
+    /// "Onde estou a perder tempo?", "o que posso melhorar?"
+    WhereLosing,
+    /// "Quantas voltas faltam?", "em que lugar estou?"
+    Race,
+}
+
+impl Question {
+    pub const ALL: [Self; 11] = [
+        Self::Fuel,
+        Self::GapAhead,
+        Self::GapBehind,
+        Self::LastLap,
+        Self::BestLap,
+        Self::PitWindow,
+        Self::Tyres,
+        Self::TyresLast,
+        Self::Battery,
+        Self::WhereLosing,
+        Self::Race,
+    ];
+}
+
+/// Em que volta ele quer parar, quando não é nesta nem na próxima.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StopLap {
+    /// "Na volta doze."
+    Lap(u8),
+    /// "Daqui a três voltas."
+    In(u8),
+    /// "Na última volta da janela."
+    WindowEnd,
+}
 
 /// O que o piloto pediu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VoiceRequest {
     /// "Repete": a última mensagem outra vez.
     Repeat,
-    /// "Qual é a minha melhor volta?"
-    BestLap,
+    /// "Box": para nas boxes já nesta volta.
+    BoxNow,
+    /// "Box na próxima volta."
+    BoxNextLap,
+    /// "Vou parar na volta doze."
+    BoxOn(StopLap),
+    /// "Vou parar": quer parar, sem dizer em que volta.
+    WantsStop,
+    /// "Fico em pista": afinal não para.
+    StayOut,
+    /// "Não paro nesta volta", "mais uma volta": nesta não, e das outras não disse nada.
+    NotThisLap,
+    /// "Cancela", sem dizer o quê: só faz sentido com uma paragem pedida.
+    Cancel,
+    /// "Posso pedir a paragem por aqui?"
+    HowToStop,
+    /// "Quanto combustível tenho?"
+    Ask(Question),
+    /// O mesmo sobre outro carro: não se sabe, e nunca se responde com o que é do piloto.
+    AskOtherCar,
+    /// Uma queixa: um tema e uma negação sem verbo de falar ("não dá para travar na curva 4"), com o
+    /// número da curva, se o piloto o disser. Não muda nenhuma preferência.
+    Complaint { topic: Topic, corner: Option<u8> },
     /// Um pedido de preferência, já escrito como `apply_command` o percebe (PT-PT).
     Command(&'static str),
     /// Texto em português para `apply_command` (pedidos mais livres).
@@ -31,29 +104,19 @@ pub enum VoiceRequest {
     Unknown,
 }
 
-/// Uma queixa: um tema e uma negação sem verbo de falar ("não dá para travar na curva 4").
+/// A queixa que o piloto fez ([`VoiceRequest::Complaint`]), se foi uma queixa: o tema e a curva. Não é
+/// uma queixa: uma pergunta, um pedido para calar um tema ou para voltar a falar dele, nem "não te
+/// preocupes com os pneus".
 ///
-/// Ainda não é um [`VoiceRequest`]: hoje a resposta a uma queixa é [`NOT_UNDERSTOOD`]. Passa a
-/// ser quando houver um conselho aberto para largar (só então se responde "Entendido.").
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Complaint {
-    pub topic: Topic,
-    /// O número da curva, se o piloto o disser.
-    pub corner: Option<u8>,
-}
-
-/// A queixa que o piloto fez, se foi uma queixa. Não é uma queixa: uma pergunta, um pedido
-/// para calar um tema ou para voltar a falar dele, nem "não te preocupes com os pneus".
-///
-/// "Os pneus não têm aderência, fala mais devagar" é uma queixa **e** um pedido: quem chama
-/// tenta primeiro o pedido ([`interpret`]).
-pub fn complaint(heard: &str, lingua: Lingua) -> Option<Complaint> {
+/// "Os pneus não têm aderência, fala mais devagar" é uma queixa **e** um pedido: [`interpret`] vê
+/// primeiro o pedido.
+pub fn complaint(heard: &str, lingua: Lingua) -> Option<(Topic, Option<u8>)> {
     let t = normalize(heard);
     let words: Vec<&str> = t.split_whitespace().collect();
     if is_question(heard, &words, lingua) {
         return None;
     }
-    temas::queixa(heard, lingua).map(|(topic, corner)| Complaint { topic, corner })
+    temas::queixa(heard, lingua)
 }
 
 /// A resposta quando não se percebe (pedaço gravado `prefs.not_understood`).
@@ -64,6 +127,16 @@ enum Act {
     Repeat,
     BestLap,
     Cmd(&'static str),
+}
+
+impl From<Act> for VoiceRequest {
+    fn from(a: Act) -> Self {
+        match a {
+            Act::Repeat => Self::Repeat,
+            Act::BestLap => Self::Ask(Question::BestLap),
+            Act::Cmd(c) => Self::Command(c),
+        }
+    }
 }
 
 /// Pedidos curtos por língua (texto sem acentos, minúsculas) → o que fazer.
@@ -302,6 +375,8 @@ fn is_question(heard: &str, words: &[&str], lingua: Lingua) -> bool {
         "por" => second != "que",
         // "Do not talk about the tyres", "can you stop talking about the tyres".
         "do" => second == "not",
+        // Do "I'll box this lap" o reconhecimento pode comer o princípio.
+        "will" if ["box", "pit", "stop", "come"].contains(&second) => true,
         "can" | "could" | "will" | "would" => {
             second == "you" && words.iter().skip(2).take(2).any(|w| *w == "stop")
         }
@@ -324,6 +399,15 @@ fn topic_request(heard: &str, lingua: Lingua) -> Option<String> {
         .map(|(t, calar)| temas::em_portugues(t, *calar))
         .collect();
     (!partes.is_empty()).then(|| partes.join(", mas "))
+}
+
+/// "Quero saber como estão os pneus" é uma pergunta; com os pneus calados é querer voltar a ouvir falar
+/// deles. (Só em português: nas outras línguas isso diz-se com outras palavras.)
+pub fn wants_topic_back(heard: &str, lingua: Lingua, prefs: &DriverPrefs) -> bool {
+    matches!(lingua, Lingua::PtPt | Lingua::PtBr)
+        && temas::ligar(heard, lingua)
+            .into_iter()
+            .any(|t| prefs.is_muted(t))
 }
 
 /// O que o piloto pediu, a partir do texto reconhecido na língua da voz.
@@ -373,13 +457,104 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
     } else {
         best_match(&words, &table)
     };
-    match found {
-        Some(Act::Repeat) => VoiceRequest::Repeat,
-        Some(Act::BestLap) => VoiceRequest::BestLap,
-        Some(Act::Cmd(c)) => VoiceRequest::Command(c),
-        None if portuguese => VoiceRequest::Free(heard.trim().to_string()),
-        None if question => VoiceRequest::Unknown,
-        None => topic_request(heard, lingua).map_or(VoiceRequest::Unknown, VoiceRequest::Free),
+    // Quem pede para calar um tema, ou para voltar a falar dele, diz o nome do tema: não é uma pergunta.
+    // "Quero saber dos pneus" é isso; "quero saber como estão os pneus" não.
+    let sobre_falar = !temas::calar(heard, lingua).is_empty()
+        || !temas::ligar(heard, lingua).is_empty() && !falas::quer_saber(&words, lingua);
+    if !sobre_falar && let Some(r) = race_request(heard, lingua, question) {
+        // "Repete" e os pedidos da tabela são mais certos do que uma pergunta que só se parece com elas.
+        return match (found, r) {
+            // "A melhor volta dele" não é a do piloto.
+            (Some(Act::BestLap), VoiceRequest::AskOtherCar) => VoiceRequest::AskOtherCar,
+            (Some(a), VoiceRequest::Ask(_) | VoiceRequest::AskOtherCar) => a.into(),
+            (_, r) => r,
+        };
+    }
+    if let Some(a) = found {
+        return a.into();
+    }
+    let request = if portuguese {
+        Some(heard.trim().to_string())
+    } else {
+        topic_request(heard, lingua).filter(|_| !question)
+    };
+    // Em português só o `apply_command` sabe se percebe a frase: pergunta-se-lhe, sem mudar nada.
+    let known = |t: &String| {
+        !portuguese || DriverPrefs::default().apply_command(t) != PrefChange::NotUnderstood
+    };
+    if !request.as_ref().is_some_and(known)
+        && let Some((topic, corner)) = complaint(heard, lingua)
+    {
+        return VoiceRequest::Complaint { topic, corner };
+    }
+    request.map_or(VoiceRequest::Unknown, VoiceRequest::Free)
+}
+
+/// As palavras da frase, cada uma com a pausa escrita antes dela, se a havia (vírgula, ponto…). O
+/// reconhecimento escreve muitas vezes "tires", e "do not" é "don't".
+fn com_pausas(heard: &str, lingua: Lingua) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = Vec::new();
+    for parte in heard.split([',', '.', ';', ':', '!', '?', '¡', '¿', '…', '(', ')', '\n']) {
+        for (k, w) in normalize(parte).split_whitespace().enumerate() {
+            let antes = out.last().filter(|_| k > 0).map(|a| a.0.as_str());
+            let junta = match (antes, w) {
+                (Some("do"), "not") => Some("dont"),
+                (Some("will"), "not") => Some("wont"),
+                _ => None,
+            };
+            if let Some(j) = junta.filter(|_| lingua == Lingua::EnGb)
+                && let Some(a) = out.last_mut()
+            {
+                a.0 = j.into();
+                continue;
+            }
+            let w = match w {
+                "tire" if lingua == Lingua::EnGb => "tyre",
+                "tires" if lingua == Lingua::EnGb => "tyres",
+                w => w,
+            };
+            out.push((w.into(), k == 0));
+        }
+    }
+    out
+}
+
+/// Um pedido de paragem ou uma pergunta sobre a corrida.
+fn race_request(heard: &str, lingua: Lingua, question: bool) -> Option<VoiceRequest> {
+    let palavras = com_pausas(heard, lingua);
+    let pausas: Vec<Palavra> = palavras
+        .iter()
+        .map(|(w, pausa)| Palavra {
+            w: w.as_str(),
+            pausa: *pausa,
+        })
+        .collect();
+    match falas::paragem(&pausas, lingua) {
+        // "Cancela?": não se sabe o que quer saber.
+        Some(Paragem::Cancela) if question => {}
+        // "Vamos às boxes?", "box?": quer saber, não pede.
+        Some(_) if question => return Some(VoiceRequest::Ask(Question::PitWindow)),
+        Some(p) => {
+            return Some(match p {
+                Paragem::Ja => VoiceRequest::BoxNow,
+                Paragem::NaSeguinte => VoiceRequest::BoxNextLap,
+                Paragem::Numa(l) => VoiceRequest::BoxOn(l),
+                Paragem::Quer => VoiceRequest::WantsStop,
+                Paragem::Fica => VoiceRequest::StayOut,
+                Paragem::FicaNesta => VoiceRequest::NotThisLap,
+                Paragem::Cancela => VoiceRequest::Cancel,
+            });
+        }
+        None => {}
+    }
+    let words: Vec<&str> = pausas.iter().map(|p| p.w).collect();
+    // "É a última volta?" não pergunta pelo tempo dela.
+    let is_it = heard.trim_start().to_lowercase().starts_with('é');
+    match falas::pergunta(&words, lingua, question)? {
+        Pergunta::Sobre(Question::LastLap) if is_it => None,
+        Pergunta::Sobre(q) => Some(VoiceRequest::Ask(q)),
+        Pergunta::OutroCarro => Some(VoiceRequest::AskOtherCar),
+        Pergunta::ComoParar => Some(VoiceRequest::HowToStop),
     }
 }
 
@@ -483,15 +658,18 @@ mod tests {
     fn repeat_and_best_lap() {
         assert_eq!(pt("Repete!"), VoiceRequest::Repeat);
         assert_eq!(pt("Não ouvi, repete."), VoiceRequest::Repeat);
-        assert_eq!(pt("Qual é a minha melhor volta?"), VoiceRequest::BestLap);
+        assert_eq!(
+            pt("Qual é a minha melhor volta?"),
+            VoiceRequest::Ask(Question::BestLap)
+        );
         assert_eq!(
             interpret("¿Cuál es mi mejor vuelta?", Lingua::EsEs),
-            VoiceRequest::BestLap
+            VoiceRequest::Ask(Question::BestLap)
         );
         assert_eq!(interpret("Say again?", Lingua::EnGb), VoiceRequest::Repeat);
         assert_eq!(
             interpret("What's my best lap?", Lingua::EnGb),
-            VoiceRequest::BestLap
+            VoiceRequest::Ask(Question::BestLap)
         );
     }
 
@@ -538,7 +716,7 @@ mod tests {
         let r = match interpret(heard, lingua) {
             VoiceRequest::Command(c) => p.apply_command(c),
             VoiceRequest::Free(t) => p.apply_command(&t),
-            VoiceRequest::Unknown => PrefChange::NotUnderstood,
+            VoiceRequest::Unknown | VoiceRequest::Complaint { .. } => PrefChange::NotUnderstood,
             other => panic!("{heard} → {other:?}"),
         };
         match r {
@@ -633,9 +811,10 @@ mod tests {
             let mut p = crate::DriverPrefs::default();
             assert_eq!(answer(&mut p, heard, l), NOT_UNDERSTOOD, "{l:?}: {heard}");
             assert_eq!(p, crate::DriverPrefs::default(), "{l:?}: {heard}");
+            assert_eq!(complaint(heard, l), Some((topic, corner)), "{heard}");
             assert_eq!(
-                complaint(heard, l),
-                Some(Complaint { topic, corner }),
+                interpret(heard, l),
+                VoiceRequest::Complaint { topic, corner },
                 "{l:?}: {heard}"
             );
         }
@@ -759,11 +938,15 @@ mod tests {
             "stop attack mode",
             "quit race mode",
             "cancel fuel saving",
-            "should I save the tyres?",
             "is it louder now",
         ] {
             assert_eq!(interpret(t, Lingua::EnGb), VoiceRequest::Unknown, "{t}");
         }
+        // (Pergunta como estão os pneus: responde-se.)
+        assert_eq!(
+            interpret("should I save the tyres?", Lingua::EnGb),
+            VoiceRequest::Ask(Question::Tyres)
+        );
         assert_eq!(
             interpret("modo carrera para la última vuelta", Lingua::EsEs),
             VoiceRequest::Command("modo corrida")
@@ -788,7 +971,13 @@ mod tests {
             assert!(
                 !matches!(
                     pt(t),
-                    VoiceRequest::Command(_) | VoiceRequest::Repeat | VoiceRequest::BestLap
+                    VoiceRequest::Command(_)
+                        | VoiceRequest::Repeat
+                        | VoiceRequest::Ask(_)
+                        | VoiceRequest::BoxNow
+                        | VoiceRequest::BoxNextLap
+                        | VoiceRequest::WantsStop
+                        | VoiceRequest::StayOut
                 ),
                 "{t} → {:?}",
                 pt(t)

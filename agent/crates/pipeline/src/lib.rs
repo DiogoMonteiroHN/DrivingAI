@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::arbiter::CORNER_KEY;
-use drivingai_engineer::car_health::{CarChange, CarForm, CarHealth, FuelNow, HealthCall};
+use drivingai_engineer::car_health::{CarChange, CarForm, CarHealth, FuelNow, Grip, HealthCall};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::live::too_late_for;
@@ -24,7 +24,7 @@ use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LapFacts, LiveCoach,
-    Message, PrefChange, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
+    Message, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
 };
 use drivingai_live::{LiveHub, LiveSnapshot, SectorColor, TeamEntry, TrackMap};
 use drivingai_session::F1SessionTracker;
@@ -38,9 +38,12 @@ mod extras;
 pub mod licenca;
 mod momentos;
 mod painel;
+mod pedidos;
+pub use conselheiros::CarroNaJanela;
 pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 pub use momentos::{CONFIRMA_S, MomentoCorrida, TipoMomento};
+pub use pedidos::Paragem;
 
 /// Validade dos avisos de desgaste, dano e combustível (ms).
 const HEALTH_TTL_MS: u64 = 30_000;
@@ -157,6 +160,8 @@ pub struct Pipeline {
     desfeitas: Vec<(u32, u8)>,
     /// O jogo disse que esta sessão acabou.
     acabou: bool,
+    /// O piloto já acabou a corrida (ou abandonou).
+    terminou: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -525,6 +530,9 @@ fn pneu_mais_gasto(d: &drivingai_telemetry_f1::CarDamage) -> Option<f32> {
         .then(|| w.iter().copied().fold(0.0, f32::max))
 }
 
+/// Dano (%) num pneu, para lá do desgaste, com que já não se diz que os pneus estão bem [nosso].
+const FURO_PCT: u8 = 1;
+
 /// Limites plausíveis do consumo de uma volta (os mesmos da tabela `lap_consumo`).
 const MAX_COMBUSTIVEL_KG: f32 = 10.0;
 const MAX_DESGASTE_PCT: f32 = 25.0;
@@ -771,6 +779,7 @@ impl Pipeline {
             sem_tempo: None,
             desfeitas: Vec::new(),
             acabou: false,
+            terminou: false,
             session_corners: Vec::new(),
             curvas_decididas: false,
             sem_medidas: Vec::new(),
@@ -1119,6 +1128,8 @@ impl Pipeline {
                         .collect();
                     let me = &l.cars[i];
                     self.avisos_limites = Some(me.corner_cutting_warnings);
+                    // `m_resultStatus`: 3 acabou; daí para cima, abandonou ou foi desclassificado.
+                    self.terminou = me.result_status >= 3;
                     // Setor 2 = o terceiro: os dois primeiros já são definitivos.
                     if me.sector == 2 && me.sector1_time_ms > 0 && me.sector2_time_ms > 0 {
                         self.setores =
@@ -1239,6 +1250,9 @@ impl Pipeline {
                         race: self.session_kind == SessionKind::Race,
                         at_start,
                         odd: nas_boxes || self.corrida.safety_car != 0,
+                        finished: self.terminou,
+                        race_rules: self.em_corrida(),
+                        grip: self.aderencia_do_consumo(&c.cars[i]),
                     });
                     self.push_health(call.into_iter().collect(), now_ms);
                     self.especialistas_na_volta(call.is_some(), now_ms);
@@ -1270,23 +1284,19 @@ impl Pipeline {
                     self.garagem.2 = t.cars[i].speed_kmh;
                     self.velocidade_lida = true;
                     let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
-                    // Chuva a cair, ou intermédios/pneus de chuva montados (composto visual 7 e
-                    // 8 na especificação): os limites dos pneus secos não servem.
-                    let chuva = matches!(
-                        self.coach.condition(),
-                        Condition::LightRain | Condition::HeavyRain
-                    ) || self
-                        .car_status()
-                        .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8));
-                    // Os limites são os dos pneus do F1: com outro carro (F2, clássicos) não
-                    // se sabe quais são, e não se diz nada, como com chuva.
-                    let sem_limites = chuva || !self.f1_tyres();
-                    if let Some(text) = self.tyres.on_telemetry(
+                    let sem_limites = self.pneus_sem_limites();
+                    // Em corrida, à saída das boxes, "Volta de saída" (o conselheiro dos pneus) fica no
+                    // lugar de "Pneus frios, primeira volta com cuidado.".
+                    let corrida = self.em_corrida();
+                    let aviso = self.tyres.on_telemetry(
                         t.cars[i].tyres_inner_temperature,
                         nas_boxes,
                         sem_limites,
                         now_ms,
-                    ) {
+                    );
+                    if let Some(text) =
+                        aviso.filter(|t| !corrida || *t != drivingai_engineer::tyres::COLD)
+                    {
                         let msg = Message::new(
                             especialistas::TEMPERATURA,
                             Topic::Tyres,
@@ -1599,6 +1609,7 @@ impl Pipeline {
         self.arbiter.withdraw(|m| {
             m.window.is_none() && m.before_m.is_some_and(|b| too_late_for(b, d, len))
         });
+        self.calar_na_volta_da_paragem();
         let mut out = Vec::new();
         let racing = self.em_corrida();
         // Nas boxes ou parado (um pião) o tempo da referência não diz nada: não há travagem à espera.
@@ -1643,8 +1654,9 @@ impl Pipeline {
             let (key, obrigatoria) = if m.key == REPETE {
                 (self.a_repetir.clone(), self.repete_obrigatoria)
             } else {
-                let dele = m.from == Specialist::Engineer;
-                (m.key.clone(), !dele && m.topic.mandatory())
+                // Nem as respostas dele, nem o lembrete que o piloto pediu.
+                let pedida = m.from == Specialist::Engineer || m.key == pedidos::BOX;
+                (m.key.clone(), !pedida && m.topic.mandatory())
             };
             if e_da_pista(&m.key) {
                 self.pista_por_dizer = false;
@@ -1667,7 +1679,12 @@ impl Pipeline {
             if let (Some(n), Some(gap), false) = (corner, m.later_m, m.is_repeat()) {
                 self.coach.later_said(n, gap);
             }
-            if text == drivingai_engineer::stint::SAVE_TYRES {
+            // Quem só perguntou pelos pneus não recebeu uma ordem: os conselhos ficam, a não ser que ela já
+            // valesse, ou que o engenheiro lha fosse dar agora.
+            let ordem = !pedidos::e_resposta(&key)
+                || self.conselheiros.ordens.tyres
+                || self.resposta_e_ordem(&text);
+            if text == drivingai_engineer::stint::SAVE_TYRES && ordem {
                 self.coach.save_tyres();
                 // O que esperava pela vez gastava-os.
                 self.arbiter.withdraw(|m| {
@@ -1699,7 +1716,8 @@ impl Pipeline {
             // O ecrã mostra o que se disse na língua da voz (o texto dos pedaços gravados
             // nessa língua). Sem texto nessa língua a voz ES/EN não a diz: o ecrã também não
             // (fica a anterior, como na janela da app).
-            if let Some(t) = (self.traduzir)(&text) {
+            // (A resposta a um pedido traz também o que não se ouve.)
+            if let Some(t) = self.escrito(m) {
                 self.radio = t;
             }
             out.push(dec);
@@ -1906,6 +1924,44 @@ impl Pipeline {
     fn anotar_aviso(&mut self, chave: &'static str) {
         self.avisos.retain(|(k, _)| *k != chave);
         self.avisos.push((chave, self.sessao_s));
+    }
+
+    /// O que muda o que se gasta por volta: quanto chove e o tipo de pneu. `None` enquanto o jogo não disser
+    /// que tempo faz (também logo a seguir a um flashback).
+    fn aderencia_do_consumo(&self, st: &drivingai_telemetry_f1::CarStatus) -> Option<Grip> {
+        let chove = match self.coach.condition() {
+            Condition::LightRain => 1,
+            Condition::HeavyRain => 2,
+            _ => 0,
+        };
+        self.tempo_lido
+            .then(|| (chove, forma_do_carro(st, None).wet_tyres()))
+    }
+
+    /// Não se sabe a que temperatura trabalham estes pneus: chuva a cair, ou intermédios ou pneus de chuva
+    /// montados (composto visual 7 e 8 na especificação). E os limites são os dos pneus do F1: com outro
+    /// carro (F2, clássicos) também não servem.
+    fn pneus_sem_limites(&self) -> bool {
+        self.coach.condition().is_wet()
+            || self
+                .car_status()
+                .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8))
+            || !self.f1_tyres()
+    }
+
+    /// Há mais a dizer dos pneus do que o desgaste (furo, bolhas, frios, quentes ou há pouco quentes, chuva),
+    /// ou não se sabe: não se diz que estão bem, nem a meio do stint nem a quem pergunta.
+    fn pneus_por_ver(&self) -> bool {
+        let pneus = self.painel.painel().pneus;
+        let (Some(st), Some(d), Some(pneus)) = (self.car_status(), self.car_damage(), pneus) else {
+            return true;
+        };
+        self.pneus_sem_limites()
+            || forma_do_carro(st, Some(d)).puncture_pct >= FURO_PCT
+            || d.tyre_blisters.iter().any(|&b| b > 0)
+            || pneus.frios
+            || pneus.rodas.iter().any(|r| r.quente)
+            || self.tyres.hot(self.clock_ms)
     }
 
     /// Safety Car em pista (ou virtual), ou bandeira vermelha: anda-se devagar por obrigação.
@@ -2265,23 +2321,35 @@ impl Pipeline {
     }
 
     /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
-    /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora.
-    fn repeat_last(&mut self, now_ms: u64) {
+    /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora, e a uma pergunta
+    /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. `false`: não há
+    /// nada para repetir.
+    fn repeat_last(&mut self, now_ms: u64) -> bool {
         let Some(last) = self.said.last() else {
-            // Nada para repetir (sessão nova ou tudo desfeito por um flashback).
-            return;
+            // Sessão nova ou tudo desfeito por um flashback.
+            return false;
         };
+        if let Some(q) = Self::pergunta_da_chave(&last.key) {
+            self.pergunta(q, now_ms);
+            return true;
+        }
         if let Some(t) = last.topic {
             self.usage.repeated(t);
         }
-        if last.conversa {
+        let volta = |m: &Message| m.is_repeat() && m.key == last.key && m.text == last.text;
+        if self.arbiter.pending().iter().any(volta) {
+            self.arbiter
+                .wanted_again(&last.key, now_ms.saturating_add(REPEAT_TTL_MS));
+        } else if last.conversa {
             self.repetir_conversa = Some(last.text.clone());
         } else if last.key == SIDE_KEY {
             self.spotter.ask_again(now_ms);
-        } else if !(last.passou
+        } else if last.passou
             || self.repetida_mentia(&last.key)
-            || self.pista_por_dizer && e_da_pista(&last.key))
+            || self.pista_por_dizer && e_da_pista(&last.key)
         {
+            return false;
+        } else {
             self.a_repetir.clone_from(&last.key);
             self.repete_obrigatoria = last.obrigatoria;
             // Em corrida a curva pode já ter passado, e "mais tarde" não se diz com um carro perto. Fora
@@ -2313,6 +2381,7 @@ impl Pipeline {
             }
             self.arbiter.push(msg, &self.prefs);
         }
+        true
     }
 
     /// "A seguir, curva 3: …" pedido outra vez: a curva já pode ter passado, diz-se "Curva 3: …" (se
@@ -2325,79 +2394,10 @@ impl Pipeline {
             .unwrap_or_else(|| texto.into())
     }
 
-    /// Entrega a resposta a um pedido do piloto. Em corrida sai logo na primeira reta onde caiba
-    /// ([`Message::reply`]), que pode só voltar daqui a uma volta; fora dela espera a sua vez, como as
-    /// outras frases.
-    fn responde(&mut self, mut msg: Message) {
-        if self.em_corrida() {
-            msg = msg.reply();
-            let volta_ms = self.coach.reference().map_or(0, |r| u64::from(r.time_ms));
-            let vale = msg.created_ms.saturating_add(volta_ms + FOLGA_RESPOSTA_MS);
-            msg.expires_ms = msg.expires_ms.max(vale);
-        }
-        self.arbiter.push(msg, &self.prefs);
-    }
-
     /// O botão para falar está carregado neste momento (mesmo que ainda possa ser só um
     /// toque): a app abre o microfone já, para não perder o início da pergunta.
     pub fn talk_pressed(&self) -> bool {
         self.ptt.blocks_engineer()
-    }
-
-    /// O piloto disse isto ao rádio (texto reconhecido no PC, na língua da voz). Aplica o
-    /// pedido e põe a resposta na fila do engenheiro (só frases gravadas; espera por uma
-    /// reta como o "repete"). Devolve a resposta escrita (PT-PT), se houver, para o registo.
-    pub fn on_driver_said(&mut self, heard: &str, now_ms: u64) -> Option<String> {
-        use drivingai_engineer::voice_request::{self, NOT_UNDERSTOOD, VoiceRequest};
-        let reply = match voice_request::interpret(heard, self.lingua) {
-            VoiceRequest::Repeat => {
-                self.repeat_last(now_ms);
-                return None;
-            }
-            VoiceRequest::BestLap => {
-                // Sem volta válida ainda não há frase gravada para o dizer: fica calado.
-                let best = self
-                    .tracker
-                    .laps()
-                    .best_lap()
-                    .map(|l| (l.number, l.time_ms));
-                best.and_then(|(n, t)| drivingai_engineer::best_lap_call(n, t))?
-            }
-            VoiceRequest::Command(c) => self.apply_spoken(c),
-            VoiceRequest::Free(t) => self.apply_spoken(&t),
-            VoiceRequest::Unknown => NOT_UNDERSTOOD.to_string(),
-        };
-        let msg = Message::new(
-            "voice_reply",
-            Topic::Safety,
-            Priority::High,
-            reply.clone(),
-            now_ms,
-            REPEAT_TTL_MS,
-        )
-        .by(Specialist::Engineer);
-        self.responde(msg);
-        Some(reply)
-    }
-
-    /// Um pedido de preferência dito ao rádio; devolve a resposta. Um modo pedido por voz
-    /// passa a ser escolha do piloto (deixa de seguir a sessão).
-    fn apply_spoken(&mut self, text: &str) -> String {
-        use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
-        let before = self.prefs.mode;
-        let r = if self.em_corrida() {
-            self.prefs.apply_command_racing(text)
-        } else {
-            self.prefs.apply_command(text)
-        };
-        let reply = match r {
-            PrefChange::Applied(t) | PrefChange::Refused(t) => t,
-            PrefChange::NotUnderstood => return NOT_UNDERSTOOD.to_string(),
-        };
-        if self.prefs.mode != before || reply.starts_with("Modo ") {
-            self.mode_auto = false;
-        }
-        reply
     }
 
     fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
@@ -2411,7 +2411,16 @@ impl Pipeline {
                     if let Some(t) = self.speaking_topic.take() {
                         self.usage.cut(t);
                     }
-                    self.arbiter.finished_speaking(now_ms);
+                    // Em corrida, de um aviso (segurança, regras, chuva, Safety Car) ele não ouviu o fim:
+                    // volta a dizer-se. O que ele pediu, não.
+                    let racing = self.em_corrida();
+                    let aviso = |m: &Message| {
+                        let pedida = pedidos::e_resposta(&m.key) || m.key == REPETE;
+                        let importa = m.priority == Priority::High
+                            || m.topic.mandatory() && m.priority != Priority::Low;
+                        racing && importa && !pedida
+                    };
+                    self.arbiter.driver_cuts(now_ms, aviso);
                     self.speaking_until_ms = 0;
                     self.speaking_topic = None;
                 }
@@ -2424,6 +2433,7 @@ impl Pipeline {
                 {
                     self.arbiter.finished_speaking(now_ms);
                 }
+                self.arbiter.driver_done(now_ms);
             }
             PttEvent::Repeat => {
                 if self.said.is_empty() {
@@ -2829,6 +2839,7 @@ impl Pipeline {
                     self.coach.fair_in_lap(l.number, c, carro, a)
                 },
                 official: self.coach.official(),
+                fuel_left: self.combustivel_a_mais().filter(|_| ended),
             },
             &self.session_corners,
             ended,
@@ -3131,6 +3142,16 @@ impl Pipeline {
             if text == rf::RAIN_INTERS && !self.f1_tyres() {
                 continue;
             }
+            // Já se lhe lembrou a paragem nesta volta, e era dizer o mesmo; ou ele disse que fica em pista.
+            let fica = self.conselheiros.pedidos.fica_em(self.corrida.lap);
+            if text == rf::WINDOW_LAST && (fica || self.ouviu_nesta_volta(pedidos::BOX)) {
+                continue;
+            }
+            // Já disse em que volta quer parar: não precisa de saber que pode. Se mudar de ideias, diz-se.
+            if text == rf::WINDOW_OPEN && self.conselheiros.pedidos.pediu_paragem() {
+                self.seguir_plano.unheard(text);
+                continue;
+            }
             let (id, priority) = match text {
                 rf::WINDOW_LAST => (PLANO_ULTIMA, Priority::High),
                 rf::SC_PIT => (PLANO_SC, Priority::High),
@@ -3271,6 +3292,7 @@ impl Pipeline {
         self.emitida = None;
         self.sem_tempo = None;
         self.acabou = false;
+        self.terminou = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
@@ -3525,7 +3547,8 @@ impl Pipeline {
         }
         // O tempo volta a ser o desse momento: lê-lo não é a pista a mudar.
         self.tempo_lido = false;
-        // Nada do que estava para ser dito se diz, a não ser uma penalização ou uma bandeira de
+        // Nada do que estava para ser dito se diz, a não ser a resposta a um pedido do piloto (que se
+        // refaz com o que há nesse momento) e uma penalização ou uma bandeira de
         // antes desse momento, que continuam a contar e o jogo não volta a dar. O diretor não se
         // zera: ele sabe o que valia nesse momento, e zerá-lo engolia a penalização do pacote
         // seguinte.
@@ -3538,6 +3561,7 @@ impl Pipeline {
         let por_ouvir = self.arbiter.clear_except(
             |m| {
                 m.from == Specialist::Steward && diretor.ainda_vale(m.created_ms, &m.text, sessao_s)
+                    || pedidos::e_resposta(&m.key)
                     || uma_vez.contains(&m.key.as_str()) && de_antes(m, sessao_s) == Some(true)
             },
             |m| de_antes(m, sessao_s + ATRASO_SESSAO_S) != Some(false),

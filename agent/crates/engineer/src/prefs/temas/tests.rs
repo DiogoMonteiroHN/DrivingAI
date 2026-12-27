@@ -489,7 +489,7 @@ fn dito_ao_radio(p: &mut DriverPrefs, frase: &str, l: Lingua) -> PrefChange {
     match interpret(frase, l) {
         VoiceRequest::Command(c) => p.apply_command(c),
         VoiceRequest::Free(t) => p.apply_command(&t),
-        VoiceRequest::Unknown => PrefChange::NotUnderstood,
+        VoiceRequest::Unknown | VoiceRequest::Complaint { .. } => PrefChange::NotUnderstood,
         outro => panic!("{l:?}: {frase} → {outro:?}"),
     }
 }

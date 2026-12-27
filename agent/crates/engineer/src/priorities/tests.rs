@@ -1,6 +1,7 @@
 //! **Tudo inventado:** seis curvas iguais numa pista de 4 km, com os erros e os tempos postos à mão.
 
 use super::*;
+use crate::answers::Losses;
 use crate::live::Condition;
 use crate::official::OfficialCorner;
 use crate::testlaps::{LEN, Spec, make_lap, spec};
@@ -269,6 +270,179 @@ fn the_corner_that_goes_wrong_again_and_again_is_the_priority() {
     let mut c = Corrida::com(&[TARDE_NA_8], 2);
     c.mais(&[], 1);
     c.confere(&[]);
+}
+
+/// Quem erra cada volta numa curva não tem prioridade nenhuma; mas, se perguntar, sabe-se onde perdeu mais.
+#[test]
+fn who_never_repeats_a_mistake_can_still_ask_where_he_loses_time() {
+    let mut c = Corrida::com(&[], 0);
+    assert_eq!(c.p.losses(), [], "ainda só duas voltas");
+    c.da(&[(3, Nada, 500.0)]);
+    c.da(&[(8, Acelera(40.0), 300.0)]);
+    c.da(&[(11, Cedo(40.0), 250.0)]);
+    c.da(&[(8, Devagar(6.0), 360.0)]);
+    c.confere(&[]);
+    assert_eq!(c.p.current(), None);
+    let perde = c.p.losses();
+    assert_eq!(perde.len(), NUMEROS.len());
+    let onde: Vec<u8> = perde.iter().take(3).filter_map(|x| x.0).collect();
+    assert_eq!(onde, [8, 3, 11], "{perde:?}");
+    // 660 ms em seis voltas.
+    assert!((perde[0].1 - 110.0).abs() < 5.0, "{perde:?}");
+    // Os pneus gastos pioram as curvas todas: não é onde ele perde.
+    let todas = NUMEROS.map(|n| (n, Nada, 150.0));
+    let c = Corrida::com(&todas, 4);
+    assert!(c.p.losses().iter().all(|x| x.1 < 5.0), "{:?}", c.p.losses());
+    // Outra pista, ou um stint novo: volta a contar.
+    let mut c = Corrida::com(&[TARDE_NA_8], 3);
+    assert_eq!(c.p.losses()[0].0, Some(8));
+    c.p.new_stint(c.n, 10.0);
+    assert_eq!(c.p.losses(), []);
+}
+
+/// O que ele perdeu por obrigação não é onde ele perde: uma amarela, um carro à frente, ou a curva onde se lhe
+/// pediu para levantar o pé. O que perde nas passagens limpas conta.
+#[test]
+fn time_lost_on_someone_elses_account_is_not_where_he_loses_it() {
+    let pior = |c: &Corrida| c.p.losses()[0];
+    let na_11 = (11, Acelera(40.0), 250.0);
+    // Em duas voltas passa a curva 3 devagar, com um carro à frente ou uma amarela.
+    let com = |suja: bool| {
+        let mut c = Corrida::com(&[], 1);
+        for n in 0..2 {
+            let l = volta(c.n, &[(3, Nada, 900.0), na_11]);
+            let aqui = onde(3) - 160.0..onde(3) + 100.0;
+            c.sujo = if suja { aqui.clone() } else { 0.0..0.0 };
+            c.troco(&l, 0.0..LEN);
+            if suja && n == 1 {
+                c.p.dirty_by(c.n, onde(3), Why::Ahead);
+            }
+            c.fecha(&l);
+        }
+        c.sujo = 0.0..0.0;
+        c.mais(&[na_11], 1);
+        c
+    };
+    let (n, ms) = pior(&com(true));
+    assert_eq!(n, Some(11), "{:?}", com(true).p.losses());
+    assert!((ms - 250.0 * 3.0 / 6.0).abs() < 5.0, "{ms}");
+    let tres = com(true).p.losses();
+    assert!(tres.iter().all(|z| z.0 != Some(3) || z.1 < 5.0), "{tres:?}");
+    // Sem ninguém à volta, foi ele: a 3 é a pior.
+    assert_eq!(pior(&com(false)).0, Some(3));
+
+    // Mandou-se levantar o pé antes da 8, e ele levanta.
+    let levanta = |ordem: bool| {
+        let mut c = Corrida::com(&[], 1);
+        if ordem {
+            c.orders = Orders {
+                fuel: true,
+                tyres: false,
+                lift: vec![8],
+            };
+        }
+        c.mais(&[(8, Nada, 300.0), (5, Nada, 90.0)], 3);
+        c.p.losses()
+    };
+    assert_eq!(levanta(false)[0].0, Some(8));
+    let perde = levanta(true);
+    assert_eq!(perde[0].0, Some(5), "{perde:?}");
+    assert!(
+        perde.iter().all(|z| z.0 != Some(8) || z.1 < 5.0),
+        "{perde:?}"
+    );
+    // Todas as voltas atrás de um carro: não se sabe onde ele perde.
+    let mut c = Corrida::nova();
+    c.sujo = 0.0..LEN;
+    c.mais(&[na_11], 6);
+    assert_eq!(c.p.losses(), []);
+}
+
+/// A que perde mais é a que perde mais ao todo: uma curva com menos voltas medidas pode ter a média maior.
+#[test]
+fn the_corner_that_loses_most_is_by_the_total() {
+    let mut c = Corrida::com(&[], 1);
+    // A 8 perde 200 ms em cinco voltas. A 3 perde 300 em três, e nas outras duas tem um carro à frente.
+    for suja in [false, false, false, true, true] {
+        let na_3 = if suja { 0.0 } else { 300.0 };
+        c.sujo = if suja {
+            onde(3) - 100.0..onde(3)
+        } else {
+            0.0..0.0
+        };
+        c.da(&[(8, Acelera(40.0), 200.0), (3, Nada, na_3)]);
+    }
+    let perde = c.p.losses();
+    assert_eq!((perde[0].0, perde[1].0), (Some(8), Some(3)), "{perde:?}");
+    assert!(
+        perde[1].1 > perde[0].1 + 20.0,
+        "a média da 3 é maior: {perde:?}"
+    );
+}
+
+/// A pior zona eram duas curvas que se mediram juntas: diz-se que não tem número, e não que faltam voltas.
+#[test]
+fn the_worst_place_may_not_be_one_corner() {
+    let curvas = [(3, 950.0), (8, 2_150.0), (9, 2_280.0), (12, 3_350.0)];
+    let kmh = [90.0, 88.0, 95.0, 90.0];
+    let pista = curvas.iter().zip(kmh).map(|(c, v)| spec(c.1, v, 2));
+    let pista: Vec<Spec> = pista.collect();
+    let mut c = Corrida::nova();
+    let oficial = |(number, at_m)| OfficialCorner { number, at_m };
+    c.coach.set_official(curvas.map(oficial).to_vec());
+    let mut zonas = Vec::new();
+    for n in 1..=5 {
+        let nas_duas = if n == 2 || n == 3 { 1_900.0 } else { 0.0 };
+        // (A 4 é a melhor: passa a ser a referência, e nela são duas.)
+        let na_12 = if n <= 3 { 500.0 } else { 0.0 };
+        let l = volta_com(
+            n,
+            &pista,
+            &[(2_280.0, Nada, nas_duas), (3_350.0, Nada, na_12)],
+        );
+        let mut s = l.samples().to_vec();
+        // Nas primeiras não larga o travão entre a 8 e a 9: parecem uma só.
+        for x in s.iter_mut().filter(|_| n <= 3) {
+            if (2_151.0..2_279.0).contains(&x.distance_m) {
+                (x.brake, x.throttle) = (0.2, 0.0);
+                x.speed_kmh = x.speed_kmh.min(100.0);
+            }
+        }
+        let l = Lap::new(n, l.time_ms, true, LEN, s);
+        c.troco(&l, 0.0..LEN);
+        c.fecha(&l);
+        zonas.push(c.p.losses());
+    }
+    assert_eq!(zonas[1], [], "ainda só duas voltas");
+    let fim = &zonas[4];
+    assert_eq!(fim[0].0, None, "{zonas:?}");
+    assert_eq!(fim[1].0, Some(12), "{zonas:?}");
+    assert!(fim[0].1 > fim[1].1, "{zonas:?}");
+    // É o que chega à resposta: a zona à parte, e as curvas que têm número.
+    let r = Losses::of(fim).unwrap();
+    assert_eq!(
+        (r.unnamed, r.worst[0]),
+        (Some(fim[0].1), Some((12, fim[1].1)))
+    );
+    assert_eq!(Losses::of(&fim[1..]).unwrap().unnamed, None);
+    assert_eq!(Losses::of(&[]), None);
+}
+
+/// Perguntou, e ouviu que é na 8: o anúncio não se repete, e o conselho sai na mesma.
+#[test]
+fn the_answer_takes_the_place_of_the_announcement() {
+    let com = |ouviu: u8, voltas: usize| {
+        let mut c = Corrida::com(&[TARDE_NA_8], voltas);
+        c.p.answered(ouviu);
+        c.mais(&[TARDE_NA_8], 4 - voltas);
+        c
+    };
+    assert_eq!(com(8, 2).p.losses()[0].0, Some(8));
+    com(8, 1).confere(&[(6, ACELERA_8)]);
+    com(8, 2).confere(&[(6, ACELERA_8)]);
+    // Outra curva ainda se anuncia, mas não um minuto depois da resposta.
+    com(3, 1).confere(&[(6, "anúncio 8"), (6, ACELERA_8)]);
+    com(3, 2).confere(&[(6, ACELERA_8)]);
 }
 
 /// A melhor volta também tem o erro: comparada com ela, a curva não perdia nada.
@@ -1733,14 +1907,16 @@ fn the_shadow_says_why_the_passes_did_not_count() {
     };
     let mut c = Corrida::com(&[], 0);
     confere(&c, &[("curvas", 6), ("contaram", 6)]);
-    // Um carro à frente antes da 8, que continua lá na 11 com outro atrás, e uma ordem na 3.
+    // Um carro só atrás na 2; um à frente antes da 8, que continua lá na 11 com outro atrás; e uma ordem na 3.
     c.orders = Orders {
         fuel: true,
         tyres: false,
         lift: vec![3],
     };
     let l = volta(3, &[]);
-    c.troco(&l, 0.0..onde(8) - 150.0);
+    c.troco(&l, 0.0..onde(2));
+    c.p.dirty_by(3, onde(2), Why::Behind);
+    c.troco(&l, onde(2)..onde(8) - 150.0);
     c.p.dirty_by(3, onde(8) - 150.0, Why::Ahead);
     for d in [onde(11) - 100.0, onde(11) - 80.0] {
         c.p.dirty_by(3, d, Why::Ahead);
@@ -1749,9 +1925,10 @@ fn the_shadow_says_why_the_passes_did_not_count() {
     c.fecha(&l);
     let esperado = [
         ("curvas", 6),
-        ("contaram", 3),
+        ("contaram", 2),
         ("carro_frente", 2),
-        ("carro_atras", 1),
+        ("carro_atras", 2),
+        ("so_carro_atras", 1),
         ("levantar", 1),
     ];
     confere(&c, &esperado);

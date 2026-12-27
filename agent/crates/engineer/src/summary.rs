@@ -66,6 +66,9 @@ pub struct LapFacts<'a> {
     pub fair: &'a Fair<'a>,
     /// As curvas oficiais da pista (vazio: a numeração é a da app).
     pub official: &'a [OfficialCorner],
+    /// Combustível a mais numa corrida inteira: voltas que sobraram, e quantas menos se podem levar
+    /// ([`crate::fuel_lift::fuel_too_much`]).
+    pub fuel_left: Option<(f32, u8)>,
 }
 
 /// As frases do resumo, pela ordem em que se dizem. Vazio se não houver voltas.
@@ -101,6 +104,12 @@ pub fn session_summary(
     let contam_todas: Vec<&Lap> = laps.iter().filter(|l| official(l)).collect();
     let total = laps.len();
     let mut out = vec![t::cabeca(l, ended, total, contam_todas.len())];
+    let sobrou = facts.fuel_left.map(|(voltas, menos)| {
+        // Arredondado para baixo: nunca sobrou mais do que se diz.
+        let d = (voltas * 10.0) as u32;
+        let voltas = format!("{}{}{}", d / 10, l.decimal(), d % 10);
+        t::sobrou_combustivel(l, &voltas, menos)
+    });
     // Só a condição da última volta que conta (a de agora).
     let agora = contam_todas.iter().rev().find_map(|l| cond(l));
     let oficiais: Vec<&Lap> = contam_todas
@@ -114,6 +123,7 @@ pub fn session_summary(
         .copied()
         .min_by_key(|l| (l.time_ms, l.number))
     else {
+        out.extend(sobrou);
         return out;
     };
     out.push(t::melhor(l, best.number, &spoken_time_in(best.time_ms, l)));
@@ -137,6 +147,7 @@ pub fn session_summary(
     if let Some(bem) = went_well(&oficiais, best, race, mudou, l) {
         out.push(bem);
     }
+    out.extend(sobrou);
     // Curvas da melhor volta, com a numeração da sessão (e nos sítios da sessão).
     let zonas = Zones::known(fixed).with_reference(best);
     let detetadas = zonas.corners().to_vec();
@@ -255,6 +266,7 @@ mod tests {
             conditions,
             fair: &|_, _, _, a| Some(a),
             official: &[],
+            fuel_left: None,
         };
         super::session_summary(laps, &facts, fixed, ended, race, l, traduzir)
     }
@@ -280,6 +292,7 @@ mod tests {
                 conditions,
                 fair,
                 official: &[],
+                fuel_left: None,
             };
             super::session_summary(&laps, &facts, &[], true, true, PT, &igual)
         };
@@ -295,6 +308,62 @@ mod tests {
             (l.number == 9).then_some(a)
         });
         assert!(!r.iter().any(|t| t.starts_with("Curva ")), "{r:?}");
+    }
+
+    /// O combustível que sobrou diz-se nas 4 línguas, também sem nenhuma volta que conte.
+    #[test]
+    fn the_fuel_left_is_in_the_summary_in_every_language() {
+        let voltas = |valid: bool| {
+            let mut v = [make_lap(1, &track()), make_lap(2, &track())];
+            v.iter_mut().for_each(|l| l.valid = valid);
+            v
+        };
+        let resumo = |valid: bool, l: Lingua, fuel_left: Option<(f32, u8)>| {
+            let facts = LapFacts {
+                conditions: &[],
+                fair: &|_, _, _, a| Some(a),
+                official: &[],
+                fuel_left,
+            };
+            super::session_summary(&voltas(valid), &facts, &[], true, true, l, &igual)
+        };
+        for (l, uma, voz, tres) in [
+            (
+                PT,
+                "Sobraram 2,4 voltas de combustível. Numa corrida igual podes levar menos 1 volta.",
+                "Sobraram duas vírgula quatro voltas",
+                "menos 3 voltas.",
+            ),
+            (
+                Lingua::PtBr,
+                "Sobraram 2,4 voltas de combustível. Numa corrida igual, você pode levar 1 volta a menos.",
+                "Sobraram duas vírgula quatro voltas",
+                "3 voltas a menos.",
+            ),
+            (
+                Lingua::EsEs,
+                "Han sobrado 2,4 vueltas de combustible. En una carrera igual puedes llevar 1 vuelta menos.",
+                "Han sobrado dos coma cuatro vueltas",
+                "3 vueltas menos.",
+            ),
+            (
+                Lingua::EnGb,
+                "You finished with 2.4 laps of fuel left. For a race like this you can carry 1 lap less.",
+                "You finished with two point four laps",
+                "3 laps less.",
+            ),
+        ] {
+            for valid in [true, false] {
+                let r = resumo(valid, l, Some((2.49, 1)));
+                assert_eq!(r.iter().filter(|t| *t == uma).count(), 1, "{r:?}");
+            }
+            let dito = crate::para_voz(uma, l);
+            assert!(dito.starts_with(voz), "{dito}");
+            let r = resumo(true, l, Some((4.0, 3)));
+            assert!(r.iter().any(|t| t.ends_with(tres)), "{r:?}");
+            let r = resumo(true, l, None).join(" ").to_lowercase();
+            assert!(!r.contains("combust") && !r.contains("fuel"), "{r}");
+        }
     }
 
     #[test]
@@ -1211,6 +1280,25 @@ mod t {
                 format!("Ha ido bien: {perto} vueltas a menos de medio segundo de tu mejor vuelta.")
             }
             EnGb => format!("What went well: {perto} laps within half a second of your best."),
+        }
+    }
+
+    /// Só depois de uma corrida inteira: `voltas` ("2,4") que sobraram, e quantas menos se podem levar.
+    pub fn sobrou_combustivel(l: Lingua, voltas: &str, menos: u8) -> String {
+        let s = if menos == 1 { "" } else { "s" };
+        match l {
+            PtPt => format!(
+                "Sobraram {voltas} voltas de combustível. Numa corrida igual podes levar menos {menos} volta{s}."
+            ),
+            PtBr => format!(
+                "Sobraram {voltas} voltas de combustível. Numa corrida igual, você pode levar {menos} volta{s} a menos."
+            ),
+            EsEs => format!(
+                "Han sobrado {voltas} vueltas de combustible. En una carrera igual puedes llevar {menos} vuelta{s} menos."
+            ),
+            EnGb => format!(
+                "You finished with {voltas} laps of fuel left. For a race like this you can carry {menos} lap{s} less."
+            ),
         }
     }
 

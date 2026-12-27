@@ -374,7 +374,7 @@ fn graus(v: Option<f32>) -> Option<i8> {
 }
 
 /// Nome do composto e número C, pelas tabelas da especificação para cada categoria.
-fn composto(formula: u8, real: u8, visual: u8) -> (Option<&'static str>, Option<u8>) {
+pub(crate) fn composto(formula: u8, real: u8, visual: u8) -> (Option<&'static str>, Option<u8>) {
     match formula {
         f if Formula(f).f1_tyres() => {
             let nome = match visual {
@@ -440,6 +440,14 @@ fn combustivel(e: &CarStatus, tipo: SessionKind) -> Option<Combustivel> {
     })
 }
 
+/// A bateria em percentagem do que o regulamento deixa usar; `None` acima disso ou com um valor estragado.
+pub(crate) fn bateria_pct(e: &CarStatus) -> Option<f32> {
+    let j = e.ers_store_energy;
+    (0.0..=BATERIA_J)
+        .contains(&j)
+        .then_some(j / BATERIA_J * 100.0)
+}
+
 fn bateria(e: &CarStatus, vista: bool) -> Option<Bateria> {
     let j = e.ers_store_energy;
     // Até 10 MJ: mais do que isso é um pacote estragado.
@@ -447,7 +455,7 @@ fn bateria(e: &CarStatus, vista: bool) -> Option<Bateria> {
         return None;
     }
     Some(Bateria {
-        pct: (j <= BATERIA_J).then(|| (j / BATERIA_J * 100.0).round() as u8),
+        pct: bateria_pct(e).map(|p| p.round() as u8),
         mj_d: (j / 1.0e5).round() as u8,
         modo: Some(e.ers_deploy_mode).filter(|m| *m <= 3),
     })

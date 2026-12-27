@@ -56,6 +56,8 @@ indicadas.
 | 1 conselho | Uma coisa a melhorar. | Uma coisa para melhorar. | Una cosa que mejorar. | One thing to work on. |
 | 2 conselhos | Duas coisas a melhorar. | Duas coisas para melhorar. | Dos cosas que mejorar. | Two things to work on. |
 | 3 conselhos | Três coisas a melhorar. | Três coisas para melhorar. | Tres cosas que mejorar. | Three things to work on. |
+| combustível que sobrou na corrida | Sobraram {n} voltas de combustível. Numa corrida igual podes levar menos {m} voltas. | Sobraram {n} voltas de combustível. Numa corrida igual, você pode levar {m} voltas a menos. | Han sobrado {n} vueltas de combustible. En una carrera igual puedes llevar {m} vueltas menos. | You finished with {n} laps of fuel left. For a race like this you can carry {m} laps less. |
+| "voltas" com `{m}` = 1 | volta | volta | vuelta | lap |
 | objetivo | Objetivo para a próxima sessão: {tempo}. | Meta para a próxima sessão: {tempo}. | Objetivo para la próxima sesión: {tempo}. | Target for your next session: {tempo}. |
 
 ## Briefing do desafio (parado nas boxes)

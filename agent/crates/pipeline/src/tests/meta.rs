@@ -305,7 +305,9 @@ fn an_estimated_time_is_never_the_best_lap_the_target_or_the_ideal() {
     assert!(j.voltas[0].lap.time_estimated);
     let ecra = j.p.snapshot();
     assert_eq!((ecra.target_ms, ecra.ideal_ms), (None, None));
-    assert_eq!(j.p.on_driver_said("qual é a minha melhor volta", 0), None);
+    // Há uma volta válida, só que ainda sem tempo: nem se diz um, nem que não há nenhuma.
+    let r = j.p.on_driver_said("qual é a minha melhor volta", 0);
+    assert_eq!(r.as_deref(), Some("Tens os detalhes no painel."));
     // Uma volta com tempo oficial, mesmo mais lenta, passa a ser a melhor e a referência.
     j.volta(2, 400.0, Meta::Certa);
     j.segue(3, 1_000.0);

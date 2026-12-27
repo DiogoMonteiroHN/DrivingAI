@@ -23,6 +23,8 @@ pub(super) struct Cena {
     pub(super) estado: bool,
     pub(super) composto: u8,
     pub(super) desgaste: f32,
+    /// O que há no depósito (kg); `None`: o do costume, que não anda.
+    pub(super) kg: Option<f32>,
     /// Danos (%): asa da frente, travões, e o de um pneu.
     pub(super) asa: u8,
     pub(super) travoes: u8,
@@ -85,6 +87,7 @@ impl Ensaio {
                 estado: true,
                 composto: 16,
                 desgaste: 5.0,
+                kg: None,
                 asa: 0,
                 travoes: 0,
                 pneu: 0,
@@ -212,13 +215,13 @@ impl Ensaio {
                 }
             });
             if self.quadro % 10 == 1 && self.cena.estado {
-                self.dar(
-                    n,
-                    d,
-                    s,
-                    car_status(self.cena.composto, n, 100.0, 1.0),
-                    |_| (),
-                );
+                let kg = self.cena.kg;
+                let b = car_status(self.cena.composto, n, 100.0, 1.0);
+                self.dar(n, d, s, b, |pk| {
+                    if let (Packet::CarStatus(c), Some(kg)) = (pk, kg) {
+                        c.cars[0].fuel_in_tank = kg;
+                    }
+                });
                 let (travoes, pneu) = (self.cena.travoes, self.cena.pneu);
                 let b = damage(self.cena.asa, self.cena.desgaste);
                 self.dar(n, d, s, b, |pk| {

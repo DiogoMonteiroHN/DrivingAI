@@ -26,6 +26,7 @@
 
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;
+use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
 
 pub(super) const CINCO: &str = "Penalização de cinco segundos.";
 const DEZ: &str = "Penalização de dez segundos.";
@@ -59,8 +60,10 @@ pub(super) struct Luta {
     /// O outro carro: metros à frente e para a direita.
     pub outro: (f32, f32),
     pub safety_car: u8,
-    /// Os pacotes da sessão são os de uma corrida.
+    /// Os pacotes da sessão são os de uma corrida, com esta janela de paragem (0: não há).
     pub corrida: bool,
+    pub janela: (u8, u8),
+    pub volta: u8,
     pub nas_boxes: bool,
     /// Velocidade do piloto e do outro carro (m/s).
     pub v: (f32, f32),
@@ -89,6 +92,8 @@ impl Luta {
             outro: LONGE,
             safety_car: 0,
             corrida: false,
+            janela: (0, 0),
+            volta: 1,
             nas_boxes: false,
             v: (MS, MS),
             voltas_antes: None,
@@ -126,7 +131,7 @@ impl Luta {
         let s = self.relogio();
         let (Packet::Motion(mut m), Packet::LapData(mut l)) = (
             two_cars(self.outro.0, self.outro.1).0,
-            com_contadores((1, s * self.v.0, (s * 1e3) as u32), s, self.conta),
+            com_contadores((self.volta, s * self.v.0, (s * 1e3) as u32), s, self.conta),
         ) else {
             unreachable!()
         };
@@ -158,7 +163,7 @@ impl Luta {
         }
         if self.quadro.is_multiple_of(30) {
             let sessao = if self.corrida {
-                race_session(20, 0, 0)
+                race_session(20, self.janela.0, self.janela.1)
             } else {
                 session(0, 30)
             };
@@ -493,6 +498,233 @@ fn with_the_talk_button_down_only_danger_gets_through() {
         b.ate(80.0);
         assert_eq!(b.vezes(CINCO), (1, 1), "{:?}", b.falas);
     }
+}
+
+/// O piloto carrega no botão com um aviso a meio: não o ouviu todo, e em corrida volta a dizer-se do princípio
+/// quando ele acaba. O que pode esperar conta como ouvido; e fora de corrida é como sempre.
+#[test]
+fn a_warning_cut_by_the_talk_button_is_said_again_after_it() {
+    let com = |corrida: bool, aviso: bool| {
+        let mut b = Luta::nova();
+        b.corrida = corrida;
+        b.ate(60.0);
+        let texto = if aviso {
+            b.conta = (0, 5, 0);
+            CINCO
+        } else {
+            let texto = "Poupa os pneus, saídas suaves.";
+            let m = Message::new("x", Topic::Tyres, Priority::Normal, texto, b.pc_ms, 30_000);
+            b.p.arbiter.push(m, &DriverPrefs::default());
+            texto
+        };
+        let s = b.ate_dizer(texto);
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(s + 3.0);
+        assert_eq!(b.vezes(texto).0, 1, "com o botão carregado: {:?}", b.falas);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(s + 20.0);
+        b.vezes(texto).0
+    };
+    assert_eq!((com(true, true), com(true, false)), (2, 1));
+    assert_eq!((com(false, true), com(false, false)), (1, 1));
+}
+
+/// Uma corrida com janela de paragem, já a andar.
+fn com_janela() -> Luta {
+    let mut b = Luta::nova();
+    (b.corrida, b.janela, b.volta) = (true, (4, 8), 2);
+    b.dar(&parse(&lights(b"LGOT")).unwrap());
+    b.ate(60.0);
+    b
+}
+
+/// O piloto fala um segundo por cima da frase que se está a dizer, e só `espera` segundos depois se sabe o que
+/// disse. Devolve o que se vai ouvir.
+fn corta_e_diz(b: &mut Luta, espera: f32, diz: &str) -> Option<String> {
+    let s = b.relogio();
+    b.ate(s + 0.8);
+    b.p.on_wheel_button(true, b.pc_ms);
+    b.ate(s + 1.8);
+    b.p.on_wheel_button(false, b.pc_ms);
+    b.ate(s + 1.8 + espera);
+    b.p.on_driver_said(diz, b.pc_ms)
+}
+
+/// Quanto pode demorar o reconhecimento (s).
+const ESPERAS: [f32; 2] = [0.3, 3.0];
+
+/// Ouviu que é boa altura para parar, e respondeu por cima: o aviso não se diz outra vez, nem antes de se
+/// perceber o que ele disse, nem depois; a seguir vem a resposta. (O mesmo com a chuva e com a última volta da
+/// janela.)
+#[test]
+fn what_he_answered_about_the_stop_is_not_said_again() {
+    const SC: &str = "Safety Car: boa altura para parar.";
+    const CHUVA: &str = "Está a chover: paramos para intermédios.";
+    const ULTIMA: &str = "Última volta da janela: para nesta volta.";
+    for (chave, texto) in [
+        (crate::PLANO_SC, SC),
+        (crate::PLANO_CHUVA, CHUVA),
+        (crate::PLANO_ULTIMA, ULTIMA),
+    ] {
+        for diz in ["Box.", "Fico em pista.", "Mais uma volta."] {
+            for espera in ESPERAS {
+                let mut b = com_janela();
+                match chave {
+                    crate::PLANO_SC => b.safety_car = 1,
+                    // É esta.
+                    crate::PLANO_ULTIMA => b.janela = (1, 2),
+                    _ => {
+                        let (tema, alta) = (Topic::Tyres, Priority::High);
+                        let ttl = crate::PLAN_TTL_MS;
+                        let m = Message::new(chave, tema, alta, texto, b.pc_ms, ttl);
+                        b.p.arbiter.push(m, &DriverPrefs::default());
+                    }
+                }
+                let s = b.ate_dizer(texto);
+                let r = corta_e_diz(&mut b, espera, diz).unwrap();
+                b.ate(s + 25.0);
+                assert_eq!(b.vezes(texto).0, 1, "{diz} {espera}: {:?}", b.falas);
+                let i = b.falas.iter().position(|f| f.texto == texto).unwrap();
+                assert_eq!(b.falas[i + 1].texto, r, "{diz} {espera}: {:?}", b.falas);
+            }
+        }
+    }
+}
+
+/// O mesmo com o lembrete da paragem que ele pediu: corta-o para dizer que afinal fica, ou para confirmar.
+#[test]
+fn the_reminder_he_answers_is_not_said_again() {
+    for diz in ["Afinal não, fico em pista.", "Box."] {
+        for espera in ESPERAS {
+            let mut b = com_janela();
+            b.p.on_driver_said("Box.", b.pc_ms);
+            b.ate(75.0);
+            let s = b.ate_dizer(BOX_NESTA_VOLTA);
+            corta_e_diz(&mut b, espera, diz).unwrap();
+            b.ate(s + 30.0);
+            let vezes = b.vezes(BOX_NESTA_VOLTA).0;
+            assert_eq!(vezes, 1, "{diz} {espera}: {:?}", b.falas);
+        }
+    }
+}
+
+/// O que começou enquanto ele falava ainda não o ouviu: "box" não o cala, se lhe diz o que ele não sabe.
+#[test]
+fn what_he_has_not_heard_about_the_stop_is_still_said() {
+    const SC: &str = "Safety Car: boa altura para parar.";
+    const CHUVA: &str = "Está a chover: paramos para intermédios.";
+    for (chave, texto, diz, vezes) in [
+        // Pediu a paragem sem saber para que pneus.
+        (crate::PLANO_CHUVA, CHUVA, "Box.", 1),
+        (crate::PLANO_CHUVA, CHUVA, "Mais uma volta.", 1),
+        // Fica, sem saber que há um Safety Car.
+        (crate::PLANO_SC, SC, "Mais uma volta.", 1),
+        (crate::PLANO_SC, SC, "Fico em pista.", 1),
+        // Já vai parar.
+        (crate::PLANO_SC, SC, "Box.", 0),
+    ] {
+        let mut b = com_janela();
+        let s = b.relogio();
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(s + 0.7);
+        if chave == crate::PLANO_SC {
+            b.safety_car = 1;
+        } else {
+            let ttl = crate::PLAN_TTL_MS;
+            let m = Message::new(chave, Topic::Tyres, Priority::High, texto, b.pc_ms, ttl);
+            b.p.arbiter.push(m, &DriverPrefs::default());
+        }
+        b.ate(s + 1.8);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(s + 2.3);
+        assert!(b.p.arbiter.waiting(chave), "{diz} {texto}");
+        b.p.on_driver_said(diz, b.pc_ms).unwrap();
+        b.ate(s + 40.0);
+        assert_eq!(b.vezes(texto).0, vezes, "{diz} {texto}: {:?}", b.falas);
+    }
+}
+
+/// Falou de outra coisa, ou não se percebeu nada: o aviso cortado volta, ao fim de pouco tempo e uma vez.
+#[test]
+fn a_cut_warning_still_comes_back_when_he_said_something_else() {
+    const SC: &str = "Safety Car: boa altura para parar.";
+    let volta = |fala: &dyn Fn(&mut Luta)| {
+        let mut b = com_janela();
+        b.safety_car = 1;
+        let s = b.ate_dizer(SC);
+        b.ate(s + 0.8);
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(s + 1.8);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(s + 2.3);
+        fala(&mut b);
+        let outra = b.ate_dizer(SC) - (s + 1.8);
+        b.ate(s + 40.0);
+        assert_eq!(b.vezes(SC).0, 2, "{:?}", b.falas);
+        outra
+    };
+    let pergunta = volta(&|b| {
+        b.p.on_driver_said("Em que volta estamos?", b.pc_ms);
+    });
+    let nada = volta(&|b| b.p.on_driver_not_heard());
+    let sem_saber = volta(&|_| ());
+    assert!(pergunta < 3.0 && nada < 3.0, "{pergunta} {nada}");
+    assert!((3.9..4.5).contains(&sem_saber), "{sem_saber}");
+    // Quer parar noutra volta: o que ainda não ouviu diz-se.
+    let mut b = com_janela();
+    b.p.set_conversation_duration(b.pc_ms, Duration::from_secs(5));
+    b.safety_car = 1;
+    b.ate(62.0);
+    assert!(b.p.arbiter.waiting(crate::PLANO_SC));
+    b.p.on_driver_said("Vou parar na volta doze.", b.pc_ms);
+    assert!(b.p.arbiter.waiting(crate::PLANO_SC));
+}
+
+/// Cortou a frase e pediu "repete": ouve-a mais uma vez, e não duas. Depois de ela ter voltado, "repete" é outra
+/// vez.
+#[test]
+fn repeat_after_a_cut_is_heard_once() {
+    for espera in ESPERAS {
+        let mut b = Luta::nova();
+        b.corrida = true;
+        b.ate(60.0);
+        b.conta = (0, 5, 0);
+        let s = b.ate_dizer(CINCO);
+        assert_eq!(corta_e_diz(&mut b, espera, "Repete."), None);
+        b.ate(s + 20.0);
+        assert_eq!(b.vezes(CINCO).0, 2, "{espera}: {:?}", b.falas);
+        // Já se ouviu inteira.
+        assert_eq!(b.p.on_driver_said("Repete.", b.pc_ms), None);
+        b.ate(s + 40.0);
+        assert_eq!(b.vezes(CINCO).0, 3, "{espera}: {:?}", b.falas);
+    }
+    // O aviso já tinha esperado muito pela vez: não se perde por isso.
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.ate(60.0);
+    b.p.set_conversation_duration(b.pc_ms, Duration::from_secs(15));
+    b.conta = (0, 5, 0);
+    b.ate(73.0);
+    let s = b.ate_dizer(CINCO);
+    assert_eq!(corta_e_diz(&mut b, 0.5, "Repete."), None);
+    b.ate(s + 20.0);
+    assert_eq!(b.vezes(CINCO).0, 2, "{:?}", b.falas);
+    // Também com um toque no botão.
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.ate(60.0);
+    b.conta = (0, 5, 0);
+    let s = b.ate_dizer(CINCO);
+    b.ate(s + 0.8);
+    b.p.on_wheel_button(true, b.pc_ms);
+    b.ate(s + 1.8);
+    b.p.on_wheel_button(false, b.pc_ms);
+    b.ate(s + 2.0);
+    b.p.on_wheel_button(true, b.pc_ms);
+    b.ate(s + 2.1);
+    b.p.on_wheel_button(false, b.pc_ms);
+    b.ate(s + 20.0);
+    assert_eq!(b.vezes(CINCO).0, 2, "{:?}", b.falas);
 }
 
 /// O que esperava quando o piloto entrou nas boxes: as distâncias e "poupa os pneus" já não
