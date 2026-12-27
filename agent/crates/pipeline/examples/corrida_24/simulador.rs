@@ -110,6 +110,8 @@ pub struct Opcoes {
     /// Curvas onde o piloto erra (a primeira é a 1): em 3 de cada 4 voltas, e nunca na volta 2, que
     /// fica como referência.
     pub vicios: Vec<(u8, Vicio)>,
+    /// Erros soltos, que não se repetem: a volta, a curva e o que ele lá faz mal.
+    pub soltos: Vec<(u8, u8, Vicio)>,
     pub ers: PerfilErs,
     /// Voltas em que o piloto tem Overtake, dos 30 % da volta até à meta. Vazio: como nos exemplos,
     /// sempre disponível, e ativo a fundo.
@@ -157,6 +159,7 @@ impl Default for Opcoes {
             pacote_16: true,
             janela: (0, 0),
             vicios: Vec::new(),
+            soltos: Vec::new(),
             ers: PerfilErs::default(),
             overtake_nas_voltas: Vec::new(),
             combustivel_kg: 0.0,
@@ -487,10 +490,13 @@ impl Corrida {
     /// Quanto o piloto abranda por errar, a `d` metros da volta `volta` ([`Opcoes::vicios`]).
     fn erro(&self, volta: u8, d: f64) -> f64 {
         let erros = self.o.vicios.iter().enumerate();
-        erros
-            // Cada vício descansa numa volta diferente das quatro.
-            .filter(|(k, _)| volta != 2 && (usize::from(volta) + k) % 4 < 3)
-            .find_map(|(_, &(curva, vicio))| {
+        // Cada vício descansa numa volta diferente das quatro.
+        let erros = erros.filter(|(k, _)| volta != 2 && (usize::from(volta) + k) % 4 < 3);
+        let soltos = self.o.soltos.iter().filter(|e| e.0 == volta);
+        soltos
+            .map(|e| (e.1, e.2))
+            .chain(erros.map(|(_, e)| *e))
+            .find_map(|(curva, vicio)| {
                 let (apex, vmin, _) = CURVAS[usize::from(curva) - 1];
                 vicio.ritmo(d - apex * f64::from(self.o.pista_m), vmin / 3.6)
             })
@@ -535,7 +541,7 @@ impl Corrida {
         for i in 0..self.o.em_pista {
             let ruido = self.acaso();
             let (t, mut ritmo) = (self.t, self.o.ritmo[i]);
-            if i == eu && !self.o.vicios.is_empty() {
+            if i == eu && !(self.o.vicios.is_empty() && self.o.soltos.is_empty()) {
                 let (volta, d) = self.onde(i);
                 ritmo *= self.erro(volta, d);
             }

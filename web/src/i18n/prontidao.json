@@ -12,15 +12,15 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": true,
+      "pronta": false,
       "site": {
         "faltam": 0
       },
       "suspeitos": 2,
       "voz": {
-        "faltam": 0,
+        "faltam": 4,
         "gravadas": 1515,
-        "total": 1515
+        "total": 1519
       }
     },
     "es-ES": {
@@ -34,15 +34,15 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": true,
+      "pronta": false,
       "site": {
         "faltam": 0
       },
       "suspeitos": 1,
       "voz": {
-        "faltam": 0,
+        "faltam": 4,
         "gravadas": 1515,
-        "total": 1515
+        "total": 1519
       }
     },
     "pt-BR": {
@@ -56,15 +56,15 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": true,
+      "pronta": false,
       "site": {
         "faltam": 0
       },
       "suspeitos": 3,
       "voz": {
-        "faltam": 0,
+        "faltam": 4,
         "gravadas": 1515,
-        "total": 1515
+        "total": 1519
       }
     },
     "pt-PT": {
@@ -78,15 +78,15 @@
       "motor": {
         "faltam": 0
       },
-      "pronta": true,
+      "pronta": false,
       "site": {
         "faltam": 0
       },
       "suspeitos": 5,
       "voz": {
-        "faltam": 0,
+        "faltam": 4,
         "gravadas": 1515,
-        "total": 1515
+        "total": 1519
       }
     }
   }

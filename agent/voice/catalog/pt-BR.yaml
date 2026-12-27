@@ -1526,3 +1526,7 @@ frases:
   - {id: energy.battery_half, tipo: fim, texto: "Bateria pela metade."}
   - {id: wing.front_more, tipo: fim, texto: "Asa dianteira mais um."}
   - {id: wing.front_less, tipo: fim, texto: "Asa dianteira menos um."}
+  - {id: pass.late, tipo: fim, texto: "Você freou tarde."}
+  - {id: pass.early, tipo: fim, texto: "Você freou cedo."}
+  - {id: pass.slow, tipo: fim, texto: "Você passou devagar."}
+  - {id: pass.throttle, tipo: fim, texto: "Você acelerou tarde."}

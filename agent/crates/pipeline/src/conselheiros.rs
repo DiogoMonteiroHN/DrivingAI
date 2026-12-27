@@ -8,7 +8,7 @@
 use drivingai_core::Lap;
 use drivingai_engineer::arbiter::CORNER_KEY;
 use drivingai_engineer::car_health::HealthCall;
-use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY};
+use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, SLIP_KEY};
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::{DrivingMode, Message, Orders, Priority, ShadowLine};
@@ -161,7 +161,7 @@ impl Pipeline {
             PLANO_JANELA | PLANO_ULTIMA | PLANO_SC | PLANO_CHUVA => {
                 self.seguir_plano.unheard(texto);
             }
-            ANNOUNCE_KEY | CONFIRM_KEY => {}
+            ANNOUNCE_KEY | CONFIRM_KEY | SLIP_KEY => {}
             k if k.starts_with(CORNER_KEY) => {}
             _ => volta = false,
         }

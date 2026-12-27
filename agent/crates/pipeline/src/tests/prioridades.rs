@@ -592,7 +592,7 @@ fn nothing_is_asked_for_the_lap_after_the_stop() {
 }
 
 /// "Diz-me à saída" vale para as prioridades: diz-se à saída da curva, para a volta seguinte. "Trava mais
-/// tarde" não se diz lá. Fora de corrida fica como estava.
+/// tarde" não se diz lá. Fora de corrida fica como estava. (O que uma curva acabou de custar é sempre lá.)
 #[test]
 fn told_after_the_corner_when_the_driver_asks() {
     let com = |erro: &Corners| {
@@ -610,16 +610,22 @@ fn told_after_the_corner_when_the_driver_asks() {
         let ditas = ditas.map(|f| (f.0, (700.0..1_000.0).contains(&f.1), f.2.clone()));
         ditas.collect::<Vec<_>>()
     };
+    let custou = "Curva 1: mais quatro décimas. Passaste devagar.".to_string();
     let frase = "Curva 1: leva mais velocidade.".to_string();
     assert_eq!(
         com(&devagar()),
-        [(7, true, frase.clone()), (8, true, frase)]
+        [
+            (5, true, custou),
+            (7, true, frase.clone()),
+            (8, true, frase)
+        ]
     );
     assert_eq!(com(&cedo()), []);
 }
 
-/// Fora da primeira curva, diz-se na meta onde se perdeu mais; "só o essencial" não o diz. Quando ele a
-/// faz bem duas vezes seguidas, ouve-o uma vez, à saída.
+/// À primeira vez diz-se o que a curva custou; quando já se repete, na meta, onde se perdeu mais, e na reta
+/// o que fazer. "Só o essencial" só diz o que fazer. Quando ele a faz bem duas vezes seguidas, ouve-o uma
+/// vez, à saída.
 #[test]
 fn from_the_announcement_to_the_praise() {
     let mut erro = TRACK;
@@ -636,9 +642,15 @@ fn from_the_announcement_to_the_praise() {
     let conselho = (8, "A seguir, curva 3: leva mais velocidade.".to_string());
     let elogio = (9, "Curva 3: muito bem, igual à referência.".to_string());
     let anuncio = (8, "Onde perdeste mais tempo foi na curva 3.".to_string());
+    let custou = "Curva 3: mais três décimas. Passaste devagar.";
     assert_eq!(
         corre(Detail::Normal),
-        [anuncio, conselho.clone(), elogio.clone()]
+        [
+            (5, custou.into()),
+            anuncio,
+            conselho.clone(),
+            elogio.clone()
+        ]
     );
     assert_eq!(corre(Detail::Minimal), [conselho, elogio]);
 }
@@ -888,7 +900,8 @@ fn the_best_lap_only_asks_for_what_can_still_be_asked() {
         e.voltas(8..=10, &cedo());
         muda(&mut e);
         e.voltas(11..=11, &melhor);
-        e.volta(12, &TRACK, depois);
+        // As outras duas continuam bem: nenhuma acabou de custar tempo.
+        e.volta(12, &[TRACK[0], melhor[1], melhor[2]], depois);
         let ditas = e.falas.iter().filter(|f| f.2.starts_with("Boa volta"));
         ditas.map(|f| (f.0, f.2.clone())).collect::<Vec<_>>()
     };

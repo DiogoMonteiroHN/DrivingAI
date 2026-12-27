@@ -6,8 +6,10 @@ use crate::official::OfficialCorner;
 use crate::testlaps::{LEN, Spec, make_lap, spec};
 use Erro::*;
 
+mod passagem;
+
 /// O que o piloto faz mal numa curva.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Erro {
     /// Trava tantos metros antes.
     Cedo(f32),
@@ -97,6 +99,9 @@ struct Corrida {
     sujo: std::ops::Range<f32>,
     /// O que se entregou: volta, metros e o que era.
     ditas: Vec<(u8, f32, PriorityCall)>,
+    /// Também se diz o que uma curva acabou de custar?
+    passa: bool,
+    passagens: Vec<(u8, f32, Slip)>,
     /// A linha da sombra com as passagens da última volta que fechou.
     contadas: ShadowLine,
 }
@@ -124,6 +129,8 @@ impl Corrida {
             n: 1,
             sujo: 0.0..0.0,
             ditas: Vec::new(),
+            passa: false,
+            passagens: Vec::new(),
             contadas: ShadowLine::new(0, "", ""),
         }
     }
@@ -166,8 +173,14 @@ impl Corrida {
                 orders: &self.orders,
             };
             let c = self.p.on_progress(&s[..=i], &h, &self.coach, &self.prefs);
+            let passou = (self.passa).then(|| self.p.slip(&s[..=i], &h, &self.coach, &self.prefs));
             if let Some(c) = c {
                 self.diz(c, d);
+            } else if let Some(s) = passou.flatten() {
+                if self.ouve {
+                    self.p.slip_heard(&s, self.n, d);
+                }
+                self.passagens.push((self.n, d, s));
             }
         }
     }
@@ -1168,6 +1181,8 @@ fn a_short_straight_uses_the_one_before() {
             lap: 2,
             stint: 0,
             ms: 3_000.0,
+            into_ms: None,
+            entry_kmh: None,
             seen: *curva,
             clean: true,
             car: None,
@@ -1551,6 +1566,8 @@ fn passa(lap: u8, perdeu: f32, trava: f32, minima: f32, acelera: f32) -> Pass {
         lap,
         stint: 0,
         ms: 5_000.0 + perdeu,
+        into_ms: None,
+        entry_kmh: None,
         seen,
         clean: true,
         car: Some(MACIOS),

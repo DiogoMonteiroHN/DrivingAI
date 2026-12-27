@@ -249,6 +249,7 @@ O primeiro ato do P0a é conferir `Message`, `DrivingState` e `poll` no `main` e
 | Não melhorou, ou só um bocado | Só mais uma vez, com os metros que ainda faltam | Na volta seguinte | Depois disso larga a curva, calado |
 | Fez o que se pediu e está igual à melhor passagem dele | "Curva oito, muito bem, igual à referência." `corner.8` + `corner.good` | À saída dessa curva | Nunca diz que piorou |
 | Fez o que se pediu e já perde pouco (menos de 150 ms) | "Boa travagem." `praise.good_braking` se o erro era travar; senão "Isso mesmo." `praise.thats_it` | À saída dessa curva | Igual |
+| Uma curva acabou de lhe custar claramente mais do que costuma, **mesmo que não se repita** | "Curva oito: mais três décimas. Travaste tarde." `corner.8` + `delta.plus.3` + `pass.late` (**por gravar**) | À saída dessa curva | "O que uma curva acabou de custar", em baixo |
 | Melhor volta com uma prioridade de travagem aberta | "Boa volta! Mas ainda há tempo na travagem da curva oito." `praise.good_lap` + `praise.more_in_braking` + `corner.end.8` | Na meta, no lugar do elogio simples | Carros perto |
 
 **Acertos depois de duas revisões do código** (onde o resto desta secção for diferente, vale isto):
@@ -451,6 +452,100 @@ onde iam os outros carros, por isso a contagem em tempo não se mediu lá. Só u
 - Um erro que o piloto faz em **todas** as voltas não se vê, porque só há a condução dele para comparar.
 - Com trânsito quase sempre (70 % das voltas), só havia prioridade em 26 % das corridas (medido antes desta afinação). É de propósito: atrás de outro carro não há conselho justo.
 
+### O que uma curva acabou de custar
+
+**Porquê.** As prioridades só falam de erros que se repetem. Quem conduz de forma irregular quase não repete nenhum de uma volta para a outra, e ficava sem ajuda.
+
+**O que o piloto ouve**, à saída da curva: "Curva oito: mais três décimas. Travaste tarde." É um facto do que aconteceu. Não pede metros nem manda fazer nada (marca **nada**). Dura cerca de 3 s [calc]. As quatro
+causas ainda não têm áudio (secção 12): **até lá a frase não sai, nem metade.**
+
+**Quando se diz**
+- Logo à saída da curva, se couber antes da travagem seguinte. Se não couber, espera até 15 s por uma reta; depois disso cala-se.
+- As curvas que acabam nos últimos 800 m da volta esperam pela meta: antes dela o carro ainda pode ir às boxes. Se entrar, não se diz nada. Passada a meta, espera pelos primeiros metros que o jogo der da
+  volta nova: sem eles não se sabe quanto falta para travar, e a frase podia acabar em cima da primeira travagem.
+- Uma por volta, tanto na volta do erro como na volta em que se ouve; a mesma curva só passadas cinco voltas; oito por corrida. Só conta como dita se se ouvir.
+- Cede a tudo: nunca gasta o último lugar das frases da volta, e sai depois dos conselhos das prioridades. O que elas escolhem é exatamente o mesmo, com e sem ela.
+
+| Regra | Número | Donde vem |
+|---|---|---|
+| Perda contra a melhor passagem limpa dele nessa curva, com um carro parecido, sem a perda comum | 200 ms ou mais | [sim], em baixo |
+| Grande demais para ser um erro de condução normal | mais de 1 s: cala-se | [nosso] |
+| E pior do que o meio das passagens dele nessa curva | sempre | [sim] |
+| Passagens limpas com que comparar | 3 ou mais | [sim] |
+| Perda comum | a maior de duas: o meio das outras curvas já feitas nesta volta (três ou mais), ou o da última volta fechada | [sim] |
+| Chegou à curva mais devagar do que na melhor passagem | 10 km/h ou mais: cala-se, o erro foi antes | [sim] |
+
+**O tempo que se diz** conta-se contra o meio das duas melhores passagens, porque uma só pode ter sido sorte, e arredonda-se para baixo. Menos de uma décima não se diz (com o piloto em ritmo, menos de duas).
+
+**A causa** é a primeira que se vir. Sem nenhuma clara, cala-se:
+
+| Causa | Quando |
+|---|---|
+| "Travaste tarde." | travou mais de 15 m depois da melhor passagem, e passou mais de 5 km/h mais devagar. E também pior do que ele costuma lá (o meio das passagens dele): travou pelo menos 8 m depois, e passou pelo menos 8 km/h mais devagar [sim] |
+| "Travaste cedo." | travou mais de 15 m antes, e pelo menos 60 % da perda foi antes do ponto mais lento |
+| "Passaste devagar." | mais de 5 km/h a menos no ponto mais lento, sem ter travado mais tarde |
+| "Aceleraste tarde." | a fundo mais de 20 m depois, com 60 % da perda depois do ponto mais lento. Só se o resto da curva foi igual (travagem até 8 m depois, velocidade até 3 km/h a menos): acelerar tarde é muitas vezes o fim de outro erro |
+
+**Cala-se** com um carro à frente, atrás ou ao lado nessa curva; se viu um carro parado ou lento mais à frente ao fazê-la, ou nos 400 m antes dela (abrandou por ele, talvez porque o engenheiro o avisou);
+com amarela, Safety Car, boxes ou volta de saída, e no resto da volta em que o Safety Car recolhe (os pneus e os travões estão frios); com a volta anulada, chuva, dano, ou sem se saber como está o carro (iRacing, ACC e LMU); onde se
+mandou levantar o pé, e nas causas que uma ordem de poupar explica; num pneu que escorrega lá (menos "Travaste tarde."); com o tema calado, em "só o essencial" e nas duas últimas voltas. Também na curva da prioridade
+em curso, se já se ouviu ou se a causa é outra, e nas curvas que as prioridades já fecharam. Enquanto espera pela vez, tudo isto se volta a ver; um flashback tira-a da fila.
+
+**Quantas vezes engana**, no simulador da afinação de 27/12, com o código final e 400 corridas por linha [sim]. "Causa errada" é a que se diz explicar menos de um quarto do tempo perdido; "tempo a mais" é dizer
+mais do dobro do verdadeiro.
+
+| Corridas (22 voltas, salvo onde se diz) | Frases por corrida | Corridas com alguma, em 100 | Causa errada, % das frases | Tempo a mais, % das frases |
+|---|---|---|---|---|
+| Piloto irregular, sem vícios | 2,0 | 88 | 0,9 | 0,0 |
+| Piloto irregular, com erros soltos | 2,1 | 88 | 0,8 | 0,0 |
+| Piloto irregular, com erros soltos e uma curva em que varia mais | 2,5 | 95 | 4,3 | 0,0 |
+| Piloto irregular, com erros soltos e dois vícios | 2,4 | 93 | 2,9 | 0,0 |
+| Piloto irregular, com erros soltos, metade das voltas em trânsito | 1,5 | 79 | 1,0 | 0,0 |
+| Sem vícios | 1,1 | 70 | 0,0 | 0,0 |
+| Dois vícios | 1,7 | 82 | 2,3 | 0,0 |
+| Dois vícios, metade das voltas em trânsito | 1,2 | 70 | 2,4 | 0,0 |
+| Dois vícios grandes, 0,4 a 0,7 s | 1,7 | 84 | 4,1 | 0,1 |
+| Dois vícios, pista a molhar-se | 0,7 | 52 | 3,2 | 0,0 |
+| 12 voltas, dois vícios | 0,3 | 24 | 1,9 | 0,0 |
+| 35 voltas, piloto irregular com erros soltos | 4,2 | 99 | 1,0 | 0,0 |
+| 35 voltas, uma paragem, quatro vícios | 4,2 | 98 | 3,4 | 0,0 |
+| Jogo que não diz como está o carro | 0 | 0 | | |
+
+**Porque são 200 ms.** Combinou-se que só servia com a causa errada abaixo de 7 % em todas as corridas inventadas, e o tempo a mais em 1 % das frases no máximo. Nos 27 tipos de corrida medidos, o pior deu 4,3 % e
+0,1 %. Com 250 ms ouviam-se menos e o acerto era o mesmo (no pior caso 5,9 % com 250 e 5,1 % com 200). Esta comparação é de antes dos últimos acertos (carro parado à frente, volta em que o Safety Car recolhe, uma por
+volta também para quem ouve, "Travaste tarde." mais exigente) e não se repetiu.
+
+Por causa, nos 27 tipos juntos: "Travaste cedo." falha 0,4 %, "Travaste tarde." 1,2 %, "Passaste devagar." 2,2 % e "Aceleraste tarde." 2,9 %. O tempo que se diz fica, ao meio, 0,12 a 0,18 s abaixo do verdadeiro.
+
+**"Travaste tarde." é a que mais engana onde o piloto varia muito numa curva: 17 em 64.** São quase todas passagens em que ele travou mesmo mais tarde mas perdeu o tempo à saída; no simulador uma coisa não puxa a
+outra, numa pista costuma puxar. Foi por isso que passou a pedir também que seja pior do que ele costuma. Erradas em todas as que se ouviram, em 600 corridas de cada tipo, com outras sementes [sim]:
+
+| Piloto irregular, com erros soltos | Só contra a melhor passagem | E 8 m depois do costume | E 8 km/h mais devagar do que o costume (ficou) |
+|---|---|---|---|
+| e uma curva em que varia mais | 42 em 119 | 31 em 107 | 19 em 95 |
+| sem mais nada | 12 em 109 | 8 em 104 | 3 em 98 |
+| e dois vícios | 12 em 175 | 8 em 111 | 4 em 94 |
+
+O preço está na última linha: quem trava tarde por hábito ouve menos esta frase (as certas passam de 163 a 90). Esse erro fica para as prioridades, que são quem fala dos que se repetem.
+
+**A segurança**, com o código final: em 360 corridas pôs-se um incidente por cima ou perto de cada uma destas frases (428). Os 3820 avisos de segurança, de regras e de chuva saíram no mesmo instante com e sem elas; 97
+começaram a meio de uma, que se cala. Das outras 3226 frases, 15 mudaram de hora ou perderam-se: 14 distâncias e uma de combustível. Em quatro tipos de corrida medidos com e sem estas frases, ouve-se no máximo cerca de
+2 em cada 100 conselhos a menos (com quatro vícios: 4,05 por corrida em vez de 4,09).
+
+**O que se experimentou e se recusou:**
+- dizê-la na meta (ouvia-se cerca de 50 s depois da curva) ou na reta antes da mesma curva (soa a instrução para um erro que quase nunca volta);
+- só o tempo, sem a causa: não diz o que fazer com ele;
+- "Onde mais varias é na curva N.": a meio da corrida ainda não se sabe, e estaria errada 40 a 82 vezes em 100 quando nenhuma curva se destaca [sim]. Fica para o debrief.
+
+**Limites que ficam:**
+- É informação, não tempo ganho: o erro quase nunca volta na volta seguinte, por isso não se medem nem se prometem segundos.
+- Pode ouvir-se com atraso: ao meio 3 a 4 s depois da curva, e numa em cada dez vezes 12 s ou mais [sim]. Diz sempre o número da curva, mas o piloto pode já ir noutra.
+- Se a entrada das boxes ficar a mais de 800 m da meta, só vale o jogo dizer a tempo que o carro lá está.
+- Quem trava mais de 50 m antes do costume não ouve nada: já vai mais devagar no princípio do troço, e parece que o erro foi na curva anterior.
+- O piloto do simulador faz erros independentes uns dos outros. Num a sério, travar tarde e passar devagar andam juntos.
+- Muito raramente a prioridade seguinte pede o contrário na mesma curva: "Travaste tarde." e, duas voltas depois, "trava 15 metros mais tarde". Foram 4 vezes em 10 800 corridas. As duas são verdade, uma sobre essa volta
+  e a outra sobre o costume, mas pode baralhar.
+
 ### Melhores passagens de outras sessões (em sombra na 0.2.4)
 Guarda-se no PC a melhor passagem por curva: pista, jogo, carro, condição, composto e combustível. Serve para apanhar o erro de todas as voltas e para falar mais cedo na corrida.
 Na 0.2.4 só escreve: "à volta 3 escolhia a curva X; à volta 8 escolheu a Y". Quando falar, será só para acelerador, mudança e "trava mais cedo", **nunca "mais tarde"**.
@@ -492,14 +587,30 @@ impl Priorities {
 /// O último sítio numa reta que deixa acabar a tempo. `true` = é a reta dessa curva ("A seguir").
 pub fn say_slot(coach: &LiveCoach, corner: &Corner, need_ms: u32) -> Option<(SayWindow, bool)>;
 ```
+
+`engineer/src/priorities/slip.rs` (novo, puro): o que uma curva acabou de custar
+```rust
+pub const SLIP_KEY: &str = "prioridade.passagem";   pub const SLIP_WAIT_MS: u64 = 15_000;   pub const SLIP_LAST_M: f32 = 800.0;
+pub enum Slipped { Late, Early, Slow, Throttle }
+pub struct Slip { pub corner: u8, pub apex_m: f32, pub from_m: f32, pub end_m: f32, pub lap: u8, pub said_ms: f32, pub why: Slipped }
+pub fn slip_text(s: &Slip) -> String;                            // "Curva 8: mais três décimas. Travaste tarde."
+
+impl Priorities {
+    pub fn slip(&mut self, s: &[Sample], h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> Option<Slip>;   // a seguir a cada `on_progress`
+    pub fn slip_can_go(&self, s: &Slip, h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> bool;            // os limites e o que se passa
+    pub fn slip_serves(&self, s: &Slip, h: &Here, coach: &LiveCoach, prefs: &DriverPrefs) -> bool;            // só o que se passa, enquanto espera
+    pub fn slip_heard(&mut self, s: &Slip, lap: u8, d: f32);     // só aqui conta para os limites
+    pub fn slip_unheard(&mut self, s: &Slip);                    // cortada a meio e já não se repete
+}
+```
 - **`Option` quer dizer "não se sabe".** Sem número de voltas, não se cala no fim. Sem saber de carros perto (iRacing, ACC e LMU só publicam o carro do piloto), pedem-se 4 das 5
   passagens para todos os erros e nunca se diz "mais tarde".
 - "Mais tarde" e "acelera a fundo mais cedo" só saem com "A seguir", nunca com uma curva pelo meio. Os outros podem ter até três.
 - Guarda no máximo 8 voltas inteiras (as que são a melhor passagem de alguma curva), cerca de 130 KB cada [calc].
-- Chaves: `prioridade.anuncio` e `prioridade.confirma` (`Normal`), `corner.N` para o conselho.
+- Chaves: `prioridade.anuncio` e `prioridade.confirma` (`Normal`), `corner.N` para o conselho, `prioridade.passagem` (`Low`) para o que uma curva acabou de custar.
 
 ### Ficheiros
-Novos: `engineer/src/priorities.rs`, `engineer/src/priorities/tests.rs`, `app/src/passagens.rs` (as melhores passagens no disco). Muda: `pipeline/src/conselheiros/prioridades.rs`,
+Novos: `engineer/src/priorities.rs`, `engineer/src/priorities/slip.rs`, `engineer/src/priorities/tests.rs`, `app/src/passagens.rs` (as melhores passagens no disco). Muda: `pipeline/src/conselheiros/prioridades.rs`,
 `engineer/src/praise.rs` (texto composto da melhor volta).
 
 ### Testes
@@ -531,6 +642,15 @@ Novos: `engineer/src/priorities.rs`, `engineer/src/priorities/tests.rs`, `app/sr
 - Duas voltas anuladas seguidas: a linha da sombra diz "anulada" nas duas.
 - "Repete" com um carro à frente: em treino e em qualificação ouve-se o mesmo texto; em corrida, "mais tarde" não.
 - Falta combustível e há um vício na mesma curva: só se ouve levantar o pé. **Nunca duas instruções opostas na mesma curva em 2 voltas seguidas.**
+- O que uma curva acabou de custar: um erro solto ouve-se uma vez, com o tempo e a causa certos, e acaba antes da travagem seguinte. 197 ms, mais de 1 s, a volta toda mais lenta, menos de três passagens (ou com outros
+  pneus), 10 km/h a menos à entrada ou sem causa clara: calado. Uma passagem com sorte não aumenta o que se diz. Travou onde costuma e só a melhor passagem é que travou antes: não é "Travaste tarde.".
+- Um carro parado ou lento à frente antes da curva, ao fazê-la ou logo a seguir a ela, também do outro lado da meta: calado. Se só o viu depois: diz-se. O Safety Car (ou o virtual) recolhe a meio da volta, ou é a
+  volta de saída das boxes: calado até à volta seguinte.
+- Os primeiros pacotes da volta ainda trazem a distância da anterior, e a primeira travagem é logo ali: a frase sai no mesmo sítio, depois da curva.
+- Última curva e boxes a seguir: nada. Sem boxes: diz-se depois da meta. Amarela, Safety Car, volta anulada, asa partida ou chuva com ela à espera: não se ouve. Mais de 15 s à espera: não se ouve, nem conta.
+- Um flashback tira-a da fila. Cortada a meio por um aviso, diz-se outra vez se ainda servir; se não, não conta como dita.
+- Uma por volta (também para quem ouve: a da última curva diz-se já na volta seguinte), a mesma curva só passadas cinco (a quatro cala-se), oito por corrida, nunca o último lugar da volta, nunca um tema calado. Sem os quatro áudios não sai nada, nem no painel da equipa.
+- As mesmas voltas com e sem ela: as prioridades dizem exatamente o mesmo, no mesmo sítio, e os avisos de segurança, regras e chuva saem no mesmo instante.
 - **Testes que mudam:** `pipeline/src/tests/justo.rs` e os outros que esperam conselhos do treinador antigo numa sessão de corrida passam para sessão de treino; os mesmos cenários
   repetem-se em corrida contra `Priorities`.
 
@@ -1012,6 +1132,7 @@ como "não se sabe". Nos três primeiros nunca se diz "trava mais tarde", porque
 | A tua última volta foi de T. / Ainda não tens nenhuma volta válida. | `voice.last_lap` + `time.*` / `voice.no_valid_lap` | nada |
 | Estás a mais de dez segundos do carro da frente (de trás). | `gap.start` + `gap.ahead.many` (`gap.behind.many`) | nada |
 | Tens os detalhes no painel. | `summary.see_panel` | nada |
+| Curva N: mais X décima(s). Travaste tarde. / Travaste cedo. / Passaste devagar. / Aceleraste tarde. | `corner.N` + `delta.plus.X` + `pass.late` / `pass.early` / `pass.slow` / `pass.throttle` (**os quatro por gravar**). N de 1 a 30, X de 1 a 9 | nada |
 | A seguir, curva N, acelera com suavidade à saída. / menos volante na entrada. / acelera um pouco mais tarde. | `corner.next.N` + `rain.smooth_throttle` / `limits.tip_less_steer` / `limits.tip_throttle_later` | conduzir |
 
 "Poupa combustível, levanta o pé antes das travagens." já existe e leva a marca **nada**: é um pedido geral, para cumprir quando puder.
@@ -1027,9 +1148,21 @@ como "não se sabe". Nos três primeiros nunca se diz "trava mais tarde", porque
 | 3 | "Os pneus estão bem." | P2 e P4 |
 | 4 | "Bateria a meio." | P2 |
 | 5 | "Asa da frente mais um." e "Asa da frente menos um." | Conselho da asa, mais tarde |
+| 6 | Os quatro fins de "Curva N: mais X décimas.", na tabela em baixo | P1: o que uma curva acabou de custar. Só funciona com os quatro |
 
-São 6 frases em 4 línguas, 24 gravações: 1 a 7 cêntimos de dólar no total, pelos preços do manifesto [calc]. Só depois do P5 confirmado: "Estás a bloquear as rodas da frente.",
-"Passa a travagem um ponto para trás." e "para a frente.", "Diferencial menos cinco.".
+**As da ordem 1 a 5 já estão gravadas nas 4 línguas** (estão nos manifestos). **Só faltam as da ordem 6:** 4 frases curtas em 4 línguas, 16 gravações.
+
+| Id (`tipo: fim`) | pt-PT | pt-BR | en-GB | es-ES |
+|---|---|---|---|---|
+| `pass.late` | Travaste tarde. | Você freou tarde. | You braked late. | Frenaste tarde. |
+| `pass.early` | Travaste cedo. | Você freou cedo. | You braked early. | Frenaste pronto. |
+| `pass.slow` | Passaste devagar. | Você passou devagar. | You were slow mid-corner. | Pasaste despacio. |
+| `pass.throttle` | Aceleraste tarde. | Você acelerou tarde. | You were late on the throttle. | Aceleraste tarde. |
+
+Estes quatro já estão no catálogo (`agent/voice/catalog/`), sem áudio; as traduções estão por rever. Enquanto faltarem, a prontidão das línguas diz "faltam 4" em cada uma, e nenhuma pode subir de estado no Super
+Admin. Depois de gravar: `scripts/voz/frases_web.py`, `scripts/prontidao-linguas.py`, e alguém ouve as junções nas 4 línguas. No código não muda nada: a frase passa a ouvir-se sozinha.
+
+Só depois do P5 confirmado: "Estás a bloquear as rodas da frente.", "Passa a travagem um ponto para trás." e "para a frente.", "Diferencial menos cinco.".
 
 ---
 

@@ -1526,3 +1526,7 @@ frases:
   - {id: energy.battery_half, tipo: fim, texto: "Battery's at half."}
   - {id: wing.front_more, tipo: fim, texto: "Front wing up one."}
   - {id: wing.front_less, tipo: fim, texto: "Front wing down one."}
+  - {id: pass.late, tipo: fim, texto: "You braked late."}
+  - {id: pass.early, tipo: fim, texto: "You braked early."}
+  - {id: pass.slow, tipo: fim, texto: "You were slow mid-corner."}
+  - {id: pass.throttle, tipo: fim, texto: "You were late on the throttle."}

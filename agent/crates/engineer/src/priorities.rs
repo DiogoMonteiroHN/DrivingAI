@@ -30,7 +30,14 @@ use crate::orders::Orders;
 use crate::prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, Topic};
 use crate::shadow::ShadowLine;
 use crate::speech::Recorded;
-use crate::speech::corrida::{MAIS_VELOCIDADE, com_numero};
+use crate::speech::corrida::{
+    MAIS_VELOCIDADE, PASSAGEM_ACELERADOR, PASSAGEM_CEDO, PASSAGEM_DEVAGAR, PASSAGEM_TARDE,
+    com_numero, passagem,
+};
+
+mod slip;
+
+pub use slip::{SLIP_KEY, SLIP_LAST_M, SLIP_WAIT_MS, Slip, Slipped, slip_text};
 
 /// Contam as últimas passagens limpas na curva, dentro das últimas voltas, com o mesmo erro em pelo
 /// menos tantas.
@@ -140,8 +147,11 @@ pub enum PriorityCall {
 struct Pass {
     lap: u8,
     stint: u16,
-    /// Tempo no troço da curva.
+    /// Tempo no troço da curva, e a parte dele até ao ponto mais lento.
     ms: f32,
+    into_ms: Option<f32>,
+    /// A velocidade com que lá chegou.
+    entry_kmh: Option<f32>,
     /// Como ele a fez.
     seen: Corner,
     clean: bool,
@@ -726,6 +736,8 @@ pub struct Priorities {
     shadow: Vec<ShadowLine>,
     /// A última volta que fechou.
     lap: u8,
+    /// A passagem que acabou de custar tempo, para quem quase não repete erros.
+    slips: slip::Slips,
     recorded: Recorded,
 }
 
@@ -961,22 +973,15 @@ impl Priorities {
         self.place(e.corners);
         for i in 0..self.sites.len() {
             let place = self.sites[i].place;
-            let Some((ms, seen)) = measured(samples, &place) else {
+            let clean = !self.is_dirty(n, &place) && !e.orders.corner_taken(place.number);
+            let Some(pass) = Pass::measure(samples, &place, (n, self.stint), clean, e.car) else {
                 continue;
             };
-            let clean = !self.is_dirty(n, &place) && !e.orders.corner_taken(place.number);
             let passes = &mut self.sites[i].passes;
             if passes.len() >= MAX_PASSES {
                 passes.remove(0);
             }
-            passes.push(Pass {
-                lap: n,
-                stint: self.stint,
-                ms,
-                seen,
-                clean,
-                car: e.car,
-            });
+            passes.push(pass);
         }
         let quiet = e.laps_left.is_some_and(|l| l <= QUIET_LAST_LAPS);
         self.leave_corner(samples, n).filter(|_| !quiet)
@@ -1630,6 +1635,7 @@ impl Priorities {
             };
         }
         self.lap = lap.wrapping_sub(1);
+        self.slips.on_flashback(lap, d);
         self.dirty(lap, d);
     }
 

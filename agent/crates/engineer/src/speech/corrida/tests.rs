@@ -241,6 +241,10 @@ fn a_comma_after_the_corner_is_the_same_phrase() {
             "A seguir, curva 8, menos volante na entrada.",
             "A seguir, curva 8: menos volante na entrada.",
         ),
+        (
+            "Curva 8, mais três décimas. Travaste tarde.",
+            "Curva 8: mais três décimas. Travaste tarde.",
+        ),
     ] {
         assert_eq!(de_todas(a), de_todas(b));
         assert!(de_todas(a).is_some());
@@ -274,6 +278,10 @@ fn a_phrase_waiting_for_its_audio_is_said_as_soon_as_it_exists() {
         (BATERIA_A_MEIO, "energy.battery_half", Manda::Nada),
         (ASA_MAIS_UM, "wing.front_more", Manda::Nada),
         (ASA_MENOS_UM, "wing.front_less", Manda::Nada),
+        (PASSAGEM_TARDE, "pass.late", Manda::Nada),
+        (PASSAGEM_CEDO, "pass.early", Manda::Nada),
+        (PASSAGEM_DEVAGAR, "pass.slow", Manda::Nada),
+        (PASSAGEM_ACELERADOR, "pass.throttle", Manda::Nada),
     ];
     assert_eq!(novos.len(), POR_GRAVAR.len());
     let com = |ids: BTreeSet<String>| {
@@ -298,6 +306,115 @@ fn a_phrase_waiting_for_its_audio_is_said_as_soon_as_it_exists() {
             sem.insert(id.to_string());
             assert!(com(sem).has(&texto), "{lingua}: {texto}");
         }
+    }
+}
+
+const CAUSAS: [(&str, &str); 4] = [
+    ("Travaste tarde.", "pass.late"),
+    ("Travaste cedo.", "pass.early"),
+    ("Passaste devagar.", "pass.slow"),
+    ("Aceleraste tarde.", "pass.throttle"),
+];
+
+/// "Curva 8: mais três décimas. Travaste tarde.", com todas as curvas, décimas e causas: os pedaços
+/// certos, e nunca manda fazer nada.
+#[test]
+fn what_a_corner_just_cost_has_its_pieces_and_asks_for_nothing() {
+    let t = passagem(8, 3, PASSAGEM_TARDE);
+    assert_eq!(t, "Curva 8: mais três décimas. Travaste tarde.");
+    assert_eq!(
+        de_todas(&t).unwrap(),
+        ["corner.8", "delta.plus.3", "pass.late"]
+    );
+    assert_eq!(
+        passagem(12, 1, PASSAGEM_DEVAGAR),
+        "Curva 12: mais uma décima. Passaste devagar."
+    );
+    for curva in 1..=30 {
+        for decimas in 1..=9 {
+            for (causa, id) in CAUSAS {
+                let t = passagem(curva, decimas, causa);
+                let ids = [
+                    format!("corner.{curva}"),
+                    format!("delta.plus.{decimas}"),
+                    id.into(),
+                ];
+                assert_eq!(de_todas(&t).unwrap(), ids, "{t}");
+                assert_eq!(marca(&t), Manda::Nada, "{t}");
+                assert!(ids.iter().all(|id| crate::speech::in_catalog(id)), "{t}");
+            }
+        }
+    }
+    // Fora do que está gravado, nunca se diz mais do que foi nem se rebenta.
+    assert_eq!(passagem(8, 0, PASSAGEM_CEDO), passagem(8, 1, PASSAGEM_CEDO));
+    assert_eq!(
+        passagem(8, 12, PASSAGEM_CEDO),
+        passagem(8, 9, PASSAGEM_CEDO)
+    );
+    assert!(!in_catalog("delta.plus.0") && !in_catalog("delta.plus.10"));
+    assert!(!in_catalog("pass.other"));
+}
+
+/// Um texto parecido, ou com um número que não há, não tem pedaços: nem se diz metade.
+#[test]
+fn almost_the_same_text_has_no_pieces() {
+    for t in [
+        "Curva 0: mais três décimas. Travaste tarde.",
+        "Curva 31: mais três décimas. Travaste tarde.",
+        "Curva 08: mais três décimas. Travaste tarde.",
+        "Curva oito: mais três décimas. Travaste tarde.",
+        "Curva : mais três décimas. Travaste tarde.",
+        "Curva 8: mais 3 décimas. Travaste tarde.",
+        "Curva 8: mais dez décimas. Travaste tarde.",
+        "Curva 8: mais um segundo. Travaste tarde.",
+        "Curva 8: mais três décimas. Travaste.",
+        "Curva 8: mais três décimas. ",
+        "Curva 8: mais três décimas.",
+        "Curva 8: menos três décimas. Travaste tarde.",
+        "Curva 8: mais três décimas. Travaste tarde. Travaste cedo.",
+        "A seguir, curva 8: mais três décimas. Travaste tarde.",
+    ] {
+        assert_eq!(de_todas(t), None, "{t}");
+    }
+}
+
+/// A curva e as décimas já têm áudio nas 4 línguas. As quatro causas estão no catálogo de cada uma, e
+/// enquanto faltar o áudio de uma a frase dela não se diz, nem só o tempo.
+#[test]
+fn without_the_reason_recorded_not_even_the_time_is_said() {
+    for lingua in LINGUAS {
+        let m = manifesto(lingua);
+        let mut ids: BTreeSet<String> = m["frases"].as_object().unwrap().keys().cloned().collect();
+        let gravados = (1..=30).map(|n| format!("corner.{n}"));
+        for id in gravados.chain((1..=9).map(|n| format!("delta.plus.{n}"))) {
+            assert!(ids.contains(&id), "{id} em {lingua}");
+        }
+        let catalogo = pasta("catalog").join(format!("{lingua}.yaml"));
+        let catalogo = std::fs::read_to_string(catalogo).unwrap();
+        for (causa, id) in CAUSAS {
+            assert!(
+                catalogo.contains(&format!("{{id: {id}, tipo: fim, ")),
+                "{id} em {lingua}"
+            );
+            ids.remove(id);
+            let sem = ids.clone();
+            let voz = Recorded::new(move |t| {
+                de_todas(t).is_some_and(|p| p.iter().all(|i| sem.contains(i)))
+            });
+            assert!(!voz.can_say(&passagem(8, 3, causa)), "{lingua}: {causa}");
+        }
+    }
+    // O que se escreve em português é o que está no catálogo para gravar.
+    let pt = std::fs::read_to_string(pasta("catalog").join("pt-PT.yaml")).unwrap();
+    for (causa, id) in CAUSAS {
+        assert!(pt.contains(&format!("{{id: {id}, tipo: fim, texto: \"{causa}\"}}")));
+    }
+    for (n, d) in DECIMAS.iter().enumerate() {
+        let linha = format!(
+            "{{id: delta.plus.{}, tipo: fim, texto: \"mais {d}.\"}}",
+            n + 1
+        );
+        assert!(pt.contains(&linha), "{linha}");
     }
 }
 
