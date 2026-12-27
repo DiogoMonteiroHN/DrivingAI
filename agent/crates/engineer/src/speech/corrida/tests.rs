@@ -143,6 +143,16 @@ fn every_combination_has_its_pieces_and_its_mark() {
             &["corner.next.8", "limits.tip_throttle_later"],
             Conduzir,
         ),
+        (
+            "Curva 8: leva mais velocidade.",
+            &["corner.8", "speed.more"],
+            Conduzir,
+        ),
+        (
+            "A seguir, curva 8: leva mais velocidade.",
+            &["corner.next.8", "speed.more"],
+            Conduzir,
+        ),
     ];
     for (texto, ids, manda) in esperado {
         // Por onde a voz pergunta, não só por esta tabela.
@@ -260,8 +270,6 @@ fn the_last_lap_is_said_like_the_target_lap() {
 fn a_phrase_waiting_for_its_audio_is_said_as_soon_as_it_exists() {
     let novos = [
         (PARAGEM_NO_JOGO, "pit.ask_in_game", Manda::Nada),
-        (MAIS_VELOCIDADE, "speed.more", Manda::Conduzir),
-        (MAIS_VELOCIDADE_A_SEGUIR, "speed.more", Manda::Conduzir),
         (PNEUS_BEM, "tyres.ok", Manda::Nada),
         (BATERIA_A_MEIO, "energy.battery_half", Manda::Nada),
         (ASA_MAIS_UM, "wing.front_more", Manda::Nada),

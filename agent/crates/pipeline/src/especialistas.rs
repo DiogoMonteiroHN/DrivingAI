@@ -148,9 +148,12 @@ impl Pipeline {
     /// volta-alvo: "Bateste a volta-alvo." fica no lugar dele (mesma chave).
     pub(crate) fn elogia(&mut self, now_ms: u64) {
         let mut elogios = std::mem::take(&mut self.especialistas.elogios);
-        let texto = elogios.on_lap(&self.laps_que_contam(), self.em_ritmo);
+        let voltas = self.laps_que_contam();
+        let n = voltas.last().map_or(0, |l| l.number);
+        let texto = elogios.on_lap(&voltas, self.em_ritmo);
         self.especialistas.elogios = elogios;
         if let Some(t) = texto {
+            let t = self.boa_volta(t, n);
             self.informa(
                 Message::new(
                     ELOGIO,

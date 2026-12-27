@@ -1,5 +1,8 @@
 //! A corrida muda entre a volta de referência e a de agora: começa ou para de chover, um toque, uma
 //! bandeira, uma paragem. O que se media antes já não se pede ao piloto. **Tudo sintético.**
+//!
+//! O treinador só fala fora de corrida: aqui é um treino em modo corrida. Em corrida falam as
+//! prioridades do stint, com os mesmos cenários em [`super::prioridades`].
 
 use super::cruzamentos::ESQUERDA;
 use super::radio::{com_safety_car, dura, vermelha};
@@ -8,49 +11,63 @@ use super::*;
 const MAIS_TARDE: &str = "Curva 1: trava 15 metros mais tarde.";
 
 /// O que se passa à volta do piloto; cada volta parte do que ficou da anterior.
-struct Cena {
+pub(super) struct Cena {
     /// Tempo do jogo (0: limpo, 2: nublado, 3: chuva fraca, 4: chuva forte) e pista (°C).
-    tempo: u8,
-    pista_c: u8,
-    /// Amarela numa zona do primeiro setor (o da curva 1).
-    amarela: bool,
+    pub(super) tempo: u8,
+    pub(super) pista_c: u8,
+    /// Amarela numa zona, que começa a esta parte da volta (a do costume é no primeiro setor, o da curva
+    /// 1).
+    pub(super) amarela: bool,
+    pub(super) zona: f32,
     /// O jogo manda o estado e os danos do carro (os outros jogos não os têm).
-    estado: bool,
-    composto: u8,
-    desgaste: f32,
+    pub(super) estado: bool,
+    pub(super) composto: u8,
+    pub(super) desgaste: f32,
     /// Danos (%): asa da frente, travões, e o de um pneu.
-    asa: u8,
-    travoes: u8,
-    pneu: u8,
+    pub(super) asa: u8,
+    pub(super) travoes: u8,
+    pub(super) pneu: u8,
     /// Outro carro: metros à frente e para a direita, e a que velocidade vai (m/s).
-    outro: Option<(f32, f32)>,
-    outro_ms: f32,
-    boxes: bool,
+    pub(super) outro: Option<(f32, f32)>,
+    pub(super) outro_ms: f32,
+    /// Vai a ser dobrado: leva duas voltas a menos.
+    pub(super) dobrado: bool,
+    /// Voltas da corrida que o jogo anuncia (0: não diz).
+    pub(super) total: u8,
+    /// Janela de paragem que o jogo dá: a volta ideal e a última (0: não dá).
+    pub(super) janela: (u8, u8),
+    /// Safety Car (0: não, 1: em pista).
+    pub(super) sc: u8,
+    pub(super) boxes: bool,
     /// Paragens que o jogo já contou.
-    paragens: u8,
+    pub(super) paragens: u8,
+    /// O jogo anulou a volta em curso.
+    pub(super) anulada: bool,
+    /// Os primeiros pacotes de cada volta ainda trazem a distância do fim da anterior.
+    pub(super) meta_atrasada: bool,
     /// Pacotes a mandar já.
-    ja: Vec<Vec<u8>>,
+    pub(super) ja: Vec<Vec<u8>>,
     /// O piloto pede "repete".
-    repete: bool,
+    pub(super) repete: bool,
     /// O que se ouviu por último.
-    ouviu: Option<String>,
+    pub(super) ouviu: Option<String>,
 }
 
-struct Ensaio {
-    p: Pipeline,
+pub(super) struct Ensaio {
+    pub(super) p: Pipeline,
     tipo: u8,
-    now: u64,
-    last: u32,
+    pub(super) now: u64,
+    pub(super) last: u32,
     /// Relógio da sessão no início da volta (s).
-    volta_s: f32,
+    pub(super) volta_s: f32,
     quadro: u32,
-    cena: Cena,
+    pub(super) cena: Cena,
     /// O que se começou a dizer: (volta, metros, frase).
-    falas: Vec<(u8, f32, String)>,
+    pub(super) falas: Vec<(u8, f32, String)>,
 }
 
 impl Ensaio {
-    fn novo(tipo: u8) -> Self {
+    pub(super) fn novo(tipo: u8) -> Self {
         let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
         p.on_datagram(&session_of_type(tipo), 0);
         Self {
@@ -64,6 +81,7 @@ impl Ensaio {
                 tempo: 0,
                 pista_c: 25,
                 amarela: false,
+                zona: 0.05,
                 estado: true,
                 composto: 16,
                 desgaste: 5.0,
@@ -72,8 +90,14 @@ impl Ensaio {
                 pneu: 0,
                 outro: None,
                 outro_ms: 50.0,
+                dobrado: false,
+                total: 20,
+                janela: (0, 0),
+                sc: 0,
                 boxes: false,
                 paragens: 0,
+                anulada: false,
+                meta_atrasada: false,
                 ja: Vec::new(),
                 repete: false,
                 ouviu: None,
@@ -83,9 +107,16 @@ impl Ensaio {
     }
 
     /// Uma corrida já a andar.
-    fn corrida() -> Self {
+    pub(super) fn corrida() -> Self {
         let mut e = Self::novo(15);
         e.p.on_datagram(&lights(b"LGOT"), 0);
+        e
+    }
+
+    /// Um treino em modo corrida: fala o treinador, com os limites de uma corrida.
+    fn treino() -> Self {
+        let mut e = Self::novo(1);
+        e.p.set_driving_mode(Some(DrivingMode::Race));
         e
     }
 
@@ -103,16 +134,16 @@ impl Ensaio {
     }
 
     fn sessao(&self) -> Vec<u8> {
-        let mut b = com_safety_car(session_of_type(self.tipo), 0);
-        (b[29], b[30], b[32]) = (self.cena.tempo, self.cena.pista_c, 20);
-        b[47] = 1; // uma zona de comissários, no início da volta
-        b[48..52].copy_from_slice(&0.05f32.to_le_bytes());
+        let mut b = com_safety_car(session_of_type(self.tipo), self.cena.sc);
+        (b[29], b[30], b[32]) = (self.cena.tempo, self.cena.pista_c, self.cena.total);
+        b[47] = 1; // uma zona de comissários
+        b[48..52].copy_from_slice(&self.cena.zona.to_le_bytes());
         b[52] = if self.cena.amarela { 3 } else { 1 };
         b
     }
 
     /// Dá a volta `n` entre estes metros. `muda` mexe na cena em cada imagem.
-    fn troco(
+    pub(super) fn troco(
         &mut self,
         n: u8,
         c: &Corners,
@@ -138,7 +169,12 @@ impl Ensaio {
                 self.p.on_driver_said("repete", self.now);
             }
             if self.quadro.is_multiple_of(30) {
-                self.dar(n, d, s, self.sessao(), |_| ());
+                let janela = self.cena.janela;
+                self.dar(n, d, s, self.sessao(), |pk| {
+                    if let Packet::Session(s) = pk {
+                        (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap) = janela;
+                    }
+                });
             }
             self.dar(n, d, s, tres[0].1.clone(), |_| ());
             let (outro, outro_ms) = (self.cena.outro, self.cena.outro_ms);
@@ -152,6 +188,8 @@ impl Ensaio {
                 None => self.dar(n, d, s, tres[1].1.clone(), |_| ()),
             }
             let (boxes, paragens) = (self.cena.boxes, self.cena.paragens);
+            let (dobrado, anulada) = (self.cena.dobrado, self.cena.anulada);
+            let atrasada = self.cena.meta_atrasada && d < 25.0;
             self.dar(n, d, s, tres[2].1.clone(), |pk| {
                 let Packet::LapData(l) = pk else {
                     unreachable!()
@@ -160,10 +198,17 @@ impl Ensaio {
                 (eu.result_status, eu.driver_status) = (2, 4);
                 eu.pit_status = boxes.into();
                 eu.num_pit_stops = paragens;
+                eu.current_lap_invalid = anulada;
+                if atrasada {
+                    eu.lap_distance_m = LEN - 1.0;
+                }
                 eu.sector = u8::from(d > 1_300.0) + u8::from(d > 2_600.0);
                 if let Some((x, _)) = outro {
                     l.cars[1] = l.cars[0];
                     l.cars[1].lap_distance_m = d + x;
+                    if dobrado {
+                        l.cars[1].current_lap_num = n.saturating_sub(2);
+                    }
                 }
             });
             if self.quadro % 10 == 1 && self.cena.estado {
@@ -190,26 +235,26 @@ impl Ensaio {
         }
     }
 
-    fn volta(&mut self, n: u8, c: &Corners, muda: impl FnMut(f32, &mut Cena)) {
+    pub(super) fn volta(&mut self, n: u8, c: &Corners, muda: impl FnMut(f32, &mut Cena)) {
         self.troco(n, c, 0.0..LEN + 1.0, muda);
     }
 
     /// Dá as voltas `voltas` assim.
-    fn voltas(&mut self, voltas: std::ops::RangeInclusive<u8>, c: &Corners) {
+    pub(super) fn voltas(&mut self, voltas: std::ops::RangeInclusive<u8>, c: &Corners) {
         for n in voltas {
             self.volta(n, c, |_, _| ());
         }
     }
 
     /// As voltas em que se começou a dizer isto.
-    fn quando(&self, texto: &str) -> Vec<u8> {
+    pub(super) fn quando(&self, texto: &str) -> Vec<u8> {
         let ditas = self.falas.iter().filter(|f| f.2 == texto);
         ditas.map(|f| f.0).collect()
     }
 }
 
 /// Trava para a curva 1 65 m antes da volta boa.
-fn cedo() -> Corners {
+pub(super) fn cedo() -> Corners {
     let mut c = TRACK;
     c[0].3 = 22.0;
     c
@@ -219,14 +264,14 @@ fn cedo() -> Corners {
 /// chuva já mede as seguintes, quando a pista deixar de mudar.
 #[test]
 fn a_lap_that_was_half_dry_does_not_measure_the_ones_in_the_rain() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=1, &TRACK);
     e.volta(2, &TRACK, |d, c| c.tempo = if d < 3_300.0 { 0 } else { 3 });
     assert_eq!(e.p.condition(), Condition::LightRain);
     e.voltas(3..=4, &cedo());
     assert_eq!(e.quando(MAIS_TARDE), [0u8; 0], "{:?}", e.falas);
 
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=1, &TRACK);
     e.volta(2, &TRACK, |d, c| c.tempo = if d < 3_300.0 { 0 } else { 3 });
     e.voltas(3..=4, &TRACK);
@@ -238,7 +283,7 @@ fn a_lap_that_was_half_dry_does_not_measure_the_ones_in_the_rain() {
 /// medida para já. Volta a sê-lo quando houver outra perto dela.
 #[test]
 fn a_track_still_wet_after_the_rain_is_not_compared_with_a_dry_lap() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=2, &TRACK);
     e.volta(3, &cedo(), |d, c| {
         c.tempo = if (500.0..3_700.0).contains(&d) { 3 } else { 2 };
@@ -258,7 +303,7 @@ fn a_track_still_wet_after_the_rain_is_not_compared_with_a_dry_lap() {
 fn advice_waiting_when_the_rain_starts_is_dropped() {
     // Com a voz ocupada até depois de começar a chover.
     let espera = |tempo: u8| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=1, &TRACK);
         e.troco(2, &cedo(), 0.0..800.0, |_, _| ());
         let ocupada = e.now;
@@ -280,7 +325,7 @@ fn advice_waiting_when_the_rain_starts_is_dropped() {
 #[test]
 fn advice_being_said_when_the_wing_breaks_is_not_said_again() {
     let corre = |asa: u8| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=1, &TRACK);
         let mut dita = None;
         e.volta(2, &cedo(), |d, c| {
@@ -310,7 +355,7 @@ fn advice_being_said_when_the_wing_breaks_is_not_said_again() {
         assert_eq!(e.quando(MAIS_TARDE).len(), 1, "{asa}: {:?}", e.falas);
     }
     let repete = |asa: u8| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=1, &TRACK);
         let mut pediu = false;
         e.volta(2, &cedo(), |d, c| {
@@ -329,7 +374,7 @@ fn advice_being_said_when_the_wing_breaks_is_not_said_again() {
 #[test]
 fn a_hit_during_the_first_lap_is_not_the_car_it_was_driven_with() {
     for onde in [1_050.0, 3_500.0] {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.volta(1, &TRACK, |d, c| {
             if d >= onde {
                 c.asa = 80;
@@ -344,7 +389,7 @@ fn a_hit_during_the_first_lap_is_not_the_car_it_was_driven_with() {
 /// travar depois do que ela fez.
 #[test]
 fn braking_later_never_goes_past_the_reference_lap_itself() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     let mut lenta = TRACK;
     lenta[2].1 = 90.0; // perde na curva 3
     e.voltas(1..=4, &lenta);
@@ -374,7 +419,7 @@ fn braking_later_never_goes_past_the_reference_lap_itself() {
 /// Com bandeira vermelha volta-se devagar às boxes: nada sobre curvas até recomeçar.
 #[test]
 fn no_corner_advice_after_a_red_flag() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=1, &TRACK);
     let mut mostrada = false;
     e.volta(2, &cedo(), |d, c| {
@@ -396,7 +441,7 @@ fn no_corner_advice_after_a_red_flag() {
 #[test]
 fn no_advice_about_a_corner_under_a_yellow_flag() {
     let corre = |de: f32, ate: f32| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=1, &TRACK);
         e.volta(2, &cedo(), |d, c| c.amarela = (de..ate).contains(&d));
         e
@@ -461,10 +506,10 @@ fn without_the_car_state_braking_later_is_not_said_in_a_race() {
         e
     };
     assert_eq!(corre(1).quando(MAIS_TARDE), [2, 3]);
+    // O resto, em corrida, está em [`super::prioridades`].
     let e = corre(15);
-    assert_eq!(e.quando(MAIS_TARDE), [0u8; 0], "{:?}", e.falas);
-    // O resto diz-se.
-    assert!(e.falas.iter().any(|f| f.2.starts_with("Curva 3: leva")));
+    let curvas = e.falas.iter().filter(|f| f.2.contains("urva "));
+    assert_eq!(curvas.count(), 0, "{:?}", e.falas);
 }
 
 /// O que mais também trava pior: travões estragados, um furo, e o que não se sabia da volta de
@@ -472,7 +517,7 @@ fn without_the_car_state_braking_later_is_not_said_in_a_race() {
 #[test]
 fn brakes_a_puncture_and_an_unknown_reference_count_too() {
     let corre = |antes: fn(&mut Cena), depois: fn(&mut Cena)| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.volta(1, &TRACK, |_, c| antes(c));
         for n in 2..=3 {
             e.volta(n, &cedo(), |_, c| depois(c));
@@ -498,7 +543,7 @@ fn brakes_a_puncture_and_an_unknown_reference_count_too() {
 /// Lado a lado na travagem também se trava mais cedo, mesmo com o outro um pouco atrás.
 #[test]
 fn braking_early_side_by_side_is_not_a_mistake() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=1, &TRACK);
     e.volta(2, &cedo(), |d, c| {
         c.outro = (300.0..720.0).contains(&d).then_some((-2.0, -2.0));
@@ -511,7 +556,7 @@ fn braking_early_side_by_side_is_not_a_mistake() {
 #[test]
 fn a_flashback_into_the_previous_lap_remembers_who_was_ahead() {
     for atras in [false, true] {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=1, &TRACK);
         let (antes_s, antes_last) = (e.volta_s, e.last);
         // De propósito sem voz: só interessa o que se diz ao fechar a volta.
@@ -537,7 +582,7 @@ fn a_flashback_into_the_previous_lap_remembers_who_was_ahead() {
 /// A pista a andar à volta dos 35 °C não faz recomeçar a conta das duas vezes.
 #[test]
 fn a_track_around_35_degrees_does_not_restart_the_count() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     let quente = |d: f32, c: &mut Cena| c.pista_c = if d > 2_000.0 { 35 } else { 34 };
     for n in 1..=2 {
         e.volta(n, &TRACK, quente);
@@ -551,7 +596,7 @@ fn a_track_around_35_degrees_does_not_restart_the_count() {
 /// À saída das boxes os pneus estão frios: nessa volta não se fala de curvas. Na seguinte, sim.
 #[test]
 fn no_corner_advice_on_the_lap_out_of_the_pits() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=2, &TRACK);
     e.volta(3, &TRACK, |d, c| c.boxes = d > 3_800.0);
     let mut devagar = cedo();
@@ -571,7 +616,7 @@ fn no_corner_advice_on_the_lap_out_of_the_pits() {
 #[test]
 fn a_small_dent_does_not_silence_the_engineer() {
     let corre = |asa: u8| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=1, &TRACK);
         let mut devagar = cedo();
         devagar[0].1 = 70.0;
@@ -604,11 +649,11 @@ fn with_other_tyres_only_a_big_gap_is_told() {
     assert_eq!(corre(7, 22.0), 0);
 }
 
-/// Depois de "Poupa os pneus" não se pede o que os gasta, até haver outros. Passar nas boxes sem parar
-/// (uma penalização) não os troca.
+/// Depois de "Poupa os pneus" não se pede o que os gasta, até haver outros. (Passar nas boxes sem parar,
+/// numa corrida, não os troca: ver [`super::prioridades`].)
 #[test]
 fn after_saving_the_tyres_nothing_that_wears_them_is_asked() {
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.voltas(1..=2, &TRACK);
     let m = Message::new(
         "pneus.stint",
@@ -624,15 +669,11 @@ fn after_saving_the_tyres_nothing_that_wears_them_is_asked() {
     e.voltas(4..=5, &cedo());
     assert_eq!(e.quando(MAIS_TARDE), [0u8; 0], "{:?}", e.falas);
     e.volta(6, &TRACK, |d, c| c.boxes = d > 3_800.0);
-    e.volta(7, &TRACK, |d, c| c.boxes = d < 200.0);
-    e.voltas(8..=8, &cedo());
-    assert_eq!(e.quando(MAIS_TARDE), [0u8; 0], "{:?}", e.falas);
-    e.volta(9, &TRACK, |d, c| c.boxes = d > 3_800.0);
-    e.volta(10, &TRACK, |d, c| {
+    e.volta(7, &TRACK, |d, c| {
         (c.boxes, c.paragens) = (d < 200.0, 1);
     });
-    e.voltas(11..=11, &cedo());
-    assert_eq!(e.quando(MAIS_TARDE), [11], "{:?}", e.falas);
+    e.voltas(8..=8, &cedo());
+    assert_eq!(e.quando(MAIS_TARDE), [8], "{:?}", e.falas);
 }
 
 /// O aviso de um carro lento precisa de saber a que velocidade se passa ali. Enquanto não há volta de
@@ -679,7 +720,7 @@ fn a_rain_lap_on_dry_tyres_does_not_silence_the_laps_on_intermediates() {
     devagar[1].1 = 145.0; // com a pista mais molhada
     let mut perde = devagar;
     perde[0].1 = 70.0; // e perde na curva 1
-    let mut e = Ensaio::corrida();
+    let mut e = Ensaio::treino();
     e.volta(1, &TRACK, |d, c| c.tempo = if d < 3_300.0 { 0 } else { 3 });
     e.voltas(2..=2, &TRACK);
     e.volta(3, &TRACK, |d, c| c.boxes = d > 3_800.0);
@@ -717,7 +758,7 @@ fn the_first_laps_on_dry_tyres_after_the_rain_are_not_compared_with_a_dry_lap() 
     let mut humida = cedo();
     humida[1].1 = 120.0; // e passa a curva 2 mais devagar
     let corre = |antes: u8, primeira: &Corners| {
-        let mut e = Ensaio::corrida();
+        let mut e = Ensaio::treino();
         e.voltas(1..=2, &TRACK);
         e.volta(3, &humida, |d, c| {
             c.tempo = if (500.0..3_700.0).contains(&d) { 3 } else { 2 };

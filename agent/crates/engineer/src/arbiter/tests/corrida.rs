@@ -692,3 +692,127 @@ fn the_time_to_the_braking_is_measured_once_per_decision() {
     assert_eq!(a.poll_at(em_corrida(10), &ate, &p), None);
     assert_eq!(vezes.get(), 1);
 }
+
+/// Quando sai o aviso, entregue aos 500 ms com `antes` a tocar desde o princípio e até aos 3 s, e como.
+fn aviso_com(antes: Message, aviso: &Message, muda: fn(&mut DrivingState)) -> (u64, bool) {
+    let p = DriverPrefs::default();
+    let mut a = arbitro();
+    a.push(antes, &p);
+    assert!(a.poll_at(em_corrida(0), &faltam(20_000), &p).is_some());
+    let mut entregue = false;
+    for t in (0..12_000).step_by(100) {
+        if t == 3_000 {
+            a.finished_speaking(t);
+        }
+        if t >= 500 && !std::mem::replace(&mut entregue, t >= 500) {
+            a.push(aviso.clone(), &p);
+        }
+        let mut s = DrivingState {
+            speaking: t < 3_000,
+            ..em_corrida(t)
+        };
+        muda(&mut s);
+        match a.poll_at(s, &faltam(20_000), &p) {
+            Some(Decision::Interrupt(m)) if m.key == aviso.key => return (t, true),
+            Some(Decision::Say(m)) if m.key == aviso.key => return (t, false),
+            _ => {}
+        }
+    }
+    panic!("não saiu");
+}
+
+fn seguranca(p: Priority) -> Message {
+    let mut m = msg("aviso", Topic::Safety, p, 500);
+    m.expires_ms = 60_000;
+    m
+}
+
+/// Uma penalização, a chuva ou um carro lento cortam um conselho que esteja a tocar, e não esperam pelo
+/// intervalo depois dele.
+#[test]
+fn safety_and_rules_do_not_wait_for_a_phrase_that_can() {
+    let conselho = || dura("corner.1", 3_000, Priority::Normal, 0);
+    let info = || dura("info", 3_000, Priority::Low, 0);
+    for p in [Priority::High, Priority::Normal] {
+        for antes in [conselho(), info()] {
+            assert_eq!(aviso_com(antes, &seguranca(p), |_| ()), (500, true));
+        }
+    }
+    let limites = msg("aviso", Topic::TrackLimits, Priority::High, 500);
+    assert_eq!(aviso_com(conselho(), &limites, |_| ()), (500, true));
+    // Acabada de dizer, também não.
+    let depois = |s: &mut DrivingState| s.driver_talking = s.now_ms < 3_100;
+    let r = aviso_com(conselho(), &seguranca(Priority::High), depois);
+    assert_eq!(r, (3_100, false));
+    // Numa curva, ou com o piloto a falar, espera como sempre.
+    let curva = |s: &mut DrivingState| s.in_corner = s.now_ms < 1_200;
+    let r = aviso_com(conselho(), &seguranca(Priority::High), curva);
+    assert_eq!(r, (1_200, true));
+
+    // Com o que não pode esperar a tocar, e o intervalo depois dele, é como dantes. E fora de corrida.
+    let mut importante = dura("x", 3_000, Priority::High, 0);
+    importante.topic = Topic::Fuel;
+    let mut penal = importante.clone();
+    penal.topic = Topic::TrackLimits;
+    for antes in [importante, penal, resposta(3_000, 0)] {
+        let r = aviso_com(antes, &seguranca(Priority::High), |_| ());
+        assert_eq!(r, (5_500, false));
+    }
+    let r = aviso_com(conselho(), &seguranca(Priority::High), |s| s.racing = false);
+    assert_eq!(r, (5_500, false));
+    // O que não é de segurança nem de regras também não corta.
+    let mut asa = seguranca(Priority::High);
+    asa.topic = Topic::Tyres;
+    assert_eq!(aviso_com(conselho(), &asa, |_| ()), (5_500, false));
+}
+
+/// O conselho cortado diz-se outra vez do princípio, uma vez só, e passa atrás do que chegou primeiro.
+#[test]
+fn advice_cut_by_a_penalty_is_said_again_once() {
+    let p = DriverPrefs::default();
+    let mut a = arbitro();
+    let mut conselho = dura("corner.1", 3_000, Priority::Normal, 0);
+    conselho.expires_ms = 60_000;
+    a.push(conselho, &p);
+    let mut ditas = Vec::new();
+    let mut ate = 0;
+    for t in (0..30_000).step_by(100) {
+        if t == 1_000 || t == 6_000 {
+            let mut m = dura("aviso", 1_000, Priority::High, t);
+            m.topic = Topic::TrackLimits;
+            // Uma importante que já lá estava não passa à frente da de regras.
+            let mut asa = dura("asa", 1_000, Priority::High, t - 1);
+            asa.expires_ms = 60_000;
+            if t == 1_000 {
+                a.push(asa, &p);
+            }
+            a.push(m, &p);
+        }
+        let speaking = t < ate;
+        if !speaking && ate != 0 {
+            a.finished_speaking(ate);
+            ate = 0;
+        }
+        let s = DrivingState {
+            speaking,
+            ..em_corrida(t)
+        };
+        if let Some(d) = a.poll_at(s, &faltam(20_000), &p) {
+            let (Decision::Say(m) | Decision::Interrupt(m)) = &d;
+            ate = t + u64::from(m.ms);
+            ditas.push((t, said(Some(d)).unwrap()));
+        }
+    }
+    let ditas: Vec<_> = ditas.iter().map(|(t, k)| (*t, k.as_str())).collect();
+    assert_eq!(
+        ditas,
+        [
+            (0, "corner.1"),
+            (1_000, "!aviso"),
+            (4_500, "asa"),
+            (8_000, "aviso"),
+            (11_500, "corner.1"),
+        ]
+    );
+    assert!(a.take_unheard().is_empty());
+}

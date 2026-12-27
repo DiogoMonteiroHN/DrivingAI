@@ -21,3 +21,4 @@ drivingai-extras = { path = "../extras" }
 
 [dev-dependencies]
 drivingai-recording = { path = "../recording" }
+drivingai-voice = { path = "../voice" }

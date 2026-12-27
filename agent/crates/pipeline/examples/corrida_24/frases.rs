@@ -9,43 +9,14 @@ use drivingai_engineer::{Decision, Detail, DriverPrefs, Message, Priority, Theme
 use drivingai_live::LiveHub;
 use drivingai_pipeline::Pipeline;
 
-use super::simulador::{Corrida, Opcoes};
-
-/// O que o piloto faz mal numa curva.
-#[derive(Clone, Copy)]
-enum Erro {
-    /// Trava 25 m mais cedo.
-    TravaCedo,
-    /// Fica 35 m a meio gás depois do ponto mais lento.
-    AceleraTarde,
-    /// Passa 10 % mais devagar.
-    Devagar,
-}
-
-impl Erro {
-    /// O ritmo a `d` metros do ponto mais lento de uma curva que se faz a `v` m/s, chegando a
-    /// `CHEGADA`.
-    fn ritmo(self, d: f64, v: f64) -> Option<f64> {
-        let trava = (CHEGADA * CHEGADA - v * v) / 90.0;
-        match self {
-            Erro::TravaCedo => (-trava - 25.0..-trava).contains(&d).then_some(0.75),
-            Erro::AceleraTarde => (0.0..35.0)
-                .contains(&d)
-                .then(|| v / (v * v + 22.0 * d).sqrt()),
-            Erro::Devagar => (-250.0..150.0).contains(&d).then_some(0.9),
-        }
-    }
-}
-
-/// Velocidade (m/s) no fim das retas desta pista a fingir.
-const CHEGADA: f64 = 88.8;
+use super::simulador::{Corrida, Opcoes, Vicio};
 
 /// Uma corrida inventada.
 struct Cena {
     nome: &'static str,
     /// Onde o piloto erra: (fração da volta do ponto mais lento, km/h lá, o erro, em quantas de cada
     /// 4 voltas).
-    vicios: &'static [(f64, f64, Erro, u8)],
+    vicios: &'static [(f64, f64, Vicio, u8)],
     /// Voltas de combustível a mais (ou a menos) à partida.
     folga: f32,
     /// Desgaste por volta (%) nos pneus de trás e nos da frente.
@@ -62,11 +33,11 @@ const CENAS: [Cena; 3] = [
     Cena {
         nome: "cheia (5 vícios, falta combustível, distâncias a encurtar, traseira gasta)",
         vicios: &[
-            (0.08, 95.0, Erro::TravaCedo, 3),
-            (0.29, 130.0, Erro::AceleraTarde, 3),
-            (0.52, 80.0, Erro::AceleraTarde, 3),
-            (0.79, 110.0, Erro::Devagar, 2),
-            (0.93, 150.0, Erro::TravaCedo, 2),
+            (0.08, 95.0, Vicio::TravaCedo, 3),
+            (0.29, 130.0, Vicio::AceleraTarde, 3),
+            (0.52, 80.0, Vicio::AceleraTarde, 3),
+            (0.79, 110.0, Vicio::Devagar, 2),
+            (0.93, 150.0, Vicio::TravaCedo, 2),
         ],
         folga: -0.5,
         desgaste: (4.0, 2.6),
@@ -86,8 +57,8 @@ const CENAS: [Cena; 3] = [
     Cena {
         nome: "à justa (2 vícios, combustível à justa, carro de trás a chegar)",
         vicios: &[
-            (0.29, 130.0, Erro::AceleraTarde, 3),
-            (0.79, 110.0, Erro::Devagar, 3),
+            (0.29, 130.0, Vicio::AceleraTarde, 3),
+            (0.79, 110.0, Vicio::Devagar, 3),
         ],
         folga: 0.6,
         desgaste: (3.0, 2.8),

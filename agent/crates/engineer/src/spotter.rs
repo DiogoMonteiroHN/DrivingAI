@@ -345,6 +345,23 @@ pub fn close_ahead(player: usize, laps: &[CarLap], track_length_m: f32, speed_ms
     })
 }
 
+/// O mesmo, medido no tempo: `until` diz quanto se demora (ms) de um sítio da pista a outro, e conta quem
+/// vai onde o piloto só chega daqui a [`CLOSE_AHEAD_S`]. Em metros, numa travagem, um carro a segundo e meio
+/// já parecia logo à frente: ele vai a acelerar e o piloto quase parado. `None`: não se sabe.
+pub fn close_ahead_in_time(
+    player: usize,
+    laps: &[CarLap],
+    until: impl Fn(f32, f32) -> Option<u32>,
+) -> Option<bool> {
+    let me = laps.get(player)?;
+    let others = laps.iter().enumerate();
+    let mut others = others.filter(|(i, l)| *i != player && l.active && !l.in_pits);
+    others.try_fold(false, |close, (_, l)| {
+        let ms = until(me.lap_distance_m, l.lap_distance_m)?;
+        Some(close || ms as f32 <= CLOSE_AHEAD_S * 1_000.0)
+    })
+}
+
 /// A menos de tantos segundos do carro de trás, levantar o pé era levar com ele.
 pub const CLOSE_BEHIND_S: f32 = 1.0;
 
@@ -608,6 +625,8 @@ pub struct Spotter {
     ahead: Vec<Ahead>,
     /// Está a dizer-se um deles, desde quando.
     ahead_on_air_ms: Option<u64>,
+    /// Há agora um carro parado ou lento à frente, dito ou não ([`Self::slow_ahead`]).
+    slow_ahead: bool,
     /// Quando se apagaram as luzes, e que carros ainda não arrancaram ([`GRID_REACT_MS`]).
     grid: Option<(u64, Vec<bool>)>,
     /// Onde começam os setores 2 e 3 (m), aprendido com o carro do piloto.
@@ -938,6 +957,11 @@ impl Spotter {
         self.sides.iter().any(|s| s.taken || s.near)
     }
 
+    /// Há um carro parado ou lento até [`AHEAD_MAX_M`] à frente: não é altura de travar mais tarde.
+    pub fn slow_ahead(&self) -> bool {
+        self.slow_ahead
+    }
+
     /// O piloto pediu para repetir a última frase de lado. O texto dela já pode ser mentira
     /// ("Livre." com um carro que entretanto encostou): diz-se o que há agora, quando houver
     /// vez, e muda ou retira-se como as outras frases de lado.
@@ -1043,6 +1067,7 @@ impl Spotter {
     ) -> Vec<SpotCall> {
         self.clock(now_ms);
         let mut out = Vec::new();
+        self.slow_ahead = false;
         let Some(me) = laps.get(player).copied() else {
             return out;
         };
@@ -1107,14 +1132,21 @@ impl Spotter {
                 } else {
                     GRID_ROLL_MS
                 };
-                if just_stopped || on_grid_ms.is_some_and(|t| t < wait) {
+                if on_grid_ms.is_some_and(|t| t < wait) {
+                    continue;
+                }
+                self.slow_ahead = true;
+                if just_stopped {
                     continue;
                 }
                 CAR_STOPPED
             } else if !self.safety_car
-                && my_speed >= SLOW_PLAYER_MIN_MS
                 && ref_speed(l.lap_distance_m).is_some_and(|r| v < r * SLOW_RATIO)
             {
+                self.slow_ahead = true;
+                if my_speed < SLOW_PLAYER_MIN_MS {
+                    continue;
+                }
                 SLOW_CAR
             } else {
                 continue;

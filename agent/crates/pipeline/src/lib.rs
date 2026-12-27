@@ -1541,8 +1541,10 @@ impl Pipeline {
             if self.coach.set_car(self.carro_mudou()) {
                 self.larga_conselhos();
             }
+            // Em corrida os conselhos levam os números da sessão, que podem não ser os do treinador: quem
+            // os cria é que os retira.
             let amarelas = self.curvas_com_amarela();
-            if !amarelas.is_empty() {
+            if !corrida && !amarelas.is_empty() {
                 self.arbiter.withdraw(|m| {
                     let n = m.key.strip_prefix(CORNER_KEY).and_then(|n| n.parse().ok());
                     n.is_some_and(|n| amarelas.contains(&n))
@@ -1605,7 +1607,7 @@ impl Pipeline {
         let ate = |m: Option<f32>| match m {
             _ if sem_medida => None,
             Some(m) => coach.ms_until(d, m),
-            None => coach.ms_to_next_brake(d),
+            None => coach.free_ms(d),
         };
         if !self.a_voltar_atras
             && let Some(dec) = self.arbiter.poll_at(
@@ -1616,7 +1618,7 @@ impl Pipeline {
                     // Botão carregado (mesmo que ainda possa ser um toque): não começa a falar.
                     driver_talking: self.ptt.blocks_engineer(),
                     alongside: self.spotter.alongside(),
-                    close_ahead: self.logo_atras,
+                    close_ahead: self.logo_atras || racing && self.spotter.slow_ahead(),
                     racing,
                     close_behind: self.colado_atras,
                     hurried: racing && coach.hurried(d, f32::from(self.garagem.2)),
@@ -2282,19 +2284,29 @@ impl Pipeline {
         {
             self.a_repetir.clone_from(&last.key);
             self.repete_obrigatoria = last.obrigatoria;
+            // Em corrida a curva pode já ter passado, e "mais tarde" não se diz com um carro perto. Fora
+            // dela é o mesmo texto, já.
+            let corrida = self.em_corrida();
+            let texto = if corrida {
+                self.sem_a_seguir(&last.text)
+            } else {
+                last.text.clone()
+            };
             // Pedido do piloto: não se silencia por tema, mas espera por uma reta.
             let mut msg = Message::new(
                 REPETE,
                 Topic::Safety,
                 Priority::High,
-                self.sem_a_seguir(&last.text),
+                texto,
                 now_ms,
                 REPEAT_TTL_MS,
             )
             .by(Specialist::Engineer);
-            msg.later_m = last.later_m;
+            if corrida {
+                msg.later_m = last.later_m;
+            }
             // Segurança e regras não esperam por uma reta onde caibam.
-            if self.em_corrida() && !last.obrigatoria {
+            if corrida && !last.obrigatoria {
                 msg = msg.reply();
                 // É sobre o que se acabou de ouvir: não vale tanto como uma resposta.
                 msg.expires_ms = now_ms.saturating_add(REPEAT_TTL_MS);
@@ -2774,6 +2786,7 @@ impl Pipeline {
     pub fn set_recorded(&mut self, gravadas: Recorded) {
         self.coach.set_recorded(gravadas.clone());
         self.arbiter.set_recorded(gravadas.clone());
+        self.conselheiros_gravadas(&gravadas);
         self.gravadas = gravadas;
     }
 

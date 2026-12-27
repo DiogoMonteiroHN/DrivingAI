@@ -1,7 +1,7 @@
 //! Os extras no pipeline inteiro, com a corrida **sintética** do exemplo `corrida_24`.
 
 #[path = "../examples/corrida_24/simulador.rs"]
-mod simulador;
+pub(crate) mod simulador;
 
 use drivingai_engineer::DriverPrefs;
 use drivingai_extras::formato::{Canais, Ficheiro, Valor};

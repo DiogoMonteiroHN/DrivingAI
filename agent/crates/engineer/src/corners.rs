@@ -411,7 +411,7 @@ pub(crate) fn same_zone(a: &Corner, b: &Corner) -> bool {
 
 /// Os dois troços são quase o mesmo: a travagem e a saída são as mesmas, por mais longe que o ponto
 /// mais lento salte (três curvas numa travagem só).
-fn same_window(a: &Corner, b: &Corner) -> bool {
+pub(crate) fn same_window(a: &Corner, b: &Corner) -> bool {
     let (a, b) = (a.window_m, b.window_m);
     a.1.min(b.1) - a.0.max(b.0) >= SAME_WINDOW * (a.1 - a.0).max(b.1 - b.0)
 }
@@ -564,7 +564,8 @@ pub fn compare(
     out
 }
 
-fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
+/// O que há a corrigir na curva `mine`, medida como `target` ([`measure_like`]), do primeiro para o último.
+pub(crate) fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
     let mut f = Vec::new();
     // Só travagem com travagem: o pé levanta-se antes de onde se travaria.
     let brake = if mine.braked && target.braked {
@@ -595,7 +596,7 @@ fn findings(mine: &Corner, target: &Corner) -> Vec<Finding> {
 }
 
 /// Os metros deste problema cabem num conselho ([`MAX_GAP_ADVICE_M`])?
-fn can_be_told(f: &Finding) -> bool {
+pub(crate) fn can_be_told(f: &Finding) -> bool {
     match f {
         Finding::BrakesEarly { by_m }
         | Finding::BrakesLate { by_m }

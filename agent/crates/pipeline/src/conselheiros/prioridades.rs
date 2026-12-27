@@ -1,9 +1,358 @@
-//! As prioridades do stint: uma ou duas curvas onde o piloto perde tempo de forma repetida
-//! ([`drivingai_engineer::priorities`]). Por ligar: é o passo P1.
+//! As prioridades do stint: em corrida, em vez de um conselho por cada curva que corre mal, uma ou duas
+//! curvas onde o piloto perde tempo de forma repetida. As regras estão em
+//! [`drivingai_engineer::priorities`]; aqui diz-se-lhes o que se passa em pista, e o que elas dão vai
+//! para o árbitro.
+
+use drivingai_core::Lap;
+use drivingai_engineer::arbiter::{CORNER_KEY, CORNER_TIP_TTL_MS};
+use drivingai_engineer::car_health::{CarChange, CarForm};
+use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, Why};
+use drivingai_engineer::speech::Recorded;
+use drivingai_engineer::speech::corrida::{
+    BOA_TRAVAGEM, BOA_VOLTA_MAS, IGUAL_A_REFERENCIA, ISSO_MESMO, PERDESTE_MAIS, com_numero,
+};
+use drivingai_engineer::spotter::close_ahead_in_time;
+use drivingai_engineer::{
+    Condition, Here, LapEnd, Message, Priorities, Priority, PriorityCall, Topic, praise,
+};
+use drivingai_telemetry_f1::{Event, Packet};
 
 use super::Conselheiro;
+use crate::{Pipeline, curvas_da_sessao, forma_do_carro};
+
+/// Validade (ms) do que se diz na meta sobre a volta que acabou.
+const ANUNCIO_TTL_MS: u64 = 12_000;
+/// O conselho espera na reta pela vez dele; quem o tira da fila é a janela.
+const CONSELHO_TTL_MS: u64 = 20_000;
 
 #[derive(Debug, Default)]
-pub(crate) struct Prioridades;
+pub(crate) struct Prioridades {
+    regras: Priorities,
+    gravadas: Recorded,
+    /// A última condição da pista.
+    pista: Option<Condition>,
+    nas_boxes: bool,
+    /// Vai um carro à frente a menos de um segundo, contado no tempo? `None`: ainda não há volta com que o
+    /// contar.
+    a_frente: Option<bool>,
+}
 
-impl Conselheiro for Prioridades {}
+impl Prioridades {
+    pub(super) fn set_recorded(&mut self, gravadas: Recorded) {
+        self.regras.set_recorded(gravadas.clone());
+        self.gravadas = gravadas;
+    }
+
+    /// Há amarela na curva da prioridade? Lá abranda-se: não é altura de falar dela. (Conta o sítio: o
+    /// treinador pode dar-lhe outro número.)
+    fn com_amarela(&self, p: &Pipeline) -> bool {
+        let onde = self.regras.current_apex_m();
+        onde.is_some_and(|a| p.spotter.yellow_at(a))
+    }
+
+    /// Põe na fila o que há a dizer.
+    fn diz(&mut self, p: &mut Pipeline, call: PriorityCall, now_ms: u64) {
+        let msg = match call {
+            PriorityCall::Tip { call, window } => {
+                if self.com_amarela(p) {
+                    self.regras.unheard(&format!("{CORNER_KEY}{}", call.corner));
+                    return;
+                }
+                let mut m = Message::from_call(call, now_ms);
+                if let Some(w) = window {
+                    m.expires_ms = now_ms + CONSELHO_TTL_MS;
+                    m = m.within(w);
+                }
+                m
+            }
+            PriorityCall::Announce { corner, topic } => {
+                if p.spotter.track_is_yellow() {
+                    return;
+                }
+                let texto = com_numero(PERDESTE_MAIS, corner);
+                nova(ANNOUNCE_KEY, topic, texto, now_ms, ANUNCIO_TTL_MS)
+            }
+            PriorityCall::Equal { corner, topic } => {
+                let texto = com_numero(IGUAL_A_REFERENCIA, corner);
+                nova(CONFIRM_KEY, topic, texto, now_ms, CORNER_TIP_TTL_MS)
+            }
+            PriorityCall::Better { braking, topic } => {
+                // Não diz de que curva é: depois da próxima travagem parecia ser dessa.
+                let d = p.tracker.current_samples().last().map(|s| s.distance_m);
+                let ate = d.and_then(|d| p.coach.ms_to_next_brake(d));
+                let ttl = ate.map_or(CORNER_TIP_TTL_MS, u64::from);
+                let texto = if braking { BOA_TRAVAGEM } else { ISSO_MESMO };
+                nova(CONFIRM_KEY, topic, texto.into(), now_ms, ttl)
+            }
+        };
+        p.arbiter.push(msg, &p.prefs);
+    }
+
+    /// O que se passa com o piloto, a `d` metros da volta `volta`.
+    fn aqui(p: &Pipeline, volta: u8, d: f32) -> Here<'_> {
+        Here {
+            d,
+            lap: volta,
+            car: p.carro_agora(),
+            car_near: p.colado_atras.map(|_| p.carro_perto()),
+            // Atrás do Safety Car e nas boxes não se fala de curvas.
+            laps_left: if p.a_andar_devagar(volta) {
+                Some(0)
+            } else {
+                p.faltam(volta)
+            },
+            box_now: p.para_nesta_volta(),
+            orders: &p.conselheiros.ordens,
+        }
+    }
+
+    /// Pode-se pedir agora o que a prioridade em curso pede, a meio de uma frase que não é o conselho?
+    fn pode_pedir(&self, p: &Pipeline) -> bool {
+        let aqui = Self::aqui(p, p.corrida.lap, p.distancia_volta);
+        !p.spotter.track_is_yellow() && self.regras.could_ask(&aqui, &p.coach, &p.prefs)
+    }
+
+    /// "Boa volta! Mas ainda há tempo na travagem da curva N." está à espera (ou o piloto pediu para a
+    /// repetir) e entretanto já não se pode pedir: fica só "Boa volta!".
+    fn so_o_elogio(&self, p: &mut Pipeline) {
+        let espera = p.arbiter.pending().iter().find(|m| com_mas(&m.text));
+        if let Some(mut m) = espera.filter(|_| !self.pode_pedir(p)).cloned() {
+            m.text = praise::GOOD_LAP.into();
+            p.arbiter.push(m, &p.prefs);
+        }
+    }
+
+    /// A prioridade era `antes`. Se já não é essa, o conselho que esperava pela vez não se diz.
+    fn mudou(&self, p: &mut Pipeline, antes: Option<u32>) {
+        if antes.is_some() && self.regras.current_id() != antes {
+            p.arbiter.withdraw(|m| m.key.starts_with(CORNER_KEY));
+        }
+    }
+
+    fn sombra(&mut self, p: &mut Pipeline) {
+        for linha in self.regras.take_shadow() {
+            p.para_sombra(linha);
+        }
+    }
+}
+
+/// É o elogio que também diz o que falta ([`BOA_VOLTA_MAS`])?
+fn com_mas(texto: &str) -> bool {
+    texto.starts_with(praise::GOOD_LAP) && texto != praise::GOOD_LAP
+}
+
+fn nova(chave: &str, tema: Topic, texto: String, now_ms: u64, ttl_ms: u64) -> Message {
+    Message::new(chave, tema, Priority::Normal, texto, now_ms, ttl_ms)
+}
+
+impl Conselheiro for Prioridades {
+    fn pacote(&mut self, p: &mut Pipeline, pacote: &Packet, _now_ms: u64) {
+        match pacote {
+            Packet::Session(_) => {
+                let agora = p.coach.condition();
+                if self
+                    .pista
+                    .replace(agora)
+                    .is_some_and(|a| !a.same_grip(agora))
+                {
+                    let antes = self.regras.current_id();
+                    self.regras.new_condition();
+                    self.mudou(p, antes);
+                }
+            }
+            Packet::LapData(l) => {
+                let eu = l.header.player_index();
+                self.a_frente = eu.and_then(|i| {
+                    close_ahead_in_time(i, &p.spot_laps, |de, ate| p.coach.ms_until(de, ate))
+                });
+                if eu.is_some_and(|i| l.cars[i].current_lap_invalid) {
+                    self.regras.void_lap(p.corrida.lap, p.distancia_volta);
+                }
+            }
+            Packet::Event(e) if matches!(e.event, Event::SessionEnded) => {
+                self.regras.finish();
+                self.sombra(p);
+            }
+            _ => {}
+        }
+    }
+
+    fn progresso(&mut self, p: &mut Pipeline, now_ms: u64) {
+        let antes = self.regras.current_id();
+        let volta = p.corrida.lap;
+        if std::mem::replace(&mut self.nas_boxes, p.corrida.in_pits) && !p.corrida.in_pits {
+            self.regras.new_stint(volta, p.distancia_volta);
+            self.sombra(p);
+        }
+        let amostras = p.tracker.current_samples();
+        let Some(d) = amostras.last().map(|s| s.distance_m) else {
+            return;
+        };
+        if !p.em_corrida() {
+            return;
+        }
+        // Já se ouviu "poupa": o que esperava pela vez e gastava mais não se diz.
+        let ordens = &p.conselheiros.ordens;
+        if self.regras.contradicts(ordens, p.prefs.mode) || self.com_amarela(p) {
+            p.arbiter.withdraw(|m| m.key.starts_with(CORNER_KEY));
+        }
+        self.so_o_elogio(p);
+        if p.a_andar_devagar(volta) || p.spotter.yellow_at(d) {
+            self.regras.dirty(volta, d);
+        }
+        for porque in p.carros_perto(self.a_frente.unwrap_or(p.logo_atras)) {
+            self.regras.dirty_by(volta, d, porque);
+        }
+        let amostras = p.tracker.current_samples();
+        let aqui = Self::aqui(p, volta, d);
+        let call = self.regras.on_progress(amostras, &aqui, &p.coach, &p.prefs);
+        self.mudou(p, antes);
+        if let Some(c) = call {
+            self.diz(p, c, now_ms);
+        }
+    }
+
+    fn volta(&mut self, p: &mut Pipeline, volta: &Lap, now_ms: u64) {
+        if !p.em_corrida() {
+            return;
+        }
+        self.regras.set_rhythm(p.em_ritmo);
+        let n = volta.number;
+        let da_volta = |v: &[(u8, CarForm)]| v.iter().find(|(v, _)| *v == n).map(|(_, c)| *c);
+        let carro = da_volta(&p.carro_no_fim);
+        // Um toque a meio dela: nem mede as outras, nem se compara com elas.
+        let bateu = carro
+            .zip(da_volta(&p.carro_no_inicio))
+            .is_some_and(|(fim, inicio)| fim.change_since(&inicio) >= CarChange::Worse);
+        let limpa = volta.usable()
+            && n > 1
+            && !bateu
+            && !p.volta_a_parte(n)
+            && !p.volta_das_boxes(n)
+            && !p.coach.changing_in(n);
+        let curvas = curvas_da_sessao(&p.coach, &mut p.session_corners);
+        let perto = p.carro_perto();
+        let devagar = p.pista_neutra() || p.corrida.in_pits;
+        let fim = LapEnd {
+            lap: volta,
+            corners: &curvas,
+            clean: limpa,
+            laps_left: if devagar {
+                Some(0)
+            } else {
+                p.faltam(n.wrapping_add(1))
+            },
+            car: carro,
+            car_near: p.colado_atras.map(|_| perto),
+            orders: &p.conselheiros.ordens,
+        };
+        let antes = self.regras.current_id();
+        let call = self.regras.on_lap(&fim, &p.coach, &p.prefs);
+        let sujas = self.regras.uncounted(&fim);
+        self.mudou(p, antes);
+        self.sombra(p);
+        p.para_sombra(sujas);
+        if let Some(c) = call {
+            self.diz(p, c, now_ms);
+        }
+    }
+
+    fn ouvida(&mut self, p: &mut Pipeline, m: &Message, _now_ms: u64) {
+        // Sem amostras é o princípio da volta: o jogo ainda não deu os metros dela.
+        let d = p.tracker.current_samples().last().map(|s| s.distance_m);
+        if let Some(volta) = p.tracker.current_lap() {
+            self.regras.heard(&m.key, volta, d.unwrap_or(0.0));
+        }
+    }
+
+    fn por_ouvir(&mut self, _p: &mut Pipeline, m: &Message) {
+        self.regras.unheard(&m.key);
+    }
+
+    fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
+        let devagar = p.pista_neutra() || p.corrida.in_pits;
+        match chave {
+            ANNOUNCE_KEY => Some(!devagar && !p.spotter.track_is_yellow()),
+            CONFIRM_KEY => Some(!devagar),
+            _ => None,
+        }
+    }
+
+    fn flashback(&mut self, _p: &mut Pipeline, volta: u8, d: f32) {
+        // Voltou para antes de entrar nas boxes: não foi uma saída. (Se ainda lá está, o próximo pacote
+        // di-lo.)
+        self.nas_boxes = false;
+        self.regras.on_flashback(volta, d);
+    }
+
+    /// O que se mediu da corrida que acabou ainda se escreve.
+    fn sessao_nova(&mut self, p: &mut Pipeline) {
+        self.regras.finish();
+        self.sombra(p);
+        let gravadas = std::mem::take(&mut self.gravadas);
+        *self = Self::default();
+        self.set_recorded(gravadas);
+    }
+}
+
+impl Pipeline {
+    /// O carro de agora. `None`: este jogo não diz como está.
+    fn carro_agora(&self) -> Option<CarForm> {
+        self.car_status()
+            .map(|st| forma_do_carro(st, self.car_damage()))
+    }
+
+    /// Voltas que faltam, a contar com a volta `n`. `None`: não se sabe.
+    fn faltam(&self, n: u8) -> Option<u8> {
+        let total = self.corrida.total_laps;
+        (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
+    }
+
+    /// Já se disse que é nesta volta que se para (a última da janela)?
+    fn para_nesta_volta(&self) -> bool {
+        self.corrida.pit_stops == 0 && self.corrida.window_ends_this_lap()
+    }
+
+    /// Há um carro logo à frente, logo atrás ou ao lado.
+    fn carro_perto(&self) -> bool {
+        self.carros_perto(self.logo_atras).next().is_some()
+    }
+
+    /// Onde estão esses carros. `a_frente`: há um logo à frente.
+    fn carros_perto(&self, a_frente: bool) -> impl Iterator<Item = Why> + use<> {
+        let la = [
+            (a_frente, Why::Ahead),
+            (self.colado_atras == Some(true), Why::Behind),
+            (self.spotter.alongside(), Why::Beside),
+        ];
+        la.into_iter().filter(|x| x.0).map(|x| x.1)
+    }
+
+    /// Na volta `n`: atrás do Safety Car, nas boxes, ou acabado de sair delas.
+    fn a_andar_devagar(&self, n: u8) -> bool {
+        self.pista_neutra() || self.corrida.in_pits || self.volta_das_boxes(n)
+    }
+
+    /// O elogio da melhor volta. Com uma prioridade de travagem por resolver, e se nesta volta ela ainda
+    /// custou tempo, diz-se também: só se agora se pode pedir isso, e não com carros perto.
+    pub(crate) fn boa_volta(&mut self, texto: &'static str, n: u8) -> String {
+        let perto = self.carro_perto();
+        let prioridades = &self.conselheiros.prioridades;
+        let falta = prioridades.regras.braking_left(n);
+        let falta = falta.filter(|_| prioridades.pode_pedir(self));
+        let mas = falta.map(|n| com_numero(BOA_VOLTA_MAS, n));
+        match mas.filter(|t| self.gravadas.can_say(t)) {
+            Some(t)
+                if texto == praise::GOOD_LAP
+                    && !perto
+                    && self.em_corrida()
+                    && !self.prefs.is_muted(Topic::Fatigue) =>
+            {
+                // Diz a mesma curva: o anúncio era dizê-lo duas vezes.
+                self.arbiter.withdraw(|m| m.key == ANNOUNCE_KEY);
+                t
+            }
+            _ => texto.into(),
+        }
+    }
+}

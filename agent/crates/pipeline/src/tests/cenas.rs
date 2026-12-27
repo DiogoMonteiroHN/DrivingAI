@@ -504,8 +504,10 @@ fn a_car_that_slows_down_and_stops_ahead_is_called_twice() {
     assert!((parou - 0.3..=parou + 0.1).contains(&quando), "{quando}");
 }
 
-/// Dá estas voltas (a primeira é a referência) numa corrida; devolve o que se disse: (volta,
-/// metros, frase). `muda` mexe em cada pacote das voltas; `sc`: os metros da volta 2 com Safety Car.
+/// Dá estas voltas (a primeira é a referência) numa corrida em modo qualificação, onde fala o
+/// treinador (no modo corrida falam as prioridades: ver [`super::prioridades`]); devolve o que se disse:
+/// (volta, metros, frase). `muda` mexe em cada pacote das voltas; `sc`: os metros da volta 2 com Safety
+/// Car.
 fn da_voltas(
     curvas: &[Corners],
     sc: std::ops::Range<f32>,
@@ -514,6 +516,7 @@ fn da_voltas(
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     p.on_datagram(&race_session(20, 0, 0), 0);
     p.on_datagram(&lights(b"LGOT"), 0);
+    p.set_driving_mode(Some(DrivingMode::Qualifying));
     let (mut now, mut last, mut antes) = (0u64, 0u32, 0u8);
     let mut falas = Vec::new();
     for (n, c) in (1u8..).zip(curvas) {

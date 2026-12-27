@@ -55,7 +55,8 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - **Velocidade indicada por curva (sobretudo para iniciantes):** a velocidade a que deve chegar ao meio da curva ("Curva 1: 118 km/h no meio"), ajustada ao nível e à volta-alvo. No modo "A começar" o briefing e o mapa mostram, por curva: placa de travagem, mudança e velocidade.
 - **Por defeito** fala nas retas, no máximo uma mensagem por setor (exceto alertas críticos). É uma **preferência do piloto, não uma regra**: quem quiser pode receber avisos também nas curvas ("podes falar nas curvas"), mais ou menos mensagens (4.15). Frases curtas com números.
 - **Em corrida a voz tem regras próprias** (sessão de corrida, com qualquer modo menos o de qualificação; treinos e qualificação ficam como estavam):
-  - Uma frase que não é urgente só começa se acabar antes da próxima travagem.
+  - Uma frase que não é urgente só começa se acabar antes da próxima travagem: a da melhor volta ou a dele, a que vier primeiro.
+  - Um aviso de segurança, uma regra, uma penalização ou a chuva cortam uma frase que podia esperar: saem no mesmo instante, com ou sem ela.
   - A resposta a um pedido do piloto sai na primeira reta onde caiba, sem esperar pelo intervalo entre frases, mas nunca à frente de segurança, regras, penalizações, chuva ou um dano.
   - Um conselho de condução não se diz com um carro ao lado. "Levanta o pé" também não, com um carro a menos de um segundo atrás ou se o jogo não diz onde andam os outros.
   - **Frases por volta, todos os temas juntos:** 1 em "só o essencial", 3 no normal, 5 em "mais detalhe". Os conselhos de curva são no máximo 1, 2 e 3 delas.
@@ -64,8 +65,27 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - A última vaga da volta é de um conselho: distâncias, elogios e leituras não a gastam, nem calam um conselho do mesmo tema.
   - O que não se chegou a ouvir não conta como dito: volta a dizer-se, se ainda for verdade.
   - Depois de "poupa combustível" não se pede para travar mais tarde nem outra mudança, até o combustível chegar.
-  - Depois de "poupa os pneus" não se pede para travar mais tarde nem para acelerar mais cedo, até à paragem.
-- **Regras em sombra:** uma regra nova pode medir sem falar. O que diria fica num ficheiro só no PC do piloto (2 MB por sessão, 20 MB ao todo, apagam-se os mais antigos) e nunca se envia. A primeira conta, em treinos e qualificação, as frases que ainda se ouvem ao travar.
+  - Depois de "poupa os pneus", ou de "cuidado com a traseira na saída das curvas lentas", não se pede para travar mais tarde nem para acelerar mais cedo, até à paragem.
+- **Prioridades do stint, em corrida** (em vez de um conselho por cada curva que corre mal; em treinos e qualificação fica como estava):
+  - Uma curva de cada vez, no máximo duas por stint, e só onde se perde tempo de forma repetida: o mesmo erro em 3 das últimas 4 passagens limpas, em 6 voltas, a perder 150 ms ou mais.
+  - Se 3 das 4 perderam tempo mas o erro anda à volta do limite, também serve: tem de se ver ao meio delas e em pelo menos duas, e a curva tem de custar 250 ms ou mais. Outra mudança só com o erro visto nas três.
+  - Se o jogo não diz onde andam os outros carros, são precisas 4 das 5, em 7 voltas, para todos os erros, e nunca se diz "trava mais tarde".
+  - A perda conta-se contra a melhor passagem limpa do piloto nessa curva, nesta corrida, com a mesma pista e um carro parecido (pneus, desgaste, danos). "Trava mais cedo" mede-se até essa. A velocidade, a mudança e "trava mais tarde" medem-se ao meio das duas melhores, porque uma só pode ter sido sorte; o acelerador também, mas os metros são até à melhor. Tira-se o que todas as curvas perderam nessa volta: é dos pneus ou do peso.
+  - Não contam as passagens com um carro a menos de um segundo (à frente conta-se em tempo, não em metros) ou ao lado, com amarela lá, nem as voltas com Safety Car, bandeira vermelha, boxes, a primeira, uma anulada pelo jogo ou com a pista a mudar.
+  - "Trava mais tarde" só onde ele já travou duas vezes com um carro igual, 15 metros, na reta antes dessa curva, e nunca com um carro perto, um carro lento ou parado mais à frente, dano, chuva ou ordem de poupar.
+  - À chuva só se diz "trava mais cedo": a pista pode ir a pior de volta para volta, e passar mais devagar não é erro.
+  - Sem se saber como está o carro não se pede mais velocidade nem outra mudança. Nem a quem trava depois do sítio: passa devagar por isso. Vale também para a segunda vez: se depois de ouvir o conselho travou tarde, não se repete até voltar a travar no sítio.
+  - Com o piloto em ritmo, só se fala do que custa 200 ms ou mais.
+  - Na meta diz-se em que curva se perdeu mais; na reta antes dela, o que fazer. Se não cabe, diz-se na reta mais próxima onde caiba, até três curvas antes e com o número oficial (nunca "trava mais tarde" nem "acelera mais cedo", que na curva errada são perigosos). Se não cabe em nenhuma, diz-se à saída dessa curva, para a volta seguinte; "trava mais tarde" nunca se diz lá. Se não há onde dizer o que fazer, também não se anuncia a curva.
+  - Depois de "Última volta da janela: para nesta volta." não se dão conselhos para a volta seguinte.
+  - Se já se disse uma vez e a segunda já não se pode dizer (tema calado, ordem de poupar, não cabe, três passagens más sem ocasião), larga-se a curva e a vez passa a outra.
+  - Se não melhorou, ou só um bocado, diz-se mais uma vez com os metros que faltam e larga-se a curva, sem dizer que piorou. Se já fez o pedido e mesmo assim perde tempo, não se repete.
+  - Elogia-se quem faz o pedido, ganha tempo e já perde menos de 150 ms, em duas voltas seguidas (três, se pelo meio houve alguma que não conta).
+  - "Boa volta! Mas ainda há tempo na travagem da curva N." segue as regras dos conselhos: quando já não se pode pedir, diz-se só "Boa volta!".
+  - Nas duas últimas voltas não se fala de curvas. Um flashback desfaz o que veio depois dele.
+  - Na curva onde se mandou levantar o pé não se dá outra ordem nessa volta nem na seguinte.
+  - "Diz-me à saída da curva", em corrida, vale só para a corrida.
+- **Regras em sombra:** uma regra nova pode medir sem falar. O que diria fica num ficheiro só no PC do piloto (2 MB por sessão, 20 MB ao todo, apagam-se os mais antigos) e nunca se envia. A primeira conta, em treinos e qualificação, as frases que ainda se ouvem ao travar. Outra, em corrida, conta em cada volta as passagens que não serviram para as prioridades e porquê.
 
 ### 4.2 Modos de condução
 | Modo | O que pede ao piloto |

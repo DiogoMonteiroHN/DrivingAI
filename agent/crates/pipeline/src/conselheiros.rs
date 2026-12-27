@@ -6,8 +6,11 @@
 //! Tudo isto só fala em corrida ([`Pipeline::em_corrida`]): cada conselheiro tem de o perguntar.
 
 use drivingai_core::Lap;
+use drivingai_engineer::arbiter::CORNER_KEY;
 use drivingai_engineer::car_health::HealthCall;
-use drivingai_engineer::stint::SAVE_TYRES;
+use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY};
+use drivingai_engineer::speech::Recorded;
+use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::{DrivingMode, Message, Orders, Priority, ShadowLine};
 use drivingai_telemetry_f1::Packet;
 
@@ -58,7 +61,8 @@ pub(crate) struct Conselheiros {
     aderencia: aderencia::Aderencia,
     /// O que já se mandou fazer e ainda vale.
     pub(crate) ordens: Orders,
-    /// Paragens que o piloto tinha feito quando ouviu "Poupa os pneus": a ordem vale até à seguinte.
+    /// Paragens que o piloto tinha feito quando ouviu "Poupa os pneus" ou "Cuidado com a traseira na
+    /// saída das curvas lentas": a ordem vale até à seguinte.
     poupa_pneus: Option<u8>,
     sombra: Vec<ShadowLine>,
     /// Quantas vezes se chamou cada momento.
@@ -103,10 +107,15 @@ impl Pipeline {
         self.is_race() && self.prefs.mode != DrivingMode::Qualifying
     }
 
-    /// Em vez do conselho de cada curva que corre mal, falam as prioridades do stint. Por enquanto
-    /// não falam (é o passo P1): continua o treinador de sempre.
+    /// Em vez do conselho de cada curva que corre mal, falam as prioridades do stint. O treinador
+    /// continua a medir, calado.
     pub(crate) fn prioridades_mandam(&self) -> bool {
-        false
+        self.em_corrida()
+    }
+
+    /// As frases que a voz tem gravadas, para quem escolhe entre várias.
+    pub(crate) fn conselheiros_gravadas(&mut self, gravadas: &Recorded) {
+        self.conselheiros.prioridades.set_recorded(gravadas.clone());
     }
 
     pub(crate) fn conselheiros_pacote(&mut self, p: &Packet, now_ms: u64) {
@@ -127,7 +136,8 @@ impl Pipeline {
             COMBUSTIVEL if m.text == HealthCall::SaveFuel.text() => {
                 self.conselheiros.ordens.fuel = true;
             }
-            STINT if m.text == SAVE_TYRES => {
+            // "Cuidado com a traseira na saída" também é uma ordem: acelerar mais cedo ia contra ela.
+            STINT if [SAVE_TYRES, REAR_TYRES].contains(&m.text.as_str()) => {
                 self.conselheiros.poupa_pneus = Some(self.corrida.pit_stops);
             }
             _ => {}
@@ -151,6 +161,8 @@ impl Pipeline {
             PLANO_JANELA | PLANO_ULTIMA | PLANO_SC | PLANO_CHUVA => {
                 self.seguir_plano.unheard(texto);
             }
+            ANNOUNCE_KEY | CONFIRM_KEY => {}
+            k if k.starts_with(CORNER_KEY) => {}
             _ => volta = false,
         }
         if volta {

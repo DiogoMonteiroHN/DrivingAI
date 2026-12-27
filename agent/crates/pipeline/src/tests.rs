@@ -7,6 +7,7 @@ use std::time::Duration;
 mod a_tempo;
 mod cenas;
 mod conselheiros;
+mod corrida_inteira;
 mod cruzamentos;
 mod diretor;
 mod especialistas;
@@ -15,6 +16,7 @@ mod meta;
 mod momentos;
 mod mudancas;
 mod numeracao;
+mod prioridades;
 mod radio;
 
 const LEN: f32 = 4000.0;
