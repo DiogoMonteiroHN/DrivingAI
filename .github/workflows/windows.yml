@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
     paths: ["agent/**", ".github/workflows/windows.yml", "scripts/gerar_sessao_simulada.py", "scripts/verificar-voz-instalador.py"]
+  # A cache guardada num pedido só serve a esse pedido; a do main serve a todos. Corre no main
+  # só quando muda o que faz a chave da cache, para o pedido seguinte não compilar tudo do zero.
+  push:
+    branches: [main]
+    paths: ["agent/Cargo.lock", "agent/app/Cargo.lock", "agent/rust-toolchain.toml", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +23,8 @@ concurrency:
 jobs:
   agent:
     runs-on: windows-latest
-    timeout-minutes: 30
+    # Sem cache, só compilar leva perto de 15 minutos.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: agent
@@ -33,6 +39,9 @@ jobs:
             ~/.cargo/git
             agent/target
           key: win-${{ hashFiles('agent/Cargo.lock', 'agent/rust-toolchain.toml') }}
+          # Uma dependência nova não deita fora as outras: aproveita a cache anterior.
+          # (A cache da app guarda outras pastas, por isso nunca entra aqui.)
+          restore-keys: win-
       - name: Toolchain (de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
@@ -134,6 +143,7 @@ jobs:
             ~/.cargo/git
             agent/app/target
           key: win-app-${{ hashFiles('agent/app/Cargo.lock', 'agent/rust-toolchain.toml') }}
+          restore-keys: win-app-
       - name: Toolchain (de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
