@@ -10,6 +10,7 @@
 use super::super::{StopLap, normalize};
 use crate::Lingua;
 use crate::para_voz::{extenso, feminino};
+use std::sync::LazyLock;
 
 /// O que o piloto disse sobre parar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +100,26 @@ pub(crate) struct DeParar {
 }
 
 type Lista = &'static [&'static str];
+
+/// Os números das voltas por extenso, em português, espanhol e inglês. Fazem-se uma vez: são centenas.
+static NUMEROS: [LazyLock<Vec<(u8, String)>>; 3] = [
+    // Quem fala com a voz de um lado do Atlântico pode dizer os números do outro.
+    LazyLock::new(|| por_extenso(&[Lingua::PtPt, Lingua::PtBr])),
+    LazyLock::new(|| por_extenso(&[Lingua::EsEs])),
+    LazyLock::new(|| por_extenso(&[Lingua::EnGb])),
+];
+
+fn por_extenso(linguas: &[Lingua]) -> Vec<(u8, String)> {
+    let mut out = Vec::new();
+    for n in 1..=MAX_VOLTA {
+        for l in linguas {
+            for t in [extenso(n.into(), *l), feminino(n.into(), *l)] {
+                out.push((n, normalize(&t)));
+            }
+        }
+    }
+    out
+}
 
 impl DeParar {
     pub(super) fn enche_o_pedido(&self, w: &str) -> bool {
@@ -238,19 +259,15 @@ impl Frase<'_> {
         if let Ok(n) = p.w.parse::<u8>() {
             return (1..=MAX_VOLTA).contains(&n).then_some((n, 1));
         }
-        // Quem fala com a voz de um lado do Atlântico pode dizer os números do outro.
-        let linguas = match self.lingua {
-            Lingua::PtPt | Lingua::PtBr => [Lingua::PtPt, Lingua::PtBr],
-            l => [l, l],
+        let numeros = match self.lingua {
+            Lingua::PtPt | Lingua::PtBr => &NUMEROS[0],
+            Lingua::EsEs => &NUMEROS[1],
+            Lingua::EnGb => &NUMEROS[2],
         };
-        (1..=MAX_VOLTA)
-            .flat_map(|n| {
-                linguas
-                    .into_iter()
-                    .flat_map(move |l| [extenso(n.into(), l), feminino(n.into(), l)])
-                    .map(move |t| (n, normalize(&t)))
-            })
-            .filter_map(|(n, t)| Some((n, self.bate(i, &t)?)))
+        numeros
+            .iter()
+            .filter(|(_, t)| t.starts_with(p.w))
+            .filter_map(|(n, t)| Some((*n, self.bate(i, t)?)))
             .max_by_key(|x| x.1)
     }
 
