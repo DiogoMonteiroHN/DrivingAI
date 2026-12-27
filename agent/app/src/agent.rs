@@ -161,7 +161,8 @@ struct Inner {
     /// O que o engenheiro aprendeu com o uso (passo 3.7) e o que está no disco.
     usage_saved: String,
     /// Microfone e reconhecimento de fala local (passo 8, parte 2), quando o modelo estiver
-    /// pronto. O microfone só abre com o botão carregado.
+    /// pronto. O microfone só ouve com o botão carregado e mais 200 ms; com o jogo a enviar dados fica
+    /// preparado, parado.
     ouvido: Option<drivingai_stt::Listener>,
     /// Quando é que o modelo do reconhecimento fica carregado.
     corrida: crate::ouvido::Corrida,
@@ -714,8 +715,8 @@ impl Agent {
         &self.log
     }
 
-    /// O modelo do reconhecimento fica carregado, e o microfone preparado (sem ouvir), durante a corrida;
-    /// no fim largam-se (ver [`crate::ouvido::Corrida`]). Barato: chama-se a cada pacote.
+    /// O modelo do reconhecimento fica carregado, e o microfone preparado (sem ouvir), enquanto o jogo envia
+    /// dados; depois largam-se (ver [`crate::ouvido::Corrida`]). Barato: chama-se a cada pacote.
     fn manter_ouvido(s: &mut Inner) {
         let Some(l) = s.ouvido.as_mut() else { return };
         let ultimo = s.last_packet.map(|t| t.elapsed());
@@ -974,6 +975,10 @@ impl Agent {
             self.log.info("telemetria", nota_categoria(f, pista));
         }
         self.registar_tempos(s);
+        // Ele carregou no botão a meio de uma frase: cala-se antes de o microfone começar a ouvir.
+        if s.pipe.take_hush() {
+            self.speaker.stop();
+        }
         // A partida começou com o plano de corrida ainda a falar: cala-o antes
         // de dizer o que vem a seguir (um aviso da partida não se corta).
         if s.pipe.take_cut_conversation() {

@@ -814,11 +814,14 @@ via que vale para ordens, e só se a frase inteira ficar um pedido de paragem. N
 2. **A pergunta mais parecida pelo som** (`voice_request/parecido.rs`), com um limite e uma margem para a segunda. Só dá perguntas: "passo na próxima volta" está quase colado a "paro na próxima volta".
 
 ### Uma frase sem o princípio
-"Não vou às boxes" sem os primeiros 100 ms é "Vou às boxes". Se já se falava quando o som começou (`stt/src/onset.rs`), ou se o som parou a meio, a frase pode vir cortada:
+"Não vou às boxes" sem os primeiros 100 ms é "Vou às boxes". Se já se falava quando o som começou (`stt/src/onset.rs`; um estalo do botão ou uma respiração, com silêncio a seguir, não contam), ou se o som parou a meio, a frase pode vir cortada:
 - **O que decide a paragem não se aceita** (box, vou parar, na volta 12, fico em pista, nesta volta não, cancela; `VoiceRequest::decides_stop`). Ouve "Não percebi, podes repetir?", e o que já estava combinado fica como estava.
 - **O resto faz-se na mesma:** perguntas, "repete", queixas e preferências.
 
 O sinal vem com o texto (`Heard::cut`) e entra por `Pipeline::on_driver_said_cut`.
+
+Para a voz do engenheiro, nas colunas, não parecer a do piloto, a frase que se está a dizer cala-se no instante em que ele carrega no botão (`Pipeline::take_hush`), sem esperar os 350 ms de um toque. Um aviso crítico acaba de ser dito. Se afinal
+era um toque, a frase diz-se outra vez do princípio.
 
 As frases do próprio engenheiro, apanhadas das colunas, não são pedidos (`voice_request/eco.rs`). "Box, box" e "Modo corrida" são iguais às do piloto e não se distinguem pelo texto. Às vezes, numa
 palavra só, o reconhecimento escreve noutro alfabeto ("Бокс" por "box"): o texto chega como veio, e a lista sabe lê-lo.
@@ -856,8 +859,8 @@ Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), 
 ligações. As respostas usam `Message::reply()`, cada pergunta com a sua chave (`voice_reply.fuel`…), e as da paragem com a delas (`voice_reply.box`).
 `Pipeline::escrito(&Message)` dá o texto do ecrã de uma frase; `ultima_resposta()` dá-o logo que ele pergunta; `paragem()` dá os factos de antes de parar.
 `stt`: o modelo é o Parakeet (`model.rs`), num processo à parte (`helper.rs`), carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
-O microfone (`mic.rs`) tem uma thread própria, com a mesma regra do modelo: em corrida e com o botão ligado (ou depois de ele já ter falado) fica preparado, **parado**; o botão só o liga. Cada pergunta tem a sua captura, que nasce vazia, e
-fecha-se 200 ms depois de largar o botão, ou logo que o engenheiro vá falar. Uns auscultadores Bluetooth nunca ficam abertos fora do botão. Sem conseguir preparar, abre-se com o botão, como antes.
+O microfone (`mic.rs`) tem uma thread própria, com a mesma regra do modelo: com o jogo a enviar dados (também em treinos e na qualificação) e até 1 minuto depois, e com o botão ligado (ou depois de ele já ter falado), fica preparado, **parado**; o botão só o liga. Cada pergunta tem a sua captura, que nasce vazia, e
+fecha-se 200 ms depois de largar o botão, ou logo que o engenheiro vá falar. Só fica preparado o que se sabe ligado por USB ou à placa do PC: uns auscultadores Bluetooth, ou um microfone que não se saiba como está ligado, nunca ficam abertos fora do botão. Sem conseguir preparar, abre-se com o botão, como antes.
 App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
@@ -875,7 +878,8 @@ App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com
 - Depois de parar, "quando paramos?" nunca responde com a volta ideal da primeira paragem.
 - Quem erra cada volta numa curva diferente não ouve conselhos, e ouve onde perdeu mais quando pergunta. Um aviso cortado pelo botão volta a dizer-se; um conselho não.
 - Uma frase que pode vir cortada nunca muda a paragem combinada, e as perguntas têm resposta na mesma.
-- O microfone, com um falso: não guarda nada antes do botão nem depois do fim, larga tudo no fim da corrida, e abre-se na hora se o que estava preparado falhar.
+- O microfone, com um falso: não guarda nada antes do botão nem depois do fim, larga tudo no fim da corrida, abre-se na hora se o que estava preparado falhar, e nunca ficam dois ligados.
+- A voz cala-se ao carregar no botão, menos num aviso crítico; depois de um toque a mesma frase diz-se do princípio, uma vez.
 - Cortado o aviso da paragem e respondido "box" ou "fico em pista", com o reconhecimento a demorar de 0,3 a 3 s: o aviso não se diz outra vez, e a frase a seguir é a resposta. Cortado e "repete": uma vez.
 - `pipeline/src/tests/pedidos_e_pneus.rs`: tudo o que se cruza com o P4 (a mesma frase uma só vez, a ordem em vigor, o combustível a poupar, a volta da paragem, a paragem daqui a poucas voltas e o flashback que desfaz as duas coisas).
 

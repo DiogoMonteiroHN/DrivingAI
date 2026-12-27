@@ -120,7 +120,6 @@ fn box_is_remembered_once_a_lap_and_in_two_laps_at_most() {
     assert_eq!(pedida(&e), None);
 }
 
-/// Pedido aos 90 % da volta: já não dá nesta.
 /// "Não vou às boxes" sem o princípio é "Vou às boxes": de uma frase que pode vir cortada não se tira nenhuma
 /// decisão sobre a paragem. O resto faz-se na mesma.
 #[test]
@@ -158,6 +157,7 @@ fn a_cut_sentence_never_decides_the_stop() {
     assert_eq!(r.as_deref(), Some("Modo atacar."));
 }
 
+/// Pedido aos 90 % da volta: já não dá nesta.
 #[test]
 fn box_too_late_in_the_lap_is_for_the_next_one() {
     let mut e = em(3, 3_600.0, (0, 0));

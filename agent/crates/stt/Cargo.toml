@@ -1,6 +1,6 @@
 [package]
 name = "drivingai-stt"
-description = "Ouvir o piloto (passo 8, parte 2): microfone só com o botão carregado e reconhecimento de fala local (Parakeet), sem áudio para a cloud nem para o disco."
+description = "Ouvir o piloto (passo 8, parte 2): microfone que só ouve com o botão carregado (e mais 200 ms) e reconhecimento de fala local (Parakeet), sem áudio para a cloud nem para o disco."
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

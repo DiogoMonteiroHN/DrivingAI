@@ -2,8 +2,9 @@
 //!
 //! Abrir o microfone leva tempo, e o piloto começa logo a falar: sem os primeiros 100 ms, "Não vou às
 //! boxes" ouve-se "Vou às boxes". Por isso uma thread própria ([`Microphone`]) escolhe o microfone e
-//! prepara a captura assim que há corrida ([`Microphone::keep_ready`]); o botão só a liga. Quem chama
-//! nunca espera (pode ser a thread da telemetria).
+//! prepara a captura assim que há corrida ([`Microphone::keep_ready`]; para a app, há corrida enquanto o jogo
+//! envia dados, também num treino); o botão só a liga. Quem chama nunca espera (pode ser a thread da
+//! telemetria).
 //!
 //! **Nada se ouve fora do botão.** Preparado não é ligado: no Windows, `IAudioClient::Initialize` reserva
 //! a captura e o som só começa com `Start` (a cpal só o chama em `play`). Depois de largar o botão ouve-se
@@ -16,8 +17,8 @@
 //! Por isso, no fim de cada pergunta a captura fecha-se e prepara-se outra, que nasce vazia.
 //!
 //! **Auscultadores Bluetooth:** com o microfone deles aberto, o Windows passa o som do jogo para qualidade
-//! de chamada (mono, 8 ou 16 kHz). Um microfone desses ([`Mic::hands_free`]) nunca fica preparado: só fica
-//! escolhido, e abre-se com o botão, como antes.
+//! de chamada (mono, 8 ou 16 kHz). Um microfone desses, ou um que não se saiba como está ligado
+//! ([`Mic::hands_free`]), nunca fica preparado: só fica escolhido, e abre-se com o botão, como antes.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
@@ -69,7 +70,7 @@ impl std::error::Error for MicError {}
 /// Um microfone escolhido, ainda por abrir. Largá-lo fecha-o.
 pub(crate) trait Mic: Send {
     fn rate(&self) -> u32;
-    /// Abri-lo pode passar o som do jogo para qualidade de chamada (auscultadores Bluetooth).
+    /// Abri-lo pode passar o som do jogo para qualidade de chamada (auscultadores Bluetooth), ou não se sabe.
     fn hands_free(&self) -> bool;
     /// Ainda é este o microfone padrão.
     fn still_default(&self) -> bool;
@@ -304,24 +305,24 @@ impl Microphone {
 
     /// Manda um pedido à thread. Se ela já não existe (um erro interno da biblioteca de som), arranca outra.
     fn send(&mut self, cmd: Cmd) {
-        let Err(mpsc::SendError(cmd)) = self.tx.send(cmd) else {
-            return;
-        };
-        self.restart();
-        if let Err(mpsc::SendError(Cmd::Release { code, .. })) = self.tx.send(cmd) {
-            (self.deliver)(Err(MicError::Open("sem thread para ele".into())), code);
+        if let Err(mpsc::SendError(cmd)) = self.tx.send(cmd) {
+            self.restart(cmd);
         }
     }
 
-    fn restart(&mut self) {
+    /// Arranca outra thread, com este pedido. Só depois se manda preparar: se for isso que rebenta, a
+    /// pergunta já abriu o microfone.
+    fn restart(&mut self, cmd: Cmd) {
         let (keep, press) = (self.keep, self.press);
         let held = self.shared.held.load(Ordering::SeqCst);
         // (Ao largar a antiga, ela deixa de poder ligar o microfone.)
         *self = Self::with(Arc::clone(&self.host), Arc::clone(&self.deliver));
-        self.press = press;
+        (self.keep, self.press) = (keep, press);
         self.shared.held.store(held, Ordering::SeqCst);
+        if let Err(mpsc::SendError(Cmd::Release { code, .. })) = self.tx.send(cmd) {
+            (self.deliver)(Err(MicError::Open("sem thread para ele".into())), code);
+        }
         if keep {
-            self.keep = true;
             let _ = self.tx.send(Cmd::Keep(true));
         }
     }
@@ -335,16 +336,19 @@ impl Microphone {
     /// Botão carregado: começa a ouvir.
     pub fn press(&mut self) {
         let busy = self.shared.busy.load(Ordering::SeqCst);
-        if busy > 0 && ms(self.started).saturating_sub(busy) > HUNG.as_millis() as u64 {
-            self.restart();
-        }
+        let hung = busy > 0 && ms(self.started).saturating_sub(busy) > HUNG.as_millis() as u64;
         self.press += 1;
         self.tail = None;
         self.shared.held.store(self.press, Ordering::SeqCst);
-        self.send(Cmd::Press {
+        let cmd = Cmd::Press {
             press: self.press,
             at: Instant::now(),
-        });
+        };
+        if hung {
+            self.restart(cmd);
+        } else {
+            self.send(cmd);
+        }
     }
 
     /// Botão largado depois de falar: ouve mais [`TAIL`] e entrega a pergunta.
@@ -613,6 +617,8 @@ impl Worker {
         // O que estava preparado já não servia (só ao ligar é que o Windows o diz): abre-se na hora.
         if q.prepared && !heard && q.end.is_none() {
             let press = q.press;
+            // Larga já o antigo: pode continuar a ouvir, e o outro demorar a abrir para lá do botão.
+            q.mic = Err(MicError::NoDevice);
             let mic = self.start_now(press);
             if let Some(q) = &mut self.question {
                 (q.mic, q.prepared) = (mic, false);
@@ -668,10 +674,13 @@ impl Worker {
     }
 }
 
-/// O microfone é de uns auscultadores em modo de chamada: Bluetooth, ou com menos de 44,1 kHz (o modo mãos
-/// livres do Bluetooth é a 8 ou 16 kHz, e o LE Audio vai a 32), ou com o nome que o Windows 10 lhes dá.
-fn hands_free(rate: u32, bluetooth: bool, name: &str) -> bool {
-    bluetooth || rate < 44_100 || name.to_lowercase().contains("hands-free")
+/// O microfone pode ser de uns auscultadores em modo de chamada. Só não é se se souber que está ligado por
+/// USB ou à placa de som do PC: no Windows a cpal não reconhece a ligação (`BTHHFENUM`) dos microfones de
+/// mãos livres, e um virtual pode ter um desses por baixo. Mesmo por cabo, não com menos de 44,1 kHz (as
+/// mãos livres são a 8 ou 16 kHz, e o LE Audio vai a 32), nem com o nome que o Windows 10 lhes dá.
+fn hands_free(rate: u32, link: InterfaceType, name: &str) -> bool {
+    let wired = matches!(link, InterfaceType::BuiltIn | InterfaceType::Usb);
+    !wired || rate < 44_100 || name.to_lowercase().contains("hands-free")
 }
 
 /// A placa de som a sério.
@@ -739,11 +748,9 @@ impl Mic for CpalMic {
 
     fn hands_free(&self) -> bool {
         // O nome só serve para isto: nunca vai para o registo.
-        let d = self.device.description().ok();
-        let bluetooth = d
-            .as_ref()
-            .is_some_and(|d| d.interface_type() == InterfaceType::Bluetooth);
-        hands_free(self.rate(), bluetooth, d.as_ref().map_or("", |d| d.name()))
+        self.device.description().map_or(true, |d| {
+            hands_free(self.rate(), d.interface_type(), d.name())
+        })
     }
 
     fn still_default(&self) -> bool {

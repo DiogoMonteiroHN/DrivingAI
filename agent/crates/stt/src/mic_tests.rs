@@ -13,8 +13,9 @@ pub(crate) struct Card {
     fail_open: u32,
     fail_play: u32,
     fail_later: u32,
-    /// Rebenta ao escolher (um erro interno da biblioteca).
+    /// Rebenta ao escolher, ou só ao dizer se é de mãos livres (um erro interno da biblioteca).
     panics: bool,
+    no_description: bool,
     pub opened: u32,
     played: u32,
     /// As capturas abertas agora, e se estão ligadas.
@@ -103,7 +104,9 @@ impl Mic for FakeMic {
     }
 
     fn hands_free(&self) -> bool {
-        self.card.lock().hands_free
+        let c = self.card.lock();
+        assert!(!c.no_description, "erro interno de propósito");
+        c.hands_free
     }
 
     fn still_default(&self) -> bool {
@@ -375,13 +378,17 @@ fn a_hands_free_microphone_is_chosen_but_never_kept_open() {
     assert_eq!(card.lock().opened, 2, "não abriu o antigo");
     m.cancel();
 
-    assert!(hands_free(8_000, false, "Headset"));
-    assert!(hands_free(16_000, false, "Headset"));
-    assert!(hands_free(32_000, false, "Headset"));
-    assert!(hands_free(48_000, true, "Headset"));
-    assert!(hands_free(48_000, false, "X (Hands-Free AG Audio)"));
-    assert!(!hands_free(48_000, false, "Microfone (USB)"));
-    assert!(!hands_free(44_100, false, "Microfone"));
+    use InterfaceType::{Bluetooth, BuiltIn, Unknown, Usb, Virtual};
+    for rate in [8_000, 16_000, 32_000] {
+        assert!(hands_free(rate, Usb, "Headset"));
+    }
+    // Uns de mãos livres a 48 kHz e sem o nome: a ligação que a cpal não conhece chega.
+    for link in [Bluetooth, Unknown, Virtual] {
+        assert!(hands_free(48_000, link, "Headset"), "{link:?}");
+    }
+    assert!(hands_free(48_000, BuiltIn, "X (Hands-Free AG Audio)"));
+    assert!(!hands_free(48_000, Usb, "Microfone"));
+    assert!(!hands_free(44_100, BuiltIn, "Microfone"));
 }
 
 #[test]
@@ -431,6 +438,29 @@ fn if_the_prepared_one_does_not_start_it_opens_as_before() {
         let a = next(&rx).unwrap();
         assert_eq!((a.mono.len(), a.prepared, a.error), (10, false, None));
     }
+}
+
+/// O microfone padrão mudou antes do primeiro som, e o novo demora a abrir. O antigo continua a ouvir, por isso
+/// larga-se já: com o botão largado nada está ligado.
+#[test]
+fn the_old_one_does_not_go_on_listening_while_the_new_one_opens() {
+    let card = Fake::new(48_000);
+    let (mut m, rx) = mic(&card);
+    m.keep_ready(true);
+    card.wait_for((1, 0));
+    let old = card.lock().open[0].2.clone();
+    card.lock().slow = Duration::from_millis(600);
+    m.press();
+    card.wait_for((1, 1));
+    card.unplug();
+    std::thread::sleep(Duration::from_millis(100));
+    m.release("pt-PT");
+    for _ in 0..40 {
+        assert_eq!(card.sound(&[0.7; 48]), 0, "ligado com o botão largado");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(old.buf.lock().unwrap().mono.is_empty());
+    assert!(next(&rx).unwrap().mono.is_empty());
 }
 
 #[test]
@@ -515,6 +545,23 @@ fn it_survives_an_internal_error() {
     assert_eq!(next(&rx).unwrap().mono.len(), 10);
     // Continua a haver corrida.
     card.wait_for((1, 0));
+}
+
+/// Prepará-lo rebenta sempre: não se perde pergunta nenhuma, porque o botão abre-o sem precisar disso.
+#[test]
+fn if_preparing_always_crashes_no_question_is_lost() {
+    let card = Fake::new(48_000);
+    card.lock().no_description = true;
+    let (mut m, rx) = mic(&card);
+    m.keep_ready(true);
+    for _ in 0..3 {
+        until("a thread acabou", || m.tx.send(Cmd::Hush).is_err());
+        m.press();
+        card.wait_for((1, 1));
+        card.sound(&[0.1; 10]);
+        m.release("pt-PT");
+        assert_eq!(next(&rx).unwrap().mono.len(), 10);
+    }
 }
 
 /// O controlador de som ficou preso: a pergunta seguinte não espera por ele, e a presa nunca chega a ouvir.

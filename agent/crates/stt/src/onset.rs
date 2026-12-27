@@ -20,6 +20,16 @@ const NOISE: usize = 120;
 const SHARE: f32 = 0.4;
 /// …e este mínimo acima do ruído.
 const MIN_DB: f32 = 4.0;
+/// Um estalo do botão ou uma respiração também são som, mas a seguir há silêncio: 100 ms seguidos (em
+/// quadros) nos primeiros 300 ms…
+const PAUSE: usize = 10;
+const PAUSE_BY: usize = 30;
+/// …que não passem esta parte do caminho entre o ruído e a voz, ou este mínimo acima do ruído.
+const PAUSE_SHARE: f32 = 0.25;
+const PAUSE_DB: f32 = 3.0;
+/// Antes desse silêncio, 40 ms seguidos a menos disto da voz são fala na mesma (o fim de um "não").
+const SPEECH: usize = 4;
+const SPEECH_DB: f32 = 6.0;
 /// Um ruído mais baixo do que isto em relação à voz conta como isto (um microfone que corta o silêncio dá
 /// zeros, e qualquer respiração parecia fala).
 const RANGE_DB: f32 = 40.0;
@@ -47,7 +57,18 @@ pub fn speech_at_start(samples: &[f32]) -> bool {
     let start = db(power[..START].iter().sum::<f32>() / START as f32);
     let voice = level(&power, 0.9);
     let noise = level(&power[..power.len().min(NOISE)], 0.1).max(voice - RANGE_DB);
-    start - noise > (SHARE * (voice - noise)).max(MIN_DB)
+    let above = |share: f32, min: f32| noise + (share * (voice - noise)).max(min);
+    let quiet = above(PAUSE_SHARE, PAUSE_DB);
+    let pause = power[..power.len().min(PAUSE_BY)]
+        .windows(PAUSE)
+        .position(|w| w.iter().all(|p| db(*p) < quiet));
+    // Um estalo é forte mas curto, e uma respiração é longa mas mais baixa do que a voz.
+    let speech = |frames: &[f32]| {
+        frames
+            .windows(SPEECH)
+            .any(|w| w.iter().all(|p| db(*p) > voice - SPEECH_DB))
+    };
+    start > above(SHARE, MIN_DB) && pause.is_none_or(|i| speech(&power[..i]))
 }
 
 #[cfg(test)]
@@ -113,6 +134,23 @@ mod tests {
         let quiet = noise(300, 0.0);
         let s = mix(&[quiet.clone(), sentence(), sentence(), quiet], &engine);
         assert!(!speech_at_start(&s));
+    }
+
+    /// O estalo do botão, ou uma respiração, e só depois a frase: está inteira.
+    #[test]
+    fn a_click_or_a_breath_before_the_words_is_not_speech() {
+        for engine in [0.0, 0.005] {
+            let engine = noise(990, engine);
+            let start = |ms, amp| {
+                let first = [noise(10, 0.0), noise(ms, amp), noise(150, 0.0)];
+                mix(&[first.concat(), sentence()], &engine)
+            };
+            for (ms, amp) in [(10, 0.3), (20, 0.6), (120, 0.1), (120, 0.05)] {
+                assert!(!speech_at_start(&start(ms, amp)), "{ms} ms a {amp}");
+            }
+            // O fim de um "não" e uma pausa: continua a faltar o princípio.
+            assert!(speech_at_start(&start(80, 0.3)));
+        }
     }
 
     #[test]

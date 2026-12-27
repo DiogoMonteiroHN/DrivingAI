@@ -529,6 +529,72 @@ fn a_warning_cut_by_the_talk_button_is_said_again_after_it() {
     assert_eq!((com(false, true), com(false, false)), (1, 1));
 }
 
+/// Carrega no botão a meio de uma frase: a voz cala-se nesse instante, antes de se saber se é um toque. O
+/// microfone já está a ouvir, e pelas colunas a voz do engenheiro parecia a dele.
+#[test]
+fn the_voice_stops_the_moment_the_button_is_pressed() {
+    const SC: &str = "Safety Car: boa altura para parar.";
+    let calou = |b: &mut Luta| {
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.p.take_hush()
+    };
+    let a_dizer_sc = || {
+        let mut b = com_janela();
+        b.safety_car = 1;
+        let s = b.ate_dizer(SC);
+        (b, s)
+    };
+    // Um toque a meio de um aviso: passado o intervalo de sempre diz-se do princípio, e uma vez só.
+    let (mut b, s) = a_dizer_sc();
+    b.ate(s + 0.5);
+    assert!(calou(&mut b));
+    assert!(!b.p.take_hush(), "diz-se uma vez");
+    b.ate(s + 0.6);
+    b.p.on_wheel_button(false, b.pc_ms);
+    let outra = b.ate_dizer(SC) - s;
+    assert!(outra < 3.5, "{outra}");
+    b.ate(s + 30.0);
+    assert_eq!(b.vezes(SC).0, 2, "{:?}", b.falas);
+    // A meio de um conselho: diz-se logo, sem esperar pelo tempo que faltava ao que se calou.
+    let mut b = com_janela();
+    let texto = "Poupa os pneus, saídas suaves.";
+    let m = Message::new("x", Topic::Tyres, Priority::Normal, texto, b.pc_ms, 30_000);
+    b.p.arbiter.push(m, &DriverPrefs::default());
+    let s = b.ate_dizer(texto);
+    b.ate(s + 0.5);
+    assert!(calou(&mut b));
+    b.ate(s + 0.6);
+    b.p.on_wheel_button(false, b.pc_ms);
+    let outra = b.ate_dizer(texto) - s;
+    assert!(outra < 1.0, "{outra}");
+    b.ate(s + 30.0);
+    assert_eq!(b.vezes(texto).0, 2, "{:?}", b.falas);
+    // Faltava-lhe só o fim: não o ouviu, e volta a dizer-se.
+    let (mut b, s) = a_dizer_sc();
+    b.ate(s + dura(SC) as f32 / 1e3 - 0.1);
+    assert!(calou(&mut b));
+    b.ate(s + 5.0);
+    b.p.on_wheel_button(false, b.pc_ms);
+    b.p.on_driver_not_heard();
+    b.ate(s + 30.0);
+    assert_eq!(b.vezes(SC).0, 2, "{:?}", b.falas);
+    // O mesmo se só se soube dele ao largar o botão.
+    let (mut b, s) = a_dizer_sc();
+    b.ate(s + 0.5);
+    assert!(calou(&mut b));
+    b.p.on_wheel_button(false, b.pc_ms + 900);
+    b.p.on_driver_not_heard();
+    b.ate(s + 30.0);
+    assert_eq!(b.vezes(SC).0, 2, "{:?}", b.falas);
+    // Calado não há nada para calar, e um aviso de perigo diz-se até ao fim.
+    let mut b = com_janela();
+    assert!(!calou(&mut b));
+    let mut b = com_janela();
+    b.outro = AO_LADO;
+    b.ate_dizer(ESQUERDA);
+    assert!(!calou(&mut b) && b.p.saying_critical());
+}
+
 /// Uma corrida com janela de paragem, já a andar.
 fn com_janela() -> Luta {
     let mut b = Luta::nova();

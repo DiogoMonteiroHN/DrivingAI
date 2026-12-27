@@ -235,8 +235,9 @@ fn descarregar(agent: &Agent, pasta: &Path) -> Verified {
     }
 }
 
-/// Quando é que o microfone fica preparado e o modelo carregado: durante a corrida, para nenhuma pergunta
-/// esperar por eles, e só para quem fala com o engenheiro (o modelo, só com memória para isso).
+/// Quando é que o microfone fica preparado e o modelo carregado: com o jogo a enviar dados (uma corrida, mas
+/// também um treino ou a qualificação) e até [`LARGAR`] depois, para nenhuma pergunta esperar por eles, e só
+/// para quem fala com o engenheiro (o modelo, só com memória para isso).
 #[derive(Debug, Default)]
 pub struct Corrida {
     /// O piloto já falou desde que a app abriu.
