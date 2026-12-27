@@ -10,9 +10,9 @@ use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::tyres::HOT;
 use drivingai_engineer::{Detail, Orders, ShadowLine};
 
-const CORRIDA: u8 = 15;
-const TREINO: u8 = 1;
-const VOLTAS: u8 = 14;
+pub(super) const CORRIDA: u8 = 15;
+pub(super) const TREINO: u8 = 1;
+pub(super) const VOLTAS: u8 = 14;
 const MAIS_TARDE: &str = "A seguir, curva 1: trava 15 metros mais tarde.";
 const MAIS_VELOCIDADE: &str = "A seguir, curva 1: leva mais velocidade.";
 
@@ -25,19 +25,19 @@ fn cedo() -> Corners {
 
 /// Uma sessão deste tipo e com este modo (`None`: segue a sessão), com uma volta por cada `curvas`.
 /// De meio em meio segundo chegam a sessão, o estado do carro (gasta 2 kg por volta) e o desgaste.
-struct Cena {
-    tipo: u8,
-    modo: Option<DrivingMode>,
-    curvas: Vec<Corners>,
+pub(super) struct Cena {
+    pub(super) tipo: u8,
+    pub(super) modo: Option<DrivingMode>,
+    pub(super) curvas: Vec<Corners>,
     /// Janela de paragem do jogo.
-    janela: (u8, u8),
+    pub(super) janela: (u8, u8),
     /// Voltas de combustível a mais (ou a menos) à partida.
-    folga: f32,
-    desgaste: f32,
+    pub(super) folga: f32,
+    pub(super) desgaste: f32,
 }
 
 impl Cena {
-    fn nova(tipo: u8, voltas: usize) -> Self {
+    pub(super) fn nova(tipo: u8, voltas: usize) -> Self {
         Self {
             tipo,
             modo: None,
@@ -50,7 +50,7 @@ impl Cena {
 
     /// Dá as voltas; `muda` mexe no agente e em cada pacote antes de ele chegar. Devolve o que se
     /// ouviu, com a volta; cada frase demora o que o árbitro contou.
-    fn corre(
+    pub(super) fn corre(
         &self,
         mut muda: impl FnMut(&mut Pipeline, u8, u64, &mut Packet),
     ) -> (Pipeline, Vec<(u8, String)>) {
@@ -505,22 +505,37 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     // Dicas de curva: nenhuma. O treinador cala-se, e as três curvas pioram por igual: não é do piloto.
     assert_eq!(dicas_antes, [0, 0, 1, 1, 1, 1, 0, 0]);
     assert_eq!(dicas_agora, [0; 8]);
-    let mut resto = vec![
+    let resto = vec![
         (1, HealthCall::TyresWorn.text().to_string()),
         (4, HealthCall::SaveFuel.text().into()),
         (4, WINDOW_OPEN.into()),
-        (5, "Tens combustível para mais oito voltas.".into()),
         (5, penalizacao.into()),
         (6, WINDOW_LAST.into()),
         (7, HealthCall::SaveFuel.text().into()),
     ];
-    resto.sort();
+    // Combustível: em vez da leitura à justa, onde levantar o pé. A leitura fica para o meio da corrida.
+    let com = |mais: &[(u8, &str)]| {
+        let mut v = resto.clone();
+        v.extend(mais.iter().map(|&(n, t)| (n, t.to_string())));
+        v.sort();
+        v
+    };
     let por_ordem = |mut v: Vec<(u8, String)>| {
         v.sort();
         v
     };
-    assert_eq!(por_ordem(antes), resto);
-    assert_eq!(por_ordem(agora), resto);
+    assert_eq!(
+        por_ordem(antes),
+        com(&[(5, "Tens combustível para mais oito voltas.")])
+    );
+    assert_eq!(
+        por_ordem(agora),
+        com(&[
+            (5, "Levanta o pé antes da curva 1."),
+            (6, "Levanta o pé antes da curva 2."),
+            (8, "Tens combustível para mais cinco voltas."),
+        ])
+    );
 }
 
 /// Um elogio que ninguém ouviu não atrasa o seguinte, nem se diz tarde.
@@ -566,7 +581,7 @@ fn a_flashback_gives_the_window_call_back() {
 #[test]
 fn an_order_starts_when_it_is_heard_and_ends_when_there_is_enough() {
     let corre = |folga: f32, chega_na: u8| {
-        let mut curvas = vec![cedo(); 11];
+        let mut curvas = vec![cedo(); 13];
         curvas[..3].fill(TRACK);
         let cena = Cena {
             curvas,
@@ -593,17 +608,21 @@ fn an_order_starts_when_it_is_heard_and_ends_when_there_is_enough() {
             .iter()
             .find(|o| o.1 == HealthCall::SaveFuel.text())
             .map(|o| o.0);
+        let chega = ouvidas.iter().filter(|o| o.1.starts_with("Tens combust"));
+        let chega: Vec<u8> = chega.map(|o| o.0).collect();
+        assert_eq!(chega, [if poupa.is_some() { 6 } else { 8 }], "{ouvidas:?}");
         (poupa, em_vigor, mais_tarde)
     };
     // Chega: nenhuma ordem, e ouve-se "trava mais tarde" (duas vezes, e a vez passa). A segunda já é
     // para a curva da volta 8: a reta começa antes da meta.
     assert_eq!(corre(5.0, 99), (None, vec![], vec![7, 7]));
-    // Não chega até à volta 8: a ordem começa quando se ouve e acaba aí. Só depois se volta a pedir.
-    let (poupa, em_vigor, mais_tarde) = corre(-3.0, 8);
+    // Não chega até à volta 6: a ordem começa quando se ouve e acaba aí. Só depois se volta a pedir, e
+    // diz-se quantas voltas dá. Pediu-se para levantar o pé na curva 2; na 1 as voltas contaram na mesma.
+    let (poupa, em_vigor, mais_tarde) = corre(-3.0, 6);
     let poupa = poupa.expect("falta combustível");
     assert!(poupa < 7, "{poupa}");
-    assert_eq!(em_vigor, (poupa..=8).collect::<Vec<_>>());
-    assert_eq!(mais_tarde, [9, 9]);
+    assert_eq!(em_vigor, (poupa..=6).collect::<Vec<_>>());
+    assert_eq!(mais_tarde, [7, 7]);
 }
 
 /// "Poupa os pneus" e "Cuidado com a traseira" valem até à paragem. Um flashback para antes dela repõe a

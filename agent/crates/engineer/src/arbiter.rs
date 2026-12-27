@@ -69,6 +69,11 @@ impl SayWindow {
             brake_m,
         }
     }
+
+    /// `d` está neste troço, numa volta de `track_m` metros?
+    pub fn contains(self, d: f32, track_m: f32) -> bool {
+        (d - self.from_m).rem_euclid(track_m) < (self.brake_m - self.from_m).rem_euclid(track_m)
+    }
 }
 
 /// Uma mensagem para o rádio.

@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use drivingai_core::{Lap, Sample};
 use drivingai_engineer::arbiter::CORNER_KEY;
-use drivingai_engineer::car_health::{CarChange, CarForm, CarHealth, FuelNow, HealthCall};
+use drivingai_engineer::car_health::{
+    CarChange, CarForm, CarHealth, FuelNow, Grip, HealthCall, WORSE_DAMAGE_PCT,
+};
 use drivingai_engineer::conditions::{Aviso, Condicoes, Previsao};
 use drivingai_engineer::learn::{Suggestion, UsageLog};
 use drivingai_engineer::live::too_late_for;
@@ -38,6 +40,7 @@ mod extras;
 pub mod licenca;
 mod momentos;
 mod painel;
+pub use conselheiros::CarroNaJanela;
 pub use drivingai_extras::{ExtrasVolta, Quadro};
 pub use licenca::{ContagemLicenca, ResumoLicenca};
 pub use momentos::{CONFIRMA_S, MomentoCorrida, TipoMomento};
@@ -157,6 +160,8 @@ pub struct Pipeline {
     desfeitas: Vec<(u32, u8)>,
     /// O jogo disse que esta sessão acabou.
     acabou: bool,
+    /// O piloto já acabou a corrida (ou abandonou).
+    terminou: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -771,6 +776,7 @@ impl Pipeline {
             sem_tempo: None,
             desfeitas: Vec::new(),
             acabou: false,
+            terminou: false,
             session_corners: Vec::new(),
             curvas_decididas: false,
             sem_medidas: Vec::new(),
@@ -1119,6 +1125,8 @@ impl Pipeline {
                         .collect();
                     let me = &l.cars[i];
                     self.avisos_limites = Some(me.corner_cutting_warnings);
+                    // `m_resultStatus`: 3 acabou; daí para cima, abandonou ou foi desclassificado.
+                    self.terminou = me.result_status >= 3;
                     // Setor 2 = o terceiro: os dois primeiros já são definitivos.
                     if me.sector == 2 && me.sector1_time_ms > 0 && me.sector2_time_ms > 0 {
                         self.setores =
@@ -1239,6 +1247,9 @@ impl Pipeline {
                         race: self.session_kind == SessionKind::Race,
                         at_start,
                         odd: nas_boxes || self.corrida.safety_car != 0,
+                        finished: self.terminou,
+                        race_rules: self.em_corrida(),
+                        grip: self.aderencia_do_consumo(&c.cars[i]),
                     });
                     self.push_health(call.into_iter().collect(), now_ms);
                     self.especialistas_na_volta(call.is_some(), now_ms);
@@ -1270,23 +1281,19 @@ impl Pipeline {
                     self.garagem.2 = t.cars[i].speed_kmh;
                     self.velocidade_lida = true;
                     let nas_boxes = self.garagem.1 != 0 || self.garagem.0 == Some(0);
-                    // Chuva a cair, ou intermédios/pneus de chuva montados (composto visual 7 e
-                    // 8 na especificação): os limites dos pneus secos não servem.
-                    let chuva = matches!(
-                        self.coach.condition(),
-                        Condition::LightRain | Condition::HeavyRain
-                    ) || self
-                        .car_status()
-                        .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8));
-                    // Os limites são os dos pneus do F1: com outro carro (F2, clássicos) não
-                    // se sabe quais são, e não se diz nada, como com chuva.
-                    let sem_limites = chuva || !self.f1_tyres();
-                    if let Some(text) = self.tyres.on_telemetry(
+                    let sem_limites = self.pneus_sem_limites();
+                    // Em corrida, à saída das boxes, "Volta de saída" (o conselheiro dos pneus) fica no
+                    // lugar de "Pneus frios, primeira volta com cuidado.".
+                    let corrida = self.em_corrida();
+                    let aviso = self.tyres.on_telemetry(
                         t.cars[i].tyres_inner_temperature,
                         nas_boxes,
                         sem_limites,
                         now_ms,
-                    ) {
+                    );
+                    if let Some(text) =
+                        aviso.filter(|t| !corrida || *t != drivingai_engineer::tyres::COLD)
+                    {
                         let msg = Message::new(
                             especialistas::TEMPERATURA,
                             Topic::Tyres,
@@ -1906,6 +1913,46 @@ impl Pipeline {
     fn anotar_aviso(&mut self, chave: &'static str) {
         self.avisos.retain(|(k, _)| *k != chave);
         self.avisos.push((chave, self.sessao_s));
+    }
+
+    /// O que muda o que se gasta por volta: quanto chove e o tipo de pneu. `None` enquanto o jogo não disser
+    /// que tempo faz (também logo a seguir a um flashback).
+    fn aderencia_do_consumo(&self, st: &drivingai_telemetry_f1::CarStatus) -> Option<Grip> {
+        let chove = match self.coach.condition() {
+            Condition::LightRain => 1,
+            Condition::HeavyRain => 2,
+            _ => 0,
+        };
+        self.tempo_lido
+            .then(|| (chove, forma_do_carro(st, None).wet_tyres()))
+    }
+
+    /// Não se sabe a que temperatura trabalham estes pneus: chuva a cair, ou intermédios ou pneus de chuva
+    /// montados (composto visual 7 e 8 na especificação). E os limites são os dos pneus do F1: com outro
+    /// carro (F2, clássicos) também não servem.
+    fn pneus_sem_limites(&self) -> bool {
+        self.coach.condition().is_wet()
+            || self
+                .car_status()
+                .is_some_and(|c| matches!(c.visual_tyre_compound, 7 | 8))
+            || !self.f1_tyres()
+    }
+
+    /// Os pneus têm algum problema além do desgaste: um furo ou bolhas, quentes demais, ou errados para a
+    /// pista (de seco à chuva, ou de chuva sem ela).
+    fn pneus_com_problemas(&self, now_ms: u64) -> bool {
+        let chove = self.coach.condition().is_wet();
+        let carro = self
+            .car_status()
+            .map(|st| forma_do_carro(st, self.car_damage()));
+        self.tyres.hot(now_ms)
+            || carro.is_some_and(|c| {
+                c.puncture_pct >= WORSE_DAMAGE_PCT
+                    || if chove { c.dry_tyres() } else { c.wet_tyres() }
+            })
+            || self
+                .car_damage()
+                .is_some_and(|d| d.tyre_blisters.iter().any(|b| *b >= WORSE_DAMAGE_PCT))
     }
 
     /// Safety Car em pista (ou virtual), ou bandeira vermelha: anda-se devagar por obrigação.
@@ -2829,6 +2876,7 @@ impl Pipeline {
                     self.coach.fair_in_lap(l.number, c, carro, a)
                 },
                 official: self.coach.official(),
+                fuel_left: self.combustivel_a_mais().filter(|_| ended),
             },
             &self.session_corners,
             ended,
@@ -3271,6 +3319,7 @@ impl Pipeline {
         self.emitida = None;
         self.sem_tempo = None;
         self.acabou = false;
+        self.terminou = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;

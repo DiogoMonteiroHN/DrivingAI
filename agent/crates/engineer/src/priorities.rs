@@ -573,9 +573,13 @@ fn advice(n: u8, target: &Corner, f: &Finding, loss_ms: f32) -> CornerAdvice {
 
 /// A curva que ele faz logo antes desta, com número ou sem ele.
 fn before<'a>(coach: &'a LiveCoach, corner: &Corner, len: f32) -> Option<&'a Corner> {
+    previous(coach.quiet_zones(), corner, len)
+}
+
+/// A travagem de `zones` que vem logo antes desta curva, numa volta de `len` metros.
+pub(crate) fn previous<'a>(zones: &'a [Corner], corner: &Corner, len: f32) -> Option<&'a Corner> {
     let back = |z: &Corner| (corner.brake_m - z.brake_m).rem_euclid(len);
-    let others = coach
-        .quiet_zones()
+    let others = zones
         .iter()
         .filter(|z| !same_place(z, corner) && !inside(z, corner) && !inside(corner, z));
     others.min_by(|a, b| back(a).total_cmp(&back(b)))
@@ -629,11 +633,6 @@ pub fn say_slot(coach: &LiveCoach, corner: &Corner, need_ms: u32) -> Option<(Say
         }
     }
     None
-}
-
-/// `d` está neste troço?
-fn within(w: SayWindow, d: f32, len: f32) -> bool {
-    (d - w.from_m).rem_euclid(len) < (w.brake_m - w.from_m).rem_euclid(len)
 }
 
 /// Mede a passagem por uma curva: o tempo no troço dela e como se fez. `None` se faltar um bocado.
@@ -1476,7 +1475,7 @@ impl Priorities {
                 slot
             }
         }?;
-        if !within(slot.window, h.d, len) {
+        if !slot.window.contains(h.d, len) {
             return None;
         }
         let call = self.tip(h, slot.next, coach, prefs)?;

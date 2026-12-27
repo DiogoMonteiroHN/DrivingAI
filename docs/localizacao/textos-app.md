@@ -21,6 +21,13 @@
 | `estado.volta` | Volta | Volta | Vuelta | Lap |
 | `estado.alvo` | Alvo | Alvo | Objetivo | Target |
 | `estado.ideal` | Volta ideal | Volta ideal | Vuelta ideal | Ideal lap |
+| `carro.pneus` | Pneus: gastos a {n} %. | Pneus: {n}% gastos. | Neumáticos: gastados al {n} %. | Tyres: {n}% worn. |
+| `carro.pneusFim` | Pneus: gastos a {n} %, a este ritmo acabam o stint com {fim} %. | Pneus: {n}% gastos, neste ritmo terminam o stint com {fim}%. | Neumáticos: gastados al {n} %, a este ritmo acaban el stint con el {fim} %. | Tyres: {n}% worn. At this rate they end the stint at {fim}%. |
+| `carro.esquerda` | Os da esquerda têm mais {n} pontos de desgaste. | Os da esquerda têm {n} pontos a mais de desgaste. | Los de la izquierda tienen {n} puntos más de desgaste. | The left side is {n} points more worn. |
+| `carro.direita` | Os da direita têm mais {n} pontos de desgaste. | Os da direita têm {n} pontos a mais de desgaste. | Los de la derecha tienen {n} puntos más de desgaste. | The right side is {n} points more worn. |
+| `carro.combustivel` | Combustível: dá para {n} voltas. | Combustível: dá para {n} voltas. | Combustible: da para {n} vueltas. | Fuel: enough for {n} laps. |
+| `carro.porFazer` | Por fazer, com esta: {n}. | Por fazer, contando esta: {n}. | Por hacer, contando esta: {n}. | Laps to go, including this one: {n}. |
+| `carro.emFalta` | Não chega: falta combustível para {n} voltas. | Não chega: falta combustível para {n} voltas. | No llega: falta combustible para {n} vueltas. | Not enough: you're {n} laps short. |
 | `estado.radio` | Rádio | Rádio | Radio | Radio |
 | `estado.aOuvir` | 🎙 A ouvir-te… | 🎙 Ouvindo você… | 🎙 Te escucho… | 🎙 Listening… |
 | `estado.abrirEcra` | Abrir o ecrã ao vivo | Abrir a tela ao vivo | Abrir la pantalla en directo | Open the live screen |

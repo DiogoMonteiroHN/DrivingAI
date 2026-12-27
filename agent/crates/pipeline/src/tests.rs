@@ -16,6 +16,7 @@ mod meta;
 mod momentos;
 mod mudancas;
 mod numeracao;
+mod pneus;
 mod prioridades;
 mod radio;
 

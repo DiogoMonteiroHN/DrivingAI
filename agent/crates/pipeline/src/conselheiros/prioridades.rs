@@ -303,7 +303,7 @@ impl Pipeline {
     }
 
     /// Voltas que faltam, a contar com a volta `n`. `None`: não se sabe.
-    fn faltam(&self, n: u8) -> Option<u8> {
+    pub(super) fn faltam(&self, n: u8) -> Option<u8> {
         let total = self.corrida.total_laps;
         (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
     }
@@ -318,6 +318,16 @@ impl Pipeline {
         self.carros_perto(self.logo_atras).next().is_some()
     }
 
+    /// Há um carro ao lado, logo atrás ou a menos de um segundo à frente, ou não se sabe onde eles andam.
+    pub(super) fn com_carros(&self) -> bool {
+        let a_frente = self.conselheiros.prioridades.a_frente;
+        self.colado_atras.is_none()
+            || self
+                .carros_perto(a_frente.unwrap_or(self.logo_atras))
+                .next()
+                .is_some()
+    }
+
     /// Onde estão esses carros. `a_frente`: há um logo à frente.
     fn carros_perto(&self, a_frente: bool) -> impl Iterator<Item = Why> + use<> {
         let la = [
@@ -329,7 +339,7 @@ impl Pipeline {
     }
 
     /// Na volta `n`: atrás do Safety Car, nas boxes, ou acabado de sair delas.
-    fn a_andar_devagar(&self, n: u8) -> bool {
+    pub(super) fn a_andar_devagar(&self, n: u8) -> bool {
         self.pista_neutra() || self.corrida.in_pits || self.volta_das_boxes(n)
     }
 

@@ -48,6 +48,7 @@ pub use corners::{
 };
 pub use duel::{duel_call, mate_gains};
 pub use fatigue::{fatigue_call, in_rhythm, off_track_call};
+pub use fuel_lift::{FuelRace, LiftPlan, fuel_too_much};
 pub use lingua::Lingua;
 pub use live::{Call, Condition, LiveCoach};
 pub use official::{OfficialCorner, number_corners, official_corners};
@@ -59,7 +60,7 @@ pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
 pub use shadow::{ShadowLine, Voice};
 pub use speech::corrida::Manda;
-pub use stint::{Gap, LapStart, Stint, StintCall};
+pub use stint::{Gap, LapStart, Stint, StintCall, StintView};
 pub use summary::{
     LapFacts, RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,

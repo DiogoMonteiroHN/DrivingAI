@@ -146,6 +146,26 @@
     var m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
     return m + ":" + (s < 10 ? "0" : "") + s.toFixed(3);
   }
+  // Os pneus e o combustível, só em corrida. O que não se mediu não aparece.
+  function carro(pneus, comb) {
+    var n1 = function (x) { return Number(x).toFixed(1).replace(".", dec()); };
+    var p = [], c = [];
+    if (pneus) {
+      p.push(t(pneus.no_fim == null ? "carro.pneus" : "carro.pneusFim", { n: pneus.gastos, fim: pneus.no_fim }));
+      if (pneus.esquerda) {
+        p.push(t(pneus.esquerda > 0 ? "carro.esquerda" : "carro.direita", { n: Math.abs(pneus.esquerda) }));
+      }
+    }
+    if (comb && comb.voltas != null) {
+      c.push(t("carro.combustivel", { n: n1(comb.voltas) }));
+      if (comb.faltam != null) c.push(t("carro.porFazer", { n: comb.faltam }));
+      if (comb.em_falta != null) c.push(t("carro.emFalta", { n: n1(comb.em_falta) }));
+    }
+    $("carro-pneus").textContent = p.join(" ");
+    $("carro-pneus").hidden = !p.length;
+    $("carro-combustivel").textContent = c.join(" ");
+    $("carro-combustivel").hidden = !c.length;
+  }
   function rate(v) {
     var x = (v / 100).toFixed(1);
     return (dec() === "." ? x : x.replace(".", dec())) + "×";
@@ -172,6 +192,7 @@
     $("volta").textContent = s.volta == null ? "—" : String(s.volta);
     $("alvo").textContent = fmt(s.alvo_ms);
     $("ideal").textContent = fmt(s.ideal_ms);
+    carro(s.pneus, s.combustivel);
     $("radio").textContent = s.a_ouvir ? t("estado.aOuvir") : (s.radio || "—");
     // Exemplos de pedidos por voz: só com o reconhecimento de voz pronto e com texto nesta
     // língua (vazio = ainda por rever pela Conta B).

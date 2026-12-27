@@ -25,6 +25,7 @@ impl Corrida {
         let v = f32::from(n - desde);
         let (t, f) = (v * self.tras, v * self.frente);
         LapStart {
+            race_rules: true,
             lap: n,
             total_laps: self.voltas,
             pit_window: self.janela,
@@ -70,29 +71,124 @@ fn worn_tyres_are_said_two_laps_before_the_limit() {
     assert_eq!(c.ditas(|v| v.wear = None), []);
 }
 
+/// Mudou de propósito no P4: com pouco desgaste a leitura calava-se, porque "Os pneus estão bem." não
+/// estava gravada. E a traseira avisa a partir de 1,5 pontos (eram 3).
 #[test]
 fn the_reading_at_half_stint_depends_on_the_tyres() {
-    // Bem até ao fim (38 %): nada a dizer.
-    assert_eq!(CORRIDA.ditas(|_| {}), []);
+    // Bem até ao fim (40 %): a meio, uma vez.
+    assert_eq!(CORRIDA.ditas(|_| {}), [(11, StintCall::TyresOk)]);
     // Os de trás gastam-se bem mais: a meio do stint, uma vez.
     let c = Corrida {
         frente: 1.2,
         ..CORRIDA
     };
     assert_eq!(c.ditas(|_| {}), [(11, StintCall::RearTyres)]);
-    // Diferença pequena: nada.
+    // Diferença pequena: não é a traseira.
     let c = Corrida {
         frente: 1.8,
         ..CORRIDA
     };
-    assert_eq!(c.ditas(|_| {}), []);
-    // Vão acabar com 50 %, sem chegar ao limite: poupar, a meio.
+    assert_eq!(c.ditas(|_| {}), [(11, StintCall::TyresOk)]);
+    // Vão acabar com 52 %, sem chegar ao limite: poupar, a meio.
     let c = Corrida {
         tras: 2.6,
         frente: 2.6,
         ..CORRIDA
     };
-    assert_eq!(c.ditas(|_| {}), [(11, StintCall::SaveTyres)]);
+    assert_eq!(c.ditas(|_| {}), [(11, StintCall::EaseTyres)]);
+}
+
+/// Um stint de 12 voltas a 2 %: nenhum aviso, e a janela diz como vão acabar. A 6 %, um só pedido.
+#[test]
+fn a_short_stint_with_little_wear_has_no_warnings() {
+    let c = |por_volta: f32| Corrida {
+        voltas: 12,
+        tras: por_volta,
+        frente: por_volta,
+        ..CORRIDA
+    };
+    assert_eq!(c(2.0).ditas(|_| {}), [(7, StintCall::TyresOk)]);
+    let mut s = Stint::new();
+    assert_eq!(s.view(), None);
+    for n in 1..=12u8 {
+        s.on_lap(&c(2.0).volta(n, 1));
+        let v = s.view().unwrap();
+        assert_eq!(v.worst_now, 2.0 * f32::from(n - 1));
+        assert_eq!(v.worst_at_end, (n >= 4).then_some(24.0), "volta {n}");
+        assert_eq!(v.left_right_diff, 0.0);
+    }
+    let d = c(6.0).ditas(|_| {});
+    let poupa: Vec<_> = d
+        .iter()
+        .filter(|(_, c)| c.text() == SAVE_TYRES)
+        .copied()
+        .collect();
+    assert_eq!(poupa, [(4, StintCall::SaveTyres)]);
+}
+
+/// A meio do stint a traseira tem mais 25 % do que a frente. Com 2 pontos avisa-se; com 1 pode ser da
+/// pista. Depois da paragem, outra vez.
+#[test]
+fn the_rear_tyres_are_said_once_per_set() {
+    let c = |tras: f32| Corrida {
+        tras,
+        frente: tras / 1.25,
+        janela: (11, 12),
+        ..CORRIDA
+    };
+    // Na volta 7, com seis feitas: 12 e 9,6 %, ou 6 e 4,8 %.
+    assert_eq!(c(2.0).ditas(|_| {}), [(7, StintCall::RearTyres)]);
+    assert_eq!(c(1.0).ditas(|_| {}), [(7, StintCall::TyresOk)]);
+    let mut s = Stint::new();
+    let mut d = Vec::new();
+    for n in 1..=20u8 {
+        let mut v = c(2.0).volta(n, if n < 12 { 1 } else { 12 });
+        v.pit_stops = u8::from(n >= 12);
+        d.extend(s.on_lap(&v).map(|c| (n, c)));
+    }
+    assert_eq!(
+        d,
+        [(7, StintCall::RearTyres), (17, StintCall::RearTyres)],
+        "uma vez por jogo"
+    );
+}
+
+#[test]
+fn tyres_with_another_problem_are_not_fine() {
+    // Um furo até à volta 12: só depois se diz que estão bem.
+    let d = CORRIDA.ditas(|v| v.tyre_trouble = v.lap <= 12);
+    assert_eq!(d, [(13, StintCall::TyresOk)]);
+    // Se durar, cala-se.
+    assert_eq!(CORRIDA.ditas(|v| v.tyre_trouble = true), []);
+}
+
+#[test]
+fn the_window_shows_the_side_that_wears_more() {
+    let mut s = Stint::new();
+    let mut v = CORRIDA.volta(5, 1);
+    v.wear = Some([12.0, 8.0, 10.0, 7.0]);
+    s.on_lap(&v);
+    let visto = s.view().unwrap();
+    assert_eq!((visto.worst_now, visto.left_right_diff), (12.0, 3.5));
+    // Trocou de pneus a meio da volta: já não são estes, e os novos só se medem na meta.
+    v.wear = Some([0.0; 4]);
+    s.on_lap(&v);
+    assert_eq!(s.view(), None);
+    let mut v = CORRIDA.volta(6, 6);
+    v.wear = Some([2.0; 4]);
+    s.on_lap(&v);
+    assert_eq!(s.view().map(|v| v.worst_now), Some(2.0));
+    // O jogo contou uma paragem, ainda sem dizer o desgaste. Ou voltou-se para antes desta volta.
+    let mut parou = v;
+    (parou.pit_stops, parou.wear) = (1, None);
+    s.on_lap(&parou);
+    assert_eq!(s.view(), None);
+    let mut s = Stint::new();
+    s.on_lap(&v);
+    s.on_flashback(6);
+    assert!(s.view().is_some());
+    s.on_flashback(5);
+    assert_eq!(s.view(), None);
 }
 
 #[test]
@@ -109,7 +205,7 @@ fn the_stint_ends_at_the_planned_stop() {
 }
 
 /// Uma corrida de 30 voltas com paragens nas voltas 10 e 20, a 4 % por volta: cada jogo de
-/// pneus acaba com 40 % e chega bem à paragem dele.
+/// pneus acaba com 40 % e chega bem à paragem dele. (Desde o P4 diz-se que estão bem.)
 #[test]
 fn a_two_stop_race_is_not_told_to_save_tyres() {
     let corrida = |janela: &dyn Fn(u8) -> (u8, u8), por_volta: f32| {
@@ -119,6 +215,7 @@ fn a_two_stop_race_is_not_told_to_save_tyres() {
             let paragens = (n - 1) / 10;
             let gasto = f32::from((n - 1) % 10) * por_volta;
             let v = LapStart {
+                race_rules: true,
                 lap: n,
                 total_laps: 30,
                 pit_window: janela(paragens),
@@ -132,10 +229,12 @@ fn a_two_stop_race_is_not_told_to_save_tyres() {
     };
     // O jogo passa a dizer a paragem seguinte.
     let segue = |p| [(10, 12), (20, 22), (0, 0)][usize::from(p)];
-    assert_eq!(corrida(&segue, 4.0), []);
-    // Ou não: já não se sabe onde acaba o stint, e não se inventa.
+    let bem = [6, 16, 26].map(|n| (n, StintCall::TyresOk));
+    assert_eq!(corrida(&segue, 4.0), bem);
+    // Ou não: já não se sabe onde acaba o stint, e só se diz que estão bem quando já chegam ao fim da
+    // corrida sem parar.
     let fica = |_| (10, 12);
-    assert_eq!(corrida(&fica, 4.0), []);
+    assert_eq!(corrida(&fica, 4.0), [bem[0], bem[2]]);
     // Mas uns pneus que não chegam à paragem seguinte poupam-se, se se sabe qual ela é…
     let d = corrida(&segue, 6.5);
     assert_eq!(d[0], (4, StintCall::SaveTyres));
@@ -149,6 +248,94 @@ fn a_two_stop_race_is_not_told_to_save_tyres() {
     );
 }
 
+/// Sem se saber se há outra paragem, o que se diria fica na sombra, uma vez por jogo.
+#[test]
+fn what_is_not_sure_goes_to_the_shadow() {
+    let mut s = Stint::new();
+    let mut linhas = Vec::new();
+    for n in 1..=30u8 {
+        let paragens = (n - 1) / 10;
+        let v = LapStart {
+            race_rules: true,
+            lap: n,
+            total_laps: 30,
+            pit_window: (10, 12),
+            pit_stops: paragens,
+            wear: Some([f32::from((n - 1) % 10) * 4.0; 4]),
+            ..LapStart::default()
+        };
+        s.on_lap(&v);
+        linhas.extend(s.take_shadow());
+    }
+    assert_eq!(linhas.len(), 1, "{linhas:?}");
+    let l = &linhas[0];
+    // Na 14 já se mediu o ritmo: 12 % mais 17 voltas a 4.
+    assert_eq!((l.lap, l.rule), (14, UNSURE));
+    assert_eq!(l.would_say, SAVE_TYRES);
+    assert_eq!(l.values, [("no_fim_pct", 80.0)]);
+}
+
+/// O jogo não diz onde se para, e ninguém parou ainda. Se nem a poupar um jogo chegava ao fim abaixo do
+/// limite, há uma paragem que não se conhece: não se pede para poupar por causa dela. "Pneus gastos" sai.
+#[test]
+fn without_a_window_one_set_must_be_able_to_reach_the_end() {
+    let com = |voltas: u8, por_volta: f32, janela: (u8, u8)| Corrida {
+        voltas,
+        janela,
+        tras: por_volta,
+        frente: por_volta,
+    };
+    let (poupa, gastos) = (StintCall::SaveTyres, StintCall::TyresWorn);
+    // 72 % no fim: a poupar ainda chega.
+    assert_eq!(com(12, 6.0, (0, 0)).ditas(|_| {})[0], (4, poupa));
+    // 90 ou 156 %: só o que se mede.
+    assert_eq!(com(30, 3.0, (0, 0)).ditas(|_| {}), [(19, gastos)]);
+    assert_eq!(com(52, 3.0, (0, 0)).ditas(|_| {}), [(19, gastos)]);
+    // Já passou a janela sem parar: o mesmo.
+    let d = com(52, 3.0, (8, 9)).ditas(|_| {});
+    assert_eq!(d, [(5, StintCall::TyresOk), (19, gastos)]);
+    // Fica na sombra, uma vez.
+    let c = com(30, 3.0, (0, 0));
+    let mut s = Stint::new();
+    let mut linhas = Vec::new();
+    for n in 1..=30 {
+        s.on_lap(&c.volta(n, 1));
+        linhas.extend(s.take_shadow());
+    }
+    assert_eq!(linhas.len(), 1, "{linhas:?}");
+    assert_eq!((linhas[0].lap, linhas[0].rule), (4, UNSURE));
+    // Se o jogo diz onde se para, sabe-se.
+    assert_eq!(com(52, 3.0, (26, 28)).ditas(|_| {})[0], (4, poupa));
+}
+
+/// Uma corrida em modo de qualificação fica como antes das regras de corrida.
+#[test]
+fn outside_the_race_rules_the_reading_is_the_old_one() {
+    let antes = |c: Corrida, folga: Option<f32>| {
+        c.ditas(|v| {
+            v.race_rules = false;
+            v.fuel_laps = folga.map(|f| f32::from(v.total_laps - v.lap + 1) + f);
+        })
+    };
+    let com = |tras: f32, frente: f32| Corrida {
+        tras,
+        frente,
+        ..CORRIDA
+    };
+    // Bem até ao fim, ou a traseira só com 2 pontos a mais: calado.
+    assert_eq!(antes(CORRIDA, None), []);
+    assert_eq!(antes(com(1.0, 0.8), None), []);
+    assert_eq!(antes(com(2.0, 1.6), None), [(11, StintCall::RearTyres)]);
+    assert_eq!(antes(com(2.6, 2.6), None), [(11, StintCall::SaveTyres)]);
+    // Sem janela, contava-se com o fim da corrida.
+    assert_eq!(antes(com(5.0, 5.0), None)[0], (4, StintCall::SaveTyres));
+    // O combustível nunca para mais voltas do que as que faltam.
+    let d = antes(CORRIDA, Some(3.4));
+    assert_eq!(d, [(11, StintCall::FuelLaps(10))]);
+}
+
+/// Mudou de propósito no P4: a leitura entre 45 e 60 % tem nome próprio (a frase é a mesma), por ter
+/// menos pressa do que a de quem não chega ao fim do stint.
 #[test]
 fn worn_tyres_are_not_said_on_the_lap_of_the_stop() {
     // Paragem na 11, que começa com 50 %: a duas voltas do limite, mas já vai parar.
@@ -159,7 +346,7 @@ fn worn_tyres_are_not_said_on_the_lap_of_the_stop() {
         ..CORRIDA
     };
     let d = c.ditas(|_| {});
-    assert_eq!(d[0], (7, StintCall::SaveTyres), "a leitura a meio");
+    assert_eq!(d[0], (7, StintCall::EaseTyres), "a leitura a meio");
     // Só se não parar na volta ideal é que se diz.
     assert_eq!(d[1], (12, StintCall::TyresWorn));
     // Nem se pede para poupar na volta em que se pára.
@@ -174,11 +361,12 @@ fn worn_tyres_are_not_said_on_the_lap_of_the_stop() {
 
 #[test]
 fn a_new_set_starts_over() {
+    // Pára uma volta antes da última da janela (13).
     let c = Corrida {
         voltas: 40,
+        janela: (13, 13),
         tras: 5.0,
         frente: 5.0,
-        ..CORRIDA
     };
     let mut s = Stint::new();
     let mut d = Vec::new();
@@ -241,6 +429,7 @@ fn a_jump_in_the_wear_is_not_the_pace() {
 fn laps_behind_the_safety_car_do_not_count_for_the_wear() {
     // Safety Car nas voltas 3 a 5: o desgaste dessas não é o normal, e não se diz nada nelas.
     let c = Corrida {
+        voltas: 14,
         tras: 5.0,
         frente: 5.0,
         ..CORRIDA
@@ -272,12 +461,12 @@ fn a_safety_car_in_the_middle_of_the_lap_spoils_that_lap() {
 
 #[test]
 fn fuel_laps_once_past_half_and_when_it_is_tight() {
-    // Folga grande: só a meio da corrida, e chega ao fim (não interessa quanto sobra).
+    // Folga grande: só a meio da corrida, com o número verdadeiro (treze a dez do fim).
     let folga = |v: &mut LapStart| {
         v.wear = None;
         v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) + 3.4);
     };
-    assert_eq!(CORRIDA.ditas(folga), [(11, StintCall::FuelLaps(10))]);
+    assert_eq!(CORRIDA.ditas(folga), [(11, StintCall::FuelLaps(13))]);
     // À justa: de 4 em 4 voltas, no máximo três vezes, e nunca promete mais do que tem.
     let justa = |v: &mut LapStart| {
         v.wear = None;
@@ -294,7 +483,7 @@ fn fuel_laps_once_past_half_and_when_it_is_tight() {
     // Tão perto que pode ser o erro da medida: cala-se.
     let empate = |v: &mut LapStart| {
         v.wear = None;
-        v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) - 0.1);
+        v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) * 0.99);
     };
     assert_eq!(CORRIDA.ditas(empate), []);
     // Não chega: diz quanto há (o "Poupa combustível" é do `car_health`).
@@ -303,6 +492,22 @@ fn fuel_laps_once_past_half_and_when_it_is_tight() {
         v.fuel_laps = (v.lap == 6).then_some(12.7);
     };
     assert_eq!(CORRIDA.ditas(falta), [(6, StintCall::FuelLaps(12))]);
+    // Com a ordem de poupar em vigor é outra frase que fala: só fica a leitura a meio.
+    let a_poupar = |v: &mut LapStart| {
+        justa(v);
+        v.saving_fuel = true;
+    };
+    assert_eq!(CORRIDA.ditas(a_poupar), [(11, StintCall::FuelLaps(10))]);
+    // Já se disse fora daqui, antes do meio da corrida: a leitura não se repete.
+    let mut s = Stint::new();
+    for n in 1..=20 {
+        let mut v = CORRIDA.volta(n, 1);
+        folga(&mut v);
+        if n == 6 {
+            s.fuel_told(n);
+        }
+        assert_eq!(s.on_lap(&v), None, "volta {n}");
+    }
 }
 
 #[test]
@@ -402,7 +607,7 @@ fn one_phrase_per_lap_and_only_in_a_race() {
     let mut v = CORRIDA.volta(11, 1);
     v.fuel_laps = Some(13.0);
     v.ahead = gap(3, 2_000);
-    assert_eq!(s.on_lap(&v), Some(StintCall::FuelLaps(10)));
+    assert_eq!(s.on_lap(&v), Some(StintCall::FuelLaps(13)));
     assert_eq!(s.on_lap(&v), None, "a mesma volta");
     // Sem número de voltas (treino, contrarrelógio) ou depois do fim: nada.
     for (lap, total) in [(5, 0), (0, 20), (21, 20)] {
@@ -467,6 +672,50 @@ fn what_nobody_heard_is_said_on_the_next_lap() {
     assert_eq!(depois[..2], [ouvidas[0], ouvidas[0] + 1]);
 }
 
+/// A frase dos pneus saiu da fila depois de se ouvir quantas voltas o combustível dá: essa continua dita.
+#[test]
+fn a_phrase_that_comes_back_does_not_undo_the_others() {
+    let c = Corrida {
+        janela: (14, 18),
+        tras: 5.0,
+        frente: 5.0,
+        ..CORRIDA
+    };
+    let mut s = Stint::new();
+    let mut d = Vec::new();
+    for n in 1..=12u8 {
+        let mut v = c.volta(n, 1);
+        v.fuel_laps = (n > 4).then(|| f32::from(20 - n + 1) + 0.6);
+        let call = s.on_lap(&v);
+        d.extend(call.map(|c| (n, c)));
+        if n == 4 {
+            s.fuel_told(4);
+            s.unheard(call.unwrap());
+        }
+    }
+    let combustivel = |c: &StintCall| matches!(c, StintCall::FuelLaps(_));
+    let voltas: Vec<u8> = d
+        .iter()
+        .filter(|x| combustivel(&x.1))
+        .map(|x| x.0)
+        .collect();
+    assert_eq!(voltas, [8, 12], "de quatro em quatro voltas: {d:?}");
+    assert_eq!(
+        d[..2],
+        [(4, StintCall::SaveTyres), (5, StintCall::SaveTyres)]
+    );
+    // E uma leitura que já não é a última não apaga o que se ouviu depois dela.
+    let mut s = Stint::new();
+    let mut v = CORRIDA.volta(11, 1);
+    v.fuel_laps = Some(13.0);
+    let leitura = s.on_lap(&v).unwrap();
+    s.fuel_told(11);
+    s.unheard(leitura);
+    let mut v = CORRIDA.volta(12, 1);
+    v.fuel_laps = Some(12.0);
+    assert_eq!(s.on_lap(&v), None);
+}
+
 #[test]
 fn only_the_last_phrase_can_come_back() {
     let c = Corrida {
@@ -493,6 +742,7 @@ fn only_the_last_phrase_can_come_back() {
 #[test]
 fn a_flashback_does_not_repeat_nor_invent() {
     let c = Corrida {
+        voltas: 14,
         tras: 5.0,
         frente: 5.0,
         ..CORRIDA
@@ -536,7 +786,12 @@ fn every_phrase_is_in_the_catalog_word_for_word() {
             .unwrap_or_else(|| panic!("{id}"));
         l.split('"').nth(1).unwrap().to_string()
     };
-    let mut todas = vec![StintCall::SaveTyres, StintCall::RearTyres];
+    let mut todas = vec![
+        StintCall::SaveTyres,
+        StintCall::EaseTyres,
+        StintCall::RearTyres,
+        StintCall::TyresOk,
+    ];
     todas.push(StintCall::TyresWorn);
     todas.extend((1..=60).map(StintCall::FuelLaps));
     todas.extend((1..=50).map(StintCall::GapAhead));

@@ -96,8 +96,8 @@ Um estado comum guarda o que já se mandou fazer e ainda vale. Ganha por esta or
 
 | Ordem | Começa | Acaba | Efeito nos conselhos de ritmo (P1) |
 |---|---|---|---|
-| Poupar combustível | quando a frase se ouve | quando o combustível chega | Os filtros do modo Poupar combustível: nada de "trava mais tarde" nem de mudança |
-| Poupar pneus | quando a frase se ouve | na paragem | Os filtros do modo Poupar pneus: nada de "trava mais tarde" nem de "acelera mais cedo" |
+| Poupar combustível | quando a frase se ouve | quando se ouve que já chega | Os filtros do modo Poupar combustível: nada de "trava mais tarde" nem de mudança |
+| Poupar pneus | quando a frase se ouve | na paragem, ou quando os pneus passam a ser outros | Os filtros do modo Poupar pneus: nada de "trava mais tarde" nem de "acelera mais cedo" |
 | Curvas onde levantar | com a ordem de combustível | com ela | O P1 não fala dessas curvas, e as passagens lá não contam |
 
 ### Contratos
@@ -719,17 +719,17 @@ impl EnergyCoach {
 
 | Situação | Frase (ids) | Quando | Quando se cala |
 |---|---|---|---|
-| Ao ritmo de agora, os pneus acabam o stint com 60 % ou mais | "Poupa os pneus, saídas suaves." `mode.save_tyres` | Na meta, uma vez por jogo de pneus | Menos de 3 voltas até parar ou acabar; Safety Car |
+| Ao ritmo de agora, os pneus acabam o stint com 60 % ou mais | "Poupa os pneus, saídas suaves." `mode.save_tyres` | Na meta, uma vez por jogo de pneus; também em "só o essencial" | Menos de 3 voltas até parar ou acabar; Safety Car; não se sabe se há outra paragem (em baixo) |
 | A meio do stint, entre 45 % e 60 % previstos no fim | A mesma frase (a leitura a meio que já existe) | Uma vez por jogo | Menos de 3 voltas limpas; já se disse |
-| A meio do stint, abaixo de 45 % | "Os pneus estão bem." **por gravar** | Uma vez por jogo | Enquanto não houver áudio: só na janela |
+| A meio do stint, abaixo de 45 % | "Os pneus estão bem." `tyres.ok` | Uma vez por jogo | Menos de 3 voltas até parar ou acabar; furo, bolhas, pneus quentes ou errados para o tempo |
 | Os de trás gastam bem mais | "Cuidado com a traseira na saída das curvas lentas." `tyres.rear_exit` | A meio do stint, uma vez por jogo | Diferença pequena, menos de 3 voltas limpas |
 | A 2 voltas do limite | "Pneus gastos, estamos a perder aderência." `tyres.worn` | Como hoje | Como hoje |
-| Pneus novos depois da paragem, em corrida | "Volta de saída, aquece os pneus." `session.out_lap` | Na primeira reta depois das boxes, em **cada** paragem | Pneus já quentes, chuva, carro ao lado |
+| Pneus novos depois da paragem, em corrida | "Volta de saída, aquece os pneus." `session.out_lap` | De 3 a 25 s depois de sair das boxes, em **cada** paragem | Pneus já a 70 °C ou sem temperatura, chuva, carro ao lado, carros que não são de F1 |
 | O combustível não chega | "Poupa combustível, levanta o pé antes das travagens." `mode.save_fuel` | Assim que se sabe, e de 3 em 3 voltas enquanto não chegar | Como hoje |
-| Reforço, nas voltas pelo meio | "Levanta o pé antes da curva oito." `energy.harvest_before` + `corner.end.8` | Antes da curva, uma por volta, a rodar por 2 ou 3 curvas | Já chega; carro ao lado, à frente ou atrás a menos de 1 s |
-| Passou a chegar | "Tens combustível para mais doze voltas." `fuel.laps.12` | Uma vez, quando a conta fecha | |
-| A meio da corrida | `fuel.laps.N`, com o **número verdadeiro** | Uma vez | Como hoje |
-| Sobrou combustível | Sem voz. No resumo e no site: "Sobraram 2,4 voltas de combustível. Numa corrida igual podes levar menos 1." | No fim | Regras em baixo |
+| Reforço, nas voltas pelo meio | "Levanta o pé antes da curva oito." `energy.harvest_before` + `corner.end.8` | Antes da curva, uma por volta. Cada curva **uma vez** enquanto faltar combustível, até 3 | Já chega; nessa curva ouviu-se "leva mais velocidade" ou "trava mais tarde" nesta volta ou na anterior; carro ao lado, à frente ou atrás a menos de 1 s; amarela, Safety Car, boxes; última volta; "só o essencial" |
+| Passou a chegar | "Tens combustível para mais doze voltas." `fuel.laps.12` | Uma vez, quando chega também ao que se gastava **antes** de poupar. Com as voltas contadas da meta: se não se ouve no primeiro décimo da volta e o número já não é esse, espera pela meta seguinte e diz-se o novo | Só chega por se estar a poupar: a ordem continua, calada |
+| A meio da corrida | `fuel.laps.N`, com o **número verdadeiro** | Uma vez. As leituras à justa (menos de 1 volta de folga) calam-se enquanto se poupa | Só chega por se estar a poupar: quem ouvisse o número deixava de poupar, e voltava a faltar |
+| Sobrou combustível | Nunca em pista. No resumo da app: "Sobraram 2,4 voltas de combustível. Numa corrida igual podes levar menos 1 volta." (no site, no passo da web) | No fim | Regras em baixo |
 
 ### Regras e números
 
@@ -737,46 +737,66 @@ impl EnergyCoach {
 |---|---|---|
 | Poupar pneus: desgaste previsto no fim do stint | 60 % | [código] `WORN_PCT`, por confirmar no jogo |
 | Leitura a meio | a partir de 45 % previstos | [código] `READING_PCT`, fica como está |
-| Traseira: mais 20 % do que a frente **e** 1,5 pontos (hoje 3 pontos) | 1,2 e 1,5 | [código] e [nosso] |
+| Traseira: mais 20 % do que a frente **e** 1,5 pontos (antes 3) | 1,2 e 1,5 | [código] e [nosso] |
 | Ritmo de desgaste | média de 3 voltas limpas deste jogo | [código] |
-| Falta combustível | menos do que as voltas que faltam mais 0,3 | [código] |
+| Sem janela de paragem e sem ter parado: um só jogo chega ao fim? | previsão abaixo de 75 % (a poupar um quinto do desgaste, acabava com 60 %) | [nosso], por confirmar |
+| Falta combustível | menos do que as voltas que faltam, para lá do erro da medida: 3 % delas, no máximo 0,3 voltas (a 0,3 fixos, na última volta calava-se com um terço de volta a menos) | [nosso] |
 | Repetir a frase geral | de 3 em 3 voltas | [código] `FUEL_REPEAT_LAPS` |
 | Onde levantar | as 3 travagens com mais velocidade à chegada e 450 m ou mais de reta | [calc] |
 | Levantar 50 m a 320 km/h | poupa 12 a 17 g e custa cerca de 0,03 s | [calc], conta genérica: **por medir no jogo** |
 | Combustível a mais no resumo | desconta-se 1 volta de segurança | [nosso] |
 
 **Com pouco desgaste, o silêncio está certo.** O que muda: a leitura volta a valer depois de cada paragem, a traseira avisa mais cedo, e a janela mostra sempre
-"Pneus: gastos a 30 %, a este ritmo acabam o stint com 50 %". A diferença entre o lado esquerdo e o direito vai só para a janela e o debrief: costuma vir das curvas da pista.
+"Pneus: gastos a 30 %, a este ritmo acabam o stint com 50 %" (medido na última passagem pela meta; desaparece quando se trocam os pneus, até à meta seguinte).
+A diferença entre o lado esquerdo e o direito vai só para a janela, a partir de 3 pontos, e para o debrief: costuma vir das curvas da pista.
 "Pneus frios, primeira volta com cuidado." (`tyres.cold`) fica para treino e qualificação; em corrida, depois da paragem, sai a volta de saída.
 
-**Depois da paragem, com a janela já passada, não se sabe se há outra.** O jogo não o publica de forma certa. Conta-se até ao fim da corrida na janela e na sombra; a voz só depois de confirmado.
+**Sem o jogo dizer onde se para, não se sabe.** Depois da paragem, com a janela já passada, pode haver outra. Antes dela, sem janela, só se pede para poupar se um jogo ainda pode chegar ao fim (menos de 75 % previstos): acima disso há de haver uma paragem que não se conhece. "Pneus gastos" diz-se sempre: é medido. O jogo não o publica de forma certa. Conta-se até ao fim da corrida na janela e na sombra (`pneus.sem_certeza`); a voz só pede para poupar depois de confirmado.
+"Os pneus estão bem." pode dizer-se: se aguentam até ao fim, aguentam até outra paragem.
+
+**O combustível conta-se com a mesma pista e o mesmo tipo de pneu.** Se começa ou para de chover, ou se troca de seco para chuva, o que se gastava antes deixa de servir: a conta recomeça com duas voltas inteiras.
+Um flashback não faz esquecer que o piloto está a poupar: se já chega, diz-se a seguir.
+
+**A ordem de poupar pneus é para os pneus que lá estão.** Acaba na paragem, e também quando o desgaste desce sem o jogo contar uma paragem (bandeira vermelha: ⚠️ por confirmar no jogo).
+
+**Uma corrida em modo de qualificação fica como antes** (secção 2): sem "Os pneus estão bem.", sem onde levantar o pé, sem "já chega", e o combustível nunca para mais voltas do que as que faltam.
+
+**A janela só diz "faltam N voltas" quando a voz também o diz** (o mesmo erro da medida).
+
+**Um tema calado conta uma vez** no resumo da equipa por paragem e por fecho da conta, e não uma vez por pacote.
 
 **Quanto demora a recuperar combustível.** Exemplo inventado: a gastar 1,3 kg por volta, 0,3 voltas são cerca de 400 g. Uma levantada de 50 m por volta dava 23 a 33 voltas; três dão 8 a 11.
 Por isso a frase que conta é a geral (todas as travagens) e a curva concreta é só um reforço. Se nem com as três se chega ao fim, não se finge: a janela diz quanto falta.
+Por isso também **não se roda pelas curvas até ao fim da corrida**: medido na corrida inteira, eram 17 frases de combustível em 22 voltas. Cada curva diz-se uma vez; depois fica a frase geral, de 3 em 3 voltas.
 
 **Combustível a mais, uma só função** para a frase, a resposta por voz e o resumo, sem cortar o número às voltas que faltam. O resumo não o diz com chuva, Safety Car, bandeira vermelha
-ou uma corrida feita mais de metade atrás de outro carro. Usa o último pacote antes de a volta mudar ou da classificação final.
+ou uma corrida feita mais de metade atrás de outro carro, nem se a app não a viu da primeira à última volta, nem fora do F1 25. Usa o último pacote antes de o piloto acabar (`m_resultStatus`).
 
 ### Contratos
 
-`engineer/src/stint.rs`: `REAR_MORE_PCT` passa a 1,5; `Stint::heard(StintCall)` e `Stint::unheard(StintCall)`; `Stint::view() -> StintView { worst_now, worst_at_end, left_right_diff }`.
-`engineer/src/car_health.rs`: fica o dono do aviso de falta de combustível; ganha `fuel_closed() -> bool` (a conta fechou agora) e escreve `Orders.fuel`.
+`engineer/src/stint.rs`: `REAR_MORE_PCT` passa a 1,5; `Stint::unheard(StintCall)` (chega: o que não volta foi ouvido); `Stint::view() -> Option<StintView { worst_now, worst_at_end: Option, left_right_diff }>`.
+`StintCall::SaveTyres` (60 %, prioridade normal) e `EaseTyres` (45 a 60 %, baixa) têm a mesma frase.
+`engineer/src/car_health.rs`: fica o dono do aviso de falta de combustível; ganha `fuel_state() -> Enough, Saving ou Short`, `fuel_laps_now(volta)` (o que o depósito dá neste momento a quem deixar de poupar) e `enough_told()` (o piloto já o sabe: até lá guarda-se o que se gastava antes).
+`FuelNow` leva a chuva e o tipo de pneu (`grip`); `FuelNow` e `LapStart` levam `race_rules`.
 `engineer/src/fuel_lift.rs` (novo, puro)
 ```rust
-pub struct LiftPlan { corners: Vec<u8>, next: usize }
+pub struct LiftPlan { corners: Vec<Corner>, said: Vec<u8> }
 impl LiftPlan {
-    pub fn new(reference: &Lap, corners: &[Corner]) -> Self;         // até 3, da travagem mais rápida para a menos
-    pub fn corners(&self) -> &[u8];                                  // vai para Orders.lift
-    pub fn on_lap(&mut self, short_laps: f32, general_said: bool, laps_left: Option<u8>) -> Option<u8>;
+    pub fn set(&mut self, reference: &Lap, zones: &[Corner], corners: &[Corner]);  // até 3, da travagem mais rápida para a menos
+    pub fn next(&self) -> impl Iterator<Item = &Corner>;             // as que faltam dizer
+    pub fn heard(&mut self, corner: u8);                             // só as ouvidas vão para Orders.lift
+    pub fn over(&mut self);                                          // já chega: se voltar a faltar, do princípio
 }
+/// Onde é que o piloto levantou o pé antes de travar (para a sombra).
+pub fn lifted_before(samples: &[Sample], brake_m: f32) -> Option<(f32, f32)>;
 /// Voltas a mais no depósito, com o consumo medido nesta corrida. É a única conta de combustível que se mostra ou se diz.
 pub fn fuel_laps(tank_kg: f32, per_lap: &[f32]) -> Option<f32>;
 pub struct FuelRace { pub rain: bool, pub safety_car: bool, pub red_flag: bool, pub laps_behind: u8, pub laps: u8 }
 pub fn fuel_too_much(left_laps: f32, r: &FuelRace) -> Option<(f32, u8)>;   // (sobraram, podes levar menos)
 ```
-`engineer/src/tyres.rs`: `OUT_LAP` em cada saída das boxes em corrida; `COLD` só fora dela.
-`engineer/src/summary.rs`: a linha do combustível a mais nas 4 línguas. `pipeline`: `ResumoCorrida { fuel_left_laps }` junto da última volta, para o site.
-Chaves: as de hoje, mais `pneus.saida`, `combustivel.levantar` e `combustivel.chega`.
+`engineer/src/tyres.rs`: `OUT_LAP` em cada saída das boxes em corrida (`OutLap`); `COLD` só fora dela.
+`engineer/src/summary.rs`: a linha do combustível a mais nas 4 línguas. `pipeline`: `carro_na_janela()` para a janela da app. `ResumoCorrida { fuel_left_laps }`, para o site, fica para o passo da web.
+Chaves: as de hoje, mais `pneus.saida`, `combustivel.levantar` e `combustivel.chega`. Na sombra: `pneus.sem_certeza` e `combustivel.levantou`.
 
 ### Ficheiros
 `engineer/{stint,tyres,car_health,fuel_lift,summary}.rs`, `pipeline/src/{especialistas.rs,conselheiros/pneus.rs}`. No site, uma coluna opcional e uma linha no debrief, num passo da web à parte.
@@ -786,7 +806,10 @@ Chaves: as de hoje, mais `pneus.saida`, `combustivel.levantar` e `combustivel.ch
 - `the_reading_at_half_stint_depends_on_the_tyres` e `worn_tyres_are_not_said_on_the_lap_of_the_stop` atualizam-se de propósito, com a razão escrita no teste.
 - Traseira 1,25 vezes a frente com 2 pontos: uma frase; com 1 ponto: nenhuma. Depois da paragem, volta a poder sair.
 - Corrida de uma paragem: à saída das boxes sai a volta de saída, não "Pneus frios, primeira volta".
-- Falta de 0,5 voltas: a frase geral de 3 em 3 voltas, uma curva nas outras; quando chega, uma frase com o número e depois silêncio.
+- Falta de 0,5 voltas: a frase geral de 3 em 3 voltas e, pelo meio, três curvas, uma vez cada; quando chega, uma frase com o número e depois silêncio.
+- Um piloto que deixa de poupar quando ouve que chega acaba a corrida com combustível, e cada número é verdade no momento em que se ouve (também se a frase esperou, passou a meta ou houve um flashback).
+- Curva lenta com falta de combustível: nunca "leva mais velocidade" e "levanta o pé" na mesma curva em duas voltas seguidas.
+- Sem janela: 6 % por volta em 12 voltas, "Poupa os pneus"; 3 % em 30 voltas, nada até "Pneus gastos".
 - 12 voltas de combustível a 10 do fim: diz doze, não dez. `total_laps` a 0: a conta e a resposta continuam a sair.
 - Sobram 2,4 voltas numa corrida inteira: aparece no resumo nas 4 línguas e nunca em pista. Com chuva, Safety Car, bandeira vermelha ou jogo fechado a meio: não aparece.
 
@@ -951,9 +974,9 @@ O teste conta as frases **ouvidas** por especialista (`team_summary`) e por volt
 
 | Cena (22 voltas) | Performance | Energia | Pneus | Estratega | Total sem segurança |
 |---|---|---|---|---|---|
-| **Cheia:** 2 vícios, Overtake em 4 voltas, modo esquecido 1 vez, falta combustível, traseira a gastar mais | 2 a 10 | 3 a 12 | 1 a 5 | 1 a 6 | 10 a 32 |
+| **Cheia:** 2 vícios, Overtake em 4 voltas, modo esquecido 1 vez, falta combustível, traseira a gastar mais | 2 a 10 | 7 a 12 | 1 a 5 | 1 a 6 | 10 a 32 |
 | **Limpa:** sem vícios, tudo em ordem | 0 a 3 | 0 a 3 | 0 a 3 | 1 a 6 | 2 a 14 |
-| **Trânsito:** sempre com carro a 0,7 s | 0 | 0 a 6 (Overtake e a frase geral de combustível) | 0 a 3 | 0 a 6 | até 14 |
+| **Trânsito:** sempre com carro a 0,7 s, falta combustível | 0 | 5 a 8 (a frase geral de combustível e a leitura a meio; nunca onde levantar) | 0 a 3 | 0 a 6 | 5 a 14 |
 | **Bateria vazia e combustível a mais** | 0 a 3 | 0 a 3, nenhuma de Overtake | 0 a 2 | 1 a 6 | até 13, e o resumo com os 2 factos |
 | **Safety Car a meio** | 0 durante | 0 durante | 0 durante | `plan.sc_pit` | |
 

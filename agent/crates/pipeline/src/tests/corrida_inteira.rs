@@ -7,6 +7,7 @@
 //! do desenho ao lado e o passo que o traz: esse passo aperta-o.
 
 use super::*;
+use crate::conselheiros::{CHEGA, LEVANTAR, SAIDA};
 use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT};
 use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs, Vicio};
 use drivingai_engineer::arbiter::REPLY_WAIT_MS;
@@ -174,6 +175,11 @@ impl Dita {
         self.m.priority > Priority::High && !self.m.topic.mandatory() && !self.m.is_reply()
     }
 
+    /// Um aviso cortou-a a meio: ainda não se ouviu.
+    fn cortada(&self) -> bool {
+        self.ate_ms < self.de_ms + u64::from(self.m.ms)
+    }
+
     /// Foi cortada por um aviso e diz-se do princípio: é a mesma frase.
     fn outra_vez(&self) -> bool {
         self.m.is_repeat()
@@ -194,6 +200,8 @@ struct Ouvinte {
     /// O que este jogo não diz. `false`: o pacote não vem.
     jogo: fn(&mut Packet) -> bool,
     ditas: Vec<Dita>,
+    /// O que se diz depois da corrida.
+    resumo: Vec<String>,
 }
 
 impl Ouvinte {
@@ -208,6 +216,7 @@ impl Ouvinte {
             p,
             jogo: |_| true,
             ditas: Vec::new(),
+            resumo: Vec::new(),
         }
     }
 
@@ -247,6 +256,17 @@ impl Ouvinte {
 
     fn disse(&self, isto: &str) -> bool {
         self.ditas.iter().any(|d| d.m.text.contains(isto))
+    }
+
+    /// Quantas vezes se disse onde levantar o pé.
+    fn levantar(&self) -> usize {
+        self.ditas.iter().filter(|d| d.m.key == LEVANTAR).count()
+    }
+
+    /// O resumo diz que se levou combustível a mais?
+    fn sobrou(&self) -> bool {
+        let isto = ["Sobraram", "Sobraram", "Han sobrado", "fuel left"][self.lingua];
+        self.resumo.iter().any(|t| t.contains(isto))
     }
 
     fn respostas(&self) -> usize {
@@ -351,6 +371,11 @@ impl Cena {
             }
         }
         assert!(perguntas.is_empty() && !pista.travagens.is_empty());
+        let fim = parse(&sim.evento(b"SEND")).unwrap();
+        for o in ouvintes {
+            o.ouve(&fim, (sim.t * 1_000.0) as u64);
+            o.resumo = o.p.take_end_summary();
+        }
         pista
     }
 }
@@ -439,7 +464,11 @@ fn intervalo(m: &Message) -> (String, Option<u8>) {
         k @ COMBUSTIVEL => (k.into(), Some(FUEL_EVERY_LAPS)),
         k @ DISTANCIA => (k.into(), Some(GAP_EVERY_LAPS)),
         k @ ELOGIO => (k.into(), Some(praise::EVERY_LAPS)),
-        STINT | DESGASTE => (m.text.clone(), None),
+        // Quantas voltas o depósito dá, quando passa a chegar: as leituras contam a partir daí.
+        CHEGA => (COMBUSTIVEL.into(), Some(1)),
+        // Cada curva uma vez, enquanto faltar combustível: nestas corridas falta sempre ou nunca.
+        LEVANTAR => (m.text.clone(), NUNCA_MAIS),
+        STINT | DESGASTE | SAIDA => (m.text.clone(), None),
         // Uma prioridade é do stint: depois da paragem os pneus são outros e pode voltar a ser a mesma.
         ANNOUNCE_KEY | CONFIRM_KEY => (m.text.clone(), None),
         // O conselho diz-se outra vez na volta seguinte se não melhorou. Quantas ao todo, vê-se na 8.
@@ -496,7 +525,8 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
     // 6. O que se repete respeita o seu intervalo.
     let mut ultima: HashMap<String, (u8, u8)> = HashMap::new();
     let primeiras = || o.ditas.iter().filter(|d| !d.outra_vez());
-    for d in primeiras().filter(|d| d.pode_esperar()) {
+    let ouvidas = o.ditas.iter().filter(|d| !d.cortada());
+    for d in ouvidas.filter(|d| d.pode_esperar()) {
         let (que, voltas) = intervalo(&d.m);
         if let Some((v, paragens)) = ultima.insert(que, (d.volta, d.paragens)) {
             let pode = match voltas {
@@ -631,14 +661,42 @@ fn a_race_with_everything_to_say() {
     );
     let c = Colunas {
         performance: 2..=10,
-        // O Overtake e o modo esquecido só se dizem com o P3: hoje é tudo combustível.
-        energia: 3..=12,
+        // O Overtake e o modo esquecido só se dizem com o P3: hoje é tudo combustível. A frase geral de
+        // três em três voltas e a leitura a meio são 7; onde levantar o pé, mais três.
+        energia: 7..=12,
         pneus: 1..=5,
         estratega: 1..=6,
         total: 10..=32,
     };
     // A tabela do desenho é a da conversa normal.
-    o[..2].iter().for_each(|o| c.confere(o));
+    for o in &o[..2] {
+        c.confere(o);
+        assert_eq!(o.levantar(), 3, "{}", o.guiao());
+    }
+    // "Só o essencial" não é ensinado curva a curva.
+    assert_eq!(o[2].levantar(), 0, "{}", o[2].guiao());
+    assert!(o.iter().all(|o| !o.sobrou()), "{:?}", o[0].resumo);
+}
+
+/// Passa a curva 3 devagar e falta-lhe pouco combustível. Quem ouviu "leva mais velocidade" na 3 não ouve
+/// "levanta o pé" antes dela nem nessa volta nem na seguinte (é a regra 7): levanta-se noutra curva.
+#[test]
+fn a_slow_corner_is_never_asked_both_ways() {
+    let o = Opcoes {
+        vicios: vec![(3, Vicio::Devagar)],
+        combustivel_kg: 1.6 * 21.8,
+        ..corrida()
+    };
+    let (o, _) = corre(
+        o,
+        vec![
+            Ouvinte::novo("normal", 0, Detail::Normal),
+            Ouvinte::so_avisos(0),
+        ],
+    );
+    let guiao = o[0].guiao();
+    assert!(o[0].disse("curva 3: leva mais velocidade"), "{guiao}");
+    assert!(o[0].levantar() > 0, "{guiao}");
 }
 
 /// Sem erros e com tudo em ordem no carro.
@@ -659,6 +717,15 @@ fn a_clean_race() {
         total: 2..=14,
     };
     c.confere(&o[0]);
+    // Pneus que chegam ao fim: diz-se, uma vez por jogo. O combustível chega: leitura a meio e no fim.
+    let bem = o[0].ditas.iter().filter(|d| d.m.key == STINT).count();
+    assert!((1..=2).contains(&bem), "{}", o[0].guiao());
+    assert_eq!(o[0].levantar(), 0, "{}", o[0].guiao());
+    assert!(
+        !o[0].sobrou(),
+        "volta e meia não é a mais: {:?}",
+        o[0].resumo
+    );
 }
 
 /// Os mesmos erros, sempre com um carro 0,7 s à frente e outro atrás.
@@ -680,14 +747,14 @@ fn a_race_in_traffic() {
     );
     let c = Colunas {
         performance: 0..=0,
-        // P4: 0 a 6 (P3: o Overtake cabe aí). Hoje é tudo combustível.
-        energia: 7..=12,
+        // Só a frase geral, de três em três voltas, e a leitura a meio: nunca onde levantar o pé.
+        energia: 5..=8,
         pneus: 0..=3,
         estratega: 0..=6,
-        // Com o P4: até 14.
-        total: 7..=21,
+        total: 5..=14,
     };
     c.confere(&o[0]);
+    assert_eq!(o[0].levantar(), 0, "{}", o[0].guiao());
     assert!(!o[0].disse("trava "), "{}", o[0].guiao());
 }
 
@@ -715,9 +782,13 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
         total: 1..=13,
     };
     c.confere(&o[0]);
-    // O resumo do fim ainda não diz nenhum dos dois factos: a bateria é do P3 e o combustível que sobrou
-    // é do P4, e cada um confere aqui o seu.
     assert!(!o[0].disse("Overtake"), "{}", o[0].guiao());
+    // O combustível que sobrou diz-se depois da corrida, e nunca em pista. (O da bateria é do P3.)
+    let r = &o[0].resumo;
+    let sobrou =
+        "You finished with 4.0 laps of fuel left. For a race like this you can carry 3 laps less.";
+    assert!(r.iter().any(|t| t == sobrou), "{r:?}");
+    assert!(!o[0].disse("fuel left"), "{}", o[0].guiao());
 }
 
 /// O Safety Car sai a meio da volta 10 e recolhe a meio da 12, com a paragem por fazer. Na 19 começa a

@@ -85,6 +85,12 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - Nas duas últimas voltas não se fala de curvas. Um flashback desfaz o que veio depois dele.
   - Na curva onde se mandou levantar o pé não se dá outra ordem nessa volta nem na seguinte.
   - "Diz-me à saída da curva", em corrida, vale só para a corrida.
+- **Pneus e combustível, em corrida** (só o que o jogo publica; o que não se mediu não se diz):
+  - A meio do stint, "Os pneus estão bem." (acabam abaixo de 45 %) ou "Poupa os pneus" (acima). Se não chegam ao fim abaixo de 60 %, diz-se logo. Sem se saber onde se para (depois da paragem, ou sem janela numa corrida longa demais para um jogo), não se pede para poupar.
+  - Em cada paragem, com os pneus frios: "Volta de saída, aquece os pneus."
+  - Se falta combustível: "poupa combustível" de 3 em 3 voltas e, pelo meio, onde levantar o pé: no máximo três curvas, uma vez cada, e só sem carros por perto. Quando passa a chegar, mesmo que ele deixe de poupar, diz-se uma vez, com o número verdadeiro de voltas; até lá não se lhe diz quantas tem.
+  - Se sobrou mais de uma volta de segurança, o resumo diz quantas voltas a menos se podem levar. Só depois de uma corrida normal, vista do princípio ao fim.
+  - A janela da app mostra o desgaste de agora e o do fim do stint, e quantas voltas o depósito dá.
 - **Regras em sombra:** uma regra nova pode medir sem falar. O que diria fica num ficheiro só no PC do piloto (2 MB por sessão, 20 MB ao todo, apagam-se os mais antigos) e nunca se envia. A primeira conta, em treinos e qualificação, as frases que ainda se ouvem ao travar. Outra, em corrida, conta em cada volta as passagens que não serviram para as prioridades e porquê.
 
 ### 4.2 Modos de condução
