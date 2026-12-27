@@ -10,8 +10,13 @@
 //! **Os outros carros não são o dele:** "como estão os pneus do da frente?" nunca se responde com os pneus
 //! do piloto ([`Pergunta::OutroCarro`]).
 //!
-//! ⚠️ POR FAZER: o que o reconhecimento ouve em vez de "box" (uma lista fechada por língua, tirada de
-//! gravações de teste). Até lá só conta a palavra certa.
+//! **O que o reconhecimento ouve mal** não se trata aqui: aqui só conta a palavra certa. As trocas que valem
+//! para uma ordem ("fox" por "box") são a lista fechada de [`super::trocas`]; uma pergunta mal ouvida procura-se
+//! em [`super::parecido`].
+//!
+//! ⚠️ POR FAZER: medir com pilotos (as listas e os limites vêm de vozes sintéticas). E uma negação que se perde
+//! não se recupera pelo texto: "já não vou parar" ouve-se "então eu vou parar". Esta conhece-se e não combina
+//! nenhuma paragem; outras podem passar. O que salva o piloto é ouvir o que ficou combinado e dizer "cancela".
 
 use super::{Question, distance};
 use crate::Lingua;
@@ -145,12 +150,17 @@ fn onde(em: &[&str], frase: &str) -> Option<(usize, usize)> {
         .map(|i| (i, k))
 }
 
+/// Uma palavra que se diz à volta de um pedido de paragem, e que sozinha não pede nada ("ok", "engenheiro").
+pub(super) fn so_enche(w: &str, lingua: Lingua) -> bool {
+    Falas::de(lingua).parar.enche_o_pedido(w)
+}
+
 /// O piloto quer parar nas boxes, ou já não quer?
 pub(super) fn paragem(palavras: &[Palavra], lingua: Lingua) -> Option<Paragem> {
     paragem::paragem(palavras, &Falas::de(lingua).parar, lingua)
 }
 
-/// "Quero saber **como** estão os pneus": é uma pergunta. "Quero saber dos pneus" é querer voltar a ouvir
+/// "Quero saber **como** estão os pneus", "quero saber **o** desgaste dos pneus": é uma pergunta. "Quero saber dos pneus" é querer voltar a ouvir
 /// falar deles.
 pub(super) fn quer_saber(words: &[&str], lingua: Lingua) -> bool {
     let f = Falas::de(lingua);

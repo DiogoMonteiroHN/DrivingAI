@@ -10,6 +10,7 @@
 use super::super::{StopLap, normalize};
 use crate::Lingua;
 use crate::para_voz::{extenso, feminino};
+use std::sync::LazyLock;
 
 /// O que o piloto disse sobre parar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +71,8 @@ pub(crate) struct DeParar {
     pub(super) nega_caixa: bool,
     /// "Já não" é o mesmo que "não", e não "nesta volta não".
     pub(super) ja_nao: &'static str,
+    /// "Já não vou parar" ouve-se "então vou parar": um pedido que começa assim tanto pode ser um como o outro.
+    pub(super) talvez_nao: Lista,
     /// O "não" que vale sozinho: "não, fico em pista", "nesta não".
     pub(super) nao_solto: Lista,
     /// Destes, os que nunca negam o que vem a seguir: "no, staying out".
@@ -97,6 +100,32 @@ pub(crate) struct DeParar {
 }
 
 type Lista = &'static [&'static str];
+
+/// Os números das voltas por extenso, em português, espanhol e inglês. Fazem-se uma vez: são centenas.
+static NUMEROS: [LazyLock<Vec<(u8, String)>>; 3] = [
+    // Quem fala com a voz de um lado do Atlântico pode dizer os números do outro.
+    LazyLock::new(|| por_extenso(&[Lingua::PtPt, Lingua::PtBr])),
+    LazyLock::new(|| por_extenso(&[Lingua::EsEs])),
+    LazyLock::new(|| por_extenso(&[Lingua::EnGb])),
+];
+
+fn por_extenso(linguas: &[Lingua]) -> Vec<(u8, String)> {
+    let mut out = Vec::new();
+    for n in 1..=MAX_VOLTA {
+        for l in linguas {
+            for t in [extenso(n.into(), *l), feminino(n.into(), *l)] {
+                out.push((n, normalize(&t)));
+            }
+        }
+    }
+    out
+}
+
+impl DeParar {
+    pub(super) fn enche_o_pedido(&self, w: &str) -> bool {
+        self.a_volta.contains(&w)
+    }
+}
 
 /// Uma palavra da frase.
 #[derive(Debug, Clone, Copy)]
@@ -167,6 +196,9 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
             w.remove(i - 1);
         }
     }
+    if talvez_nao(&w, f, lingua) {
+        return None;
+    }
     let le = |w: &[Palavra]| decide(&Frase { f, w, lingua }.pecas()?);
     let dos_pneus = |w: &[Palavra]| w.iter().any(|p| f.porque.contains(&p.w));
     let porque = |w: &[Palavra]| {
@@ -185,6 +217,16 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
         .or_else(|| meio.clone().rev().find_map(antes))
         // "Esquece os pneus" não é sobre a paragem.
         .filter(|p| *p != Paragem::Cancela || !dos_pneus(&w))
+}
+
+/// "Então (eu) vou parar": nas gravações de teste em português de Portugal foi quase sempre "já não vou parar"
+/// mal ouvido. Na dúvida não se combina uma paragem ao contrário: pede-se para repetir. "Então, box" vale.
+fn talvez_nao(w: &[Palavra], f: &DeParar, lingua: Lingua) -> bool {
+    if !w.first().is_some_and(|p| f.talvez_nao.contains(&p.w)) {
+        return false;
+    }
+    let i = 1 + usize::from(w.get(1).is_some_and(|p| p.w == "eu"));
+    Frase { f, w, lingua }.quer(i).is_some()
 }
 
 impl Frase<'_> {
@@ -217,19 +259,15 @@ impl Frase<'_> {
         if let Ok(n) = p.w.parse::<u8>() {
             return (1..=MAX_VOLTA).contains(&n).then_some((n, 1));
         }
-        // Quem fala com a voz de um lado do Atlântico pode dizer os números do outro.
-        let linguas = match self.lingua {
-            Lingua::PtPt | Lingua::PtBr => [Lingua::PtPt, Lingua::PtBr],
-            l => [l, l],
+        let numeros = match self.lingua {
+            Lingua::PtPt | Lingua::PtBr => &NUMEROS[0],
+            Lingua::EsEs => &NUMEROS[1],
+            Lingua::EnGb => &NUMEROS[2],
         };
-        (1..=MAX_VOLTA)
-            .flat_map(|n| {
-                linguas
-                    .into_iter()
-                    .flat_map(move |l| [extenso(n.into(), l), feminino(n.into(), l)])
-                    .map(move |t| (n, normalize(&t)))
-            })
-            .filter_map(|(n, t)| Some((n, self.bate(i, &t)?)))
+        numeros
+            .iter()
+            .filter(|(_, t)| t.starts_with(p.w))
+            .filter_map(|(n, t)| Some((*n, self.bate(i, t)?)))
             .max_by_key(|x| x.1)
     }
 
