@@ -10,7 +10,7 @@ on:
   # só quando muda o que faz a chave da cache, para o pedido seguinte não compilar tudo do zero.
   push:
     branches: [main]
-    paths: ["agent/Cargo.lock", "agent/app/Cargo.lock", "agent/rust-toolchain.toml", ".github/workflows/windows.yml"]
+    paths: ["agent/Cargo.lock", "agent/app/Cargo.lock", "agent/rust-toolchain.toml", "agent/.cargo/config.toml", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
 permissions:
@@ -38,10 +38,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             agent/target
-          key: win-${{ hashFiles('agent/Cargo.lock', 'agent/rust-toolchain.toml') }}
-          # Uma dependência nova não deita fora as outras: aproveita a cache anterior.
-          # (A cache da app guarda outras pastas, por isso nunca entra aqui.)
-          restore-keys: win-
+          # À frente, o que obriga a compilar tudo outra vez (o whisper não dá conta de uma mudança
+          # na config do cargo). Uma dependência nova só muda o fim: aproveita a cache anterior.
+          key: win-agent-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-${{ hashFiles('agent/Cargo.lock') }}
+          restore-keys: win-agent-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-
       - name: Toolchain (de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
@@ -122,7 +122,8 @@ jobs:
   # instalador (NSIS) se gera. O instalador fica como artefacto do workflow para testar no PC.
   app:
     runs-on: windows-latest
-    timeout-minutes: 30
+    # Sem cache chega perto dos 30 minutos, e a cache só se guarda se acabar.
+    timeout-minutes: 45
     # A cloud de produção entra na app ao compilar (option_env! em drivingai-cloud e na app).
     # São valores públicos: a chave anon do Supabase só abre o que a RLS deixa.
     env:
@@ -142,8 +143,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             agent/app/target
-          key: win-app-${{ hashFiles('agent/app/Cargo.lock', 'agent/rust-toolchain.toml') }}
-          restore-keys: win-app-
+          key: win-app-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-${{ hashFiles('agent/app/Cargo.lock') }}
+          restore-keys: win-app-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-
       - name: Toolchain (de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
