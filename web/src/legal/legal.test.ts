@@ -57,6 +57,17 @@ test("clips: a Política de Privacidade diz a duração do clip mais comprido qu
   }
 });
 
+test("pedidos por voz: a Política de Privacidade diz de onde a app descarrega o ficheiro que os percebe", () => {
+  const modelo = readFileSync(new URL("../../../agent/crates/stt/src/model.rs", import.meta.url), "utf8");
+  assert.match(modelo, /url: "https:\/\/huggingface\.co\//);
+  for (const [l, t] of Object.entries(TODAS)) {
+    // Na secção de quem vê os dados: recebe o IP, e a voz não sai do PC.
+    const linhas = t.privacidade.secoes[3].p.flat().filter((x) => x.startsWith("Hugging Face: "));
+    assert.equal(linhas.length, 1, l);
+    assert.match(linhas[0], /\bIP\b.*\bPC\b/, l);
+  }
+});
+
 test("só conta como aceite a versão que a página mostrou, se ainda for a atual", () => {
   const formulario = (versao?: string) => {
     const d = new FormData();
