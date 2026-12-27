@@ -11,6 +11,7 @@ use drivingai_engineer::car_health::{FuelState, SAVE_FUEL};
 use drivingai_engineer::fuel_lift::lifted_before;
 use drivingai_engineer::priorities::say_slot;
 use drivingai_engineer::speech::corrida::{LEVANTA_O_PE, PNEUS_BEM, com_numero};
+use drivingai_engineer::stint::fuel_laps_said;
 use drivingai_engineer::tyres::{OUT_LAP, OutLap};
 use drivingai_engineer::{
     Detail, FuelRace, LiftPlan, Message, Priority, ShadowLine, StintCall, StintView, Topic,
@@ -20,6 +21,7 @@ use drivingai_telemetry_f1::Packet;
 
 use super::Conselheiro;
 use crate::especialistas::{COMBUSTIVEL, STINT};
+use crate::pedidos::e_resposta;
 use crate::{HEALTH_TTL_MS, Pipeline, TYRES_TTL_MS};
 
 /// "Volta de saída, aquece os pneus."
@@ -37,6 +39,8 @@ const LEVANTAR_TTL_MS: u64 = 20_000;
 const LEVANTAR_MIN_VOLTAS: u8 = 2;
 /// "Já chega" diz-se com as voltas contadas da meta: até esta parte da volta ainda é o mesmo número.
 const DESDE_A_META: f32 = 0.1;
+/// Tantas voltas depois de deixar de poupar, o consumo medido já não tem nenhuma a poupar.
+const VOLTAS_DA_MEDIA: u8 = 3;
 /// A asa ativa fecha-se poucas vezes por volta.
 const MAX_FECHOS: usize = 64;
 
@@ -54,10 +58,10 @@ pub(crate) struct Pneus {
     levantou: Option<(u8, u8)>,
     /// O piloto ouviu "poupa combustível", e ainda não ouviu que já chega.
     mandou_poupar: bool,
-    /// A última vez que se entregou "já chega": a volta, e para quantas voltas. E o que se gastava por
-    /// volta (kg) antes de poupar, quando se ouviu.
+    /// A última vez que se entregou "já chega": a volta, e para quantas voltas. E a volta em que se ouviu, com
+    /// o que se gastava em cada uma (kg) antes de poupar.
     chega: Option<(u8, u8)>,
-    gastava: Option<f32>,
+    gastava: Option<(u8, f32)>,
     saida: OutLap,
     /// Neste momento "Volta de saída" é verdade.
     de_saida: bool,
@@ -80,6 +84,8 @@ impl Pneus {
         p.em_corrida()
             && p.prefs.detail != Detail::Minimal
             && !p.prefs.is_muted(Topic::Fuel)
+            // Na volta em que ele disse que para já não se poupa nada numa curva.
+            && !p.conselheiros.pedidos.para_em(volta)
             && p.conselheiros.ordens.fuel
             && p.car_health.fuel_state() == Some(FuelState::Short)
             && p.faltam(volta).is_some_and(|n| n >= LEVANTAR_MIN_VOLTAS)
@@ -211,7 +217,8 @@ impl Pneus {
 
     fn sabe_que_chega(&mut self, p: &mut Pipeline) {
         self.mandou_poupar = false;
-        self.gastava = p.car_health.enough_told();
+        let volta = p.corrida.lap;
+        self.gastava = p.car_health.enough_told().map(|kg| (volta, kg));
     }
 
     /// Acabou de sair das boxes, em corrida, com os pneus frios.
@@ -341,9 +348,10 @@ impl Conselheiro for Pneus {
 
     fn progresso(&mut self, p: &mut Pipeline, now_ms: u64) {
         self.conta_transito(p);
-        // Um furo enquanto a frase esperava pela vez.
-        if p.pneus_com_problemas(now_ms) {
-            p.arbiter.withdraw(|m| m.text == PNEUS_BEM);
+        // Um furo enquanto a leitura esperava pela vez. (A resposta a quem perguntou refaz-se.)
+        if p.arbiter.waiting(STINT) && p.pneus_por_ver() {
+            p.arbiter
+                .withdraw(|m| m.key == STINT && m.text == PNEUS_BEM);
         }
         self.levanta(p, now_ms);
     }
@@ -376,6 +384,18 @@ impl Conselheiro for Pneus {
                 p.especialistas.combustivel_dito(volta);
             }
             SAIDA => self.saida.heard(),
+            // Perguntou quanto combustível tem, e ouviu que dá para as voltas que faltam: já o sabe.
+            k if e_resposta(k)
+                && p.em_corrida()
+                && self.por_dizer_que_chega(p)
+                && fuel_laps_said(&m.text)
+                    .zip(p.faltam(volta))
+                    .is_some_and(|(n, faltam)| n >= faltam) =>
+            {
+                p.ja_ouvida(CHEGA);
+                self.sabe_que_chega(p);
+                p.especialistas.combustivel_dito(volta);
+            }
             _ => {}
         }
     }
@@ -384,7 +404,8 @@ impl Conselheiro for Pneus {
         // Foi cortada a meio e já não se diz outra vez: afinal não o soube.
         if m.key == CHEGA {
             self.mandou_poupar = true;
-            p.car_health.enough_unheard(self.gastava.take());
+            p.car_health
+                .enough_unheard(self.gastava.take().map(|g| g.1));
         }
     }
 
@@ -451,6 +472,26 @@ impl Pipeline {
                 .car_health
                 .fuel_state()
                 .is_some_and(|f| f != FuelState::Short)
+    }
+
+    /// Está a poupar por ordem do engenheiro, e se deixasse voltava a faltar.
+    pub(crate) fn so_chega_a_poupar(&self) -> bool {
+        self.mandou_poupar_combustivel() && self.car_health.fuel_state() == Some(FuelState::Saving)
+    }
+
+    /// Quantas voltas o depósito dá daqui em diante, se o piloto está a poupar por ordem do engenheiro e já
+    /// chega, ou se deixou de poupar há pouco: ao que ele gastava antes. `None`: não é o caso.
+    pub(crate) fn voltas_sem_poupar(&self) -> Option<f32> {
+        let volta = self.corrida.lap;
+        if self.combustivel_sem_leitura() {
+            let voltas = self.car_health.fuel_laps_now(volta)?;
+            // Se já se lhe pode dizer que chega, é o mesmo número.
+            let chega = Pneus::chega_para(self).map_or(0.0, f32::from);
+            return Some(voltas.max(chega));
+        }
+        let (ouviu, kg) = self.conselheiros.pneus.gastava?;
+        (volta < ouviu.saturating_add(VOLTAS_DA_MEDIA))
+            .then(|| self.car_health.fuel_laps_using(volta, Some(kg)))?
     }
 
     /// O que a janela da app mostra do carro. Só em corrida: fora dela não há stint nem voltas por fazer.

@@ -228,6 +228,7 @@
     $("modo-ajuda").textContent = ajuda +
       (s.modo === "auto" && atual ? " " + t("modo.agora", { modo: atual }) : "");
     calados(s.calados);
+    paragem(s.paragem);
     volanteMostrar();
   }
   var modes = [];
@@ -288,6 +289,44 @@
     // O botão carregado saiu da lista: o foco passa para o que ficou no lugar dele.
     var botoes = ul.querySelectorAll("button");
     if (foco >= 0 && botoes.length) botoes[Math.min(foco, botoes.length - 1)].focus();
+  }
+
+  // ---- Antes de parar nas boxes: só o que o jogo diz, sem conselho -------------------
+  function numero(v) { return String(Math.round(v * 10) / 10).replace(".", dec()); }
+  function factosDaParagem(p) {
+    var f = [];
+    if (p.pedida != null) f.push(tPt("paragem.pedida", { n: p.pedida }));
+    if (p.janela) {
+      f.push(p.janela[1] > p.janela[0]
+        ? tPt("paragem.janela", { de: p.janela[0], ate: p.janela[1] })
+        : tPt("paragem.janelaVolta", { n: p.janela[0] }));
+    }
+    if (p.compostos.length) {
+      var nomes = p.compostos.map(function (c) { return tPt("paragem.composto." + c); });
+      f.push(tPt("paragem.compostos", { lista: nomes.join(", ") }));
+    }
+    if (p.falta_composto) f.push(tPt("paragem.faltaComposto"));
+    if (p.gasto) f.push(tPt("paragem.gasto", { pneu: tPt("paragem.pneu." + p.gasto[0]), pct: p.gasto[1] }));
+    if (p.dano_asa) f.push(tPt("paragem.danoAsa", { pct: p.dano_asa }));
+    if (p.asa != null) {
+      f.push(p.proxima_asa != null
+        ? tPt("paragem.asa", { agora: p.asa, depois: numero(p.proxima_asa) })
+        : tPt("paragem.asaAgora", { agora: p.asa }));
+    }
+    return f;
+  }
+  var paragemFeita = "";
+  function paragem(p) {
+    var factos = p ? factosDaParagem(p) : [];
+    var agora = factos.join("\n");
+    if (agora === paragemFeita) return;
+    paragemFeita = agora;
+    $("paragem-lista").replaceChildren.apply($("paragem-lista"), factos.map(function (t) {
+      var li = document.createElement("li");
+      li.textContent = t;
+      return li;
+    }));
+    $("paragem").hidden = factos.length === 0;
   }
 
   function textoProposta(id) {

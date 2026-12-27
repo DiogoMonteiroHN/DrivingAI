@@ -12,14 +12,14 @@ use drivingai_engineer::{Detail, ShadowLine};
 /// O depósito no início de cada volta de uma corrida de [`VOLTAS`]: gasta 2 kg por volta, e daí em diante
 /// `depois`, a partir da volta `desde`. `sobra`: voltas a mais à partida, a gastar 2 kg.
 #[derive(Clone, Copy)]
-struct Deposito {
-    sobra: f32,
-    desde: u8,
-    depois: f32,
+pub(super) struct Deposito {
+    pub(super) sobra: f32,
+    pub(super) desde: u8,
+    pub(super) depois: f32,
 }
 
 impl Deposito {
-    fn na_volta(self, n: u8) -> f32 {
+    pub(super) fn na_volta(self, n: u8) -> f32 {
         let gasto = |v: u8| if v < self.desde { 2.0 } else { self.depois };
         2.0 * (f32::from(VOLTAS) + self.sobra) - (1..n).map(gasto).sum::<f32>()
     }
@@ -40,7 +40,7 @@ impl Deposito {
 }
 
 /// Falta meia volta, e o piloto não poupa nada.
-const FALTA: Deposito = Deposito {
+pub(super) const FALTA: Deposito = Deposito {
     sobra: -0.5,
     desde: 99,
     depois: 2.0,
@@ -71,11 +71,11 @@ const TENS: &str = "Tens combustível";
 
 /// Uma frase sobre combustível no momento em que se ouviu.
 #[derive(Debug)]
-struct Ouvida {
-    volta: u8,
+pub(super) struct Ouvida {
+    pub(super) volta: u8,
     /// O que há no depósito (kg).
-    kg: f32,
-    texto: String,
+    pub(super) kg: f32,
+    pub(super) texto: String,
 }
 
 impl Ouvida {
@@ -89,14 +89,14 @@ impl Ouvida {
     }
 
     /// Disse-lhe que chega ao fim.
-    fn chega(&self) -> bool {
+    pub(super) fn chega(&self) -> bool {
         self.voltas().is_some_and(|n| n >= self.faltam())
     }
 }
 
 /// Um piloto que faz o que ouve: gasta 2 kg por volta, e `poupa` desde que lhe pedem até lhe dizerem que
 /// tem para as voltas que faltam. Começa com `sobra` voltas a mais. Devolve com quanto acaba e o que ouviu.
-fn obedece(
+pub(super) fn obedece(
     sobra: f32,
     poupa: f32,
     mut muda: impl FnMut(&mut Pipeline, u8, u64, &mut Packet),
@@ -150,7 +150,7 @@ fn a_driver_who_stops_saving_when_told_reaches_the_end() {
 }
 
 /// O número dito nunca passa do que o depósito dá, a gastar 2 kg por volta, no momento em que se diz.
-fn numeros_verdadeiros(ouvidas: &[Ouvida]) {
+pub(super) fn numeros_verdadeiros(ouvidas: &[Ouvida]) {
     for o in ouvidas {
         if let Some(n) = o.voltas() {
             assert!(f32::from(n) <= o.kg / 2.0 + 0.11, "{ouvidas:?}");
@@ -159,7 +159,7 @@ fn numeros_verdadeiros(ouvidas: &[Ouvida]) {
 }
 
 /// A volta em que a conta fecha com este piloto, e já se lhe diz.
-fn volta_do_fecho(sobra: f32, poupa: f32) -> u8 {
+pub(super) fn volta_do_fecho(sobra: f32, poupa: f32) -> u8 {
     let (_, ouvidas) = obedece(sobra, poupa, |_, _, _, _| ());
     ouvidas.iter().find(|o| o.chega()).unwrap().volta
 }
@@ -708,7 +708,7 @@ fn com_paragens_e(
     })
 }
 
-fn para_nas_boxes(paragens: &[u8], graus: u8, n: u8, pk: &mut Packet) {
+pub(super) fn para_nas_boxes(paragens: &[u8], graus: u8, n: u8, pk: &mut Packet) {
     match pk {
         Packet::LapData(l) => {
             let eu = &mut l.cars[0];

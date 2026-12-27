@@ -4,6 +4,7 @@
 //! trânsito).
 
 use drivingai_engineer::praise::Praise;
+use drivingai_engineer::stint::fuel_laps_said;
 use drivingai_engineer::{
     Detail, Gap, LapStart, Message, Priority, Stint, StintCall, StintView, Topic,
 };
@@ -58,6 +59,15 @@ impl Especialistas {
         self.stint.fuel_told(volta);
     }
 
+    /// O piloto perguntou, e ouviu na volta `volta` o que as leituras do stint também iam dizer.
+    pub(crate) fn respondido(&mut self, texto: &str, volta: u8) {
+        if fuel_laps_said(texto).is_some() {
+            self.stint.fuel_answered(volta);
+        } else {
+            self.stint.answered(texto, volta);
+        }
+    }
+
     /// Uma frase dos pneus, do combustível, das distâncias ou um elogio saiu da fila sem se ouvir:
     /// não conta como dita.
     pub(crate) fn por_ouvir(&mut self, texto: &str) {
@@ -92,50 +102,72 @@ impl Especialistas {
             )
     }
 
-    /// O carro `eu` passou na meta: a que distância estão os vizinhos na classificação. O
-    /// jogo dá a cada carro o tempo para o da frente (o de trás tem-no para nós).
+    /// O carro `eu` passou na meta: a que distância estão os vizinhos na classificação.
     pub(crate) fn na_meta(&mut self, carros: &[LapData], eu: usize) {
-        let pos = carros[eu].car_position;
-        let em = |p: Option<u8>| {
-            let p = p.filter(|&p| p > 0 && pos > 0)?;
-            // Em pista (`m_resultStatus` 2) e fora das boxes.
-            carros
-                .iter()
-                .position(|c| c.car_position == p && c.result_status == 2 && c.pit_status == 0)
-        };
-        let gap = |car: usize, ms: u32| (ms > 0).then_some(Gap { car, ms });
-        self.frente =
-            em(pos.checked_sub(1)).and_then(|c| gap(c, carros[eu].delta_to_car_in_front_ms));
-        self.tras = em(pos.checked_add(1)).and_then(|c| gap(c, carros[c].delta_to_car_in_front_ms));
-        self.posicao = self.frente.or(self.tras).map_or(0, |_| pos);
+        (self.frente, self.tras) = vizinhos(carros, eu);
+        let sabe = self.frente.or(self.tras).is_some();
+        self.posicao = if sabe { carros[eu].car_position } else { 0 };
     }
 }
 
+/// Os carros à frente e atrás do carro `eu` na classificação, e a que distância. O jogo dá a cada carro
+/// o tempo para o da frente (o de trás tem-no para nós).
+pub(crate) fn vizinhos(carros: &[LapData], eu: usize) -> (Option<Gap>, Option<Gap>) {
+    let pos = carros[eu].car_position;
+    let em = |p: Option<u8>| {
+        let p = p.filter(|&p| p > 0 && pos > 0)?;
+        // Em pista (`m_resultStatus` 2) e fora das boxes.
+        carros
+            .iter()
+            .position(|c| c.car_position == p && c.result_status == 2 && c.pit_status == 0)
+    };
+    let gap = |car: usize, ms: u32| (ms > 0).then_some(Gap { car, ms });
+    let frente = em(pos.checked_sub(1)).and_then(|c| gap(c, carros[eu].delta_to_car_in_front_ms));
+    let tras = em(pos.checked_add(1)).and_then(|c| gap(c, carros[c].delta_to_car_in_front_ms));
+    (frente, tras)
+}
+
 impl Pipeline {
+    /// O que se sabe da volta em que ele vai, para o [`Stint`] (sem o combustível). `para`: a volta em que o
+    /// piloto disse que para, que manda mais do que a janela do jogo.
+    pub(crate) fn inicio_da_volta(&self, para: Option<u8>) -> LapStart {
+        let c = self.corrida;
+        LapStart {
+            race_rules: self.em_corrida(),
+            lap: c.lap,
+            total_laps: c.total_laps,
+            pit_window: para.map_or(c.pit_window, |v| (v, v)),
+            pit_stops: c.pit_stops,
+            in_pits: c.in_pits,
+            neutral: c.safety_car != 0,
+            wear: self.car_damage().map(|d| d.tyres_wear),
+            tyre_trouble: self.pneus_por_ver(),
+            fuel_laps: None,
+            saving_fuel: false,
+            ahead: self.especialistas.frente,
+            behind: self.especialistas.tras,
+        }
+    }
+
+    /// As contas dos pneus deste stint.
+    pub(crate) fn stint(&self) -> &Stint {
+        &self.especialistas.stint
+    }
+
     /// Primeiro estado do carro de cada volta de corrida (os outros não fazem nada; fora de uma
     /// corrida não há total de voltas, e [`Stint`] cala-se).
     /// `poupa_combustivel`: acabou de se pedir para poupar combustível.
     pub(crate) fn especialistas_na_volta(&mut self, poupa_combustivel: bool, now_ms: u64) {
-        let c = self.corrida;
+        let volta = self.corrida.lap;
         let corrida = self.em_corrida();
         // Quem fala do combustível enquanto falta, e quando passa a chegar, é o conselheiro. Se só chega
         // por se estar a poupar, quantas voltas dá não se diz: quem o ouvisse deixava de poupar.
         let a_poupar = corrida && self.car_health.short_of_fuel() == Some(true);
         let calado = poupa_combustivel || corrida && self.combustivel_sem_leitura();
         let agora = LapStart {
-            race_rules: corrida,
-            lap: c.lap,
-            total_laps: c.total_laps,
-            pit_window: c.pit_window,
-            pit_stops: c.pit_stops,
-            in_pits: c.in_pits,
-            neutral: c.safety_car != 0,
-            wear: self.car_damage().map(|d| d.tyres_wear),
-            tyre_trouble: self.pneus_com_problemas(now_ms),
-            fuel_laps: self.car_health.fuel_laps(c.lap).filter(|_| !calado),
+            fuel_laps: self.car_health.fuel_laps(volta).filter(|_| !calado),
             saving_fuel: a_poupar,
-            ahead: self.especialistas.frente,
-            behind: self.especialistas.tras,
+            ..self.inicio_da_volta(self.conselheiros.pedidos.volta_em_que_para(volta))
         };
         let call = self.especialistas.stint.on_lap(&agora);
         let sombra = self.especialistas.stint.take_shadow();

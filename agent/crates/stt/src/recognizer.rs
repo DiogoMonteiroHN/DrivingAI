@@ -59,21 +59,30 @@ pub fn vocabulary(code: &str) -> &'static str {
         "pt-br" => {
             "Rádio da equipe. Modo corrida, modo classificação, modo atacar, modo defender, \
              economizar pneus, economizar combustível, só o essencial, fala mais devagar, \
-             fala mais alto, repete, qual é a minha melhor volta?"
+             fala mais alto, repete, qual é a minha melhor volta? Box nesta volta, vou parar, \
+             fico na pista, quanto combustível eu tenho? Como estão os pneus? Como está a \
+             bateria? Última volta, carro da frente, carro de trás, quando a gente para?"
         }
         c if c.starts_with("es") => {
             "Radio del equipo. Modo carrera, modo clasificación, modo atacar, modo defender, \
              cuidar los neumáticos, ahorrar combustible, solo lo esencial, habla más despacio, \
-             habla más alto, repite, ¿cuál es mi mejor vuelta?"
+             habla más alto, repite, ¿cuál es mi mejor vuelta? Box en esta vuelta, voy a \
+             parar, me quedo en pista, ¿cuánto combustible tengo? ¿Cómo están los neumáticos? \
+             ¿Cómo está la batería? Última vuelta, coche de delante, coche de detrás, \
+             ¿cuándo paramos?"
         }
         c if c.starts_with("en") => {
             "Team radio. Race mode, qualifying mode, attack mode, defend mode, save the tyres, \
-             save fuel, essentials only, speak slower, speak louder, repeat, what's my best lap?"
+             save fuel, essentials only, speak slower, speak louder, repeat, what's my best lap? \
+             Box this lap, I want to stop, staying out, how much fuel do I have? How are the \
+             tyres? How is the battery? Last lap, car ahead, car behind, when do we stop?"
         }
         _ => {
             "Rádio da equipa. Modo corrida, modo qualificação, modo atacar, modo defender, \
              poupar pneus, poupar combustível, só o essencial, fala mais devagar, \
-             fala mais alto, repete, qual é a minha melhor volta?"
+             fala mais alto, repete, qual é a minha melhor volta? Box nesta volta, vou parar, \
+             fico em pista, quanto combustível tenho? Como estão os pneus? Como está a \
+             bateria? Última volta, carro da frente, carro de trás, quando paramos?"
         }
     }
 }
@@ -311,6 +320,47 @@ mod tests {
             assert!(vocabulary(c).len() > 50);
         }
         assert_ne!(vocabulary("pt-PT"), vocabulary("pt-BR"));
+    }
+
+    /// O que se diz ao Whisper que o piloto pode pedir é mesmo o que o engenheiro percebe.
+    #[test]
+    fn everything_in_the_vocabulary_is_understood() {
+        use drivingai_engineer::voice_request::{Question, VoiceRequest, interpret};
+        use drivingai_engineer::{DriverPrefs, Lingua, PrefChange};
+        for (code, lingua) in [
+            ("pt-PT", Lingua::PtPt),
+            ("pt-BR", Lingua::PtBr),
+            ("es-ES", Lingua::EsEs),
+            ("en-GB", Lingua::EnGb),
+        ] {
+            let (_, pedidos) = vocabulary(code).split_once(". ").unwrap();
+            let mut perguntas = Vec::new();
+            let mut paragem = 0;
+            for t in pedidos.split_inclusive([',', '?']) {
+                let t = t.trim().trim_end_matches(',');
+                match interpret(t, lingua) {
+                    VoiceRequest::Ask(q) => perguntas.push(q),
+                    VoiceRequest::BoxNow | VoiceRequest::WantsStop | VoiceRequest::StayOut => {
+                        paragem += 1;
+                    }
+                    VoiceRequest::Repeat | VoiceRequest::Command(_) => {}
+                    VoiceRequest::Free(t) => assert_ne!(
+                        DriverPrefs::default().apply_command(&t),
+                        PrefChange::NotUnderstood,
+                        "{code}: {t}"
+                    ),
+                    r => panic!("{code}: {t:?} → {r:?}"),
+                }
+            }
+            // "Os pneus aguentam até ao fim?" fica de fora: as palavras já lá estão, e a lista é curta.
+            let na_lista = |q: &&Question| **q != Question::TyresLast;
+            let mut todas = Question::ALL.iter().filter(na_lista);
+            assert!(
+                todas.all(|q| perguntas.contains(q)),
+                "{code}: {perguntas:?}"
+            );
+            assert_eq!(paragem, 3, "{code}");
+        }
     }
 
     #[test]

@@ -336,9 +336,14 @@ impl CarHealth {
     /// Voltas que o depósito dá neste momento da volta `lap` a quem deixar de poupar: ao que se gastava
     /// antes, ou ao de agora se for mais.
     pub fn fuel_laps_now(&self, lap: u8) -> Option<f32> {
+        self.fuel_laps_using(lap, self.before_kg)
+    }
+
+    /// As mesmas voltas, a gastar `per_lap` kg em cada uma, ou o de agora se for mais.
+    pub fn fuel_laps_using(&self, lap: u8, per_lap: Option<f32>) -> Option<f32> {
         let (_, kg) = self.tank.filter(|t| t.0 == lap)?;
         let now = fuel_laps(kg, &self.recent())?;
-        Some(self.before_kg.map_or(now, |b| now.min(kg / b)))
+        Some(per_lap.map_or(now, |b| now.min(kg / b)))
     }
 
     /// O piloto já sabe que pode deixar de poupar, ou nunca soube que tinha de o fazer: daqui em diante

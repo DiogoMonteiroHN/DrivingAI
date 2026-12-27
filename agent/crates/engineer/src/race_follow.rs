@@ -56,6 +56,11 @@ impl RaceNow {
         ideal > 0 && ideal < self.total_laps
     }
 
+    /// A janela que o jogo deu, se serve nesta corrida.
+    pub fn window(&self) -> Option<(u8, u8)> {
+        self.has_window().then_some(self.pit_window)
+    }
+
     /// É a última volta da janela: [`WINDOW_LAST`] só é verdade nesta volta. Não a há numa janela de uma
     /// volta só, nem na que acaba com a corrida.
     pub fn window_ends_this_lap(&self) -> bool {

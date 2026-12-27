@@ -92,6 +92,28 @@
 | `aprender.esquecido` | Esquecido. O engenheiro começa a aprender de novo. | Esquecido. O engenheiro começa a aprender de novo. | Olvidado. El ingeniero empieza a aprender de nuevo. | Forgotten. The engineer starts learning again. |
 | `aprender.jaNaoVale` | Essa proposta já não vale. | Essa proposta não vale mais. | Esa propuesta ya no es válida. | That suggestion no longer applies. |
 | `aprender.nota` | Bandeiras, segurança e limites de pista nunca se desligam. Fica guardado só neste PC. | Bandeiras, segurança e limites de pista nunca são desligados. Fica salvo só neste PC. | Las banderas, la seguridad y los límites de pista nunca se desactivan. Se guarda solo en este PC. | Flags, safety and track limits are never switched off. This is stored only on this PC. |
+| `paragem.titulo` | Antes de parares | Antes de parar | Antes de parar | Before you stop |
+| `paragem.ajuda` | Só o que o jogo diz. A paragem pede-se no jogo. | Só o que o jogo diz. A parada se pede no jogo. | Solo lo que dice el juego. La parada se pide en el juego. | Only what the game says. Request the stop in the game. |
+| `paragem.pedida` | Pediste para parar na volta {n}. | Você pediu para parar na volta {n}. | Has pedido parar en la vuelta {n}. | You asked to stop on lap {n}. |
+| `paragem.janela` | Janela de paragem: voltas {de} a {ate}. | Janela de parada: voltas {de} a {ate}. | Ventana de parada: vueltas {de} a {ate}. | Pit window: laps {de} to {ate}. |
+| `paragem.janelaVolta` | Janela de paragem: volta {n}. | Janela de parada: volta {n}. | Ventana de parada: vuelta {n}. | Pit window: lap {n}. |
+| `paragem.compostos` | Compostos já usados: {lista}. | Compostos já usados: {lista}. | Compuestos ya usados: {lista}. | Compounds already used: {lista}. |
+| `paragem.faltaComposto` | Falta usar outro composto. | Falta usar outro composto. | Falta usar otro compuesto. | You still have to use another compound. |
+| `paragem.gasto` | Pneu mais gasto: {pneu}, {pct} %. | Pneu mais gasto: {pneu}, {pct}%. | Neumático más gastado: {pneu}, {pct} %. | Most worn tyre: {pneu}, {pct}%. |
+| `paragem.pneu.fe` | frente esquerdo | dianteiro esquerdo | delantero izquierdo | front left |
+| `paragem.pneu.fd` | frente direito | dianteiro direito | delantero derecho | front right |
+| `paragem.pneu.te` | trás esquerdo | traseiro esquerdo | trasero izquierdo | rear left |
+| `paragem.pneu.td` | trás direito | traseiro direito | trasero derecho | rear right |
+| `paragem.danoAsa` | Dano na asa da frente: {pct} %. | Dano na asa dianteira: {pct}%. | Daño en el alerón delantero: {pct} %. | Front wing damage: {pct}%. |
+| `paragem.asa` | Asa da frente: agora {agora}, na paragem {depois}. | Asa dianteira: agora {agora}, na parada {depois}. | Alerón delantero: ahora {agora}, en la parada {depois}. | Front wing: now {agora}, at the stop {depois}. |
+| `paragem.asaAgora` | Asa da frente: {agora}. | Asa dianteira: {agora}. | Alerón delantero: {agora}. | Front wing: {agora}. |
+| `paragem.composto.macio` | macio | macio | blando | soft |
+| `paragem.composto.medio` | médio | médio | medio | medium |
+| `paragem.composto.duro` | duro | duro | duro | hard |
+| `paragem.composto.superMacio` | supermacio | supermacio | superblando | super soft |
+| `paragem.composto.intermedio` | intermédio | intermediário | intermedio | intermediate |
+| `paragem.composto.chuva` | chuva | chuva | lluvia | wet |
+| `paragem.composto.seco` | seco | seco | seco | dry |
 | `calados.titulo` | Temas calados | Temas silenciados | Temas silenciados | Muted topics |
 | `calados.ajuda` | O engenheiro não fala destes temas até os voltares a ligar. | O engenheiro não fala destes temas até você ligar de novo. | El ingeniero no habla de estos temas hasta que los vuelvas a activar. | The engineer won't mention these topics until you turn them back on. |
 | `calados.ligar` | Voltar a ligar | Ligar de novo | Volver a activar | Turn back on |

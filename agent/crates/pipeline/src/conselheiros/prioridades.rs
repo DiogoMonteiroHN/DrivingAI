@@ -43,6 +43,10 @@ impl Prioridades {
         self.gravadas = gravadas;
     }
 
+    pub(super) fn larga(&mut self, topic: Topic, corner: Option<u8>) -> bool {
+        self.regras.drop_corner(corner, topic)
+    }
+
     /// Há amarela na curva da prioridade? Lá abranda-se: não é altura de falar dela. (Conta o sítio: o
     /// treinador pode dar-lhe outro número.)
     fn com_amarela(&self, p: &Pipeline) -> bool {
@@ -308,9 +312,11 @@ impl Pipeline {
         (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
     }
 
-    /// Já se disse que é nesta volta que se para (a última da janela)?
+    /// Já se disse que é nesta volta que se para (a última da janela, ou a que o piloto pediu)?
     fn para_nesta_volta(&self) -> bool {
-        self.corrida.pit_stops == 0 && self.corrida.window_ends_this_lap()
+        let (c, pedidos) = (&self.corrida, &self.conselheiros.pedidos);
+        c.pit_stops == 0 && c.window_ends_this_lap() && !pedidos.fica_em(c.lap)
+            || pedidos.para_em(c.lap)
     }
 
     /// Há um carro logo à frente, logo atrás ou ao lado.

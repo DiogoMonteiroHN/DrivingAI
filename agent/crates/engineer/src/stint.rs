@@ -56,6 +56,9 @@ const MAX_WEAR_PER_LAP: f32 = 15.0;
 /// O desgaste nunca desce no mesmo jogo de pneus: se desceu isto (pontos), é outro.
 pub const NEW_SET_PCT: f32 = 1.0;
 
+/// "Os pneus estão bem." não se diz por si a quem o ouviu, por perguntar, há menos voltas do que estas.
+pub const FINE_EVERY_LAPS: u8 = 3;
+
 /// Combustível à justa: menos do que estas voltas de folga.
 pub const FUEL_TIGHT_LAPS: f32 = 1.0;
 /// Voltas entre duas leituras do combustível, e quantas por corrida.
@@ -183,10 +186,15 @@ fn gap_text(tenths: u32, who: &str) -> String {
     format!("Estás a {} {who}", quanto.join(" e "))
 }
 
+/// Quantas voltas diz esta frase que o combustível dá? `None`: não é uma dessas.
+pub fn fuel_laps_said(text: &str) -> Option<u8> {
+    text.starts_with("Tens combustível para mais ")
+        .then(|| (1..=FUEL_LAPS_MAX).find(|&n| fuel_text(n.into()) == text))?
+}
+
 /// Os pedaços gravados das frases com números, ou `None` se não for uma delas.
 pub fn pieces(text: &str) -> Option<Vec<String>> {
-    if text.starts_with("Tens combustível para mais ") {
-        let n = (1..=FUEL_LAPS_MAX.into()).find(|&n| fuel_text(n) == text)?;
+    if let Some(n) = fuel_laps_said(text) {
         return Some(vec![format!("fuel.laps.{n}")]);
     }
     if !text.starts_with("Estás a ") {
@@ -210,6 +218,17 @@ struct Wear {
     odd: bool,
 }
 
+/// Os de trás (os primeiros, pela ordem do jogo) gastam-se bem mais do que os da frente?
+fn rear_wears_more(w: [f32; 4], race_rules: bool) -> bool {
+    let (rear, front) = (w[0].max(w[1]), w[2].max(w[3]));
+    let more = if race_rules {
+        REAR_MORE_PCT
+    } else {
+        REAR_MORE_BEFORE_PCT
+    };
+    rear >= front + more && rear >= front * REAR_RATIO
+}
+
 /// Os pneus para a janela da app, medidos na última passagem pela meta.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StintView {
@@ -227,6 +246,8 @@ struct Told {
     worn: bool,
     save: bool,
     reading: bool,
+    /// Perguntou pelos pneus nesta volta, e ouviu que estão bem.
+    fine: Option<u8>,
     fuel: Option<u8>,
     fuel_count: u8,
     half: bool,
@@ -372,7 +393,7 @@ impl Stint {
             self.wear.clear();
             self.first_lap = now.lap;
             let t = &mut self.told;
-            (t.worn, t.save, t.reading) = (false, false, false);
+            (t.worn, t.save, t.reading, t.fine) = (false, false, false, None);
             self.unsure_set = false;
             // O que se disse era dos pneus de antes.
             self.last_call = None;
@@ -447,6 +468,69 @@ impl Stint {
         known || now.pit_stops == 0 && (end < ONE_SET_PCT || !now.race_rules)
     }
 
+    /// Com que desgaste (%) chegam estes pneus à paragem, se é antes do fim e se sabe quando, e ao fim da
+    /// corrida, ao ritmo medido. `None`: não se sabe quanto se gasta por volta.
+    pub fn wear_at_the_end(&self, now: &LapStart) -> Option<(Option<f32>, f32)> {
+        let to_go = Self::laps_left(now)?;
+        let (worst, rate) = (self.worst(now)?, self.wear_rate()?);
+        let after = |laps: u8| worst + rate * f32::from(laps);
+        let race = now.total_laps - now.lap + 1;
+        let stop = (Self::laps_to_go(now).1 && to_go < race).then(|| after(to_go));
+        Some((stop, after(race)))
+    }
+
+    /// Voltas até à paragem ou até ao fim, contando com esta. `None` fora de uma corrida.
+    pub fn laps_left(now: &LapStart) -> Option<u8> {
+        let racing = now.lap > 0 && now.lap <= now.total_laps;
+        racing.then(|| Self::laps_to_go(now).0)
+    }
+
+    /// O que nesta volta se pede ou se avisa destes pneus, tenha-se dito ou não: as contas de
+    /// [`Self::tyres_urgent`] e de [`Self::tyres_reading`], para quem pergunta ouvir o mesmo. `None`: não há
+    /// nada a pedir, ou não se sabe.
+    pub fn asks(&self, now: &LapStart) -> Option<StintCall> {
+        Self::laps_left(now)?;
+        let (worst, rate) = (self.worst(now)?, self.wear_rate()?);
+        let (to_go, known) = Self::laps_to_go(now);
+        if worst + WORN_AHEAD_LAPS * rate >= WORN_PCT && to_go >= 2 {
+            return Some(StintCall::TyresWorn);
+        }
+        let end = worst + rate * f32::from(to_go);
+        let save = to_go >= SAVE_MIN_LAPS && Self::sure(now, known, end);
+        let half = now.lap.saturating_sub(self.first_lap) >= to_go;
+        if save && end >= WORN_PCT {
+            Some(StintCall::SaveTyres)
+        } else if half && now.wear.is_some_and(|w| rear_wears_more(w, now.race_rules)) {
+            Some(StintCall::RearTyres)
+        } else {
+            (save && half && end >= READING_PCT).then_some(StintCall::EaseTyres)
+        }
+    }
+
+    /// O piloto perguntou pelos pneus na volta `lap` e ouviu isto ([`StintCall::text`]): conta como dito
+    /// daqui, para não o ouvir outra vez.
+    pub fn answered(&mut self, text: &str, lap: u8) {
+        let t = &mut self.told;
+        match text {
+            PNEUS_BEM => t.fine = Some(lap),
+            SAVE_TYRES => (t.save, t.reading) = (true, true),
+            REAR_TYRES => t.reading = true,
+            WORN => (t.worn, t.save) = (true, true),
+            _ => return,
+        }
+        // O que esperava pela vez já não apaga isto.
+        self.last_call
+            .take_if(|(c, _)| !matches!(c, StintCall::FuelLaps(_)) && c.text() == text);
+    }
+
+    /// Quem perguntou pelo combustível na volta `lap` ouviu quantas voltas ele dá: a leitura seguinte conta a
+    /// partir daí.
+    pub fn fuel_answered(&mut self, lap: u8) {
+        self.told.fuel = Some(lap);
+        self.last_call
+            .take_if(|(c, _)| matches!(c, StintCall::FuelLaps(_)));
+    }
+
     /// O pneu mais gasto no início desta volta (%).
     fn worst(&self, now: &LapStart) -> Option<f32> {
         self.wear
@@ -484,15 +568,9 @@ impl Stint {
         if now.lap - self.first_lap < to_go {
             return None;
         }
-        let (rear, front) = (w[0].max(w[1]), w[2].max(w[3]));
         let end = worst + rate * f32::from(to_go);
         let sure = Self::sure(now, known, end);
-        let more = if now.race_rules {
-            REAR_MORE_PCT
-        } else {
-            REAR_MORE_BEFORE_PCT
-        };
-        let call = if rear >= front + more && rear >= front * REAR_RATIO {
+        let call = if rear_wears_more(w, now.race_rules) {
             StintCall::RearTyres
         } else if !now.race_rules {
             self.told.reading = true;
@@ -507,6 +585,15 @@ impl Stint {
         } else if end < READING_PCT {
             // Contou-se até onde eles podem ter de ir: mesmo sem se saber da paragem, é verdade.
             if now.tyre_trouble {
+                return None;
+            }
+            if self
+                .told
+                .fine
+                .is_some_and(|l| now.lap.saturating_sub(l) < FINE_EVERY_LAPS)
+            {
+                // Perguntou por eles há pouco, e ouviu isto mesmo.
+                self.told.reading = true;
                 return None;
             }
             StintCall::TyresOk

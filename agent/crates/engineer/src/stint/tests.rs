@@ -71,6 +71,148 @@ fn worn_tyres_are_said_two_laps_before_the_limit() {
     assert_eq!(c.ditas(|v| v.wear = None), []);
 }
 
+/// Quem pergunta por estes pneus ouve que os tem de poupar?
+fn poupar(s: &Stint, v: &LapStart) -> bool {
+    matches!(s.asks(v), Some(StintCall::SaveTyres | StintCall::EaseTyres))
+}
+
+/// O que se responde a quem pergunta pelos pneus sai das mesmas contas: pede-se para os poupar desde a volta
+/// em que a ordem se diz, até faltarem poucas voltas ou se dizer que estão gastos.
+#[test]
+fn whoever_asks_gets_the_same_answer_as_the_rule() {
+    let pergunta = |c: Corrida| {
+        let mut s = Stint::new();
+        let mut pede = |n: &u8| {
+            let v = c.volta(*n, 1);
+            s.on_lap(&v);
+            poupar(&s, &v)
+        };
+        (1..=c.voltas).filter(|n| pede(n)).collect::<Vec<_>>()
+    };
+    let com = |por_volta: f32, janela: (u8, u8)| Corrida {
+        janela,
+        tras: por_volta,
+        frente: por_volta,
+        ..CORRIDA
+    };
+    // A ordem sai na 4 e "Pneus gastos" na 11.
+    assert_eq!(pergunta(com(5.0, (14, 18))), [4, 5, 6, 7, 8, 9, 10]);
+    // A meio do stint, até faltarem três voltas.
+    let meio = pergunta(com(2.6, (0, 0)));
+    assert_eq!((meio[0], meio.last()), (11, Some(&18)));
+    assert!(pergunta(CORRIDA).is_empty());
+
+    // Com que desgaste chegam à paragem e ao fim.
+    let fim = |c: Corrida, n: u8, paragens: u8| {
+        let mut s = Stint::new();
+        let mut v = LapStart::default();
+        for k in 1..=n {
+            v = c.volta(k, 1);
+            v.pit_stops = paragens;
+            s.on_lap(&v);
+        }
+        s.wear_at_the_end(&v)
+    };
+    assert_eq!(fim(com(2.0, (10, 12)), 5, 0), Some((Some(20.0), 40.0)));
+    assert_eq!(fim(CORRIDA, 5, 0), Some((None, 40.0)));
+    // Depois de parar não se sabe se há outra; o fim da corrida sabe-se sempre.
+    assert_eq!(fim(com(2.0, (3, 4)), 5, 1), Some((None, 40.0)));
+    // Ainda sem três voltas medidas, ou fora de uma corrida.
+    assert_eq!(fim(CORRIDA, 3, 0), None);
+    let (s, fora) = (Stint::new(), LapStart::default());
+    assert_eq!(s.wear_at_the_end(&fora), None);
+    assert_eq!(s.asks(&fora), None);
+    let passou = LapStart {
+        lap: 21,
+        total_laps: 20,
+        ..fora
+    };
+    assert_eq!(Stint::laps_left(&passou), None);
+}
+
+/// Na volta em que a regra fala dos pneus, quem pergunta ouve o mesmo; e "estão bem" só sai quando não há nada a
+/// pedir.
+#[test]
+fn the_answer_and_the_rule_agree_on_every_lap() {
+    let (mut pedidos, mut bem) = (0, 0);
+    for janela in [(0, 0), (9, 9), (12, 15), (17, 19)] {
+        for k in 2..=14 {
+            for frente in [0.6, 1.0] {
+                let tras = 0.5 * k as f32;
+                let c = Corrida {
+                    janela,
+                    tras,
+                    frente: tras * frente,
+                    ..CORRIDA
+                };
+                let mut s = Stint::new();
+                for n in 1..=c.voltas {
+                    let v = c.volta(n, 1);
+                    let disse = s.on_lap(&v);
+                    match disse {
+                        Some(StintCall::TyresOk) => {
+                            bem += 1;
+                            assert_eq!(s.asks(&v), None, "{janela:?} {tras} {frente}: {n}");
+                        }
+                        Some(d) => {
+                            pedidos += 1;
+                            assert_eq!(s.asks(&v), Some(d), "{janela:?} {tras} {frente}: {n}");
+                        }
+                        None => {}
+                    }
+                }
+            }
+        }
+    }
+    assert!(pedidos > 50 && bem > 5, "{pedidos} {bem}");
+}
+
+/// O que o piloto ouviu por perguntar conta como dito: "estão bem" durante umas voltas, o resto para este jogo
+/// de pneus.
+#[test]
+fn what_was_answered_is_not_said_again() {
+    let com = |c: Corrida, n: u8, ouviu: &str| {
+        let mut s = Stint::new();
+        let mut ditas = Vec::new();
+        for v in 1..=c.voltas {
+            if let Some(d) = s.on_lap(&c.volta(v, 1)) {
+                ditas.push((v, d));
+            }
+            if v == n {
+                s.answered(ouviu, v);
+                // O que esperava pela vez já se ouviu: se sair da fila, não volta.
+                if let Some(d) = ditas.last().filter(|d| d.0 == v) {
+                    s.unheard(d.1);
+                }
+            }
+        }
+        ditas
+    };
+    let gasta = |por_volta: f32| Corrida {
+        tras: por_volta,
+        frente: por_volta,
+        ..CORRIDA
+    };
+    let bem = (11, StintCall::TyresOk);
+    assert_eq!(com(gasta(2.0), 8, PNEUS_BEM), [bem]);
+    assert_eq!(com(gasta(2.0), 9, PNEUS_BEM), []);
+    assert_eq!(com(gasta(2.0), 11, PNEUS_BEM), [bem]);
+    assert_eq!(
+        com(gasta(2.6), 11, SAVE_TYRES),
+        [(11, StintCall::EaseTyres)]
+    );
+    assert_eq!(com(gasta(2.6), 10, SAVE_TYRES), []);
+    // Estarem bem agora não cala uma ordem.
+    assert_eq!(com(gasta(2.6), 10, PNEUS_BEM), [(11, StintCall::EaseTyres)]);
+    let poupa = (4, StintCall::SaveTyres);
+    assert_eq!(com(gasta(3.5), 14, WORN), [poupa]);
+    // A ordem que saiu da fila sem se ouvir continua por dizer.
+    let outra_vez = (5, StintCall::SaveTyres);
+    assert_eq!(com(gasta(3.5), 4, PNEUS_BEM)[..2], [poupa, outra_vez]);
+    // Outra coisa qualquer não conta.
+    assert_eq!(com(gasta(3.5), 14, "Entendido.").len(), 2);
+}
+
 /// Mudou de propósito no P4: com pouco desgaste a leitura calava-se, porque "Os pneus estão bem." não
 /// estava gravada. E a traseira avisa a partir de 1,5 pontos (eram 3).
 #[test]

@@ -58,6 +58,10 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - Uma frase que não é urgente só começa se acabar antes da próxima travagem: a da melhor volta ou a dele, a que vier primeiro.
   - Um aviso de segurança, uma regra, uma penalização ou a chuva cortam uma frase que podia esperar: saem no mesmo instante, com ou sem ela.
   - A resposta a um pedido do piloto sai na primeira reta onde caiba, sem esperar pelo intervalo entre frases, mas nunca à frente de segurança, regras, penalizações, chuva ou um dano.
+  - A uma pergunta (combustível, distâncias, última e melhor volta, paragem, pneus, bateria) responde-se sempre com voz e com o que há no momento em que se ouve. Sem dado, "Tens os detalhes no painel." e o painel diz porquê.
+  - A resposta e o que o engenheiro diz por si são a mesma verdade, e não se ouve duas vezes seguidas: o que ele ia dizer e o piloto acabou de ouvir por perguntar já não se diz.
+  - "Box" ou "vou parar": a paragem pede-a o piloto no jogo, e o engenheiro diz-lho. Lembra-o com "Box nesta volta." entre 60 e 85 % da volta certa, no máximo em duas voltas.
+  - Se o piloto se queixa de um conselho que está aberto, larga-se esse conselho e responde-se "Entendido.".
   - Um conselho de condução não se diz com um carro ao lado. "Levanta o pé" também não, com um carro a menos de um segundo atrás ou se o jogo não diz onde andam os outros.
   - **Frases por volta, todos os temas juntos:** 1 em "só o essencial", 3 no normal, 5 em "mais detalhe". Os conselhos de curva são no máximo 1, 2 e 3 delas.
   - Não contam, e nunca se calam por isto: segurança, regras, penalizações, chuva, asa partida, respostas ao piloto e "Janela de paragem aberta" (uma vez por corrida).
@@ -77,7 +81,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - Sem se saber como está o carro não se pede mais velocidade nem outra mudança. Nem a quem trava depois do sítio: passa devagar por isso. Vale também para a segunda vez: se depois de ouvir o conselho travou tarde, não se repete até voltar a travar no sítio.
   - Com o piloto em ritmo, só se fala do que custa 200 ms ou mais.
   - Na meta diz-se em que curva se perdeu mais; na reta antes dela, o que fazer. Se não cabe, diz-se na reta mais próxima onde caiba, até três curvas antes e com o número oficial (nunca "trava mais tarde" nem "acelera mais cedo", que na curva errada são perigosos). Se não cabe em nenhuma, diz-se à saída dessa curva, para a volta seguinte; "trava mais tarde" nunca se diz lá. Se não há onde dizer o que fazer, também não se anuncia a curva.
-  - Depois de "Última volta da janela: para nesta volta." não se dão conselhos para a volta seguinte.
+  - Depois de "Última volta da janela: para nesta volta." não se dão conselhos para a volta seguinte. Na volta em que o piloto pediu para parar também não se fala de curvas nem de pneus, nem de onde levantar o pé.
   - Se já se disse uma vez e a segunda já não se pode dizer (tema calado, ordem de poupar, não cabe, três passagens más sem ocasião), larga-se a curva e a vez passa a outra.
   - Se não melhorou, ou só um bocado, diz-se mais uma vez com os metros que faltam e larga-se a curva, sem dizer que piorou. Se já fez o pedido e mesmo assim perde tempo, não se repete.
   - Elogia-se quem faz o pedido, ganha tempo e já perde menos de 150 ms, em duas voltas seguidas (três, se pelo meio houve alguma que não conta).
@@ -88,7 +92,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 - **Pneus e combustível, em corrida** (só o que o jogo publica; o que não se mediu não se diz):
   - A meio do stint, "Os pneus estão bem." (acabam abaixo de 45 %) ou "Poupa os pneus" (acima). Se não chegam ao fim abaixo de 60 %, diz-se logo. Sem se saber onde se para (depois da paragem, ou sem janela numa corrida longa demais para um jogo), não se pede para poupar.
   - Em cada paragem, com os pneus frios: "Volta de saída, aquece os pneus."
-  - Se falta combustível: "poupa combustível" de 3 em 3 voltas e, pelo meio, onde levantar o pé: no máximo três curvas, uma vez cada, e só sem carros por perto. Quando passa a chegar, mesmo que ele deixe de poupar, diz-se uma vez, com o número verdadeiro de voltas; até lá não se lhe diz quantas tem.
+  - Se falta combustível: "poupa combustível" de 3 em 3 voltas e, pelo meio, onde levantar o pé: no máximo três curvas, uma vez cada, e só sem carros por perto. Quando passa a chegar, mesmo que ele deixe de poupar, diz-se uma vez, com o número verdadeiro de voltas; até lá não se lhe diz quantas tem. Se pergunta, a resposta é que continue a poupar.
   - Se sobrou mais de uma volta de segurança, o resumo diz quantas voltas a menos se podem levar. Só depois de uma corrida normal, vista do princípio ao fim.
   - A janela da app mostra o desgaste de agora e o do fim do stint, e quantas voltas o depósito dá.
 - **Regras em sombra:** uma regra nova pode medir sem falar. O que diria fica num ficheiro só no PC do piloto (2 MB por sessão, 20 MB ao todo, apagam-se os mais antigos) e nunca se envia. A primeira conta, em treinos e qualificação, as frases que ainda se ouvem ao travar. Outra, em corrida, conta em cada volta as passagens que não serviram para as prioridades e porquê.
