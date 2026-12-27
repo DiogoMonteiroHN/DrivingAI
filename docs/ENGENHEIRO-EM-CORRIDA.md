@@ -258,6 +258,8 @@ O primeiro ato do P0a é conferir `Message`, `DrivingState` e `poll` no `main` e
   ajuda, e gastava uma das duas do stint.
 - **Depois de se ouvir a primeira vez**, o alvo volta a contar-se a cada volta que fecha, e a segunda vez pede só o que falta nas passagens feitas desde aí. Quem corrigiu metade não ouve
   outra vez os metros todos, nem ouve "Boa travagem." com o erro ainda feito.
+- **Ouviu "leva mais velocidade" (ou a mudança) e na passagem seguinte travou mais de 5 m depois do sítio:** foi por isso que passou devagar, e pedir-lho outra vez era o remédio contrário. Espera-se: se
+  na volta a seguir travar no sítio e continuar devagar, diz-se a segunda vez. À saída da curva em que travou tarde também não se pede, nem da primeira vez. À terceira passagem má larga-se, como em baixo.
 - **Já se mandou parar nesta volta** ("Última volta da janela: para nesta volta."): não se dá nenhum conselho para a volta seguinte, que é com outros pneus. Os desta volta ainda se dizem.
 - **Já não se pode dizer a segunda vez:** se a curva já se ouviu uma vez e o tema se calou, chegou uma ordem de poupar que a proíbe, custa pouco para quem está em ritmo, deixou de
   caber, o pneu escorrega lá, ou correu mal três vezes sem haver ocasião, larga-se e na mesma volta escolhe-se outra. Senão ficava aberta e calava as outras todas. Se a última
@@ -401,6 +403,19 @@ por corrida do que antes com dois vícios, e mais 0,72 ± 0,08 s com vícios gra
 
 **Os elogios.** Com dois vícios, 8 em 125 saíram com o erro ainda feito ou numa curva sem vício (eram 9 em 89). **Os anúncios** sem nunca vir o que fazer desceram de 39 % para 16 %.
 **"Leva mais velocidade" a quem trava tarde** ainda sai em 14 de 837 dessas curvas (eram 3): são quase todas travagens 18 m tarde, o mais pequeno que lá se põe.
+Isto é a escolha da curva. **A segunda vez** tinha outro defeito, já corrigido: repetia o conselho a quem, depois de o ouvir, travou tarde.
+
+| 1000 corridas de cada, com outros sorteios (500 nas de 35 voltas) | Repetia a velocidade ou a mudança a quem acabou de travar tarde | Segundas vezes de velocidade ou mudança, ao todo |
+|---|---|---|
+| Dois vícios | 12 → 0 | 166 → 159 |
+| Vícios grandes | 32 → 0 | 399 → 366 |
+| Piloto irregular | 17 → 0 | 217 → 202 |
+| 35 voltas, uma paragem, quatro vícios | 21 → 0 | 440 → 418 |
+| Sem vícios | 4 → 0 | 26 → 22 |
+
+O resto fica igual: as corridas com conselho, certo ou errado, mudam 0,2 em 100 no máximo. Com vícios grandes a outra curva às vezes espera mais, e perdem-se 0,025 ± 0,010 s por corrida (o
+simulador só conta o que se ganha com a primeira vez). Largar a curva logo à primeira travagem tarde não perdia esse tempo, mas calava 13 segundas vezes certas e 8 elogios em 1000 dessas corridas. Uma só
+travagem tarde pode ser azar: ficou a esperar.
 
 **A segurança.** Em 770 corridas pôs-se um incidente por cima ou perto de cada frase das prioridades (bandeira, carro ao lado, carro lento, chuva). Os 9208 avisos saíram no mesmo instante com e sem prioridades; 341
 deles cortaram uma frase a meio, como se quer. Das outras frases (distâncias, combustível, janela), 267 em 7195 mudaram de hora ou perderam-se.
@@ -507,6 +522,8 @@ Novos: `engineer/src/priorities.rs`, `engineer/src/priorities/tests.rs`, `app/sr
 - Só uma passagem boa e quatro más, com 30 m tarde na travagem ou 50 m no acelerador: pedem-se 30 e 50 metros, não metade. Com 8 km/h a menos, ou 35 m: calado; com duas boas, diz.
 - A segunda melhor passagem travou 18 m tarde e nas más trava 14 m tarde e passa devagar: nunca "leva mais velocidade".
 - Pediram-se 60 metros e corrigiu 35: a segunda vez pede 25. Um flashback desfaz isso. Corrigiu tudo e ainda perde 300 ms: nem elogio, nem outra vez.
+- Ouviu "leva mais velocidade", ou a mudança, e depois trava 10 ou 30 m tarde: não se repete, nem à saída. Trava 3 m tarde: é o mesmo sítio, repete-se. Volta a travar no sítio e continua devagar: repete-se
+  aí. A segunda melhor passagem travou 18 m tarde: conta o sítio da melhor. Nas voltas boas só levantava o pé: não se compara com onde trava.
 - Um erro visto nas três más passagens sai antes de outro visto em duas.
 - Uma chicane lida como uma curva custou 900 ms e depois passou a ler-se como duas: não se diz que se perdeu mais noutra curva que só custou 600.
 - Um carro a 1,3 s na travagem não suja a passagem; a 0,7 s suja.
@@ -519,6 +536,7 @@ Novos: `engineer/src/priorities.rs`, `engineer/src/priorities/tests.rs`, `app/sr
 
 ### Sombra
 Cada prioridade escreve a perda antes e depois, e a da segunda candidata, que não foi dita. A diferença entre as duas é o que o conselho valeu; sem a segunda, uma descida pode ser só sorte.
+Conta também o conselho que se ouve numa volta para a seguinte (a primeira curva, antes da meta, ou à saída). Antes perdia-se: em 1000 corridas simuladas com dois vícios, os conselhos medidos passaram de 329 para 379.
 
 Cada volta escreve também uma linha (`prioridade.passagens`), só com contagens: quantas curvas havia e quantas contaram; quantas tiveram um carro à frente, atrás ou ao lado, foram devagar por obrigação
 ou com ordem de levantar; se a volta foi anulada ou posta de parte (a primeira, boxes, Safety Car, um toque, a pista a mudar); e se faltou saber como estava o carro ou onde andavam os outros. É com ela

@@ -975,6 +975,34 @@ fn braking_too_late_is_never_called_slow() {
     }
 }
 
+/// Passava devagar e ouviu "leva mais velocidade". A partir daí trava tarde demais, e é por isso que passa
+/// devagar: não se lhe pede outra vez mais velocidade, nem à saída da curva em que isso aconteceu.
+#[test]
+fn braking_too_late_after_the_tip_does_not_repeat_it() {
+    let com = |quando: CallTiming, voltas: &[Corners]| {
+        let mut e = Ensaio::corrida();
+        e.p.prefs_mut().race_timing = quando;
+        e.voltas(1..=3, &TRACK);
+        e.voltas(4..=6, &devagar());
+        for (n, c) in (7..).zip(voltas) {
+            e.voltas(n..=n, c);
+        }
+        let ditas = e
+            .falas
+            .iter()
+            .filter(|f| f.2.contains("leva mais velocidade"));
+        ditas.map(|f| f.0).collect::<Vec<_>>()
+    };
+    use CallTiming::{AfterCorner, BeforeCorner};
+    assert_eq!(com(BeforeCorner, &[devagar(); 3]), [7, 8]);
+    assert_eq!(com(BeforeCorner, &[TARDE_DEMAIS; 6]), [7]);
+    assert_eq!(com(AfterCorner, &[devagar(); 3]), [7, 8]);
+    let depois = [devagar(), TARDE_DEMAIS, TARDE_DEMAIS, TARDE_DEMAIS];
+    assert_eq!(com(AfterCorner, &depois), [7]);
+    // Ainda não ouviu nada e travou tarde agora mesmo: à saída, "mais velocidade" era falso.
+    assert_eq!(com(AfterCorner, &[TARDE_DEMAIS; 4]), NUNCA);
+}
+
 /// Com amarela conta o sítio da curva do conselho, também quando aparece uma que ainda não tinha número.
 #[test]
 fn a_yellow_flag_counts_by_place_and_not_by_number() {

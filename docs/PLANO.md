@@ -77,7 +77,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - Não contam as passagens com um carro a menos de um segundo (à frente conta-se em tempo, não em metros) ou ao lado, com amarela lá, nem as voltas com Safety Car, bandeira vermelha, boxes, a primeira, uma anulada pelo jogo ou com a pista a mudar.
   - "Trava mais tarde" só onde ele já travou duas vezes com um carro igual, 15 metros, na reta antes dessa curva, e nunca com um carro perto, um carro lento ou parado mais à frente, dano, chuva ou ordem de poupar.
   - À chuva só se diz "trava mais cedo": a pista pode ir a pior de volta para volta, e passar mais devagar não é erro.
-  - Sem se saber como está o carro não se pede mais velocidade nem outra mudança. Nem a quem trava depois do sítio: passa devagar por isso.
+  - Sem se saber como está o carro não se pede mais velocidade nem outra mudança. Nem a quem trava depois do sítio: passa devagar por isso. Vale também para a segunda vez: se depois de ouvir o conselho travou tarde, não se repete até voltar a travar no sítio.
   - Com o piloto em ritmo, só se fala do que custa 200 ms ou mais.
   - Na meta diz-se em que curva se perdeu mais; na reta antes dela, o que fazer. Se não cabe, diz-se na reta mais próxima onde caiba, até três curvas antes e com o número oficial (nunca "trava mais tarde" nem "acelera mais cedo", que na curva errada são perigosos). Se não cabe em nenhuma, diz-se à saída dessa curva, para a volta seguinte; "trava mais tarde" nunca se diz lá. Se não há onde dizer o que fazer, também não se anuncia a curva.
   - Depois de "Última volta da janela: para nesta volta." não se dão conselhos para a volta seguinte. Na volta em que o piloto pediu para parar também não se fala de curvas nem de pneus.
