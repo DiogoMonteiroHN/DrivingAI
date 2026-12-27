@@ -1673,17 +1673,59 @@ const OUTRAS: &[(Lingua, VoiceRequest, &[&str])] = &[
             "Quanto falta para a paragem?",
             "Vamos às boxes?",
             "Preciso de parar?",
+            "Quantas voltas faltam para o pit?",
+            "Quantas voltas faltam pro pit?",
+            "Quanto falta para o pit?",
+            "Em que volta entramos?",
         ],
     ),
     (
         PtBr,
         Ask(Question::PitWindow),
-        &["Quando a gente vai parar?"],
+        &[
+            "Quando a gente vai parar?",
+            "Quantas voltas faltam para o pit?",
+            "Quantas voltas faltam pro pit?",
+            "Quanto falta para o pit?",
+        ],
+    ),
+    (
+        EsEs,
+        Ask(Question::PitWindow),
+        &["¿En qué vuelta entramos?", "¿Cuánto falta para el pit?"],
     ),
     (
         EnGb,
         Ask(Question::PitWindow),
-        &["When are we coming in?", "How long until the stop?"],
+        &[
+            "When are we coming in?",
+            "How long until the stop?",
+            "How many laps to box?",
+            "How long to the stop?",
+        ],
+    ),
+    (
+        PtPt,
+        Ask(Question::TyresLast),
+        &[
+            "Aguento até ao fim com estes pneus?",
+            "Quantas voltas aguento com estes pneus?",
+            "Consigo ir até ao fim com estes pneus?",
+            "Posso ir até ao fim com estes pneus?",
+        ],
+    ),
+    (
+        PtBr,
+        Ask(Question::TyresLast),
+        &["Aguento até o fim com esses pneus?"],
+    ),
+    (
+        EsEs,
+        Ask(Question::TyresLast),
+        &[
+            "¿Aguanto con estos neumáticos hasta el final?",
+            "¿Aguantaré hasta el final con estos neumáticos?",
+        ],
     ),
 ];
 

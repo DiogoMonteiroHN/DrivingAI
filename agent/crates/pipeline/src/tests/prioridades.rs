@@ -102,6 +102,36 @@ fn who_never_repeats_a_mistake_can_ask_where_he_loses_time() {
     assert_eq!(e.p.on_driver_said(ONDE, e.now).unwrap(), VER_PAINEL);
 }
 
+/// Uma volta com uma amarela na curva 2, ou preso lá atrás de um carro, não é onde ele perde tempo: a resposta é
+/// a curva onde perde um pouco em todas.
+#[test]
+fn slowing_down_for_a_flag_or_a_car_is_not_where_he_loses_time() {
+    let mut dele = TRACK;
+    dele[2].1 -= 12.0;
+    let mut lenta = dele;
+    lenta[1].1 = 90.0;
+    let com = |amarela: bool, carro: bool| {
+        let mut e = Ensaio::corrida();
+        e.cena.zona = 1_600.0 / LEN;
+        e.voltas(1..=3, &TRACK);
+        e.voltas(4..=4, &dele);
+        e.volta(5, &lenta, |d, c| {
+            let la = (1_250.0..2_000.0).contains(&d);
+            c.amarela = amarela && la;
+            c.outro = (carro && la).then_some((12.0, 0.0));
+        });
+        (e.cena.amarela, e.cena.outro) = (false, None);
+        e.voltas(6..=7, &dele);
+        e.troco(8, &dele, 0.0..300.0, |_, _| ());
+        e.p.on_driver_said("Onde perco tempo?", e.now).unwrap()
+    };
+    let na = |n: u8| format!("Onde perdeste mais tempo foi na curva {n}.");
+    assert_eq!(com(true, false), na(3));
+    assert_eq!(com(false, true), na(3));
+    // Sozinho e sem bandeira, foi ele.
+    assert_eq!(com(false, false), na(2));
+}
+
 /// Com um erro que se repete, o ecrã de quem pergunta também diz o que fazer; e a curva que ouviu já não lhe é
 /// anunciada na meta. O conselho sai na mesma.
 #[test]

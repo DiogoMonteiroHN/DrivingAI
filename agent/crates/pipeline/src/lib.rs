@@ -2322,7 +2322,8 @@ impl Pipeline {
 
     /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
     /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora, e a uma pergunta
-    /// responde-se outra vez. `false`: não há nada para repetir.
+    /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. `false`: não há
+    /// nada para repetir.
     fn repeat_last(&mut self, now_ms: u64) -> bool {
         let Some(last) = self.said.last() else {
             // Sessão nova ou tudo desfeito por um flashback.
@@ -2335,7 +2336,10 @@ impl Pipeline {
         if let Some(t) = last.topic {
             self.usage.repeated(t);
         }
-        if last.conversa {
+        let volta = |m: &Message| m.is_repeat() && m.key == last.key && m.text == last.text;
+        if self.arbiter.pending().iter().any(volta) {
+            self.arbiter.driver_heard();
+        } else if last.conversa {
             self.repetir_conversa = Some(last.text.clone());
         } else if last.key == SIDE_KEY {
             self.spotter.ask_again(now_ms);
@@ -2428,6 +2432,7 @@ impl Pipeline {
                 {
                     self.arbiter.finished_speaking(now_ms);
                 }
+                self.arbiter.driver_done(now_ms);
             }
             PttEvent::Repeat => {
                 if self.said.is_empty() {

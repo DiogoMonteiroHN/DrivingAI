@@ -161,6 +161,7 @@
       if (comb.faltam != null) c.push(t("carro.porFazer", { n: comb.faltam }));
       if (comb.em_falta != null) c.push(t("carro.emFalta", { n: n1(comb.em_falta) }));
       if (comb.a_poupar) c.push(t("carro.aPoupar"));
+      if (comb.sem_medida) c.push(t("carro.semMedida"));
     }
     $("carro-pneus").textContent = p.join(" ");
     $("carro-pneus").hidden = !p.length;

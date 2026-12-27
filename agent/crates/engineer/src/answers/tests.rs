@@ -48,6 +48,7 @@ fn factos() -> Facts {
         fuel_to_go: Some(11.6),
         losses: Some(Losses {
             worst: [Some((7, 412.0)), Some((3, 180.0)), Some((9, 12.0))],
+            unnamed: None,
         }),
         ..Facts::default()
     }
@@ -112,6 +113,7 @@ fn an_answer_always_has_audio() {
             laps_to_go: Some(0),
             losses: Some(Losses {
                 worst: [Some((200, f32::INFINITY)), None, None],
+                unnamed: Some(f32::INFINITY),
             }),
             lap: 255,
             ..factos()
@@ -271,6 +273,7 @@ fn where_he_loses_time_and_how_the_race_goes() {
         // Perde pouco em todas, ou ainda não se sabe: só o ecrã, que diz porquê.
         let pouco = Losses {
             worst: [Some((7, 59.0)), None, None],
+            unnamed: None,
         };
         let porque = [
             onde(Some(pouco), true, l),
@@ -281,6 +284,35 @@ fn where_he_loses_time_and_how_the_race_goes() {
         assert_ne!(porque[0].screen, porque[1].screen);
         assert_ne!(porque[1].screen, porque[2].screen);
     }
+    // Perde mais numa zona que afinal são duas curvas: a seguinte não é "onde perdeste mais tempo", e voltas
+    // não faltam. O ecrã diz as duas coisas.
+    let sem_numero = |ms, l| {
+        let losses = perde.map(|p| Losses {
+            unnamed: Some(ms),
+            ..p
+        });
+        onde(losses, true, l)
+    };
+    let ecra = [
+        "Onde perdes mais tempo por volta: uma zona sem número de curva certo (0,9 s). Depois: curva 7 (0,4 s), \
+         curva 3 (0,2 s).",
+        "Onde você perde mais tempo por volta: um trecho sem número de curva certo (0,9 s). Depois: curva 7 \
+         (0,4 s), curva 3 (0,2 s).",
+        "Donde pierdes más tiempo por vuelta: una zona sin número de curva claro (0,9 s). Después: curva 7 \
+         (0,4 s), curva 3 (0,2 s).",
+        "Where you lose most time per lap: a section without a clear corner number (0.9 s). Then: corner 7 \
+         (0.4 s), corner 3 (0.2 s).",
+    ];
+    for (l, ecra) in LINGUAS.into_iter().zip(ecra) {
+        let a = sem_numero(900.0, l);
+        assert_eq!((a.say.as_str(), a.screen.as_str()), (VER_PAINEL, ecra));
+    }
+    let so_ela = Losses {
+        unnamed: Some(900.0),
+        ..Losses::default()
+    };
+    let a = onde(Some(so_ela), true, Lingua::PtPt).screen;
+    assert!(a.ends_with("curva certo (0,9 s)."), "{a}");
     let corrida = |position, laps_to_go, l| {
         let f = Facts {
             position,
@@ -449,6 +481,16 @@ fn the_answer_about_the_tyres_does_not_contradict_the_readings() {
         let fim = format!("A este ritmo, {end} % no fim da corrida.");
         assert!(ecra.screen.ends_with(&fim), "{}", ecra.screen);
     }
+    // … e se nas próximas voltas não chegam a gastos: não se diz que estão bem a quem ouve o contrário a
+    // seguir. Se se sabe quando para, é a paragem que conta.
+    let daqui_a_pouco = |stop, soon| Facts {
+        tyres_soon: Some(soon),
+        ..bem_ate(stop, 98.0)
+    };
+    assert_eq!(com(daqui_a_pouco(None, 59.0)), PNEUS_BEM);
+    assert_eq!(com(daqui_a_pouco(None, 60.0)), VER_PAINEL);
+    assert_eq!(com(daqui_a_pouco(None, f32::NAN)), VER_PAINEL);
+    assert_eq!(com(daqui_a_pouco(Some(44.0), 60.0)), PNEUS_BEM);
     let traseira = Facts {
         rear_tyres: true,
         ..base()
@@ -489,6 +531,23 @@ fn fuel_that_is_only_enough_while_saving_is_answered_with_the_order() {
     ] {
         let a = answer(Question::Fuel, &f, &gravadas(l, &[]), l);
         assert_eq!((a.say.as_str(), a.screen.as_str()), (SAVE_FUEL, ecra));
+        // Nunca se mediu o que gasta sem poupar: não se diz que "só" chega assim, diz-se que não se sabe.
+        let sem_medida = Facts {
+            fuel_unmeasured: true,
+            ..f
+        };
+        let b = answer(Question::Fuel, &sem_medida, &gravadas(l, &[]), l);
+        assert_eq!(b.say, SAVE_FUEL);
+        let nao_se_sabe = [
+            "não se mediu",
+            "não foi medido",
+            "no se ha medido",
+            "not measured",
+        ];
+        assert!(nao_se_sabe.iter().any(|t| b.screen.contains(t)), "{b:?}");
+        for so in ["só chega", "solo llega", "only enough"] {
+            assert!(!b.screen.contains(so), "{b:?}");
+        }
     }
 }
 

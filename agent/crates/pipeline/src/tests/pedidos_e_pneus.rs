@@ -13,7 +13,7 @@ use drivingai_engineer::Detail;
 use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, WORN};
 use drivingai_engineer::race_follow::WINDOW_OPEN;
 use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, PNEUS_BEM, VER_PAINEL};
-use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
+use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES, fuel_laps_said};
 
 const PNEUS: &str = "Como estão os pneus?";
 const COMB: &str = "Quanto combustível tenho?";
@@ -443,6 +443,73 @@ fn asking_about_the_fuel_does_not_make_him_stop_saving() {
         // Até lhe dizerem que chega, a ordem está em vigor.
         let chega = ouvidas.iter().find(|o| o.chega()).unwrap();
         assert_eq!(ordem, chega.volta, "{ouvidas:?}");
+    }
+}
+
+/// Sem se saber da paragem, quem pergunta não ouve que estão bem uns pneus que daí a duas voltas estão gastos: vê
+/// os números. Se ainda duram, ouve que estão bem.
+#[test]
+fn tyres_almost_worn_are_never_fine() {
+    for (por_volta, volta, bem) in [(7.0, 7, false), (6.0, 8, false), (4.0, 8, true)] {
+        let c = Conversa::nova(por_volta, por_volta).diz(&[(volta, 2_000.0, PNEUS)]);
+        let (p, ditas) = c.corre();
+        let quer = if bem { PNEUS_BEM } else { VER_PAINEL };
+        assert_eq!(respostas(&ditas), [quer], "{por_volta}: {ditas:?}");
+        // (As outras duas ficam gastas daí a duas voltas.)
+        let gastos = quando(&ditas, WORN);
+        let esperado = if bem { vec![] } else { vec![volta + 2] };
+        assert_eq!(gastos, esperado, "{por_volta}: {ditas:?}");
+        let ecra = p.ultima_resposta().unwrap();
+        assert!(ecra.starts_with("Desgaste"), "{ecra}");
+    }
+}
+
+/// Partida à chuva com uma volta a menos no depósito: ouve "poupa". A pista seca, monta secos, e atrás do
+/// Safety Car sobra combustível. Nunca se mediu quanto gasta a seco sem poupar: enquanto não se sabe se chega
+/// sem isso o ecrã di-lo, e com voltas de sobra ouve que já chega. (Antes poupava até ao fim.)
+#[test]
+fn an_order_born_in_the_rain_also_ends() {
+    // Quanto mais tempo atrás do Safety Car, mais sobra e mais cedo se sabe.
+    for (sc_ate, sem_saber, chega) in [(14, vec![], 16), (12, vec![15, 16, 17], 18)] {
+        let mut e = Ensaio::corrida();
+        let (mut kg, mut sem_medida, mut ordem) = (2.0 * 19.0, Vec::new(), 0);
+        for n in 1..=20u8 {
+            let chove = n <= 8;
+            (e.cena.tempo, e.cena.composto) = if chove { (3, 7) } else { (0, 16) };
+            let sc = (11..=sc_ate).contains(&n);
+            e.cena.sc = u8::from(sc);
+            let gasta = match n {
+                ..=5 => 2.0,
+                _ if sc => 0.8,
+                _ => 1.9,
+            };
+            e.troco(n, &TRACK, 0.0..LEN - 200.0, |d, c| {
+                c.kg = Some(kg - gasta * d.max(0.0) / LEN)
+            });
+            let janela = e.p.carro_na_janela();
+            assert!(!janela.a_poupar, "volta {n}: isso não se mediu");
+            if janela.sem_medida {
+                sem_medida.push(n);
+                assert_eq!(e.p.on_driver_said(COMB, e.now).unwrap(), SAVE_FUEL);
+                let ecra = e.p.ultima_resposta().unwrap();
+                assert!(ecra.contains("ainda não se mediu"), "volta {n}: {ecra}");
+            }
+            if e.p.conselheiros.ordens.fuel {
+                ordem = n;
+            }
+            e.troco(n, &TRACK, LEN - 200.0..LEN + 1.0, |_, _| ());
+            kg -= gasta;
+        }
+        assert_eq!(sem_medida, sem_saber, "{:?}", e.falas);
+        let ditas = e.falas.iter().filter(|f| f.2.starts_with("Tens combust"));
+        let ditas: Vec<_> = ditas.map(|f| (f.0, fuel_laps_said(&f.2))).collect();
+        assert_eq!(ditas.len(), 1, "{:?}", e.falas);
+        assert_eq!(ditas[0].0, chega, "{:?}", e.falas);
+        assert!(ditas[0].1 >= Some(21 - chega), "{:?}", e.falas);
+        // A ordem acaba aí, e não lho voltam a pedir. Chega ao fim com o que lhe disseram.
+        assert!(ordem < chega, "{ordem}");
+        assert!(e.quando(SAVE_FUEL).iter().all(|&n| n < chega));
+        assert!(kg > 0.0, "{kg}");
     }
 }
 

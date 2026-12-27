@@ -1335,15 +1335,21 @@ impl Priorities {
             return false;
         }
         let common = self.common();
-        let mine = self.lost_lately(site, &common).0;
-        let total = |s| self.lost_lately(s, &common).0;
+        // Também o que se perdeu atrás de outros: o anúncio é da corrida como ela foi.
+        let total = |s| self.lost_lately(s, &common, |_| true).0;
+        let mine = total(site);
         self.sites.iter().all(|s| total(s) <= mine)
     }
 
-    /// O que se perdeu ao todo neste sítio (ms) nas últimas voltas do stint, também atrás de outros, e em
-    /// quantas passagens.
-    fn lost_lately(&self, s: &Site, common: &[(u8, f32)]) -> (f32, usize) {
-        let here = s.passes.iter();
+    /// O que se perdeu ao todo neste sítio (ms) nas últimas voltas do stint, e em quantas passagens. Só nas que
+    /// `counts`.
+    fn lost_lately(
+        &self,
+        s: &Site,
+        common: &[(u8, f32)],
+        counts: impl Fn(&Pass) -> bool,
+    ) -> (f32, usize) {
+        let here = s.passes.iter().filter(|p| counts(p));
         here.filter(|p| p.stint == self.stint && p.age(self.lap) < WITHIN_LAPS)
             .filter(|p| !(s.split && self.told_apart(s, p.lap)))
             .filter_map(|p| Some((s.loss(p)? - of_lap(common, p.lap)).max(0.0)))
@@ -1351,24 +1357,22 @@ impl Priorities {
     }
 
     /// Onde ele perde tempo, para lhe responder: o número de cada curva e os ms por volta, da que perde mais
-    /// para a que perde menos. É a conta do anúncio, e não pede um erro que se repita. Vazia: ainda não há
-    /// [`SAME_FINDING`] voltas deste stint, ou a pior não tem número que ele conheça.
-    pub fn losses(&self) -> Vec<(u8, f32)> {
+    /// para a que perde menos. Não pede um erro que se repita, mas só conta as passagens limpas: o que perdeu
+    /// com uma amarela, atrás de um carro ou por se lhe pedir para levantar o pé não é onde ele perde. Sem
+    /// número: não é de uma curva só, ou ele não a conhece. Vazia: ainda não há [`SAME_FINDING`] voltas dessas
+    /// deste stint.
+    pub fn losses(&self) -> Vec<(Option<u8>, f32)> {
         let common = self.common();
-        let mut all: Vec<(&Site, f32, f32)> = Vec::new();
+        let mut all: Vec<(Option<u8>, f32, f32)> = Vec::new();
         for s in &self.sites {
-            let (ms, n) = self.lost_lately(s, &common);
+            let (ms, n) = self.lost_lately(s, &common, |p| p.clean);
             if n >= SAME_FINDING {
-                all.push((s, ms, ms / n as f32));
+                let named = s.known && !s.split;
+                all.push((named.then_some(s.place.number), ms, ms / n as f32));
             }
         }
         all.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let named = |s: &Site| s.known && !s.split;
-        if !all.first().is_some_and(|w| named(w.0)) {
-            return Vec::new();
-        }
-        let all = all.iter().filter(|w| named(w.0));
-        all.map(|w| (w.0.place.number, w.2)).collect()
+        all.into_iter().map(|w| (w.0, w.2)).collect()
     }
 
     /// Perguntou onde perde tempo, e ouviu que é nesta curva: o anúncio dela já não é preciso.

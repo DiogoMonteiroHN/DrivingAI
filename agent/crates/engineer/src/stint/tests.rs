@@ -888,6 +888,104 @@ fn the_same_gap_is_not_said_again() {
     assert_eq!(corrida(None, &antes).len(), 4);
 }
 
+/// Perguntado em qualquer volta, sem se saber da paragem: "estão bem" nunca vem a menos de três voltas de
+/// "Pneus gastos". Perto do fim da corrida conta-se só até ela acabar.
+#[test]
+fn fine_now_is_not_worn_in_two_laps() {
+    for por_volta in [4.0f32, 5.0, 6.0, 7.0, 7.4] {
+        let c = Corrida {
+            voltas: 25,
+            tras: por_volta,
+            frente: por_volta,
+            ..CORRIDA
+        };
+        let mut s = Stint::new();
+        let (mut bem, mut gastos) = (0, 0);
+        for n in 1..=14u8 {
+            let v = LapStart {
+                pit_stops: 0,
+                ..c.volta(n, 1)
+            };
+            s.on_lap(&v);
+            if gastos == 0 && s.asks(&v) == Some(StintCall::TyresWorn) {
+                gastos = n;
+            }
+            let tem = v.wear.unwrap()[0];
+            if let Some(soon) = s.wear_soon(&v) {
+                assert!((soon - tem - 5.0 * por_volta).abs() < 0.01, "volta {n}");
+                bem = if soon < WORN_PCT { n } else { bem };
+            }
+        }
+        assert!(bem > 0 && gastos >= bem + 3, "{por_volta}: {bem} {gastos}");
+    }
+    let mut s = Stint::new();
+    let v = |n: u8| CORRIDA.volta(n, 1);
+    for n in 1..=18 {
+        s.on_lap(&v(n));
+    }
+    let (perto, fim) = (s.wear_soon(&v(18)), s.wear_at_the_end(&v(18)));
+    assert_eq!(perto, fim.map(|e| e.1), "faltam três voltas");
+}
+
+/// Quem se aproxima devagar também conta: o que se disse deixa de ser verdade muito antes de mudar meio
+/// segundo. E o que se sabe de um dos carros não cala o outro.
+#[test]
+fn a_car_that_closes_in_is_news() {
+    let corre = |atras: &dyn Fn(u8) -> u32, a_frente: u32, perguntou: Option<u8>| {
+        let mut s = Stint::new();
+        let mut d = Vec::new();
+        for n in 1..=20u8 {
+            let v = LapStart {
+                wear: None,
+                ahead: gap(3, a_frente),
+                behind: gap(5, atras(n)),
+                ..CORRIDA.volta(n, 1)
+            };
+            d.extend(s.on_lap(&v).map(|c| (n, c)));
+            if perguntou == Some(n) {
+                let ms = a_frente;
+                s.gap_answered(n, true, Gap { car: 3, ms });
+            }
+        }
+        d
+    };
+    let b = StintCall::GapBehind;
+    // Chega aos poucos, e fica logo abaixo de um segundo: ouve-se cada passo, e depois mais nada.
+    let aos_poucos = |n: u8| {
+        let voltas = [9_000, 2_600, 1_440, 1_440, 1_450, 1_200, 980, 970];
+        let ms = voltas.get(usize::from(n) - 1).copied();
+        ms.unwrap_or(950 + 10 * u32::from(n % 2))
+    };
+    let d = [(3, b(14)), (6, b(12)), (9, b(10))];
+    assert_eq!(corre(&aos_poucos, 9_000, None), d);
+    // Ora mais perto, ora mais longe, sempre no mesmo sítio: uma vez.
+    let ioio = |n: u8| 1_100 + 300 * u32::from(n.is_multiple_of(2));
+    assert_eq!(corre(&ioio, 9_000, None), [(3, b(11))]);
+    // Perguntar pelo da frente não atrasa o aviso do de trás.
+    let chega = |n: u8| match n {
+        ..=4 => 9_000,
+        n => 2_400u32.saturating_sub(500 * u32::from(n - 5)).max(900),
+    };
+    for perguntou in [None, Some(5)] {
+        let d = corre(&chega, 4_000, perguntou);
+        assert_eq!(d[..2], [(3, StintCall::GapAhead(40)), (7, b(14))], "{d:?}");
+    }
+    // A que esperava pela vez e não se ouviu volta logo, mesmo que entretanto ele pergunte pelo outro.
+    let mut s = Stint::new();
+    let sempre = |n: u8| [9_000, 2_600, 1_440, 1_200][usize::from(n.min(4)) - 1];
+    let v = |n: u8| LapStart {
+        wear: None,
+        ahead: gap(3, 9_000),
+        behind: gap(5, sempre(n)),
+        ..CORRIDA.volta(n, 1)
+    };
+    assert_eq!((1..=3).find_map(|n| s.on_lap(&v(n))), Some(b(14)));
+    let ms = 9_000;
+    s.gap_answered(3, true, Gap { car: 3, ms });
+    s.unheard(b(14));
+    assert_eq!(s.on_lap(&v(4)), Some(b(12)));
+}
+
 #[test]
 fn one_phrase_per_lap_and_only_in_a_race() {
     let mut s = Stint::new();
