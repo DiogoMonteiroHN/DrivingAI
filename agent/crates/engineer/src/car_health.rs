@@ -200,6 +200,8 @@ pub struct CarHealth {
     fuel_said_lap: Option<u8>,
     /// (volta, voltas que o depósito dá ao começá-la).
     fuel_laps: Option<(u8, f32)>,
+    /// Na última conta, o combustível não chegava ao fim ([`Self::short_of_fuel`]).
+    short: Option<bool>,
 }
 
 impl CarHealth {
@@ -221,7 +223,7 @@ impl CarHealth {
             start_kg: None,
             odd: true,
         });
-        self.fuel_laps = None;
+        (self.fuel_laps, self.short) = (None, None);
     }
 
     /// A volta em curso deixou de ser normal (bandeira vermelha): não serve para o consumo.
@@ -236,13 +238,19 @@ impl CarHealth {
         self.fuel_laps.filter(|f| f.0 == lap).map(|f| f.1)
     }
 
+    /// O combustível não chega às voltas que faltam (com [`FUEL_MARGIN_LAPS`] de folga)? É a conta
+    /// da última passagem pela meta; `None` enquanto não se souber.
+    pub fn short_of_fuel(&self) -> Option<bool> {
+        self.short
+    }
+
     /// "Pneus gastos" vai ser dito já, antes do limite. `false` se já se disse para este jogo.
     pub fn claim_worn(&mut self) -> bool {
         !std::mem::replace(&mut self.worn_said, true)
     }
 
-    /// Um flashback tirou da fila este aviso antes de se ouvir: volta a dizer-se se o pacote de
-    /// danos seguinte ainda o mostrar.
+    /// Este aviso saiu da fila sem se ouvir: volta a dizer-se se ainda for verdade (os pneus e a asa
+    /// no pacote de danos seguinte, o combustível na próxima passagem pela meta).
     pub fn unheard(&mut self, call: HealthCall) {
         match call {
             HealthCall::TyresWorn => self.worn_said = false,
@@ -335,8 +343,10 @@ impl CarHealth {
         let left = f32::from(now.total_laps - lap) + 1.0;
         let has = fuel / per_lap;
         self.fuel_laps = Some((lap, has));
+        let short = has + FUEL_MARGIN_LAPS < left;
+        self.short = Some(short);
         if !now.odd
-            && has + FUEL_MARGIN_LAPS < left
+            && short
             && self
                 .fuel_said_lap
                 .is_none_or(|l| lap >= l.saturating_add(FUEL_REPEAT_LAPS))
@@ -446,6 +456,23 @@ mod tests {
             now.race = false;
             assert_eq!(h.on_status(&now), None);
         }
+    }
+
+    #[test]
+    fn it_knows_when_the_fuel_is_enough_again() {
+        let mut h = CarHealth::new();
+        race(&mut h, 28.0, 1.5, 2);
+        assert_eq!(h.short_of_fuel(), None, "ainda sem consumo medido");
+        race(&mut h, 28.0, 1.5, 4);
+        assert_eq!(h.short_of_fuel(), Some(true));
+        // Passou a gastar menos: a média baixa e já chega.
+        for lap in 5..=20u8 {
+            h.on_status(&start(lap, 22.0 - 0.9 * f32::from(lap - 5)));
+        }
+        assert_eq!(h.short_of_fuel(), Some(false));
+        // Depois de um flashback não se sabe até à meta seguinte.
+        h.on_flashback(19);
+        assert_eq!(h.short_of_fuel(), None);
     }
 
     /// Dá as voltas `voltas` a 2 kg cada uma com 60 kg na volta 1; `muda` altera o que o jogo

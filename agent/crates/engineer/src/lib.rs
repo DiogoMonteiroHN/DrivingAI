@@ -2,21 +2,29 @@
 //!
 //! Ver `.claude/skills/engenheiro-de-corrida/SKILL.md` e `.claude/skills/equipa-virtual/SKILL.md`.
 
+pub mod answers;
 pub mod arbiter;
+pub mod budget;
 pub mod car_health;
 pub mod conditions;
 pub mod corners;
 pub mod duel;
+pub mod energy;
 pub mod fatigue;
+pub mod fuel_lift;
+pub mod grip;
 pub mod learn;
 pub mod lingua;
 pub mod live;
 pub mod official;
+pub mod orders;
 pub mod para_voz;
 pub mod praise;
 pub mod prefs;
+pub mod priorities;
 pub mod ptt;
 pub mod race_follow;
+pub mod shadow;
 pub mod speech;
 pub mod spotter;
 pub mod steward;
@@ -32,7 +40,8 @@ pub mod wear;
 pub mod weekly;
 mod zones;
 
-pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, in_corner};
+pub use arbiter::{Arbiter, Decision, DrivingState, Message, Priority, SayWindow, in_corner};
+pub use budget::{Budget, Theme};
 pub use corners::{
     Corner, CornerAdvice, CornerMetric, Finding, compare, corner_brief, detect_corners,
     lap_measures, lap_metrics, renumber_like,
@@ -42,10 +51,13 @@ pub use fatigue::{fatigue_call, in_rhythm, off_track_call};
 pub use lingua::Lingua;
 pub use live::{Call, Condition, LiveCoach};
 pub use official::{OfficialCorner, number_corners, official_corners};
+pub use orders::Orders;
 pub use para_voz::para_voz;
 pub use prefs::{CallTiming, Detail, DriverPrefs, DrivingMode, PrefChange, Topic};
 pub use ptt::{PttEvent, PushToTalk};
 pub use race_follow::{RaceFollow, RaceNow};
+pub use shadow::{ShadowLine, Voice};
+pub use speech::corrida::Manda;
 pub use stint::{Gap, LapStart, Stint, StintCall};
 pub use summary::{
     LapFacts, RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,

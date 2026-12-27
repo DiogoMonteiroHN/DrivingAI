@@ -19,10 +19,21 @@ pub const MAX: u8 = 4;
 /// Os elogios já ditos nesta sessão.
 #[derive(Debug, Default)]
 pub struct Praise {
-    said: Option<u8>,
+    told: Told,
+    /// O último elogio entregue, a volta dele (número e tempo) e o que já se tinha dito antes
+    /// ([`Self::unheard`]).
+    last_call: Option<(&'static str, (u8, u32), Told)>,
+    /// A volta de um elogio que ninguém ouviu: já passou, não se elogia mais tarde.
+    missed: Option<(u8, u32)>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Told {
+    /// Volta do último elogio, e quantos já houve.
+    last: Option<u8>,
     count: u8,
     /// "Estás em ritmo" já se disse nesta sessão.
-    rhythm_said: bool,
+    rhythm: bool,
 }
 
 impl Praise {
@@ -31,27 +42,37 @@ impl Praise {
     /// `in_rhythm`: se com ela o piloto está em ritmo.
     pub fn on_lap(&mut self, laps: &[&Lap], in_rhythm: bool) -> Option<&'static str> {
         let (last, others) = laps.split_last()?;
+        let this = (last.number, last.time_ms);
+        if self.missed == Some(this) {
+            return None;
+        }
         let best = laps.len() >= MIN_LAPS && others.iter().all(|l| last.time_ms < l.time_ms);
         let text = if best {
             GOOD_LAP
-        } else if in_rhythm && !self.rhythm_said {
+        } else if in_rhythm && !self.told.rhythm {
             IN_RHYTHM
         } else {
             return None;
         };
         // Um flashback para trás do último elogio não o apaga (já se ouviu), mas a conta das
         // voltas recomeça aí.
-        if self.count >= MAX
-            || self
-                .said
-                .is_some_and(|l| last.number.abs_diff(l) < EVERY_LAPS)
-        {
+        let t = &mut self.told;
+        if t.count >= MAX || t.last.is_some_and(|l| last.number.abs_diff(l) < EVERY_LAPS) {
             return None;
         }
-        self.said = Some(last.number);
-        self.count += 1;
-        self.rhythm_said |= text == IN_RHYTHM;
+        self.last_call = Some((text, this, *t));
+        t.last = Some(last.number);
+        t.count += 1;
+        t.rhythm |= text == IN_RHYTHM;
         Some(text)
+    }
+
+    /// O último elogio saiu da fila sem se ouvir: não conta como dito, e o próximo que se merecer
+    /// não espera por ele.
+    pub fn unheard(&mut self, text: &str) {
+        if let Some((_, lap, before)) = self.last_call.take_if(|(t, ..)| *t == text) {
+            (self.missed, self.told) = (Some(lap), before);
+        }
     }
 }
 
@@ -92,6 +113,33 @@ mod tests {
         // Sempre a melhorar (o carro fica mais leve): há um teto.
         let t: Vec<u32> = (0..60).map(|n| 90_000 - n * 10).collect();
         assert_eq!(elogios(&t, 99).len(), usize::from(MAX));
+    }
+
+    /// Um elogio que ninguém ouviu não conta: o da volta seguinte não espera cinco voltas. O dessa
+    /// volta já não se diz.
+    #[test]
+    fn praise_nobody_heard_does_not_count() {
+        let laps: Vec<Lap> = (1u8..=5)
+            .map(|n| {
+                let mut l = make_lap(n, &track());
+                l.time_ms = 90_000 - 100 * u32::from(n);
+                l
+            })
+            .collect();
+        let ate = |n: usize| laps[..n].iter().collect::<Vec<_>>();
+        let mut p = Praise::default();
+        assert_eq!(p.on_lap(&ate(3), false), Some(GOOD_LAP));
+        assert_eq!(p.on_lap(&ate(4), false), None, "é logo a seguir");
+        p.unheard(IN_RHYTHM);
+        assert_eq!(p.on_lap(&ate(4), false), None, "não foi essa");
+        p.unheard(GOOD_LAP);
+        assert_eq!(p.on_lap(&ate(3), true), None, "a volta 3 já passou");
+        assert_eq!(p.on_lap(&ate(4), false), Some(GOOD_LAP));
+        // "Estás em ritmo", também não.
+        let mut p = Praise::default();
+        assert_eq!(p.on_lap(&ate(2), true), Some(IN_RHYTHM));
+        p.unheard(IN_RHYTHM);
+        assert_eq!(p.on_lap(&ate(3)[1..], true), Some(IN_RHYTHM));
     }
 
     #[test]

@@ -502,3 +502,7 @@ fn braking_later_waits_while_there_is_a_car_close_ahead() {
     assert_eq!(a.poll(atras(4_000), &p), None);
     assert_eq!(said(a.poll(st(4_100), &p)).as_deref(), Some("corner.1"));
 }
+
+// ---- Em corrida: voz a tempo ----
+
+mod corrida;

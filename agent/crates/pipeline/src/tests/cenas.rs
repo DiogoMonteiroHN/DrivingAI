@@ -149,6 +149,8 @@ fn what_is_no_longer_true_is_not_repeated() {
         distancia_mudou: false,
         azul: false,
         amarela: false,
+        janela_aberta: false,
+        janela_acaba: false,
     };
     let sc = Agora {
         neutra: true,
@@ -163,6 +165,14 @@ fn what_is_no_longer_true_is_not_repeated() {
         amarela: true,
         ..nada
     };
+    let aberta = Agora {
+        janela_aberta: true,
+        ..nada
+    };
+    let acaba = Agora {
+        janela_acaba: true,
+        ..nada
+    };
     for (chave, agora, mente) in [
         (TRACK_CLEAR_KEY, nada, false),
         (TRACK_CLEAR_KEY, amarela, true),
@@ -171,7 +181,19 @@ fn what_is_no_longer_true_is_not_repeated() {
         (PLANO_SC, sc, false),
         (PLANO_SC, nada, true),
         (PLANO_SC, Agora { boxes: true, ..sc }, true),
-        (PLANO_JANELA, boxes, true),
+        (PLANO_JANELA, aberta, false),
+        (PLANO_JANELA, acaba, true),
+        (PLANO_JANELA, nada, true),
+        (
+            PLANO_JANELA,
+            Agora {
+                boxes: true,
+                ..aberta
+            },
+            true,
+        ),
+        (PLANO_ULTIMA, acaba, false),
+        (PLANO_ULTIMA, nada, true),
         (crate::especialistas::DISTANCIA, nada, false),
         (crate::especialistas::DISTANCIA, sc, true),
         // Um conselho de curva pedido outra vez não é sobre agora.

@@ -8,6 +8,14 @@
 - **Artefactos (maquetes, apresentação, painel de progresso):** fontes em `docs/artefactos/` (ver o README de lá para os recriar noutra conta).
 - **Skills do projeto:** `.claude/skills/`.
 
+## App 0.2.5 (por publicar): engenheiro em corrida
+
+**Não publicar a app só com a base (#493):** ela limita as frases por volta, mas a ajuda nova vem com as prioridades (P1). A versão sai com as duas. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
+
+- **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
+  - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
+  - **Uma correção urgente à 0.2.4** sai de um ramo feito a partir da etiqueta `app-v0.2.4`, não do `main`, enquanto as prioridades não estiverem juntas.
+
 ## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (publicada a 26/12/2026, #495)
 
 **Publicada a 26/12/2026 às 21:25 UTC** (`app-v0.2.4`, a partir de `5761c1a6`; assinatura aprovada pelo Diogo). Conferido: o `latest.json` diz 0.2.4 e a assinatura do instalador é válida com a chave pública da app, com a versão lá dentro. **Falta** instalá-la e usá-la numa corrida. Sem migração nem função nova. O que traz:

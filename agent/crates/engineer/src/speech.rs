@@ -8,28 +8,92 @@
 //! frase gravada e meia gerada). Em pista só se diz o que está todo gravado ([`Recorded`]).
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+pub mod corrida;
 
 type HasPieces = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+type HowLong = Arc<dyn Fn(&str) -> Option<u32> + Send + Sync>;
+type Missing = Arc<dyn Fn() + Send + Sync>;
+
+/// Quanto demora a dizer cada letra (ms), quando não se sabe quanto dura a gravação.
+pub const MS_PER_CHAR: u32 = 65;
 
 /// Diz se uma frase tem todos os pedaços gravados na língua da voz. O treinador e o árbitro
 /// perguntam antes de escolher: em pista, uma frase por gravar não se diz, não gasta a vez de
 /// outra e não conta como dita. Por defeito (sem voz ligada), todas servem.
+///
+/// Diz também quanto dura a frase ([`Self::ms`]). As cópias partilham a velocidade da voz: muda-se
+/// numa ([`Self::set_rate`]) e muda em todas.
 #[derive(Clone, Default)]
-pub struct Recorded(Option<HasPieces>);
+pub struct Recorded {
+    has: Option<HasPieces>,
+    missing: Option<Missing>,
+    ms: Option<HowLong>,
+    /// Velocidade da voz (%); 0: ainda ninguém a disse, é a normal.
+    rate: Arc<AtomicU8>,
+}
 
 impl Recorded {
     pub fn new(has: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        Self(Some(Arc::new(has)))
+        Self {
+            has: Some(Arc::new(has)),
+            ..Self::default()
+        }
     }
 
+    /// Chama-se isto sempre que [`Self::has`] responde que não: uma frase que era para sair ficou
+    /// calada por não estar gravada.
+    pub fn on_missing(mut self, missing: impl Fn() + Send + Sync + 'static) -> Self {
+        self.missing = Some(Arc::new(missing));
+        self
+    }
+
+    /// Quanto dura cada frase na voz de agora, à velocidade normal (ms); `None`: não se sabe.
+    pub fn with_ms(mut self, ms: impl Fn(&str) -> Option<u32> + Send + Sync + 'static) -> Self {
+        self.ms = Some(Arc::new(ms));
+        self
+    }
+
+    /// A frase vai para a fila: está gravada?
     pub fn has(&self, text: &str) -> bool {
-        self.0.as_ref().is_none_or(|f| f(text))
+        let has = self.can_say(text);
+        if !has && let Some(missing) = &self.missing {
+            missing();
+        }
+        has
+    }
+
+    /// Só para saber o que se pode dizer (escolher entre duas frases, anunciar um pedido): igual a
+    /// [`Self::has`], mas uma resposta negativa não conta como frase calada.
+    pub fn can_say(&self, text: &str) -> bool {
+        self.has.as_ref().is_none_or(|f| f(text))
+    }
+
+    /// O piloto mudou a velocidade da voz (%, 80 a 150).
+    pub fn set_rate(&self, pct: u8) {
+        self.rate.store(pct, Ordering::Relaxed);
+    }
+
+    /// Quanto dura esta frase, na voz e à velocidade de agora (ms). Sem medida, estima-se pelo
+    /// número de letras ([`MS_PER_CHAR`]).
+    pub fn ms(&self, text: &str) -> u32 {
+        let normal = self.ms.as_ref().and_then(|f| f(text)).unwrap_or_else(|| {
+            u32::try_from(text.chars().count())
+                .unwrap_or(u32::MAX)
+                .saturating_mul(MS_PER_CHAR)
+        });
+        let rate = match self.rate.load(Ordering::Relaxed) {
+            0 => 100,
+            r => u64::from(r.clamp(80, 150)),
+        };
+        u32::try_from((u64::from(normal) * 100).div_ceil(rate)).unwrap_or(u32::MAX)
     }
 }
 
 impl std::fmt::Debug for Recorded {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Recorded({})", self.0.is_some())
+        write!(f, "Recorded({}, {})", self.has.is_some(), self.ms.is_some())
     }
 }
 
@@ -109,6 +173,8 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
     } else if let Some(p) = crate::stint::pieces(text) {
         p
     } else if let Some(p) = crate::voice_request::best_lap_pieces(text) {
+        p
+    } else if let Some(p) = corrida::pieces(text) {
         p
     } else if let Some(f) = fatigue(text) {
         f
@@ -305,6 +371,7 @@ pub fn in_catalog(id: &str) -> bool {
         || PROGRAMA.iter().any(|(_, f)| *f == id)
         || crate::target::PHRASES.iter().any(|(_, f)| *f == id)
         || matches!(id, "target.today" | "gap.start")
+        || corrida::in_catalog(id)
     {
         return true;
     }
@@ -461,6 +528,46 @@ mod tests {
 
     fn p(text: &str) -> Vec<String> {
         pieces(text).unwrap_or_else(|| panic!("sem pedaços: {text}"))
+    }
+
+    #[test]
+    fn how_long_a_phrase_takes_follows_the_voice_and_its_speed() {
+        let r = Recorded::default().with_ms(|t| (t == "Box nesta volta.").then_some(1_200));
+        assert_eq!(r.ms("Box nesta volta."), 1_200);
+        // Sem medida: 65 ms por letra (letras, não bytes).
+        assert_eq!(r.ms("À saída."), 8 * 65);
+        assert_eq!(Recorded::default().ms("Box nesta volta."), 16 * 65);
+        assert_eq!(r.ms(""), 0);
+        // O treinador e o árbitro têm cópias: a velocidade é a mesma para os dois.
+        let copia = r.clone();
+        copia.set_rate(150);
+        assert_eq!(r.ms("Box nesta volta."), 800);
+        r.set_rate(80);
+        assert_eq!(copia.ms("Box nesta volta."), 1_500);
+        // Fora do que a voz faz.
+        r.set_rate(255);
+        assert_eq!(r.ms("Box nesta volta."), 800);
+        r.set_rate(1);
+        assert_eq!(r.ms("Box nesta volta."), 1_500);
+        assert_eq!(
+            Recorded::default().with_ms(|_| Some(u32::MAX)).ms("x"),
+            u32::MAX
+        );
+    }
+
+    #[test]
+    fn asking_whether_a_phrase_can_be_said_does_not_count_as_a_silenced_one() {
+        use std::sync::atomic::AtomicU32;
+        let caladas = Arc::new(AtomicU32::new(0));
+        let c = Arc::clone(&caladas);
+        let r = Recorded::new(|t| t != "por gravar").on_missing(move || {
+            c.fetch_add(1, Ordering::Relaxed);
+        });
+        let n = || caladas.load(Ordering::Relaxed);
+        assert!(!r.can_say("por gravar") && r.can_say("gravada") && r.has("gravada"));
+        assert_eq!(n(), 0);
+        assert!(!r.has("por gravar") && !r.clone().has("por gravar"));
+        assert_eq!(n(), 2);
     }
 
     #[test]

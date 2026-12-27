@@ -125,6 +125,8 @@ pub struct Agent {
     usage_io: Mutex<bool>,
     /// Clips dos melhores momentos (recebem as voltas fechadas), se houver.
     clips: Mutex<Option<Arc<crate::clips::Clips>>>,
+    /// Para onde vai o que se mede sem dizer (um ficheiro só deste PC), se houver.
+    sombra: Mutex<Option<std::sync::mpsc::SyncSender<crate::sombra::Lote>>>,
     /// Botão do volante lido diretamente (todos os jogos).
     volante: std::sync::OnceLock<Volante>,
 }
@@ -404,6 +406,23 @@ impl Agent {
         }
     }
 
+    /// Passa à thread da sombra o que se mediu sem dizer. Nunca espera nem escreve no disco.
+    fn entregar_sombra(&self, s: &mut Inner) {
+        let linhas = s.pipe.take_shadow();
+        if linhas.is_empty() {
+            return;
+        }
+        let sombra = self.sombra.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(tx) = sombra.as_ref() {
+            crate::sombra::entregar(tx, s.pipe.generation(), linhas);
+        }
+    }
+
+    /// Liga o ficheiro do que se mede sem dizer.
+    pub fn set_shadow_sink(&self, tx: std::sync::mpsc::SyncSender<crate::sombra::Lote>) {
+        *self.sombra.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
+    }
+
     /// Liga os clips dos melhores momentos (recebem cada volta fechada).
     pub fn set_clips(&self, clips: Arc<crate::clips::Clips>) {
         *self.clips.lock().unwrap_or_else(PoisonError::into_inner) = Some(clips);
@@ -526,6 +545,7 @@ impl Agent {
             perf: Mutex::new(None),
             voltas: Mutex::new(None),
             clips: Mutex::new(None),
+            sombra: Mutex::new(None),
             volante: std::sync::OnceLock::new(),
         });
         // Botão do volante: a thread só guarda uma referência fraca ao agente.
@@ -873,6 +893,7 @@ impl Agent {
         }
         self.entregar_momentos(s);
         self.entregar_voltas(s, false);
+        self.entregar_sombra(s);
         let talk = s.pipe.take_talk_events();
         self.sync_listener(s, &talk, now_ms);
         for ev in talk {
@@ -1566,19 +1587,43 @@ fn tradutor(
 }
 
 /// As frases que se podem dizer em pista: as que têm todos os pedaços nesta biblioteca (`caladas`
-/// conta as outras). Sem biblioteca (instalação estragada), a voz do Windows lê as portuguesas.
+/// conta as outras, mas só as que eram para sair: ver [`Recorded::can_say`]). Diz também quanto dura
+/// cada uma ([`Recorded::ms`]). Sem biblioteca (instalação estragada), a voz do Windows lê as
+/// portuguesas.
 fn gravadas(voz_le_pt: bool, library: Option<&Library>, caladas: Arc<AtomicU64>) -> Recorded {
-    let ids: Option<std::collections::HashSet<String>> =
-        library.map(|l| l.texts().map(|(id, _)| id.to_string()).collect());
-    Recorded::new(move |text| {
-        let sim = match &ids {
-            Some(ids) => speech::pieces(text).is_some_and(|p| p.iter().all(|id| ids.contains(id))),
-            None => voz_le_pt,
+    // Uma vez por língua: de cada pedaço, quanto dura e a pausa que leva a seguir.
+    let pedacos: Option<Arc<std::collections::HashMap<String, (Duration, Duration)>>> = library
+        .map(|l| {
+            let tabela = l.durations().map(|(id, d, p)| (id.to_string(), (d, p)));
+            Arc::new(tabela.collect())
+        });
+    let duracoes = pedacos.clone();
+    Recorded::new(move |text| match &pedacos {
+        Some(t) => speech::pieces(text).is_some_and(|p| p.iter().all(|id| t.contains_key(id))),
+        None => voz_le_pt,
+    })
+    .on_missing(move || {
+        caladas.fetch_add(1, Ordering::Relaxed);
+    })
+    .with_ms(move |text| {
+        let dura = match &duracoes {
+            Some(t) => {
+                let ids = speech::pieces(text)?;
+                let (ultimo, antes) = ids.split_last()?;
+                let mut soma = t.get(ultimo)?.0;
+                for id in antes {
+                    let (som, pausa) = t.get(id)?;
+                    soma += *som + *pausa;
+                }
+                soma
+            }
+            // Estimativa da voz do Windows, que demora a começar.
+            None => {
+                let letras = u32::try_from(text.chars().count()).ok()?;
+                Duration::from_millis(speech::MS_PER_CHAR.into()) * letras + GENERATED_MARGIN
+            }
         };
-        if !sim {
-            caladas.fetch_add(1, Ordering::Relaxed);
-        }
-        sim
+        u32::try_from(dura.as_micros().div_ceil(1_000)).ok()
     })
 }
 
@@ -1757,5 +1802,53 @@ mod tests {
         let conta = || Arc::new(AtomicU64::new(0));
         assert!(gravadas(true, None, conta()).has("Carro do lado esquerdo."));
         assert!(!gravadas(false, None, conta()).has("Carro do lado esquerdo."));
+    }
+
+    /// O árbitro sabe quanto dura cada frase antes de a dizer: o mesmo que ela demora a tocar, a
+    /// qualquer velocidade. É com isto que uma frase acaba antes da travagem.
+    #[test]
+    fn the_arbiter_knows_how_long_each_phrase_really_takes() {
+        use drivingai_engineer::speech::corrida;
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../voice");
+        for lingua in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
+            let mut lib = Library::load(&voz.join(lingua)).unwrap();
+            let g = gravadas(true, Some(&lib), Arc::new(AtomicU64::new(0)));
+            for frase in [
+                "Livre.".to_string(),
+                "Curva 1: trava 100 metros mais tarde.".into(),
+                "A seguir, curva 12: trava 15 metros mais cedo.".into(),
+                "Curva 7: leva mais velocidade, 125 km/h no meio em vez de 110.".into(),
+                corrida::com_numero(corrida::OVERTAKE_A_SAIDA, 8),
+                corrida::ultima_volta(83_456).unwrap(),
+            ] {
+                let pedacos = speech::pieces(&frase);
+                for pct in [80, 100, 150] {
+                    g.set_rate(pct);
+                    let toca = lib.plan(pedacos.as_deref(), &frase, pct.into(), 100);
+                    assert!(matches!(toca, Speech::Recorded { .. }), "{lingua}: {frase}");
+                    let (toca, conta) = (toca.duration().as_millis(), u128::from(g.ms(&frase)));
+                    assert!(
+                        conta >= toca && conta <= toca + 3,
+                        "{lingua} {pct} %: {frase} {conta} {toca}"
+                    );
+                }
+            }
+        }
+        // Sem biblioteca: a estimativa da voz do Windows, com a margem dela.
+        let g = gravadas(true, None, Arc::new(AtomicU64::new(0)));
+        assert_eq!(g.ms("Livre."), 6 * 65 + 1_500);
+    }
+
+    /// Perguntar se uma frase se pode dizer (para escolher outra) não é deixá-la por dizer.
+    #[test]
+    fn only_the_phrases_that_were_due_count_as_silenced() {
+        let voz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../voice/pt-PT");
+        let lib = Library::load(&voz).unwrap();
+        let caladas = Arc::new(AtomicU64::new(0));
+        let g = gravadas(true, Some(&lib), caladas.clone());
+        assert!(!g.can_say("Uma frase que ninguém gravou.") && g.can_say("Livre."));
+        assert_eq!(caladas.load(Ordering::Relaxed), 0);
+        assert!(!g.has("Uma frase que ninguém gravou."));
+        assert_eq!(caladas.load(Ordering::Relaxed), 1);
     }
 }

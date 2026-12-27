@@ -319,6 +319,56 @@ fn saving_fuel_does_not_ask_to_brake_later_but_qualifying_does() {
     }
 }
 
+/// Em corrida, o limite por volta é o do orçamento (quem o conta é o árbitro, pelo que se ouve), e
+/// nenhum conselho vai contra uma ordem em vigor.
+#[test]
+fn in_a_race_the_orders_and_the_budget_decide() {
+    let ditos = |ordens: Option<Orders>, detail: crate::Detail| {
+        let mut coach = LiveCoach::new();
+        coach.set_reference(make_lap(1, &track()));
+        coach.set_race(ordens.as_ref());
+        let mut prefs = DriverPrefs::default();
+        (prefs.mode, prefs.detail) = (DrivingMode::Race, detail);
+        let mut t = track();
+        for c in &mut t {
+            c.vmin_kmh *= 0.8;
+        }
+        t[0].decel = 25.0;
+        let lap = make_lap(2, &t);
+        let vivo = drive(&mut coach, &lap, &prefs);
+        let vivo: Vec<Topic> = vivo.into_iter().map(|c| c.1.topic).collect();
+        (vivo, coach.on_lap_closed(&lap, &prefs).len())
+    };
+    use Topic::{Braking, CornerSpeed};
+    // Fora de corrida, com este modo: um por volta.
+    assert_eq!(ditos(None, crate::Detail::Normal), (vec![Braking], 1));
+    // Em corrida entregam-se todos; o resumo leva os que cabem.
+    let sem = Some(Orders::default());
+    let todos = vec![Braking, CornerSpeed, CornerSpeed];
+    assert_eq!(
+        ditos(sem.clone(), crate::Detail::Normal),
+        (todos.clone(), 2)
+    );
+    assert_eq!(ditos(sem, crate::Detail::Minimal), (todos, 1));
+    let fuel = Orders {
+        fuel: true,
+        ..Orders::default()
+    };
+    assert_eq!(
+        ditos(Some(fuel.clone()), crate::Detail::Full).0,
+        [CornerSpeed; 3]
+    );
+    // Nas curvas onde se mandou levantar o pé não se fala de ritmo.
+    let lift = Orders {
+        lift: vec![1, 3],
+        ..fuel
+    };
+    assert_eq!(
+        ditos(Some(lift), crate::Detail::Full),
+        (vec![CornerSpeed], 1)
+    );
+}
+
 #[test]
 fn race_mode_ignores_small_losses() {
     let mut t = track();
@@ -855,4 +905,186 @@ fn only_rain_changes_the_grip() {
     ] {
         assert!(!a.same_grip(b) && !b.same_grip(a), "{a:?} {b:?}");
     }
+}
+
+/// Quanto falta para um sítio da pista lê-se na volta de referência, e dá a volta à meta.
+#[test]
+fn time_to_a_place_comes_from_the_reference_lap() {
+    let mut coach = LiveCoach::new();
+    assert_eq!(coach.ms_until(100.0, 200.0), None, "sem referência");
+    assert_eq!(coach.ms_to_next_brake(100.0), None);
+    coach.set_reference(make_lap(1, &track()));
+    // A fundo na reta da meta, a 300 km/h: 83,3 m por segundo.
+    let ms = coach.ms_until(100.0, 350.0).unwrap();
+    assert!(ms.abs_diff(3_000) < 40, "{ms}");
+    assert_eq!(coach.ms_until(100.0, 100.0), Some(0));
+    // Atravessa a meta.
+    let volta = coach.ms_until(3_990.0, 10.0).unwrap();
+    assert!(volta.abs_diff(240) < 40, "{volta}");
+    // Um sítio que já passou só volta quase uma volta depois.
+    let lap_ms = coach.reference().unwrap().time_ms;
+    let quase = coach.ms_until(200.0, 100.0).unwrap();
+    assert!(quase > lap_ms - 1_300 && quase < lap_ms, "{quase} {lap_ms}");
+    // Distâncias fora da volta (antes da meta, na grelha) e lixo.
+    assert_eq!(coach.ms_until(-10.0, 10.0), coach.ms_until(3_990.0, 10.0));
+    for (d, m) in [
+        (f32::NAN, 10.0),
+        (10.0, f32::NAN),
+        (f32::INFINITY, 10.0),
+        (10.0, f32::NEG_INFINITY),
+    ] {
+        assert_eq!(coach.ms_until(d, m), None);
+    }
+    assert_eq!(coach.ms_to_next_brake(f32::NAN), None);
+}
+
+#[test]
+fn the_next_braking_is_the_nearest_one_ahead() {
+    let mut coach = LiveCoach::new();
+    coach.set_reference(make_lap(1, &track()));
+    let brakes: Vec<f32> = coach.braking_zones().iter().map(|c| c.brake_m).collect();
+    assert_eq!(brakes.len(), 3);
+    for (d, i) in [(100.0, 0), (1_200.0, 1), (2_400.0, 2), (3_700.0, 0)] {
+        assert_eq!(
+            coach.ms_to_next_brake(d),
+            coach.ms_until(d, brakes[i]),
+            "{d}"
+        );
+    }
+    // Um metro depois de travar, a próxima é a da curva seguinte.
+    assert!(coach.ms_to_next_brake(brakes[0] + 1.0) > Some(3_000));
+}
+
+#[test]
+fn the_longest_straight_counts_only_while_it_is_mostly_ahead() {
+    let mut coach = LiveCoach::new();
+    assert!(!coach.on_longest_straight(100.0), "sem referência");
+    coach.set_reference(make_lap(1, &track()));
+    // Da curva 3 (3 000 m), pela meta, à travagem da curva 1: é a mais comprida.
+    let saida = coach.braking_zones()[2].throttle_m;
+    assert!(coach.on_longest_straight(saida + 2.0));
+    assert!(coach.on_longest_straight(3_600.0));
+    let travagem = coach.braking_zones()[0].brake_m;
+    for d in [100.0, travagem - 50.0, 1_200.0, 2_300.0, 700.0, f32::NAN] {
+        assert!(!coach.on_longest_straight(d), "{d}");
+    }
+    // Quem lá entra ainda tem mais de metade dela pela frente.
+    let inteira = coach.ms_to_next_brake(saida + 1.0).unwrap();
+    assert!(coach.ms_to_next_brake(3_600.0).unwrap() > inteira / 2);
+}
+
+#[test]
+fn faster_than_the_reference_or_another_car_means_less_time() {
+    let mut coach = LiveCoach::new();
+    assert!(!coach.hurried(100.0, 330.0), "sem referência não há medida");
+    coach.set_reference(make_lap(1, &track()));
+    assert!(!coach.hurried(100.0, 300.0) && !coach.hurried(100.0, 304.0));
+    assert!(coach.hurried(100.0, 306.0), "boost ou reboque");
+    assert!(!coach.hurried(100.0, f32::NAN) && !coach.hurried(f32::NAN, 306.0));
+    coach.set_car(CarChange::Tyres);
+    assert!(coach.hurried(100.0, 300.0), "outros pneus");
+}
+
+/// Uma volta como as outras, mas começada parado, 200 m atrás da meta, com o relógio a contar das
+/// luzes (a volta 1 de uma corrida).
+fn partida_parada(number: u8, curvas: &[Spec]) -> Lap {
+    const ATRAS: f32 = 200.0;
+    const ACELERA: f32 = 9.0;
+    let volta = make_lap(number, curvas);
+    let mut t = (2.0 * ATRAS / ACELERA).sqrt();
+    let mut antes = 0.0;
+    let mut s = Vec::new();
+    for x in volta.samples() {
+        let v = (x.speed_kmh / 3.6).min((2.0 * ACELERA * (x.distance_m + ATRAS)).sqrt());
+        t += (x.distance_m - antes) / v;
+        antes = x.distance_m;
+        s.push(Sample {
+            time_ms: (t * 1000.0) as u32,
+            speed_kmh: v * 3.6,
+            ..*x
+        });
+    }
+    Lap::new(number, s.last().unwrap().time_ms + 10, true, LEN, s)
+}
+
+/// Com a volta 1 de uma corrida como referência, a reta da meta conta-se com o carro já lançado: nem
+/// a espera pelas luzes nem o arranque entram na conta. Nunca se diz que há mais tempo do que há.
+#[test]
+fn a_standing_start_does_not_make_the_first_straight_longer() {
+    // Trava-se perto da meta: só há o fim de uma volta e o princípio da outra.
+    let mut curvas = track();
+    curvas[0].apex = 200.0;
+    let (mut parado, mut lancado) = (LiveCoach::new(), LiveCoach::new());
+    assert!(parado.set_reference(partida_parada(1, &curvas)));
+    assert!(lancado.set_reference(make_lap(2, &curvas)));
+    let trava = lancado.braking_zones()[0].brake_m;
+    assert!((100.0..140.0).contains(&trava), "{trava}");
+    for d in [3_700.0, 3_960.0, 3_990.0, 5.0, 60.0] {
+        let ha = lancado.ms_to_next_brake(d).unwrap();
+        let conta = parado.ms_to_next_brake(d).unwrap();
+        assert!(
+            conta <= ha + 40 && conta + 100 >= ha,
+            "{d}: {conta} em vez de {ha}"
+        );
+        // Um sítio depois da primeira travagem, na volta que vem.
+        let (ha, conta) = (
+            lancado.ms_until(d, 1_200.0).unwrap(),
+            parado.ms_until(d, 1_200.0).unwrap(),
+        );
+        assert!(conta <= ha + 40 && conta + 300 >= ha, "{d}: {conta} {ha}");
+    }
+    // Longe da meta, tanto faz.
+    assert!(
+        parado
+            .ms_until(1_000.0, 1_500.0)
+            .unwrap()
+            .abs_diff(lancado.ms_until(1_000.0, 1_500.0).unwrap())
+            < 40
+    );
+}
+
+/// O tempo da volta fica pronto quando muda a referência ou as travagens: nunca é o de outra.
+#[test]
+fn the_lap_clock_always_belongs_to_the_reference_in_use() {
+    let certo = |c: &LiveCoach, quando: &str| {
+        let r = c.reference();
+        let t = r.map_or_else(Timing::default, |r| Timing::of(r, c.braking_zones()));
+        assert_eq!(c.timing, t, "{quando}");
+        assert_eq!(c.ms_to_next_brake(100.0).is_some(), r.is_some(), "{quando}");
+    };
+    let p = DriverPrefs::default();
+    let mut c = LiveCoach::new();
+    certo(&c, "sem referência");
+    c.on_lap_closed(&make_lap(1, &track()), &p);
+    certo(&c, "primeira volta");
+    // Trava-se sempre no mesmo sítio, até uma volta melhor travar a primeira curva noutro. Só quando
+    // outra volta (mais lenta: a referência fica) faz o mesmo é que a travagem muda.
+    for n in [2, 3] {
+        c.on_lap_closed(&make_lap(n, &track()), &p);
+    }
+    let travava = c.braking_zones()[0].brake_m;
+    let mut tarde = track();
+    tarde[0].decel = 200.0;
+    c.on_lap_closed(&make_lap(4, &tarde), &p);
+    certo(&c, "outra referência");
+    assert_eq!(c.braking_zones()[0].brake_m, travava);
+    tarde[2].accel = 8.0;
+    c.on_lap_closed(&make_lap(5, &tarde), &p);
+    certo(&c, "outra travagem");
+    assert_ne!(c.braking_zones()[0].brake_m, travava);
+    assert_eq!(c.reference().unwrap().number, 4);
+    let mut oficial = c.reference().unwrap().clone();
+    oficial.time_estimated = true;
+    assert!(c.set_reference(oficial.clone()));
+    oficial.time_estimated = false;
+    oficial.time_ms += 500;
+    c.on_lap_completed(&oficial);
+    assert_eq!(c.reference().unwrap().time_ms, oficial.time_ms);
+    certo(&c, "tempo oficial");
+    c.set_condition(Condition::HeavyRain);
+    certo(&c, "chuva");
+    c.set_condition(Condition::Dry);
+    certo(&c, "seco outra vez");
+    c.forget_laps_from(0);
+    certo(&c, "flashback");
 }

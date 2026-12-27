@@ -4,7 +4,9 @@ use super::*;
 use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
+mod a_tempo;
 mod cenas;
+mod conselheiros;
 mod cruzamentos;
 mod diretor;
 mod especialistas;
@@ -692,6 +694,8 @@ fn other_buttons_and_another_action_do_nothing() {
         conversa: false,
         passou: false,
         topic: None,
+        obrigatoria: false,
+        later_m: None,
     });
     assert!(p.set_talk_action(2));
     assert!(!p.set_talk_action(13));
@@ -852,6 +856,8 @@ fn the_newest_button_events_are_kept() {
         conversa: false,
         passou: false,
         topic: None,
+        obrigatoria: false,
+        later_m: None,
     });
     let mut t = 0;
     for _ in 0..70 {
@@ -3834,6 +3840,8 @@ fn the_same_button_on_both_sources_counts_once() {
         conversa: false,
         passou: false,
         topic: None,
+        obrigatoria: false,
+        later_m: None,
     });
     p.set_talk_source(TalkSource::Wheel);
     // Toque: o evento do jogo chega um pouco depois do volante.

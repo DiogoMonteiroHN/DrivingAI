@@ -6,7 +6,11 @@
 //!
 //! Com `rivais`, os dados dos outros carros estão ligados; sem ele estão desligados, como na app
 //! até o servidor dizer que os quer.
+//!
+//! Com `frases` em vez das voltas, conta o que o engenheiro diz por volta e por tema em três corridas
+//! inventadas (ver `frases`); com `frases textos`, mostra também cada frase.
 
+mod frases;
 mod simulador;
 
 use std::time::Instant;
@@ -64,6 +68,10 @@ fn intervalo(v: &[usize]) -> String {
 }
 
 fn main() {
+    // `-- frases` (ou `-- frases textos`): conta o que o piloto ouve, em vez de medir o custo.
+    if std::env::args().nth(1).as_deref() == Some("frases") {
+        return frases::contar(std::env::args().nth(2).as_deref() == Some("textos"));
+    }
     let arg = |i: usize| std::env::args().nth(i).and_then(|a| a.parse().ok());
     let voltas = arg(1).unwrap_or(10u16).clamp(1, 78) as u8;
     let pista_m: u16 = arg(2).unwrap_or(5_000);

@@ -49,10 +49,35 @@ pub struct RaceNow {
     pub weather: u8,
 }
 
+impl RaceNow {
+    /// O jogo deu uma janela de paragem que serve nesta corrida.
+    fn has_window(&self) -> bool {
+        let ideal = self.pit_window.0;
+        ideal > 0 && ideal < self.total_laps
+    }
+
+    /// É a última volta da janela: [`WINDOW_LAST`] só é verdade nesta volta. Não a há numa janela de uma
+    /// volta só, nem na que acaba com a corrida.
+    pub fn window_ends_this_lap(&self) -> bool {
+        let (ideal, latest) = self.pit_window;
+        self.has_window() && latest > ideal && latest < self.total_laps && self.lap == latest
+    }
+
+    /// [`WINDOW_OPEN`] ainda serve: a janela está aberta e não é altura de dizer que acaba.
+    pub fn window_is_open(&self) -> bool {
+        let (ideal, latest) = self.pit_window;
+        self.has_window()
+            && (ideal..=latest.max(ideal)).contains(&self.lap)
+            && !self.window_ends_this_lap()
+    }
+}
+
 /// Lembra o plano em pista; cada momento diz-se uma vez.
 #[derive(Debug, Default)]
 pub struct RaceFollow {
     open_said: bool,
+    /// Ninguém ouviu [`WINDOW_OPEN`]: enquanto a janela não chega à última volta, ainda serve.
+    open_missed: bool,
     last_said: bool,
     /// Já se disse neste Safety Car (volta a poder dizer-se no próximo).
     sc_said: bool,
@@ -69,6 +94,19 @@ impl RaceFollow {
         Self::default()
     }
 
+    /// Esta frase saiu da fila sem se ouvir: não conta como dita, e volta a dizer-se se o momento
+    /// dela ainda não tiver passado.
+    pub fn unheard(&mut self, text: &str) {
+        match text {
+            WINDOW_OPEN => (self.open_said, self.open_missed) = (false, true),
+            WINDOW_LAST => self.last_said = false,
+            SC_PIT => self.sc_said = false,
+            // Como se a chuva fraca começasse outra vez.
+            RAIN_INTERS => (self.rain_seen, self.weather) = (false, Some(0)),
+            _ => {}
+        }
+    }
+
     /// As frases a dizer com este estado (normalmente nenhuma).
     pub fn update(&mut self, r: &RaceNow) -> Vec<&'static str> {
         let mut out = Vec::new();
@@ -79,20 +117,15 @@ impl RaceFollow {
         let (ideal, latest) = r.pit_window;
         let ha_voltas = r.lap.saturating_add(NOT_IN_LAST_LAPS) < r.total_laps;
         let por_parar = r.pit_stops == 0 && !r.in_pits;
-        let janela = ideal > 0 && ideal < r.total_laps;
-        if janela && por_parar && r.lap == ideal && !self.open_said {
+        let janela = r.has_window();
+        let ainda = r.lap == ideal || self.open_missed && r.lap > ideal && r.lap < latest;
+        if janela && por_parar && ainda && !self.open_said {
             out.push(WINDOW_OPEN);
         }
         if janela && r.lap >= ideal {
             self.open_said = true;
         }
-        if janela
-            && por_parar
-            && latest > ideal
-            && latest < r.total_laps
-            && r.lap == latest
-            && !self.last_said
-        {
+        if por_parar && r.window_ends_this_lap() && !self.last_said {
             out.push(WINDOW_LAST);
         }
         if janela && r.lap >= latest {
@@ -169,6 +202,52 @@ mod tests {
         // A app ligada a meio da janela: não se diz "aberta" atrasado.
         let mut f = RaceFollow::new();
         assert!(f.update(&race(13)).is_empty());
+    }
+
+    /// O que não se ouviu volta a dizer-se, enquanto servir.
+    #[test]
+    fn what_nobody_heard_is_said_again_while_it_is_useful() {
+        // A janela aberta: em qualquer volta dela menos a última, que tem a sua frase.
+        let depois = |lap: u8, muda: &dyn Fn(&mut RaceNow)| {
+            let mut f = RaceFollow::new();
+            assert_eq!(f.update(&race(12)), [WINDOW_OPEN]);
+            f.unheard(WINDOW_OPEN);
+            let mut r = race(lap);
+            muda(&mut r);
+            let ditas = f.update(&r);
+            assert!(f.update(&r).is_empty(), "uma vez");
+            ditas
+        };
+        for lap in 12..16 {
+            assert_eq!(depois(lap, &|_| ()), [WINDOW_OPEN], "{lap}");
+        }
+        assert_eq!(depois(16, &|_| ()), [WINDOW_LAST]);
+        assert!(depois(17, &|_| ()).is_empty());
+        assert!(depois(13, &|r| r.pit_stops = 1).is_empty(), "já parou");
+        // A última volta da janela, o Safety Car e a chuva: enquanto for essa volta, ele estiver em
+        // pista e chover fraco.
+        let outra = |primeira: RaceNow, texto: &str, segunda: RaceNow| {
+            let mut f = RaceFollow::new();
+            // Tempo seco antes, sem nada a dizer.
+            f.update(&race(1));
+            assert_eq!(f.update(&primeira), [texto]);
+            assert!(f.update(&primeira).is_empty());
+            f.unheard(texto);
+            f.update(&segunda)
+        };
+        assert_eq!(outra(race(16), WINDOW_LAST, race(16)), [WINDOW_LAST]);
+        assert!(outra(race(16), WINDOW_LAST, race(17)).is_empty());
+        let sc = |lap: u8, safety_car: u8| RaceNow {
+            safety_car,
+            ..race(lap)
+        };
+        assert_eq!(outra(sc(9, 1), SC_PIT, sc(10, 1)), [SC_PIT]);
+        assert!(outra(sc(9, 1), SC_PIT, sc(10, 0)).is_empty());
+        let chuva = |weather: u8| RaceNow { weather, ..race(5) };
+        assert_eq!(outra(chuva(3), RAIN_INTERS, chuva(3)), [RAIN_INTERS]);
+        for w in [1, 4] {
+            assert!(outra(chuva(3), RAIN_INTERS, chuva(w)).is_empty(), "{w}");
+        }
     }
 
     #[test]
