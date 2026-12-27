@@ -124,9 +124,9 @@ fn clip_a_serio_no_windows() {
     assert!(!s.parou, "a captura parou: {:?}", s.falha);
     println!("primeiro vídeo aos {} ms", g.agora_ms());
 
-    // Um momento com o "antes" todo gravado, como os que a app pede.
-    let quando = Duration::from_millis(Perfil::normal().antes_ms + 5_000);
-    std::thread::sleep(quando.saturating_sub(Duration::from_millis(g.agora_ms())));
+    // Um momento com o "antes" todo gravado, como os que a app pede. Conta-se desde o primeiro vídeo: sem placa
+    // gráfica, a captura já demorou 22 s a dá-lo, e contado desde o arranque o clip só tinha o que veio a seguir.
+    std::thread::sleep(Duration::from_millis(Perfil::normal().antes_ms + 5_000));
     g.momento_agora(TipoMomento::VoltaRecorde);
     let clip = esperar(Duration::from_secs(25), || {
         g.eventos().into_iter().next().map(|e| match e {
