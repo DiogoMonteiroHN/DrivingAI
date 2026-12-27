@@ -211,10 +211,11 @@ impl Site {
         let (seen, best) = (&mut target.seen, &best.seen);
         match kind {
             Finding::BrakesLate { .. } => *seen = *best,
-            // Nunca mais tarde do que travou na melhor.
-            Finding::BrakesEarly { .. } => seen.brake_m = seen.brake_m.min(best.brake_m),
             Finding::LateThrottle { .. } => seen.throttle_m = seen.throttle_m.min(best.throttle_m),
-            Finding::SlowApex { .. } | Finding::Gear { .. } => {}
+            // Nunca mais tarde do que travou na melhor.
+            Finding::BrakesEarly { .. } | Finding::SlowApex { .. } | Finding::Gear { .. } => {
+                seen.brake_m = seen.brake_m.min(best.brake_m);
+            }
         }
         target
     }
@@ -423,10 +424,20 @@ impl Open {
         (last.lap.wrapping_sub(aim) < 100).then_some(last.how)
     }
 
+    /// Na última passagem travou depois do sítio, e foi por isso que passou devagar ou com outra mudança:
+    /// pedir-lho logo a seguir era o remédio contrário ([`Priorities::habits`]).
+    fn late_instead(&self) -> bool {
+        let target = &self.c.target.seen;
+        let late = |c: &Corner| c.braked && target.braked && c.brake_m > target.brake_m + THERE_M;
+        is_effect(&self.c.finding) && self.judged.last().is_some_and(|j| late(&j.seen))
+    }
+
     /// Ainda não se disse, ou não melhorou e só se disse uma vez.
     fn wants_tip(&self) -> bool {
         self.told.is_empty()
-            || self.told.len() < usize::from(MAX_TOLD) && self.answer() == Some(Verdict::Bad)
+            || self.told.len() < usize::from(MAX_TOLD)
+                && self.answer() == Some(Verdict::Bad)
+                && !self.late_instead()
     }
 
     /// Já se ouviu, falta a segunda vez, e na volta `lap` já se passou lá sem correr bem. (Se a última
@@ -528,6 +539,11 @@ impl Candidate {
     fn advice_topic(&self) -> Topic {
         crate::live::topic_of(Some(&self.finding))
     }
+}
+
+/// Este problema pode vir de se ter travado tarde?
+fn is_effect(f: &Finding) -> bool {
+    matches!(f, Finding::SlowApex { .. } | Finding::Gear { .. })
 }
 
 /// Um problema com o tamanho a meio dos que se mediram (`all` são todos do mesmo tipo).
@@ -1096,15 +1112,12 @@ impl Priorities {
             // Acelerar tarde vê-se contra o costume: contra uma só passagem, era sorte vezes de mais.
             let throttle = matches!(kind, Finding::LateThrottle { .. });
             let against = if throttle { &usual.seen } else { &target.seen };
-            // Quem trava depois do ponto passa devagar por isso: mais velocidade era o remédio errado. Vale o
-            // mais cedo dos dois: se a segunda melhor também travou tarde, o meio já é tarde.
-            let effect = matches!(kind, Finding::SlowApex { .. } | Finding::Gear { .. });
-            let there = target.seen.brake_m.min(best.seen.brake_m);
-            let late = |c: &Corner| c.brake_m > there + THERE_M;
+            // Quem trava depois do ponto passa devagar por isso: mais velocidade era o remédio errado.
+            let late = |c: &Corner| c.brake_m > target.seen.brake_m + THERE_M;
             let this = |c: &Corner| {
                 let mut all = findings(c, against).into_iter();
                 all.find(|f| discriminant(f) == discriminant(kind) && can_be_told(f))
-                    .filter(|_| !(effect && late(c)))
+                    .filter(|_| !(is_effect(kind) && late(c)))
             };
             let seen: Vec<Finding> = bad.iter().filter_map(|p| this(&p.seen)).collect();
             // Uma mudança de caixa não tem meio.
@@ -1445,7 +1458,7 @@ impl Priorities {
             .judged
             .last()
             .is_some_and(|j| j.lap == h.lap && j.how == Verdict::Bad);
-        if !bad || h.box_now || !o.wants_tip() {
+        if !bad || o.late_instead() || h.box_now || !o.wants_tip() {
             return None;
         }
         let call = self.tip(h, false, coach, prefs)?;
@@ -1699,7 +1712,9 @@ impl Priorities {
                     .collect()
             };
             let mine = since(w.apex_m, None);
-            if !end && mine.len() < PASSES && self.lap.wrapping_sub(w.told.aim) < WITHIN_LAPS {
+            // (O que se ouviu para a volta seguinte ainda não tem passagens: também espera.)
+            let old = (WITHIN_LAPS..128).contains(&self.lap.wrapping_sub(w.told.aim));
+            if !end && !old && mine.len() < PASSES {
                 left.push(w);
                 continue;
             }
