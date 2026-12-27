@@ -1393,6 +1393,31 @@ fn the_shadow_measures_what_the_tip_was_worth() {
     }
 }
 
+/// Um conselho que se ouve numa volta para a seguinte (a primeira curva, ou à saída) também se mede.
+#[test]
+fn the_shadow_also_measures_a_tip_for_the_next_lap() {
+    use CallTiming::{AfterCorner, BeforeCorner};
+    for (curva, quando) in [(8, BeforeCorner), (2, BeforeCorner), (8, AfterCorner)] {
+        let erro = (curva, Acelera(40.0), 300.0);
+        let mut c = Corrida::com(&[], 0);
+        c.prefs.race_timing = quando;
+        c.mais(&[erro], 4);
+        let dita = c.ditas.iter().filter(|d| d.1 > 0.0).map(|d| d.0);
+        assert_eq!(dita.collect::<Vec<_>>(), [6], "{curva} {quando:?}");
+        c.mais(&[], PASSES + 1);
+        let linhas = c.p.take_shadow();
+        let [l] = &linhas[..] else {
+            panic!("{curva} {quando:?}: {linhas:?}");
+        };
+        let [("antes_ms", antes), ("depois_ms", depois), ..] = l.values[..] else {
+            panic!("{l:?}");
+        };
+        assert_eq!(l.corner, Some(curva));
+        // (O da curva 8 dito na reta apanha ainda a passagem má dessa volta.)
+        assert!((antes - 300.0).abs() < 5.0 && depois.abs() < 5.0, "{l:?}");
+    }
+}
+
 /// O que se guarda tem limite, por muito comprida que a corrida seja.
 #[test]
 fn what_is_kept_has_a_limit() {
@@ -1904,6 +1929,73 @@ fn the_second_time_it_asks_for_what_is_still_missing() {
         (6, "A seguir, curva 8: trava 60 metros mais cedo."),
         (7, "boa travagem"),
     ]);
+}
+
+/// Ouviu "leva mais velocidade" (ou a mudança) e na passagem seguinte travou tarde, e foi por isso que passou
+/// devagar: pedir-lho outra vez era o remédio contrário. Quando voltar a travar no sítio, já se pode.
+#[test]
+fn who_brakes_late_after_the_tip_is_not_asked_for_more_speed_again() {
+    for (erro, pede) in [
+        (Devagar(12.0), "leva mais velocidade."),
+        (Mudanca(4), "faz a curva em 2.ª."),
+    ] {
+        // As voltas 3 a 5 com o erro, e as seguintes também a travar estes metros tarde.
+        let corre = |segunda: f32, quando: CallTiming, tarde: &[f32]| {
+            let mut c = Corrida::nova();
+            c.prefs.race_timing = quando;
+            c.da(&[]);
+            c.da(&[(8, Tarde(segunda), 50.0)][..usize::from(segunda > 0.0)]);
+            c.mais(&[(8, erro, 300.0)], 3);
+            c.ditas.clear();
+            for &m in tarde {
+                let erros = [(8, erro, 300.0), (8, Tarde(m), 0.0)];
+                c.da(&erros[..1 + usize::from(m > 0.0)]);
+            }
+            let ditas = c.frases().into_iter().filter(|f| f.1.contains(pede));
+            ditas.map(|f| f.0).collect::<Vec<_>>()
+        };
+        let antes = |tarde: &[f32]| corre(0.0, CallTiming::BeforeCorner, tarde);
+        for m in [0.0, 3.0] {
+            assert_eq!(antes(&[m; 3]), [6, 7], "a travar no sítio, {m}");
+        }
+        for m in [10.0, 30.0] {
+            assert_eq!(antes(&[m; 5]), [6], "{m}");
+            assert_eq!(antes(&[m, 0.0, 0.0]), [6, 8], "{m}");
+        }
+        // A segunda melhor passagem travou 18 m tarde: conta o sítio da melhor, e não o meio das duas.
+        let antes = |tarde: &[f32]| corre(18.0, CallTiming::BeforeCorner, tarde);
+        assert_eq!(antes(&[0.0; 3]), [6, 7]);
+        assert_eq!(antes(&[12.0; 5]), [6]);
+        // À saída da curva em que travou tarde também não, nem da primeira vez.
+        let saida = |tarde: &[f32]| corre(0.0, CallTiming::AfterCorner, tarde);
+        assert_eq!(saida(&[0.0; 3]), [6, 7]);
+        assert_eq!(saida(&[30.0, 0.0]), [7]);
+        assert_eq!(saida(&[0.0, 30.0]), [6]);
+    }
+}
+
+/// Nas voltas boas só levanta o pé. Depois do conselho tocou no travão, já mais à frente: isso não é travar
+/// tarde, e passou devagar na mesma.
+#[test]
+fn lifting_and_braking_are_not_compared() {
+    let mut c = Corrida::nova();
+    for n in 1..=8 {
+        let erros = [(8, Devagar(12.0), 300.0)];
+        let l = volta(n, &erros[..usize::from(n > 2)]);
+        let mut s = l.samples().to_vec();
+        let na_8 = |x: &&mut Sample| (onde(8) - 200.0..onde(8)).contains(&x.distance_m);
+        let levanta = onde(8) - 60.0;
+        for x in s.iter_mut().filter(na_8) {
+            x.brake = f32::from(n > 5 && x.distance_m > levanta);
+        }
+        let l = Lap::new(n, l.time_ms, true, LEN, s);
+        c.troco(&l, 0.0..LEN);
+        c.fecha(&l);
+        let p = c.p.sites[3].passes.last().unwrap().seen;
+        assert_eq!((p.braked, p.brake_m > levanta), (n > 5, n > 5), "{n}");
+    }
+    let velocidade = "A seguir, curva 8: leva mais velocidade.";
+    c.confere(&[(6, "anúncio 8"), (6, velocidade), (7, velocidade)]);
 }
 
 /// Já ouviu o conselho e entretanto fez a curva melhor do que nunca: o elogio e a segunda vez contam com essa.
