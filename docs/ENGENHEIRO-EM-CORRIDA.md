@@ -664,9 +664,14 @@ Se a frase tem um tema e uma negação sem verbo de falar, é uma **queixa**. Se
 
 Os temas já calados por engano não se ligam sozinhos: mostram-se na janela ("Temas calados: Pneus, Travagem", com um botão "Voltar a ligar" em cada um).
 
-### Palavras curtas
-Em palavras com menos de 10 letras não se aceita nenhum erro de letra, como hoje. O que o reconhecimento costuma ouvir em vez de "box" entra numa **lista fechada por língua**, tirada de
-gravações de teste e nunca inventada à secretária. **Ainda não há gravações: a lista está vazia e só conta a palavra certa.**
+### O que o reconhecimento escreve mal
+O texto lê-se primeiro à letra. Em palavras com menos de 10 letras não se aceita nenhum erro de letra. Só o que assim não se percebe passa por isto:
+1. **Lista fechada de trocas por língua** (`voice_request/trocas.rs`): "fox" por "box", por exemplo. Tirada de gravações de teste com vozes sintéticas, nunca inventada à secretária. É a única
+via que vale para ordens, e só se a frase inteira ficar um pedido de paragem. Não muda o modo nem aceita o número de uma volta.
+2. **A pergunta mais parecida pelo som** (`voice_request/parecido.rs`), com um limite e uma margem para a segunda. Só dá perguntas: "passo na próxima volta" está quase colado a "paro na próxima volta".
+
+As frases do próprio engenheiro, apanhadas das colunas, não são pedidos (`voice_request/eco.rs`). "Box, box" e "Modo corrida" são iguais às do piloto e não se distinguem pelo texto. Às vezes, numa
+palavra só, o reconhecimento escreve noutro alfabeto ("Бокс" por "box"): o texto chega como veio, e a lista sabe lê-lo.
 
 ### Contratos
 
@@ -698,11 +703,11 @@ Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), 
 `pipeline/src/pedidos.rs` (novo): recebe `on_driver_said` e guarda a intenção (a volta em que vale) e as últimas 16 mudanças dela, com o sítio de cada uma, para um flashback as desfazer. É o quinto conselheiro. Em `lib.rs` ficam as
 ligações. As respostas usam `Message::reply()`, cada pergunta com a sua chave (`voice_reply.fuel`…), e as da paragem com a delas (`voice_reply.box`).
 `Pipeline::escrito(&Message)` dá o texto do ecrã de uma frase; `ultima_resposta()` dá-o logo que ele pergunta; `paragem()` dá os factos de antes de parar.
-`stt/src/recognizer.rs::vocabulary`: "box, boxes, parar, combustível, pneus, bateria, última volta, carro da frente, carro de trás, onde perco tempo, quantas voltas faltam" e o equivalente nas outras 3 línguas.
+`stt`: o modelo é o Parakeet (`model.rs`), num processo à parte (`helper.rs`), carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
 App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
-`engineer/{voice_request,voice_request/falas,voice_request/falas/paragem,voice_request/falas/palavras,answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/recognizer.rs`, `app/src/{main,agent}.rs`,
+`engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco},answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer}.rs`, `app/src/{main,agent,ouvido}.rs`,
 `app/ui/{index.html,app.js,textos.js}`, `docs/localizacao/textos-app.md`. A correção da queixa: `engineer/src/prefs.rs`.
 
 ### Testes
@@ -719,7 +724,7 @@ App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com
 - `pipeline/src/tests/pedidos_e_pneus.rs`: tudo o que se cruza com o P4 (a mesma frase uma só vez, a ordem em vigor, o combustível a poupar, a volta da paragem, a paragem daqui a poucas voltas e o flashback que desfaz as duas coisas).
 
 ### O que confirma no jogo
-O tempo do microfone e o acerto com o jogo a correr (as falas dos testes são inventadas à secretária, e o vocabulário do reconhecimento ficou maior); se `next_front_wing` muda quando ele mexe na asa no
+O tempo que o microfone leva a abrir, e o acerto com um piloto a falar e o jogo a correr (os testes usam vozes sintéticas); se `next_front_wing` muda quando ele mexe na asa no
 menu das boxes; e se a regra dos dois compostos se aplica nas corridas em que o jogo dá uma janela de paragem.
 
 ---

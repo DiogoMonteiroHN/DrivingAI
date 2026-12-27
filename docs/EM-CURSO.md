@@ -21,6 +21,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 ## Conta A (produto: agente, cloud, site)
 
 - Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493) e as prioridades (#497) já estão no `main`. A seguir: pedidos por voz com pneus e combustível — ramo `passo/corrida-pneus` (traz também o `passo/corrida-pedidos`); a frase sobre a passagem que acabou de custar tempo — ramo `passo/corrida-passagem`; bateria — ramo `passo/corrida-bateria` (Conta A, 27/12)
+- Ouvir e perceber o piloto, para a App 0.2.5: reconhecimento de voz novo (Parakeet) e pedidos mal ouvidos — ramo `passo/corrida-ouvir` (traz também o `passo/corrida-perceber`; parte do #499, já no `main`) (Conta A, 27/12)
 
 ## Conta B (línguas, vozes, marketing)
 

@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **26/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **27/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -20,6 +20,35 @@
   - **Por ver no jogo:** Safety Car, flashbacks, ar sujo atrás de outro carro, e as corridas curtas, onde quase não há voltas para comparar.
 - **Perguntas por voz (P2).** Sem dado, ouve "Tens os detalhes no painel." e o ecrã diz porquê. A app nunca pede a paragem no jogo: só lembra.
   - **Limites:** nunca se experimentou com microfone e jogo a correr. As falas dos testes foram escritas por nós. Sem resposta própria ainda: "aguento com estes pneus até ao fim?", "como está o carro?", "que pneus ponho?". Depois de "fico em pista" não se ouve "Última volta da janela" até ele voltar a pedir a paragem.
+- **Ouvir e perceber o piloto (ramo `passo/corrida-ouvir`, por juntar).** O reconhecimento passou do Whisper para o Parakeet: 485 MB, descarregados uma vez, em segundo plano. Continua tudo no PC, agora num processo à parte que só fica carregado durante a corrida. O que ele escreve mal ("fox" por "box") lê-se com uma lista fechada, e uma pergunta também pela mais parecida. Uma ordem nunca sai de uma parecença.
+  - **Medido a 27/12, do som até ao pedido.** Em Linux e com vozes sintéticas: não são pilotos. "Antes" é o reconhecimento da 0.2.4 com o intérprete que já estava no ramo; a 0.2.4 que está publicada ainda nem conhece quase nenhum destes pedidos.
+
+    | Antes → agora | pt-PT | pt-BR | es-ES | en-GB |
+    |---|---|---|---|---|
+    | Letras erradas, 293 frases gravadas da app | 24,5 → 1,2 % | 11,4 → 1,0 % | 10,3 → 0,7 % | 8,4 → 1,4 % |
+    | As mesmas, com ruído de motor forte (inventado) | 38,2 → 3,6 % | 20,1 → 1,1 % | 22,2 → 0,8 % | 13,6 → 2,3 % |
+    | Pedidos percebidos, 264 frases que não serviram para afinar | 6 → 50 % | 29 → 61 % | 57 → 90 % | 65 → 86 % |
+    | As mesmas, com ruído forte | 8 → 41 % | 22 → 47 % | 35 → 88 % | 59 → 82 % |
+
+    A meta de 70 % em pt-PT não se atingiu. A única voz de Portugal que havia para testar é fraca.
+  - **Trocas:** nenhuma ordem falsa em 2466 gravações de pedidos (as mesmas frases com vários ruídos e vozes) nem em 402 de conversa; 13 pedidos saíram como outra pergunta.
+  - **Tempo e memória:** 0,38 s por pedido, e 9 em cada 10 abaixo de 0,49 s (antes 0,33 e 0,37 s). Com a máquina muito ocupada por outros programas, 1 a 1,5 s. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" ainda não os conta.
+  - **O maior risco: o início da frase cortado.** Se ele fala antes de o microfone abrir, perde-se o "não": "Não vou às boxes" passa a "Vou às boxes", e fica uma paragem combinada. Ele ouve "A paragem pede-se no jogo." em vez de "Fica fora.".
+
+    | O que se tirou à frase (237 frases) | pt-PT | pt-BR | es-ES | en-GB | Ordens trocadas |
+    |---|---|---|---|---|---|
+    | Nada | 60 % | 75 % | 94 % | 94 % | 0 |
+    | 100 ms no início | 31 % | 60 % | 77 % | 75 % | 7 |
+    | 200 ms no início | 27 % | 42 % | 58 % | 56 % | 10 |
+    | 300 ms no início | 26 % | 33 % | 52 % | 27 % | 9 |
+    | 100 ms no fim | 58 % | 69 % | 90 % | 83 % | 0 |
+    | 200 ms no fim | 41 % | 65 % | 79 % | 71 % | 0 |
+    | 300 ms no fim | 25 % | 46 % | 56 % | 52 % | 1 |
+    | Voz muito mais baixa (menos 20 dB) | 56 % | 73 % | 94 % | 94 % | 0 |
+
+    Com o ruído mais forte do que a voz, não percebe nada e pede para repetir.
+  - **Por decidir, para o início cortado** (`stt/src/mic.rs`; nada disto está feito): (1) escrever no registo quantos ms passam entre o botão e o primeiro som, para saber se o problema existe; (2) preparar o microfone no início da corrida, parado, e só o ligar com o botão: continua a não ouvir nada fora dele; (3) se já há fala nos primeiros 50 ms, pedir para repetir em vez de aceitar uma ordem de parar (nas gravações apanhava 22 das 26 erradas e recusava 2 de 174 certas, mas recusa também 27 em 33 de quem fala no instante em que o microfone abre); (4) ouvir mais 200 ms depois de largar o botão. Microfone sempre aberto não se propõe.
+  - **Falta confirmar com um microfone e um piloto a sério:** se percebe a voz do Diogo; quanto demora o microfone a abrir, também com auscultadores Bluetooth; se apanha a voz do engenheiro pelas colunas ("Box, box" e "Modo corrida" são iguais às do piloto); o efeito nos fps. **No Windows nada foi corrido:** a descarga pela app, o processo à parte e o antivírus.
 - **Pneus e combustível (P4).** Em corridas simuladas em que falta combustível e o piloto obedece, 28 em 160 ainda acabam sem ele (na 0.2.4 eram 138); nenhuma delas depois de ouvir que já chegava.
   - **Limites:** os números (45 % e 60 % de desgaste, 0,2 voltas de folga) são nossos. A temperatura dos pneus à saída das boxes, a janela de paragem e o combustível no fim da corrida estão por ver no jogo. No iRacing, ACC e LMU só fala do que o jogo publica.
   - **Por decidir:** com um carro a menos de 1 s, mesmo só atrás, as prioridades não dão conselhos de curva (secção 16 do desenho).
