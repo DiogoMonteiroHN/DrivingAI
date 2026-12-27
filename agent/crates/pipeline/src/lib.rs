@@ -953,6 +953,11 @@ impl Pipeline {
         matches!(self.session_kind, SessionKind::Race)
     }
 
+    /// O engenheiro está a falar.
+    pub fn speaking(&self, now_ms: u64) -> bool {
+        now_ms < self.speaking_until_ms
+    }
+
     /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
     pub fn saying_critical(&self) -> bool {
         self.speaking_until_ms != 0 && self.arbiter.current_priority() == Some(Priority::Critical)
@@ -1598,7 +1603,7 @@ impl Pipeline {
             .current_samples()
             .last()
             .map_or(f32::NAN, |s| s.distance_m);
-        let speaking = now_ms < self.speaking_until_ms;
+        let speaking = self.speaking(now_ms);
         if !speaking && self.speaking_until_ms != 0 {
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;

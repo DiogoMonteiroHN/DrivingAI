@@ -508,12 +508,23 @@ impl Pipeline {
     /// vai ouvir (PT-PT), para o registo; `None` se só se repete a última frase. O texto do ecrã está em
     /// [`Self::escrito`] e, já, no ecrã ao vivo.
     pub fn on_driver_said(&mut self, heard: &str, now_ms: u64) -> Option<String> {
+        self.said(heard, false, now_ms)
+    }
+
+    /// Como [`Self::on_driver_said`], quando à frase pode faltar um bocado (quem a gravou é que sabe). O que
+    /// decide a paragem não se aceita assim: ele ouve "Não percebi, podes repetir?". O resto faz-se na mesma.
+    pub fn on_driver_said_cut(&mut self, heard: &str, now_ms: u64) -> Option<String> {
+        self.said(heard, true, now_ms)
+    }
+
+    fn said(&mut self, heard: &str, cut: bool, now_ms: u64) -> Option<String> {
         let pede = match voice_request::interpret(heard, self.lingua) {
             VoiceRequest::Ask(_)
                 if voice_request::wants_topic_back(heard, self.lingua, &self.prefs) =>
             {
                 VoiceRequest::Free(heard.trim().to_string())
             }
+            r if cut && r.decides_stop() => VoiceRequest::Unknown,
             r => r,
         };
         self.arbiter.driver_heard();

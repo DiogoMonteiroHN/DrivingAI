@@ -5,16 +5,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use drivingai_stt::{Audio, Heard, Launch, Listener, MODEL, SAMPLE_RATE, Verified};
+use drivingai_stt::{Audio, Launch, Listener, MODEL, SAMPLE_RATE, Verified, What};
 
 mod comum;
 use comum::{model_path, sound};
 
-fn wait(l: &Listener) -> Heard {
+fn wait(l: &Listener) -> What {
     let t = Instant::now();
     while t.elapsed() < Duration::from_secs(90) {
         if let Some(h) = l.try_heard() {
-            return h;
+            return h.what;
         }
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -81,11 +81,12 @@ fn the_helper_answers_and_survives_being_killed() {
         l.submit(Audio {
             mono: sound("pt-PT", "prefs.mode.corrida"),
             rate: SAMPLE_RATE,
+            ..Audio::default()
         })
         .unwrap();
         wait(l)
     };
-    let heard = Heard::Text("Modo corrida.".into());
+    let heard = What::Text("Modo corrida.".into());
 
     // Fora das corridas: arranca para responder e sai logo a seguir.
     assert_eq!(ask(&l), heard);
@@ -104,9 +105,10 @@ fn the_helper_answers_and_survives_being_killed() {
     l.submit(Audio {
         mono: vec![0.0; 32_000],
         rate: SAMPLE_RATE,
+        ..Audio::default()
     })
     .unwrap();
-    assert_eq!(wait(&l), Heard::Nothing);
+    assert_eq!(wait(&l), What::Nothing);
 
     // Acabou a corrida: sai da memória. E sai também quando a app fecha.
     l.keep_loaded(false);
@@ -127,5 +129,5 @@ fn the_helper_answers_and_survives_being_killed() {
         },
         "pt-PT",
     );
-    assert!(matches!(ask(&l), Heard::Failed(_)));
+    assert!(matches!(ask(&l), What::Failed(_)));
 }

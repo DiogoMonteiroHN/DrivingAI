@@ -121,6 +121,43 @@ fn box_is_remembered_once_a_lap_and_in_two_laps_at_most() {
 }
 
 /// Pedido aos 90 % da volta: já não dá nesta.
+/// "Não vou às boxes" sem o princípio é "Vou às boxes": de uma frase que pode vir cortada não se tira nenhuma
+/// decisão sobre a paragem. O resto faz-se na mesma.
+#[test]
+fn a_cut_sentence_never_decides_the_stop() {
+    let ordens = [
+        "Vou às boxes.",
+        "Box.",
+        "Vou parar.",
+        "Paro na próxima volta.",
+        "Vou parar na volta doze.",
+        "Fico em pista.",
+        "Mais uma volta.",
+        "Cancela.",
+    ];
+    let mut e = em(4, 0.3 * LEN, (0, 0));
+    for diz in ordens {
+        let r = e.p.on_driver_said_cut(diz, e.now);
+        assert_eq!(r.as_deref(), Some(NOT_UNDERSTOOD), "{diz}");
+        assert_eq!(pedida(&e), None, "{diz}");
+    }
+    // A mesma frase inteira vale, e as cortadas também não mudam o que ele já pediu.
+    pede(&mut e, "Vou parar na volta seis.");
+    for diz in ordens {
+        e.p.on_driver_said_cut(diz, e.now);
+        assert_eq!(pedida(&e), Some(6), "{diz}");
+    }
+    for diz in PERGUNTAS {
+        let r = e.p.on_driver_said_cut(diz, e.now).expect("há resposta");
+        assert_ne!(r, NOT_UNDERSTOOD, "{diz}");
+    }
+    let r =
+        e.p.on_driver_said_cut("Posso pedir a paragem por aqui?", e.now);
+    assert_ne!(r.as_deref(), Some(NOT_UNDERSTOOD));
+    let r = e.p.on_driver_said_cut("Modo atacar.", e.now);
+    assert_eq!(r.as_deref(), Some("Modo atacar."));
+}
+
 #[test]
 fn box_too_late_in_the_lap_is_for_the_next_one() {
     let mut e = em(3, 3_600.0, (0, 0));

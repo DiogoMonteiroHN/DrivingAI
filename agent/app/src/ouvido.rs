@@ -235,8 +235,8 @@ fn descarregar(agent: &Agent, pasta: &Path) -> Verified {
     }
 }
 
-/// Quando é que o modelo fica carregado: durante a corrida, para a primeira pergunta não esperar
-/// por ele, e só para quem fala com o engenheiro e tem memória para isso.
+/// Quando é que o microfone fica preparado e o modelo carregado: durante a corrida, para nenhuma pergunta
+/// esperar por eles, e só para quem fala com o engenheiro (o modelo, só com memória para isso).
 #[derive(Debug, Default)]
 pub struct Corrida {
     /// O piloto já falou desde que a app abriu.
@@ -246,8 +246,13 @@ pub struct Corrida {
 }
 
 impl Corrida {
-    /// `ultimo`: há quanto tempo chegou o último pacote do jogo. `botao`: há um botão do volante
-    /// escolhido e ligado. `livre`: quanta memória há livre.
+    /// Está a correr e pode falar com o engenheiro: o microfone fica preparado (sem ouvir). `ultimo`: há
+    /// quanto tempo chegou o último pacote do jogo. `botao`: há um botão do volante escolhido e ligado.
+    pub fn usa_a_voz(&self, ultimo: Option<Duration>, botao: bool) -> bool {
+        a_correr(ultimo) && (botao || self.falou)
+    }
+
+    /// O modelo fica carregado. `livre`: quanta memória há livre.
     pub fn carregar(
         &mut self,
         ultimo: Option<Duration>,
@@ -258,7 +263,7 @@ impl Corrida {
             self.memoria = None;
             return false;
         }
-        (botao || self.falou)
+        self.usa_a_voz(ultimo, botao)
             && *self
                 .memoria
                 .get_or_insert_with(|| livre().is_none_or(|b| b >= MEMORIA_LIVRE))
@@ -375,5 +380,20 @@ mod tests {
         assert!(c.carregar(agora, true, muita));
         // Sem se saber, carrega (como antes).
         assert!(Corrida::default().carregar(agora, true, || None));
+    }
+
+    /// O microfone segue a mesma regra, e não depende da memória que houver.
+    #[test]
+    fn o_microfone_so_fica_preparado_em_corrida_e_para_quem_fala() {
+        let agora = Some(Duration::ZERO);
+        let mut c = Corrida::default();
+        assert!(!c.usa_a_voz(None, true));
+        assert!(!c.usa_a_voz(agora, false));
+        assert!(!c.carregar(agora, true, || Some(1_000_000_000)));
+        assert!(c.usa_a_voz(agora, true));
+        c.falou = true;
+        assert!(c.usa_a_voz(agora, false));
+        assert!(c.usa_a_voz(Some(Duration::from_secs(59)), false));
+        assert!(!c.usa_a_voz(Some(LARGAR), true));
     }
 }

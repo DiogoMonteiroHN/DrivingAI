@@ -16,6 +16,7 @@ use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, Topic, speech};
 use drivingai_live::{LiveConfig, LiveHub, LiveServer};
 use drivingai_pipeline::{CarroNaJanela, Game, Pipeline, Source};
+use drivingai_stt::What;
 use drivingai_telemetry_acc::AccSource;
 use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
@@ -713,18 +714,29 @@ impl Agent {
         &self.log
     }
 
-    /// O modelo do reconhecimento fica carregado durante a corrida e sai da memória no fim (ver
-    /// [`crate::ouvido::Corrida`]). Barato: chama-se a cada pacote.
+    /// O modelo do reconhecimento fica carregado, e o microfone preparado (sem ouvir), durante a corrida;
+    /// no fim largam-se (ver [`crate::ouvido::Corrida`]). Barato: chama-se a cada pacote.
     fn manter_ouvido(s: &mut Inner) {
         let Some(l) = s.ouvido.as_mut() else { return };
-        l.keep_loaded(s.corrida.carregar(
-            s.last_packet.map(|t| t.elapsed()),
-            s.volante == Estado::Ligado,
-            drivingai_syscheck::memoria_livre,
-        ));
+        let ultimo = s.last_packet.map(|t| t.elapsed());
+        let botao = s.volante == Estado::Ligado;
+        l.keep_ready(s.corrida.usa_a_voz(ultimo, botao));
+        l.keep_loaded(
+            s.corrida
+                .carregar(ultimo, botao, drivingai_syscheck::memoria_livre),
+        );
     }
 
-    /// O microfone segue o botão: abre logo ao carregar, fecha ao largar (e manda
+    /// Diz uma frase. Se ainda se ouvia o fim de uma pergunta, acaba antes: o microfone não apanha a voz
+    /// do engenheiro.
+    fn dizer(&self, s: &mut Inner, said: Speech) {
+        if let Some(l) = s.ouvido.as_mut() {
+            l.hush();
+        }
+        self.speaker.say(said);
+    }
+
+    /// O microfone segue o botão: começa a ouvir ao carregar, acaba logo depois de largar (e manda
     /// reconhecer) ou quando o botão fica preso. O que se ouviu vai para o engenheiro.
     /// Nada aqui espera pelo microfone nem pelo reconhecimento (corre na thread da
     /// telemetria).
@@ -739,9 +751,10 @@ impl Agent {
         for ev in events {
             match ev {
                 PttEvent::TalkEnd { .. } => {
-                    if let Err(e) = l.release() {
-                        s.pipe.on_driver_not_heard();
-                        self.log.warn("microfone", e);
+                    l.release();
+                    // Com o engenheiro a falar, o fim da pergunta trazia a voz dele.
+                    if s.pipe.speaking(now_ms) {
+                        l.hush();
                     }
                 }
                 PttEvent::Repeat | PttEvent::Stuck => l.cancel(),
@@ -767,10 +780,18 @@ impl Agent {
             heard.push(h);
         }
         for h in heard {
-            match h {
-                drivingai_stt::Heard::Text(t) => {
+            if let Some(n) = h.note {
+                self.log.info("microfone", n);
+            }
+            match h.what {
+                What::Text(t) => {
+                    let resposta = if h.cut {
+                        s.pipe.on_driver_said_cut(&t, now_ms)
+                    } else {
+                        s.pipe.on_driver_said(&t, now_ms)
+                    };
                     // O que o piloto disse não vai para o registo (só a resposta).
-                    match s.pipe.on_driver_said(&t, now_ms) {
+                    match resposta {
                         Some(r) => {
                             // A resposta escrita vê-se já: a voz espera por uma reta.
                             if let Some(t) = s.pipe.ultima_resposta() {
@@ -783,8 +804,8 @@ impl Agent {
                             .info("microfone", "pedido por voz → repete a última frase"),
                     }
                 }
-                drivingai_stt::Heard::Nothing => s.pipe.on_driver_not_heard(),
-                drivingai_stt::Heard::Failed(e) => {
+                What::Nothing => s.pipe.on_driver_not_heard(),
+                What::Failed(e) => {
                     s.pipe.on_driver_not_heard();
                     self.log.warn("microfone", e);
                 }
@@ -930,7 +951,7 @@ impl Agent {
                             if !resumo.is_empty() {
                                 let texto = resumo.join(" ");
                                 let said = self.plan_conversation(&mut s, &texto);
-                                self.speaker.say(said);
+                                self.dizer(&mut s, said);
                                 self.log.info("engenheiro", "resumo do fim da sessão");
                                 s.last_radio = texto;
                             }
@@ -972,7 +993,7 @@ impl Agent {
                 dur += GENERATED_MARGIN;
             }
             s.pipe.set_speech_duration(now_ms, dur);
-            self.speaker.say(said);
+            self.dizer(s, said);
             s.last_radio = s.pipe.escrito(&m).unwrap_or(m.text);
         }
         // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
@@ -983,7 +1004,7 @@ impl Agent {
             let texto = resumo.join(" ");
             let said = self.plan_conversation(s, &texto);
             s.pipe.set_speech_duration(now_ms, said.duration());
-            self.speaker.say(said);
+            self.dizer(s, said);
             self.log.info("engenheiro", "resumo do fim da sessão");
             s.last_radio = texto;
         }
@@ -992,7 +1013,7 @@ impl Agent {
             let said = self.plan_conversation(s, &texto);
             s.pipe
                 .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-            self.speaker.say(said);
+            self.dizer(s, said);
             s.last_radio = texto;
         }
         // Plano de corrida antes da partida (não é tempo real: voz da conversa).
@@ -1005,7 +1026,7 @@ impl Agent {
             let said = self.plan_conversation(s, &texto);
             s.pipe
                 .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-            self.speaker.say(said);
+            self.dizer(s, said);
             self.log.info("engenheiro", "plano de corrida");
             s.last_radio = texto;
         }
@@ -1286,7 +1307,7 @@ impl Agent {
             return false;
         }
         s.pipe.set_conversation_duration(now_ms, said.duration());
-        self.speaker.say(said);
+        self.dizer(&mut s, said);
         s.last_radio = s.pipe.na_lingua(text).unwrap_or_else(|| text.to_string());
         true
     }
@@ -1308,7 +1329,7 @@ impl Agent {
         let said = self.plan_conversation(&mut s, text);
         s.pipe
             .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-        self.speaker.say(said);
+        self.dizer(&mut s, said);
         s.last_radio = text.to_string();
         true
     }

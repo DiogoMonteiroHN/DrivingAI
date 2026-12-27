@@ -117,6 +117,30 @@ pub enum VoiceRequest {
     Unknown,
 }
 
+impl VoiceRequest {
+    /// Uma ordem ou uma decisão sobre a paragem. Sem o princípio da frase pode ser a contrária: "Não vou às
+    /// boxes" fica "Vou às boxes".
+    pub fn decides_stop(&self) -> bool {
+        match self {
+            Self::BoxNow
+            | Self::BoxNextLap
+            | Self::BoxOn(_)
+            | Self::WantsStop
+            | Self::StayOut
+            | Self::NotThisLap
+            | Self::Cancel => true,
+            Self::Repeat
+            | Self::HowToStop
+            | Self::Ask(_)
+            | Self::AskOtherCar
+            | Self::Complaint { .. }
+            | Self::Command(_)
+            | Self::Free(_)
+            | Self::Unknown => false,
+        }
+    }
+}
+
 /// A queixa que o piloto fez ([`VoiceRequest::Complaint`]), se foi uma queixa: o tema e a curva. Não é
 /// uma queixa: uma pergunta, um pedido para calar um tema ou para voltar a falar dele, nem "não te
 /// preocupes com os pneus".

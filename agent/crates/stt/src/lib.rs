@@ -1,9 +1,11 @@
 //! Ouvir o piloto (passo 8, parte 2): o piloto segura o botão do volante, fala, larga, e o
 //! engenheiro responde.
 //!
-//! - **Microfone** ([`mic`]): só abre enquanto o botão está carregado e fecha logo ao largar
-//!   (ou se o botão ficar preso). O som fica só na memória, nunca no disco, e é apagado
-//!   depois de reconhecido.
+//! - **Microfone** ([`mic`]): só ouve enquanto o botão está carregado e mais 200 ms (nada disso se foi um
+//!   toque ou se o botão ficou preso). Durante a corrida fica preparado, parado, para não perder o princípio
+//!   da frase. O som fica só na memória, nunca no disco, e é apagado depois de reconhecido.
+//! - **Princípio da frase** ([`onset`]): se já se falava quando o som começou, a frase pode vir cortada, e
+//!   quem a recebe fica a saber.
 //! - **Reconhecimento local** ([`recognizer`]): Parakeet da NVIDIA (transcribe.cpp) no PC, só
 //!   CPU e com 2 threads. Corre só depois de o piloto largar o botão. Nenhum áudio vai para a
 //!   cloud.
@@ -21,12 +23,13 @@ pub mod helper;
 pub mod listener;
 pub mod mic;
 pub mod model;
+pub mod onset;
 pub mod recognizer;
 pub mod resample;
 
 pub use helper::Launch;
-pub use listener::{Heard, Listener};
-pub use mic::{Audio, MicError, Recording};
+pub use listener::{Heard, Listener, What};
+pub use mic::{Audio, MicError};
 pub use model::{MODEL, ModelFile, Verified};
 pub use recognizer::{Recognizer, SttError};
 
