@@ -20,5 +20,7 @@ drivingai-live = { path = "../live" }
 drivingai-extras = { path = "../extras" }
 
 [dev-dependencies]
+drivingai-lapfile = { path = "../lapfile" }
 drivingai-recording = { path = "../recording" }
 drivingai-voice = { path = "../voice" }
+serde_json = "1"

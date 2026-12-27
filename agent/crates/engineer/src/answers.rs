@@ -5,20 +5,21 @@
 //! Só se diz o que se mediu. O texto do ecrã diz também o que não se sabe, na língua da voz.
 
 use crate::Lingua;
-use crate::car_health::{SAVE_FUEL, WORN, WORN_PCT};
+use crate::car_health::{SAVE_FUEL, WORN, WORN_PCT, fuel_too_close};
 use crate::race_follow::WINDOW_OPEN;
 use crate::speech::Recorded;
 use crate::speech::corrida::{
-    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, LONGE_DO_DA_FRENTE,
-    LONGE_DO_DE_TRAS, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PERDESTE_MAIS, PNEUS_BEM,
-    SEM_VOLTA_VALIDA, VER_PAINEL, com_numero, ultima_volta,
+    BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, COMBUSTIVEL_A_JUSTA,
+    EM_PRIMEIRO, FICA_FORA, JA_PARASTE, LONGE_DO_DA_FRENTE, LONGE_DO_DE_TRAS, MAIS_DE_METADE,
+    MENOS_DE_METADE, MODO_MEDIO, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PERDESTE_MAIS, PNEUS_BEM,
+    PNEUS_NAO_AGUENTAM, SEM_VOLTA_VALIDA, VER_PAINEL, com_numero, ultima_volta,
 };
 use crate::stint::{FINE_SLACK_PCT, READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
 use crate::voice_request::{Question, best_lap_call};
 
 /// Bateria baixa: até isto (%), com a conta do ecrã ao vivo.
 pub const BATTERY_LOW_PCT: f32 = 15.0;
-/// "Bateria a meio": entre estes (%). De fora fica o que não é baixo, nem meio, nem cheio: diz-o o ecrã.
+/// "Bateria a meio": entre estes (%). Fora disto, sem ser baixa nem cheia, tem mais ou menos de metade.
 pub const BATTERY_HALF_PCT: std::ops::RangeInclusive<f32> = 30.0..=70.0;
 /// Bateria cheia: a partir disto (%), com a mesma conta. O máximo visto na sessão não serve: quem nunca
 /// passou de 75 % ouvia sempre que estava cheia.
@@ -26,6 +27,11 @@ pub const BATTERY_FULL_PCT: f32 = 90.0;
 
 /// "Onde perdeste mais tempo" só se diz de uma curva que custe pelo menos isto (ms) por volta.
 pub const LOSS_WORTH_MS: f32 = 60.0;
+/// No ecrã só aparece uma curva que custe pelo menos isto (ms) por volta: com menos lia-se "0,0 s".
+pub const LOSS_SHOWN_MS: f32 = 50.0;
+/// Uns pneus que chegassem ao fim da corrida com tanto (%) não aguentam até lá. ⚠️ Primeira estimativa, por
+/// confirmar com dados do jogo.
+pub const NOT_TO_END_PCT: f32 = 80.0;
 
 /// Onde se perde tempo nas últimas voltas do stint, para a melhor passagem do piloto em cada curva.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -80,6 +86,8 @@ pub struct Facts {
     /// Janela de paragem do jogo (volta ideal, última).
     pub pit_window: Option<(u8, u8)>,
     pub pit_stops: u8,
+    /// Só usou um composto e a regra pede dois: a paragem obrigatória ainda está por fazer.
+    pub compound_due: bool,
     /// A volta em que o piloto pediu para parar.
     pub asked_stop: Option<u8>,
     /// Já vai no fim da volta: nesta já não dá para entrar nas boxes.
@@ -103,10 +111,16 @@ pub struct Facts {
     /// O do pior daqui a umas voltas, ou no fim da corrida se é antes ([`crate::stint::Stint::wear_soon`]).
     pub tyres_soon: Option<f32>,
     pub battery_pct: Option<f32>,
+    /// O gasto e o recuperado (MJ) na última volta que fechou.
+    pub battery_lap: Option<(f32, f32)>,
+    /// Deixou o modo de energia forte ligado sem razão ([`crate::energy::EnergyCoach::forgot_mode`]).
+    pub mode_left_on: bool,
     /// Comparam-se as curvas de umas voltas com as das outras (em corrida, sem ser em modo de qualificação).
     pub compares_corners: bool,
     /// `None`: ainda não há voltas que cheguem.
     pub losses: Option<Losses>,
+    /// Ouviu há menos de uma volta que uma curva lhe tinha custado tempo: qual, e os ms que se disseram.
+    pub just_lost: Option<(u8, f32)>,
 }
 
 /// Uma resposta: o que se ouve (texto em PT-PT, sempre gravado) e o que o ecrã mostra (na língua da
@@ -353,12 +367,14 @@ fn fuel(f: &Facts, l: Lingua) -> Reply {
         Lingua::EsEs => format!("{nome} para {voltas} vueltas más."),
         Lingua::EnGb => format!("{nome} for {voltas} more laps."),
     };
+    // Voltas inteiras: nunca se promete mais do que há.
+    let n = laps.floor() as u8;
     let missing = f.fuel_to_go.map(|n| n - laps).filter(|n| *n > 0.0);
     if f.fuel_short {
         let screen = missing.map_or(screen.clone(), |n| format!("{screen} {}", short_by(n, l)));
         return (Some(SAVE_FUEL.into()), screen);
     }
-    if missing.is_some() {
+    if missing.is_some() || f.fuel_to_go.is_some_and(|t| fuel_too_close(laps, t)) {
         // Pode ser só o erro da medida: não se diz que chega, nem se pede para poupar.
         let t = [
             "À justa para chegar ao fim.",
@@ -366,10 +382,9 @@ fn fuel(f: &Facts, l: Lingua) -> Reply {
             "Muy justo para llegar al final.",
             "Only just enough to finish.",
         ];
-        return (None, format!("{screen} {}", escolhe(l, t)));
+        let say = COMBUSTIVEL_A_JUSTA.into();
+        return (Some(say), format!("{screen} {}", escolhe(l, t)));
     }
-    // Voltas inteiras: nunca se promete mais do que há.
-    let n = laps.floor() as u8;
     let say = (n >= 1).then(|| StintCall::FuelLaps(n).text());
     (say, screen)
 }
@@ -416,7 +431,7 @@ fn gap(ahead: bool, f: &Facts, l: Lingua) -> Reply {
                 "Vas primero.",
                 "You are in first place.",
             ];
-            return (None, escolhe(l, t).into());
+            return (Some(EM_PRIMEIRO.into()), escolhe(l, t).into());
         }
         let t = [
             "não se sabe a distância.",
@@ -526,6 +541,16 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         };
         return (say, screen);
     }
+    if f.pit_stops > 0 && f.compound_due {
+        // Parou por um dano, com o mesmo composto: "Já paraste." soava a paragem feita.
+        let t = [
+            "Já paraste. Falta usar outro composto.",
+            "Você já parou. Falta usar outro composto.",
+            "Ya has parado. Falta usar otro compuesto.",
+            "You have already stopped. You still have to use another compound.",
+        ];
+        return (None, escolhe(l, t).into());
+    }
     if f.pit_stops > 0 {
         // A janela que o jogo dá pode ainda ser a da paragem que já se fez.
         let t = [
@@ -534,7 +559,7 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
             "Ya has parado. El juego no dice la vuelta de la próxima parada.",
             "You have already stopped. The game does not give the next stop lap.",
         ];
-        return (None, escolhe(l, t).into());
+        return (Some(JA_PARASTE.into()), escolhe(l, t).into());
     }
     let Some((ideal, latest)) = f.pit_window else {
         let t = [
@@ -609,6 +634,8 @@ fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
         Some(SAVE_TYRES)
     } else if f.rear_tyres {
         Some(REAR_TYRES)
+    } else if last && end.is_some_and(|e| e.1 >= NOT_TO_END_PCT) {
+        Some(PNEUS_NAO_AGUENTAM)
     } else {
         (fine && !f.tyres_doubt).then_some(PNEUS_BEM)
     };
@@ -664,8 +691,30 @@ fn at_the_end(end: Option<(Option<f32>, f32)>, l: Lingua) -> String {
     }
 }
 
-/// Onde perdeu mais tempo: a pior curva diz-se, as seguintes vêem-se.
+/// "Há pouco perdeste 0,2 s na curva 8.", com as mesmas décimas que ouviu.
+fn just_lost((corner, ms): (u8, f32), l: Lingua) -> String {
+    let s = decimal((ms / 100.0).floor() / 10.0, l);
+    match l {
+        Lingua::PtPt => format!("Há pouco perdeste {s} s na curva {corner}."),
+        Lingua::PtBr => format!("Há pouco você perdeu {s} s na curva {corner}."),
+        Lingua::EsEs => format!("Hace poco has perdido {s} s en la curva {corner}."),
+        Lingua::EnGb => format!("A moment ago you lost {s} s in corner {corner}."),
+    }
+}
+
+/// Onde perdeu mais tempo: a pior curva diz-se, as seguintes vêem-se. Quem acabou de ouvir o que uma curva lhe
+/// custou não ouve que perde pouco em todas.
 fn where_losing(f: &Facts, l: Lingua) -> Reply {
+    let (say, screen) = where_on_average(f, l);
+    match f.just_lost {
+        Some(j) if screen.is_empty() => (say, just_lost(j, l)),
+        Some(j) => (say, format!("{} {screen}", just_lost(j, l))),
+        None => (say, screen),
+    }
+}
+
+/// O mesmo, com o que perde por volta. Ecrã vazio: há uma pior, mas por volta custa pouco.
+fn where_on_average(f: &Facts, l: Lingua) -> Reply {
     let Some(losses) = f.losses else {
         let t = if f.compares_corners {
             [
@@ -686,7 +735,7 @@ fn where_losing(f: &Facts, l: Lingua) -> Reply {
     };
     let worst: Vec<(u8, f32)> = losses.worst.into_iter().flatten().collect();
     let curva = escolhe(l, ["curva", "curva", "curva", "corner"]);
-    let todas = worst.iter().filter(|w| w.1 >= LOSS_WORTH_MS / 2.0);
+    let todas = worst.iter().filter(|w| w.1 >= LOSS_SHOWN_MS);
     let todas = todas.map(|(n, ms)| format!("{curva} {n} ({} s)", decimal(ms / 1_000.0, l)));
     let todas = todas.collect::<Vec<_>>().join(", ");
     let nome = escolhe(
@@ -714,7 +763,10 @@ fn where_losing(f: &Facts, l: Lingua) -> Reply {
         };
         return (None, format!("{nome}: {zona}{resto}"));
     }
-    let Some(&(corner, _)) = worst.first().filter(|w| w.1 >= LOSS_WORTH_MS) else {
+    // (A quem ouviu há pouco o que uma curva custou diz-se a pior, mesmo que por volta custe pouco.)
+    let just_heard = f.just_lost.is_some() && losses.unnamed.is_none();
+    let worth = |w: &&(u8, f32)| w.1 >= LOSS_WORTH_MS || just_heard && w.1 > 0.0;
+    let Some(&(corner, _)) = worst.first().filter(worth) else {
         let t = [
             "Nenhuma curva se destaca: perdes pouco em todas.",
             "Nenhuma curva se destaca: você perde pouco em todas.",
@@ -723,10 +775,13 @@ fn where_losing(f: &Facts, l: Lingua) -> Reply {
         ];
         return (None, escolhe(l, t).into());
     };
-    (
-        Some(com_numero(PERDESTE_MAIS, corner)),
-        format!("{nome}: {todas}."),
-    )
+    // (Só vem vazia a quem ouviu há pouco o que uma curva custou: vê isso.)
+    let screen = if todas.is_empty() {
+        todas
+    } else {
+        format!("{nome}: {todas}.")
+    };
+    (Some(com_numero(PERDESTE_MAIS, corner)), screen)
 }
 
 /// Em que lugar vai e quantas voltas faltam: não há frases gravadas para isso, vê-se.
@@ -773,11 +828,34 @@ fn battery(f: &Facts, l: Lingua) -> Reply {
         Some(BATERIA_BAIXA)
     } else if pct >= BATTERY_FULL_PCT {
         Some(BATERIA_CHEIA)
+    } else if BATTERY_HALF_PCT.contains(&pct) {
+        Some(BATERIA_A_MEIO)
+    } else if f.mode_left_on {
+        // O que há a fazer serve-lhe mais do que a conta.
+        Some(MODO_MEDIO)
+    } else if pct > *BATTERY_HALF_PCT.end() {
+        Some(MAIS_DE_METADE)
     } else {
-        BATTERY_HALF_PCT.contains(&pct).then_some(BATERIA_A_MEIO)
+        Some(MENOS_DE_METADE)
     };
     let sinal = if l == Lingua::EnGb { "%" } else { " %" };
-    let screen = format!("{nome}: {}{sinal}.", pct.round() as u8);
+    let mut screen = format!("{nome}: {}{sinal}.", pct.round() as u8);
+    if let Some((spent, got)) = f.battery_lap {
+        let mj = |x: f32| format!("{x:.1}").replace('.', &l.decimal().to_string());
+        let (spent, got) = (mj(spent), mj(got));
+        screen += &match l {
+            Lingua::PtPt => format!(" Na última volta gastaste {spent} MJ e recuperaste {got} MJ."),
+            Lingua::PtBr => {
+                format!(" Na última volta você gastou {spent} MJ e recuperou {got} MJ.")
+            }
+            Lingua::EsEs => {
+                format!(" En la última vuelta gastaste {spent} MJ y recuperaste {got} MJ.")
+            }
+            Lingua::EnGb => {
+                format!(" On the last lap you used {spent} MJ and recovered {got} MJ.")
+            }
+        };
+    }
     (say.map(Into::into), screen)
 }
 

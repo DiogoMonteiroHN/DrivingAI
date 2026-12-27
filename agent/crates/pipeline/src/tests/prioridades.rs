@@ -66,11 +66,12 @@ fn a_repeated_mistake_is_told_twice_on_the_straight_before_it() {
     }
 }
 
-/// Quem erra cada volta numa curva não ouve conselhos: não há nada que se repita. Se perguntar onde perde
-/// tempo, sabe-se, e é o que ouve; o ecrã diz as outras.
+/// Quem erra cada volta numa curva não ouve conselhos: não há nada que se repita. Só ouve o que a pior lhe
+/// custou. Se perguntar onde perde tempo, sabe-se, e é o que ouve; o ecrã diz as outras.
 #[test]
 fn who_never_repeats_a_mistake_can_ask_where_he_loses_time() {
     const ONDE: &str = "Onde é que estou a perder tempo?";
+    const CUSTOU: (u8, &str) = (5, "Curva 1: mais cinco décimas. Passaste devagar.");
     let mais_devagar = |k: usize, kmh: f32| {
         let mut c = TRACK;
         c[k].1 -= kmh;
@@ -82,11 +83,11 @@ fn who_never_repeats_a_mistake_can_ask_where_he_loses_time() {
     let ecra = e.p.ultima_resposta().unwrap();
     assert!(ecra.starts_with("Ainda não há voltas"), "{ecra}");
     e.voltas(3..=3, &TRACK);
-    for (n, k, kmh) in [(4, 1, 12.0), (5, 0, 25.0), (6, 2, 10.0), (7, 1, 6.0)] {
+    for (n, k, kmh) in [(4, 1, 15.0), (5, 0, 25.0), (6, 2, 10.0), (7, 1, 9.0)] {
         e.voltas(n..=n, &mais_devagar(k, kmh));
     }
     e.troco(8, &TRACK, 0.0..300.0, |_, _| ());
-    assert_eq!(de_curvas(&e), [], "{:?}", e.falas);
+    assert_eq!(de_curvas(&e), [CUSTOU], "{:?}", e.falas);
     let r = e.p.on_driver_said(ONDE, e.now).unwrap();
     assert_eq!(r, "Onde perdeste mais tempo foi na curva 1.");
     let ecra = e.p.ultima_resposta().unwrap();
@@ -95,7 +96,7 @@ fn who_never_repeats_a_mistake_can_ask_where_he_loses_time() {
         "{ecra}"
     );
     e.troco(8, &TRACK, 300.0..LEN + 1.0, |_, _| ());
-    assert_eq!(de_curvas(&e), [(8, r.as_str())]);
+    assert_eq!(de_curvas(&e), [CUSTOU, (8, r.as_str())]);
     // Num treino quem compara é o treinador: não há esta conta.
     let mut e = Ensaio::novo(1);
     e.voltas(1..=5, &TRACK);
@@ -745,7 +746,7 @@ fn nothing_is_asked_for_the_lap_after_the_stop() {
 }
 
 /// "Diz-me à saída" vale para as prioridades: diz-se à saída da curva, para a volta seguinte. "Trava mais
-/// tarde" não se diz lá. Fora de corrida fica como estava.
+/// tarde" não se diz lá. Fora de corrida fica como estava. (O que uma curva acabou de custar é sempre lá.)
 #[test]
 fn told_after_the_corner_when_the_driver_asks() {
     let com = |erro: &Corners| {
@@ -763,16 +764,22 @@ fn told_after_the_corner_when_the_driver_asks() {
         let ditas = ditas.map(|f| (f.0, (700.0..1_000.0).contains(&f.1), f.2.clone()));
         ditas.collect::<Vec<_>>()
     };
+    let custou = "Curva 1: mais quatro décimas. Passaste devagar.".to_string();
     let frase = "Curva 1: leva mais velocidade.".to_string();
     assert_eq!(
         com(&devagar()),
-        [(7, true, frase.clone()), (8, true, frase)]
+        [
+            (5, true, custou),
+            (7, true, frase.clone()),
+            (8, true, frase)
+        ]
     );
     assert_eq!(com(&cedo()), []);
 }
 
-/// Fora da primeira curva, diz-se na meta onde se perdeu mais; "só o essencial" não o diz. Quando ele a
-/// faz bem duas vezes seguidas, ouve-o uma vez, à saída.
+/// À primeira vez diz-se o que a curva custou; quando já se repete, na meta, onde se perdeu mais, e na reta
+/// o que fazer. "Só o essencial" só diz o que fazer. Quando ele a faz bem duas vezes seguidas, ouve-o uma
+/// vez, à saída.
 #[test]
 fn from_the_announcement_to_the_praise() {
     let mut erro = TRACK;
@@ -789,9 +796,15 @@ fn from_the_announcement_to_the_praise() {
     let conselho = (8, "A seguir, curva 3: leva mais velocidade.".to_string());
     let elogio = (9, "Curva 3: muito bem, igual à referência.".to_string());
     let anuncio = (8, "Onde perdeste mais tempo foi na curva 3.".to_string());
+    let custou = "Curva 3: mais três décimas. Passaste devagar.";
     assert_eq!(
         corre(Detail::Normal),
-        [anuncio, conselho.clone(), elogio.clone()]
+        [
+            (5, custou.into()),
+            anuncio,
+            conselho.clone(),
+            elogio.clone()
+        ]
     );
     assert_eq!(corre(Detail::Minimal), [conselho, elogio]);
 }
@@ -822,6 +835,32 @@ fn the_best_lap_with_a_braking_priority_open() {
     // Se nessa volta já não travou cedo, não falta nada.
     melhor[0] = TRACK[0];
     assert_eq!(com(false, &melhor), ["Boa volta!"]);
+}
+
+/// O elogio que já diz a curva da prioridade cala o anúncio dela, que ainda espera pelo estado do carro: senão
+/// ouvia a mesma curva três vezes na mesma volta, com o conselho.
+#[test]
+fn the_praise_that_names_the_corner_replaces_the_announcement() {
+    // Trava cedo na 3, e na 11 faz as outras duas melhor do que nunca.
+    let mut erro = TRACK;
+    erro[2].3 = 18.0;
+    let mut melhor = erro;
+    melhor[0].1 += 8.0;
+    melhor[1].1 += 16.0;
+    let mut e = Ensaio::corrida();
+    e.voltas(1..=8, &TRACK);
+    e.voltas(9..=10, &erro);
+    e.voltas(11..=11, &melhor);
+    e.voltas(12..=12, &[melhor[0], melhor[1], TRACK[2]]);
+    let da_3: Vec<_> = e.falas.iter().filter(|f| f.2.contains("curva 3")).collect();
+    let da_3: Vec<_> = da_3.iter().map(|f| (f.0, f.2.as_str())).collect();
+    assert_eq!(
+        da_3,
+        [
+            (12, "Boa volta! Mas ainda há tempo na travagem da curva 3."),
+            (12, "A seguir, curva 3: trava 15 metros mais tarde."),
+        ]
+    );
 }
 
 /// Um aviso sai no mesmo sítio com e sem um conselho a tocar: corta-o. E com um carro lento ou parado mais
@@ -1041,7 +1080,8 @@ fn the_best_lap_only_asks_for_what_can_still_be_asked() {
         e.voltas(8..=10, &cedo());
         muda(&mut e);
         e.voltas(11..=11, &melhor);
-        e.volta(12, &TRACK, depois);
+        // As outras duas continuam bem: nenhuma acabou de custar tempo.
+        e.volta(12, &[TRACK[0], melhor[1], melhor[2]], depois);
         let ditas = e.falas.iter().filter(|f| f.2.starts_with("Boa volta"));
         ditas.map(|f| (f.0, f.2.clone())).collect::<Vec<_>>()
     };

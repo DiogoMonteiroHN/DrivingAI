@@ -7,10 +7,10 @@
 
 use drivingai_core::Lap;
 use drivingai_engineer::arbiter::{BEFORE_BRAKE_MS, CORNER_KEY, HURRIED_MS};
-use drivingai_engineer::car_health::{FuelState, SAVE_FUEL};
+use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, asks_to_save_fuel, fuel_too_close};
 use drivingai_engineer::fuel_lift::lifted_before;
 use drivingai_engineer::priorities::say_slot;
-use drivingai_engineer::speech::corrida::{LEVANTA_O_PE, PNEUS_BEM, com_numero};
+use drivingai_engineer::speech::corrida::{LEVANTA_O_PE, PNEUS_BEM, POUPA_MAIS, com_numero};
 use drivingai_engineer::stint::fuel_laps_said;
 use drivingai_engineer::tyres::{OUT_LAP, OutLap};
 use drivingai_engineer::{
@@ -172,13 +172,15 @@ impl Pneus {
         self.mandou_poupar && p.car_health.fuel_state() == Some(FuelState::Enough)
     }
 
-    /// Para quantas voltas se lhe pode dizer agora que chega, mesmo que deixe de poupar. `None`: não se sabe,
-    /// ou já vai longe na volta e só se podia dizer um número menor do que as que faltam; espera-se pela meta.
+    /// Para quantas voltas se lhe pode dizer agora que chega, mesmo que deixe de poupar. `None`: não se sabe, é
+    /// à justa (se ele perguntasse a seguir, era o que ouvia), ou já vai longe na volta e só se podia dizer um
+    /// número menor do que as que faltam; espera-se pela meta.
     fn chega_para(p: &Pipeline) -> Option<u8> {
         let volta = p.corrida.lap;
-        let n = p.car_health.fuel_laps_now(volta)?.floor();
-        let faltam = p.faltam(volta).filter(|&f| f > 0)?;
-        (n >= f32::from(faltam)).then_some(n as u8)
+        let n = p.car_health.fuel_laps_now(volta)?;
+        let faltam = f32::from(p.faltam(volta).filter(|&f| f > 0)?);
+        let justo = fuel_too_close(n, faltam - p.andou());
+        (n.floor() >= faltam && !justo).then_some(n as u8)
     }
 
     /// O combustível passou a chegar: di-lo com o número deste momento, até o piloto o ouvir.
@@ -373,7 +375,7 @@ impl Conselheiro for Pneus {
         match m.key.as_str() {
             COMBUSTIVEL => {
                 self.falou = Some(volta);
-                if m.text == SAVE_FUEL {
+                if asks_to_save_fuel(&m.text) {
                     self.manda_poupar(volta);
                 } else if p.em_corrida() {
                     p.car_health.fuel_told(volta);
@@ -397,7 +399,7 @@ impl Conselheiro for Pneus {
             }
             SAIDA => self.saida.heard(),
             // Perguntou quanto combustível tem, e ouviu a ordem: está em vigor, como se a ouvisse na meta.
-            k if e_resposta(k) && p.em_corrida() && m.text == SAVE_FUEL => {
+            k if e_resposta(k) && p.em_corrida() && asks_to_save_fuel(&m.text) => {
                 self.falou = Some(volta);
                 self.manda_poupar(volta);
                 p.conselheiros.ordens.fuel = true;
@@ -486,6 +488,22 @@ impl Pipeline {
     /// O piloto ouviu "poupa combustível" e ainda não ouviu que já chega.
     pub(crate) fn mandou_poupar_combustivel(&self) -> bool {
         self.conselheiros.pneus.mandou_poupar
+    }
+
+    /// Como se lhe pede para poupar. A quem já o ouviu e continua a não chegar diz-se isso mesmo: a frase da
+    /// primeira vez, outra vez, parecia que o engenheiro não tinha visto nada. Só se é verdade ao que ele gastou
+    /// depois de o ouvir: a média ainda pode levar voltas de antes.
+    pub(crate) fn pede_combustivel(&self) -> &'static str {
+        let ouviu = self.conselheiros.pneus.mandou_na;
+        let ouviu = ouviu.filter(|_| self.em_corrida() && self.mandou_poupar_combustivel());
+        let nao_chega = ouviu
+            .zip(self.faltam(self.corrida.lap))
+            .is_some_and(|(v, faltam)| self.car_health.short_since(v, faltam.into()));
+        if nao_chega && self.gravadas.can_say(POUPA_MAIS) {
+            POUPA_MAIS
+        } else {
+            SAVE_FUEL
+        }
     }
 
     /// O piloto está a poupar combustível por ordem do engenheiro, e assim chega: quantas voltas o depósito

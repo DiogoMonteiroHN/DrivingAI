@@ -9,8 +9,8 @@
 use drivingai_core::Lap;
 use drivingai_engineer::answers::Losses;
 use drivingai_engineer::arbiter::CORNER_KEY;
-use drivingai_engineer::car_health::{HealthCall, WORN, WORN_PCT};
-use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY};
+use drivingai_engineer::car_health::{HealthCall, WORN, WORN_PCT, asks_to_save_fuel};
+use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, SLIP_KEY};
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::stint::{
     NEW_SET_PCT, REAR_TYRES, SAVE_TYRES, fuel_laps_said, gap_said_ahead,
@@ -29,6 +29,7 @@ mod energia;
 mod pneus;
 mod prioridades;
 
+pub(crate) use energia::da_bateria;
 pub use pneus::CarroNaJanela;
 #[cfg(test)]
 pub(crate) use pneus::LEVANTOU;
@@ -122,15 +123,20 @@ macro_rules! cada_um {
 }
 
 impl Conselheiros {
-    /// O piloto queixou-se de um conselho sobre isto (nesta curva, se a disse): larga-se. `false`: não
-    /// havia nenhum.
-    pub(crate) fn larga(&mut self, topic: Topic, corner: Option<u8>) -> bool {
-        self.prioridades.larga(topic, corner)
+    /// O piloto, que vai `aqui` (volta e metros), queixou-se de um conselho sobre isto, ou do que uma curva
+    /// acabou de lhe custar (nesta curva, se a disse): larga-se. `false`: não havia nenhum.
+    pub(crate) fn larga(&mut self, topic: Topic, corner: Option<u8>, aqui: (u8, f32)) -> bool {
+        self.prioridades.larga(topic, corner, aqui)
     }
 
     /// Onde o piloto perde tempo nas últimas voltas.
     pub(crate) fn onde_perde(&self) -> Option<Losses> {
         self.prioridades.onde_perde()
+    }
+
+    /// A curva que ele ouviu há menos de uma volta que lhe custou tempo, e quanto (ms).
+    pub(crate) fn acabou_de_perder(&self, p: &Pipeline) -> Option<(u8, f32)> {
+        self.prioridades.acabou_de_perder(p)
     }
 
     /// O que se pede agora na curva da prioridade (PT-PT), se se pode pedir.
@@ -186,7 +192,7 @@ impl Pipeline {
     pub(crate) fn conselheiros_ouvida(&mut self, m: &Message, now_ms: u64) {
         match m.key.as_str() {
             k if e_resposta(k) => self.respondeu(m, now_ms),
-            COMBUSTIVEL if m.text == HealthCall::SaveFuel.text() => {
+            COMBUSTIVEL if asks_to_save_fuel(&m.text) => {
                 self.conselheiros.ordens.fuel = true;
             }
             // "Cuidado com a traseira na saída" também é uma ordem: acelerar mais cedo ia contra ela.
@@ -246,8 +252,12 @@ impl Pipeline {
         let distancia = gap_said_ahead(&m.text);
         let mesmo = |x: &Message| match x.key.as_str() {
             STINT | DESGASTE => x.text == m.text,
-            // (As voltas que o combustível dá, contadas de outro sítio, são o mesmo.)
-            COMBUSTIVEL => x.text == m.text || voltas && fuel_laps_said(&x.text).is_some(),
+            // (As voltas que o combustível dá, contadas de outro sítio, são o mesmo. O pedido para o poupar
+            // também, dito de uma maneira ou da outra.)
+            COMBUSTIVEL => {
+                asks_to_save_fuel(&x.text) && asks_to_save_fuel(&m.text)
+                    || voltas && fuel_laps_said(&x.text).is_some()
+            }
             // A distância de agora para o mesmo carro.
             DISTANCIA => distancia.is_some() && gap_said_ahead(&x.text) == distancia,
             ANNOUNCE_KEY => x.text == m.text,
@@ -302,9 +312,10 @@ impl Pipeline {
             PLANO_JANELA | PLANO_ULTIMA | PLANO_SC | PLANO_CHUVA => {
                 self.seguir_plano.unheard(texto);
             }
-            ANNOUNCE_KEY | CONFIRM_KEY => {}
+            ANNOUNCE_KEY | CONFIRM_KEY | SLIP_KEY => {}
             k if k.starts_with(CORNER_KEY) => {}
             LEVANTAR | CHEGA | SAIDA => {}
+            k if da_bateria(k) => {}
             _ => volta = false,
         }
         if volta {
@@ -361,6 +372,18 @@ impl Pipeline {
         }
         let paragens = self.corrida.pit_stops;
         c.ordens.tyres = c.poupa_pneus.is_some_and(|p| p.paragens == paragens);
+    }
+
+    /// As ordens em vigor e as que esperam na fila pela vez: um conselho que as contrariasse saía segundos antes
+    /// delas.
+    fn ordens_e_na_fila(&self) -> Orders {
+        let mut o = self.conselheiros.ordens.clone();
+        for m in self.arbiter.pending() {
+            let texto = m.text.as_str();
+            o.fuel |= m.key == COMBUSTIVEL && asks_to_save_fuel(texto);
+            o.tyres |= m.key == STINT && [SAVE_TYRES, REAR_TYRES].contains(&texto);
+        }
+        o
     }
 
     /// Pneus menos gastos do que quando se mandou poupar são outros, mesmo que o jogo não conte uma paragem

@@ -152,13 +152,51 @@ const FRASES: &[Frase] = &[
 
 pub const ASA_MAIS_UM: &str = "Asa da frente mais um.";
 pub const ASA_MENOS_UM: &str = "Asa da frente menos um.";
+pub const PASSAGEM_TARDE: &str = "Travaste tarde.";
+pub const PASSAGEM_CEDO: &str = "Travaste cedo.";
+pub const PASSAGEM_DEVAGAR: &str = "Passaste devagar.";
+pub const PASSAGEM_ACELERADOR: &str = "Aceleraste tarde.";
+pub const POUPA_MAIS: &str = "Assim não chegas ao fim. Poupa mais combustível.";
+pub const COMBUSTIVEL_A_JUSTA: &str = "Tens combustível à justa.";
+pub const PNEUS_NAO_AGUENTAM: &str = "Os pneus não aguentam até ao fim.";
+pub const JA_PARASTE: &str = "Já paraste.";
+pub const EM_PRIMEIRO: &str = "Vais em primeiro.";
+pub const MAIS_DE_METADE: &str = "Ainda tens mais de metade da bateria.";
+pub const MENOS_DE_METADE: &str = "Tens menos de metade da bateria.";
 
-/// Escritas antes de haver áudio. Já está gravado nas 4 línguas; cada uma passa para [`FRASES`] no passo
-/// que a disser. Sem o pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
+/// Escritas antes de haver áudio. O das cinco primeiras já está gravado nas 4 línguas, e cada uma passa
+/// para [`FRASES`] no passo que a disser. Os quatro fins de [`passagem`] e o que vem a seguir ainda estão por
+/// gravar. Sem o pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
 const POR_GRAVAR: &[Frase] = &[
     Frase(ASA_MAIS_UM, &["wing.front_more"], Manda::Nada),
     Frase(ASA_MENOS_UM, &["wing.front_less"], Manda::Nada),
+    Frase(PASSAGEM_TARDE, &["pass.late"], Manda::Nada),
+    Frase(PASSAGEM_CEDO, &["pass.early"], Manda::Nada),
+    Frase(PASSAGEM_DEVAGAR, &["pass.slow"], Manda::Nada),
+    Frase(PASSAGEM_ACELERADOR, &["pass.throttle"], Manda::Nada),
+    Frase(POUPA_MAIS, &["fuel.still_short"], Manda::Nada),
+    Frase(COMBUSTIVEL_A_JUSTA, &["fuel.just_enough"], Manda::Nada),
+    Frase(PNEUS_NAO_AGUENTAM, &["tyres.not_to_end"], Manda::Nada),
+    Frase(JA_PARASTE, &["pit.already"], Manda::Nada),
+    Frase(EM_PRIMEIRO, &["gap.leading"], Manda::Nada),
+    Frase(MAIS_DE_METADE, &["energy.above_half"], Manda::Nada),
+    Frase(MENOS_DE_METADE, &["energy.below_half"], Manda::Nada),
 ];
+
+/// "mais uma décima." a "mais nove décimas.", com o número por extenso como na gravação.
+const DECIMAS: [&str; 9] = [
+    "uma décima",
+    "duas décimas",
+    "três décimas",
+    "quatro décimas",
+    "cinco décimas",
+    "seis décimas",
+    "sete décimas",
+    "oito décimas",
+    "nove décimas",
+];
+/// Até que curva há gravação.
+const CORNER_MAX: u32 = 30;
 
 /// "A tua última volta foi de 1:23,456.": o tempo diz-se como na volta-alvo ([`crate::target`]).
 const ULTIMA_VOLTA: &str = "A tua última volta foi de";
@@ -175,6 +213,43 @@ pub fn ultima_volta(time_ms: u32) -> Option<String> {
     let alvo = crate::target::target_call(time_ms)?;
     let tempo = alvo.strip_prefix(crate::target::TODAY)?;
     Some(format!("{ULTIMA_VOLTA}{tempo}"))
+}
+
+/// "Curva 8: mais três décimas. Travaste tarde." `causa` é um dos quatro fins; as décimas são de 1 a 9.
+pub fn passagem(curva: u8, decimas: usize, causa: &str) -> String {
+    let quanto = DECIMAS[decimas.clamp(1, DECIMAS.len()) - 1];
+    format!("Curva {curva}: mais {quanto}. {causa}")
+}
+
+/// "Curva 8: mais três décimas.", quando não se vê a causa.
+pub fn so_o_tempo(curva: u8, decimas: usize) -> String {
+    let quanto = DECIMAS[decimas.clamp(1, DECIMAS.len()) - 1];
+    format!("Curva {curva}: mais {quanto}.")
+}
+
+/// Os pedaços de uma [`passagem`], com ou sem a causa ([`so_o_tempo`]).
+fn pedacos_da_passagem(text: &str) -> Option<Vec<String>> {
+    let text = text.strip_prefix("Curva ")?;
+    let (curva, resto) = [": mais ", ", mais "]
+        .iter()
+        .find_map(|sep| text.split_once(sep))?;
+    let (quanto, causa) = match resto.split_once(". ") {
+        Some((quanto, causa)) => (quanto, Some(causa)),
+        None => (resto.strip_suffix('.')?, None),
+    };
+    let n = number(curva).filter(|n| !curva.starts_with('0') && (1..=CORNER_MAX).contains(n))?;
+    let decimas = DECIMAS.iter().position(|d| *d == quanto)? + 1;
+    let fim = match causa {
+        Some(PASSAGEM_TARDE) => Some("pass.late"),
+        Some(PASSAGEM_CEDO) => Some("pass.early"),
+        Some(PASSAGEM_DEVAGAR) => Some("pass.slow"),
+        Some(PASSAGEM_ACELERADOR) => Some("pass.throttle"),
+        Some(_) => return None,
+        None => None,
+    };
+    let mut ids = vec![format!("corner.{n}"), format!("delta.plus.{decimas}")];
+    ids.extend(fim.map(String::from));
+    Some(ids)
 }
 
 /// O número escrito em `text`, se for o texto `modelo` (`Some(None)`: não tem número). Depois do
@@ -209,6 +284,9 @@ pub fn pieces(text: &str) -> Option<Vec<String>> {
         *out.first_mut()? = "voice.last_lap".into();
         return Some(out);
     }
+    if let Some(ids) = pedacos_da_passagem(text) {
+        return Some(ids);
+    }
     let (f, n) = linha(text)?;
     let com = |id: &&str| match n {
         Some(n) => id.replace("{}", &n.to_string()),
@@ -228,6 +306,10 @@ pub fn in_catalog(id: &str) -> bool {
             .strip_prefix("lap.end.")
             .and_then(number)
             .is_some_and(|n| (1..=LAP_END_MAX).contains(&n))
+        || id
+            .strip_prefix("delta.plus.")
+            .and_then(number)
+            .is_some_and(|n| (1..=DECIMAS.len() as u32).contains(&n))
 }
 
 /// O que esta frase manda o piloto fazer. As desta tabela têm-no na linha delas; as outras tiram-no
@@ -274,6 +356,8 @@ fn marca_do_pedaco(id: &str) -> Option<Manda> {
         | "rain.drying" | "rain.in" | "limits.count" | "damage.front_wing" => Manda::Nada,
         "corner" | "corner.next" | "corner.end" | "gap.start" | "gap.ahead" | "gap.behind"
         | "fuel.laps" | "tyres.worn" | "summary.best_lap" | "praise.good_lap" => Manda::Nada,
+        // O que uma curva custou é um facto: não pede nada.
+        "delta.plus" | "pass.late" | "pass.early" | "pass.slow" | "pass.throttle" => Manda::Nada,
         f if [
             "spot.",
             "flag.",

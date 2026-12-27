@@ -7,6 +7,7 @@
 use drivingai_core::{DEFAULT_MICROSECTORS, Lap};
 
 use crate::corners::{Corner, CornerAdvice, compare, renumber_like};
+use crate::energy::EnergyFacts;
 use crate::lingua::Lingua;
 use crate::live::{Condition, MIN_LOSS_MS};
 use crate::official::OfficialCorner;
@@ -69,6 +70,8 @@ pub struct LapFacts<'a> {
     /// Combustível a mais numa corrida inteira: voltas que sobraram, e quantas menos se podem levar
     /// ([`crate::fuel_lift::fuel_too_much`]).
     pub fuel_left: Option<(f32, u8)>,
+    /// A bateria numa corrida que acabou. `None`: não se mediu, ou ainda não acabou.
+    pub energy: Option<EnergyFacts>,
 }
 
 /// As frases do resumo, pela ordem em que se dizem. Vazio se não houver voltas.
@@ -110,6 +113,7 @@ pub fn session_summary(
         let voltas = format!("{}{}{}", d / 10, l.decimal(), d % 10);
         t::sobrou_combustivel(l, &voltas, menos)
     });
+    let sobrou = sobrou.into_iter().chain(battery_facts(facts.energy, l));
     // Só a condição da última volta que conta (a de agora).
     let agora = contam_todas.iter().rev().find_map(|l| cond(l));
     let oficiais: Vec<&Lap> = contam_todas
@@ -168,6 +172,17 @@ pub fn session_summary(
     let alvo = ideal.filter(|&i| i < best.time_ms).unwrap_or(best.time_ms);
     out.push(t::objetivo(l, &spoken_time_in(alvo, l)));
     out
+}
+
+/// A bateria numa corrida: só o que se mediu, sem conselho. Uma vez só não se conta.
+fn battery_facts(e: Option<EnergyFacts>, l: Lingua) -> Vec<String> {
+    let e = e.unwrap_or_default();
+    // Poucas metas em muitas: não é o costume dele.
+    let often = e.low >= 2 && u16::from(e.low) * 5 >= u16::from(e.lines);
+    let low = often.then(|| t::metas_sem_bateria(l, e.low, e.lines));
+    let ran_out = e.ran_out.filter(|(_, laps)| *laps >= 2);
+    let ran_out = ran_out.map(|(corner, laps)| t::ficou_sem_bateria(l, corner, laps));
+    low.into_iter().chain(ran_out).collect()
 }
 
 /// O que correu bem (só factos medidos): quanto se melhorou desde a primeira volta que
@@ -267,6 +282,7 @@ mod tests {
             fair: &|_, _, _, a| Some(a),
             official: &[],
             fuel_left: None,
+            energy: None,
         };
         super::session_summary(laps, &facts, fixed, ended, race, l, traduzir)
     }
@@ -293,6 +309,7 @@ mod tests {
                 fair,
                 official: &[],
                 fuel_left: None,
+                energy: None,
             };
             super::session_summary(&laps, &facts, &[], true, true, PT, &igual)
         };
@@ -324,6 +341,7 @@ mod tests {
                 fair: &|_, _, _, a| Some(a),
                 official: &[],
                 fuel_left,
+                energy: None,
             };
             super::session_summary(&voltas(valid), &facts, &[], true, true, l, &igual)
         };
@@ -363,6 +381,65 @@ mod tests {
             assert!(r.iter().any(|t| t.ends_with(tres)), "{r:?}");
             let r = resumo(true, l, None).join(" ").to_lowercase();
             assert!(!r.contains("combust") && !r.contains("fuel"), "{r}");
+        }
+    }
+
+    /// A bateria: factos, sem conselho, nas 4 línguas, também sem nenhuma volta que conte.
+    #[test]
+    fn the_battery_facts_are_in_the_summary_in_every_language() {
+        let resumo = |valid: bool, l: Lingua, low: u8, lines: u8, ran_out: Option<(u8, u8)>| {
+            let mut laps = vec![make_lap(1, &track()), make_lap(2, &track())];
+            laps.iter_mut().for_each(|x| x.valid = valid);
+            let facts = LapFacts {
+                conditions: &[],
+                fair: &|_, _, _, a| Some(a),
+                official: &[],
+                fuel_left: None,
+                energy: Some(EnergyFacts {
+                    lines,
+                    low,
+                    ran_out,
+                }),
+            };
+            super::session_summary(&laps, &facts, &[], true, true, l, &igual)
+        };
+        for (l, metas, reta) in [
+            (
+                PT,
+                "Passaste 7 de 20 metas com menos de 15 % da bateria.",
+                "Ficaste sem bateria no fim da reta para a curva 8 em 5 voltas.",
+            ),
+            (
+                Lingua::PtBr,
+                "Você passou 7 de 20 vezes na linha com menos de 15 % da bateria.",
+                "Você ficou sem bateria no fim da reta para a curva 8 em 5 voltas.",
+            ),
+            (
+                Lingua::EsEs,
+                "Pasaste 7 de 20 veces por meta con menos del 15 % de la batería.",
+                "Te quedaste sin batería al final de la recta hacia la curva 8 en 5 vueltas.",
+            ),
+            (
+                Lingua::EnGb,
+                "You crossed the line with less than 15% battery on 7 of 20 laps.",
+                "You ran out of battery at the end of the straight into Turn 8 on 5 laps.",
+            ),
+        ] {
+            for valid in [true, false] {
+                let r = resumo(valid, l, 7, 20, Some((8, 5)));
+                for uma in [metas, reta] {
+                    assert_eq!(r.iter().filter(|t| *t == uma).count(), 1, "{r:?}");
+                }
+            }
+            // Uma vez só, ou poucas metas em muitas: não se conta.
+            for r in [
+                resumo(true, l, 1, 3, Some((8, 1))),
+                resumo(true, l, 2, 20, None),
+                resumo(true, l, 0, 0, None),
+            ] {
+                let r = r.join(" ").to_lowercase();
+                assert!(!r.contains("bater") && !r.contains("batter"), "{r}");
+            }
         }
     }
 
@@ -1298,6 +1375,35 @@ mod t {
             ),
             EnGb => format!(
                 "You finished with {voltas} laps of fuel left. For a race like this you can carry {menos} lap{s} less."
+            ),
+        }
+    }
+
+    /// `n` de `de` metas passadas com menos de 15 % ([`crate::answers::BATTERY_LOW_PCT`]).
+    pub fn metas_sem_bateria(l: Lingua, n: u8, de: u8) -> String {
+        match l {
+            PtPt => format!("Passaste {n} de {de} metas com menos de 15 % da bateria."),
+            PtBr => format!("Você passou {n} de {de} vezes na linha com menos de 15 % da bateria."),
+            EsEs => format!("Pasaste {n} de {de} veces por meta con menos del 15 % de la batería."),
+            EnGb => {
+                format!("You crossed the line with less than 15% battery on {n} of {de} laps.")
+            }
+        }
+    }
+
+    pub fn ficou_sem_bateria(l: Lingua, curva: u8, voltas: u8) -> String {
+        match l {
+            PtPt => format!(
+                "Ficaste sem bateria no fim da reta para a curva {curva} em {voltas} voltas."
+            ),
+            PtBr => format!(
+                "Você ficou sem bateria no fim da reta para a curva {curva} em {voltas} voltas."
+            ),
+            EsEs => format!(
+                "Te quedaste sin batería al final de la recta hacia la curva {curva} en {voltas} vueltas."
+            ),
+            EnGb => format!(
+                "You ran out of battery at the end of the straight into Turn {curva} on {voltas} laps."
             ),
         }
     }

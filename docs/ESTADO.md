@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **26/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **27/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -10,19 +10,28 @@
 
 ## App 0.2.5 (por publicar): engenheiro em corrida
 
-**Ainda não publicar:** a base (#493) e as prioridades (#497) já estão no `main`, mas sozinhas dão pouca ajuda a quem não repete os erros. A versão sai com os pedidos por voz, os pneus e o combustível, e a frase sobre a passagem que custou tempo. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
+**Ainda não publicar:** a base (#493), as prioridades (#497) e os pedidos por voz, os pneus e o combustível (#499) já estão no `main`. A versão sai também com a bateria e a frase sobre a passagem que custou tempo, juntas no ramo `passo/corrida-passagem`, e com o reconhecimento de voz novo. **Antes de publicar falta gravar 4 fins de frase nas 4 línguas** (secção 12 do desenho): sem eles essa última frase não se ouve. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
 
 - **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
   - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
   - **Uma correção urgente à 0.2.4** sai de um ramo feito a partir da etiqueta `app-v0.2.4`, não do `main`, até a 0.2.5 sair.
 - **Prioridades (P1, #497).** Só fala de uma curva quando o mesmo erro se repete e custa tempo. Medido em corridas simuladas: 49 em cada 100 ouvem o que fazer (eram 37 antes da afinação), e 9 em cada 100 corridas sem erros repetidos ouvem um conselho a mais (o limite que se queria era 8).
-  - **Limite importante:** a quem não repete os erros quase não diz nada. Por isso a 0.2.5 leva também os pedidos por voz, os pneus e o combustível, e uma frase sobre a passagem que acabou de custar tempo.
+  - **Limite importante:** a quem não repete os erros quase não diz nada. Por isso a 0.2.5 leva também os pedidos por voz, os pneus e o combustível, a bateria, e uma frase sobre a passagem que acabou de custar tempo.
   - **Por ver no jogo:** Safety Car, flashbacks, ar sujo atrás de outro carro, e as corridas curtas, onde quase não há voltas para comparar.
 - **Perguntas por voz (P2).** Sem dado, ouve "Tens os detalhes no painel." e o ecrã diz porquê. A app nunca pede a paragem no jogo: só lembra.
   - **Limites:** nunca se experimentou com microfone e jogo a correr. As falas dos testes foram escritas por nós. Sem resposta própria ainda: "aguento com estes pneus até ao fim?", "como está o carro?", "que pneus ponho?". Depois de "fico em pista" não se ouve "Última volta da janela" até ele voltar a pedir a paragem.
 - **Pneus e combustível (P4).** Em corridas simuladas em que falta combustível e o piloto obedece, 28 em 160 ainda acabam sem ele (na 0.2.4 eram 138); nenhuma delas depois de ouvir que já chegava.
   - **Limites:** os números (45 % e 60 % de desgaste, 0,2 voltas de folga) são nossos. A temperatura dos pneus à saída das boxes, a janela de paragem e o combustível no fim da corrida estão por ver no jogo. No iRacing, ACC e LMU só fala do que o jogo publica.
   - **Por decidir:** com um carro a menos de 1 s, mesmo só atrás, as prioridades não dão conselhos de curva (secção 16 do desenho).
+- **Bateria (P3).** Só no F1 25 com carros de 2026. Fala do Overtake e do modo forte esquecido, uma frase por volta no máximo; tudo o resto só se mede. No resumo, só factos.
+  - **Por ver no jogo:** quando é que o jogo dá e tira o Overtake, e se a frase chega a tempo de o usar; se 5 % de carga é mesmo "vazia"; se a potência a zero a fundo quer dizer sem bateria; e se se percebe que "modo de energia médio" é o do botão. "Ficaste sem bateria nesta reta" continua em silêncio até as voltas guardadas o confirmarem.
+  - **Limite:** onde não há números oficiais da curva diz só "Overtake disponível.".
+- **O que uma curva acabou de custar.** Para quem não repete os erros: um facto à saída da curva, não um pedido. Em corridas simuladas, piloto irregular com erros soltos: 2 frases em 22 voltas, em 88 de cada 100 corridas, com a causa errada em cerca de 1 em cada 100 frases (no pior tipo de corrida medido, 4).
+  - **Falta gravar:** "Travaste tarde.", "Travaste cedo.", "Passaste devagar." e "Aceleraste tarde.", nas 4 línguas, e alguém ouvir as junções. Até lá a app cala-se.
+  - **Limites:** quando falta combustível ouve-se pouco, porque travar cedo é o que se lhe pediu. Nos outros jogos não sai, porque não dizem como está o carro. Quem trava mais de 50 m antes do costume não ouve nada.
+  - **Por ver no jogo:** se a causa que se diz é a que o piloto sente, se a frase chega a tempo ou já noutra curva, e se se percebe que não é uma ordem.
+- **Tudo junto.** Numa corrida simulada de 22 voltas com muita coisa a acontecer ouvem-se 21 ou 22 frases, sem contar segurança e respostas; numa corrida limpa, 8. Onde duas partes queriam dizer coisas opostas ou ao mesmo tempo, há uma regra e um teste (secção 11 do desenho).
+  - **Por ver no jogo:** tudo isto com o jogo a correr. Nada disto se ouviu ainda numa corrida verdadeira.
 
 ## App 0.2.4: travagem sem placas, temas calados, clips e números de curva certos (publicada a 26/12/2026, #495)
 

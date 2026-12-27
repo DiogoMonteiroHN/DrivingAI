@@ -108,6 +108,18 @@ fn a_better_lap_becomes_the_reference() {
     assert_eq!(coach.briefing().len(), 3);
 }
 
+/// Um pacote falso com um tempo de volta absurdo não rebenta a conta da volta seguinte.
+#[test]
+fn an_absurd_reference_time_does_not_overflow() {
+    let boa = make_lap(1, &track());
+    let len = boa.samples().last().unwrap().distance_m;
+    let falsa = Lap::new(1, u32::MAX, true, len, boa.samples().to_vec());
+    let mut coach = LiveCoach::new();
+    assert!(coach.set_reference(falsa));
+    coach.on_lap_closed(&make_lap(2, &track()), &DriverPrefs::default());
+    assert_eq!(coach.reference().unwrap().number, 2);
+}
+
 #[test]
 fn flashback_reevaluates_the_corner() {
     let mut coach = LiveCoach::new();

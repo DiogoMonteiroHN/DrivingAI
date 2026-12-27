@@ -38,6 +38,7 @@
 
 use drivingai_engineer::{
     car_health::WORN_PCT,
+    energy::battery_pct,
     tyres::{COLD_C, HOT_C, HOT_HOLD_MS},
 };
 use drivingai_live::LiveHub;
@@ -53,8 +54,6 @@ use crate::Game;
 
 /// Intervalo mínimo entre dois painéis.
 pub(crate) const INTERVALO_MS: u64 = 500;
-/// Energia que o regulamento da F1 deixa usar da bateria (J): ver o topo do ficheiro.
-const BATERIA_J: f32 = 4.0e6;
 /// Tempo do F1 a partir do qual está a chover.
 const CHUVA: u8 = 3;
 /// "Frios" fica no ecrã este tempo depois da última vez abaixo do limite, para não piscar
@@ -123,6 +122,11 @@ impl Recolha {
             ultimo: self.ultimo,
             ..Self::default()
         };
+    }
+
+    /// A bateria já teve carga nesta sessão, com este carro.
+    pub(crate) fn bateria_vista(&self) -> bool {
+        self.bateria_vista
     }
 
     /// Lê um pacote. Barato: só copia uns números.
@@ -440,12 +444,10 @@ fn combustivel(e: &CarStatus, tipo: SessionKind) -> Option<Combustivel> {
     })
 }
 
-/// A bateria em percentagem do que o regulamento deixa usar; `None` acima disso ou com um valor estragado.
+/// A bateria em percentagem do que o regulamento deixa usar: a conta é a do engenheiro, para o ecrã e a voz
+/// nunca discordarem. `None` acima disso ou com um valor estragado.
 pub(crate) fn bateria_pct(e: &CarStatus) -> Option<f32> {
-    let j = e.ers_store_energy;
-    (0.0..=BATERIA_J)
-        .contains(&j)
-        .then_some(j / BATERIA_J * 100.0)
+    battery_pct(e.ers_store_energy)
 }
 
 fn bateria(e: &CarStatus, vista: bool) -> Option<Bateria> {
