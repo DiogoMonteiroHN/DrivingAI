@@ -717,7 +717,7 @@ pub(super) const PT: Falas = Falas {
     saber: &["quero saber", "queria saber"],
     como_quanto: &[
         "como", "quanto", "quanta", "quantos", "quantas", "qual", "quando", "se", "a", "que",
-        "onde",
+        "onde", "o",
     ],
     onde_perco: &[
         "onde perco tempo",
@@ -1464,7 +1464,7 @@ pub(super) const ES: Falas = Falas {
     saber: &["quiero saber", "queria saber"],
     como_quanto: &[
         "como", "cuanto", "cuanta", "cuantos", "cuantas", "cual", "cuando", "si", "a", "que",
-        "donde",
+        "donde", "el",
     ],
     onde_perco: &[
         "donde pierdo tiempo",

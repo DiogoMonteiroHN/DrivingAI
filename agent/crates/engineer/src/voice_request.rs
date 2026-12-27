@@ -527,12 +527,13 @@ fn pergunta_se_e(heard: &str, lingua: Lingua) -> bool {
     }
 }
 
-/// Uma paragem ou uma pergunta sobre a corrida: o que se pode perceber por palavras trocadas. Mudar de modo não.
+/// Uma paragem ou uma pergunta sobre a corrida: o que se pode perceber por palavras trocadas. Mudar de modo não,
+/// nem o número de uma volta: onde "box" se ouviu "fox", "volta vinte" ouviu-se "volta 2".
 fn e_da_corrida(r: &VoiceRequest) -> bool {
     match r {
+        VoiceRequest::BoxOn(l) => *l == StopLap::WindowEnd,
         VoiceRequest::BoxNow
         | VoiceRequest::BoxNextLap
-        | VoiceRequest::BoxOn(_)
         | VoiceRequest::WantsStop
         | VoiceRequest::StayOut
         | VoiceRequest::NotThisLap

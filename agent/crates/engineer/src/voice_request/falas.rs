@@ -160,7 +160,7 @@ pub(super) fn paragem(palavras: &[Palavra], lingua: Lingua) -> Option<Paragem> {
     paragem::paragem(palavras, &Falas::de(lingua).parar, lingua)
 }
 
-/// "Quero saber **como** estão os pneus": é uma pergunta. "Quero saber dos pneus" é querer voltar a ouvir
+/// "Quero saber **como** estão os pneus", "quero saber **o** desgaste dos pneus": é uma pergunta. "Quero saber dos pneus" é querer voltar a ouvir
 /// falar deles.
 pub(super) fn quer_saber(words: &[&str], lingua: Lingua) -> bool {
     let f = Falas::de(lingua);

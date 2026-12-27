@@ -11,6 +11,10 @@
 //! **O que ficou de fora de propósito**, por também se dizer numa corrida: "foco na próxima volta" (era "box"),
 //! "hit this lap" (era "pit"), "vos en la próxima vuelta" (era "box"), "para na próxima volta" (era "paro").
 //! E "então eu vou parar" ("já não vou parar") não se corrige: ver [`super::falas`].
+//!
+//! **Palavrões:** em inglês "fox" sozinho não conta, porque também é o que se ouve de um palavrão muito dito (14 em
+//! 32 gravações). Com as vozes de português e de espanhol gravaram-se os mais comuns e outros gritos curtos, e o
+//! inglês dito por elas (760 gravações): nenhum saiu "fox" nem "vox".
 
 use super::falas::so_enche;
 use crate::Lingua;
@@ -120,6 +124,7 @@ const EN: Trocas = Trocas {
         ("im coming next slap", "im coming in next lap"),
     ],
     acompanhadas: &[
+        // Sozinha podia ser um palavrão.
         ("fox", "box"),
         ("ox", "box"),
         ("next slap", "next lap"),

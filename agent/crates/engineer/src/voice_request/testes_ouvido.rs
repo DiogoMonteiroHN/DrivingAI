@@ -130,6 +130,21 @@ fn then_i_will_stop_is_not_an_order() {
     assert_eq!(interpret("Então não vou parar.", PtPt), StayOut);
 }
 
+/// Respondia "Combinado, volto a falar disso.", como a "quero saber dos pneus".
+#[test]
+fn wanting_to_know_the_wear_is_a_question() {
+    percebe(&[
+        (PtPt, Ask(Tyres), &["Quero saber o desgaste dos pneus."]),
+        (
+            EsEs,
+            Ask(Tyres),
+            &["Quiero saber el desgaste de los neumáticos."],
+        ),
+    ]);
+    let r = interpret("Quero saber dos pneus.", PtPt);
+    assert!(matches!(r, VoiceRequest::Free(_)), "{r:?}");
+}
+
 #[test]
 fn a_misheard_question_is_answered() {
     percebe(&[
@@ -199,6 +214,8 @@ fn what_only_sounds_like_a_request_is_not_one() {
                 "O da frente fox nesta volta.",
                 "Ele vai às botes.",
                 "Arme nesta volta.",
+                "Fox na volta 2.",
+                "Fox daqui a três voltas.",
                 "Vou passar.",
                 "Vou pará-lo.",
                 "Como estão os travões?",
