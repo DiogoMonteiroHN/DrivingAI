@@ -608,6 +608,42 @@ fn the_reminder_he_answers_is_not_said_again() {
     }
 }
 
+/// O que começou enquanto ele falava ainda não o ouviu: "box" não o cala, se lhe diz o que ele não sabe.
+#[test]
+fn what_he_has_not_heard_about_the_stop_is_still_said() {
+    const SC: &str = "Safety Car: boa altura para parar.";
+    const CHUVA: &str = "Está a chover: paramos para intermédios.";
+    for (chave, texto, diz, vezes) in [
+        // Pediu a paragem sem saber para que pneus.
+        (crate::PLANO_CHUVA, CHUVA, "Box.", 1),
+        (crate::PLANO_CHUVA, CHUVA, "Mais uma volta.", 1),
+        // Fica, sem saber que há um Safety Car.
+        (crate::PLANO_SC, SC, "Mais uma volta.", 1),
+        (crate::PLANO_SC, SC, "Fico em pista.", 1),
+        // Já vai parar.
+        (crate::PLANO_SC, SC, "Box.", 0),
+    ] {
+        let mut b = com_janela();
+        let s = b.relogio();
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(s + 0.7);
+        if chave == crate::PLANO_SC {
+            b.safety_car = 1;
+        } else {
+            let ttl = crate::PLAN_TTL_MS;
+            let m = Message::new(chave, Topic::Tyres, Priority::High, texto, b.pc_ms, ttl);
+            b.p.arbiter.push(m, &DriverPrefs::default());
+        }
+        b.ate(s + 1.8);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(s + 2.3);
+        assert!(b.p.arbiter.waiting(chave), "{diz} {texto}");
+        b.p.on_driver_said(diz, b.pc_ms).unwrap();
+        b.ate(s + 40.0);
+        assert_eq!(b.vezes(texto).0, vezes, "{diz} {texto}: {:?}", b.falas);
+    }
+}
+
 /// Falou de outra coisa, ou não se percebeu nada: o aviso cortado volta, ao fim de pouco tempo e uma vez.
 #[test]
 fn a_cut_warning_still_comes_back_when_he_said_something_else() {
@@ -662,6 +698,17 @@ fn repeat_after_a_cut_is_heard_once() {
         b.ate(s + 40.0);
         assert_eq!(b.vezes(CINCO).0, 3, "{espera}: {:?}", b.falas);
     }
+    // O aviso já tinha esperado muito pela vez: não se perde por isso.
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.ate(60.0);
+    b.p.set_conversation_duration(b.pc_ms, Duration::from_secs(15));
+    b.conta = (0, 5, 0);
+    b.ate(73.0);
+    let s = b.ate_dizer(CINCO);
+    assert_eq!(corta_e_diz(&mut b, 0.5, "Repete."), None);
+    b.ate(s + 20.0);
+    assert_eq!(b.vezes(CINCO).0, 2, "{:?}", b.falas);
     // Também com um toque no botão.
     let mut b = Luta::nova();
     b.corrida = true;

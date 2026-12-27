@@ -445,16 +445,18 @@ fn the_worst_place_may_not_be_one_corner() {
 /// Perguntou, e ouviu que é na 8: o anúncio não se repete, e o conselho sai na mesma.
 #[test]
 fn the_answer_takes_the_place_of_the_announcement() {
-    let com = |ouviu: u8| {
-        let mut c = Corrida::com(&[TARDE_NA_8], 2);
-        assert_eq!(c.p.losses()[0].0, Some(8));
+    let com = |ouviu: u8, voltas: usize| {
+        let mut c = Corrida::com(&[TARDE_NA_8], voltas);
         c.p.answered(ouviu);
-        c.mais(&[TARDE_NA_8], 2);
+        c.mais(&[TARDE_NA_8], 4 - voltas);
         c
     };
-    com(8).confere(&[(6, ACELERA_8)]);
-    // Outra curva ainda se anuncia.
-    com(3).confere(&[(6, "anúncio 8"), (6, ACELERA_8)]);
+    assert_eq!(com(8, 2).p.losses()[0].0, Some(8));
+    com(8, 1).confere(&[(6, ACELERA_8)]);
+    com(8, 2).confere(&[(6, ACELERA_8)]);
+    // Outra curva ainda se anuncia, mas não um minuto depois da resposta.
+    com(3, 1).confere(&[(6, "anúncio 8"), (6, ACELERA_8)]);
+    com(3, 2).confere(&[(6, ACELERA_8)]);
 }
 
 /// A melhor volta também tem o erro: comparada com ela, a curva não perdia nada.

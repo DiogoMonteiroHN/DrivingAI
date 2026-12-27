@@ -718,12 +718,17 @@ impl Agent {
     /// telemetria).
     fn sync_listener(&self, s: &mut Inner, events: &[PttEvent], now_ms: u64) {
         let Some(l) = s.ouvido.as_mut() else {
+            // Sem reconhecimento, ninguém vai dizer o que ele disse: o que ele cortou não espera por isso.
+            if events.iter().any(|e| matches!(e, PttEvent::TalkEnd { .. })) {
+                s.pipe.on_driver_not_heard();
+            }
             return;
         };
         for ev in events {
             match ev {
                 PttEvent::TalkEnd { .. } => {
                     if let Err(e) = l.release() {
+                        s.pipe.on_driver_not_heard();
                         self.log.warn("microfone", e);
                     }
                 }

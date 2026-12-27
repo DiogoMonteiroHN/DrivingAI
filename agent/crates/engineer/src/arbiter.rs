@@ -607,6 +607,16 @@ impl Arbiter {
         self.hear_out_ms = 0;
     }
 
+    /// Ele cortou a frase com esta chave e quer ouvi-la: já não espera, e serve pelo menos até `until_ms`, por
+    /// muito que tenha esperado antes de se dizer.
+    pub fn wanted_again(&mut self, key: &str, until_ms: u64) {
+        self.driver_heard();
+        let cut = self.queue.iter_mut().filter(|m| m.is_repeat());
+        for m in cut.filter(|m| m.key == key) {
+            m.expires_ms = m.expires_ms.max(until_ms);
+        }
+    }
+
     /// Foi o piloto que a cortou, e ainda não se sabe o que ele disse. Nunca se perde por esperar.
     fn hears_out(&self, m: &Message, now_ms: u64) -> bool {
         // (Mais do que isto é o relógio que voltou atrás.)

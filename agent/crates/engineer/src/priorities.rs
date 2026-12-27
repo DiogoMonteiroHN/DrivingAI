@@ -781,7 +781,7 @@ pub struct Priorities {
     /// As curvas de que já se ouviu o anúncio neste stint.
     announced: Vec<Announced>,
     /// A curva (m) que ele ouviu, por perguntar, ser aquela onde perde mais tempo.
-    answered: Option<f32>,
+    answered: Option<(f32, u8)>,
     watches: Vec<Watch>,
     shadow: Vec<ShadowLine>,
     /// A última volta que fechou, e quanto mede a pista (m).
@@ -1425,19 +1425,25 @@ impl Priorities {
         let site = &self.sites[c.site];
         let known = self.sites.iter().filter(|s| s.known);
         let first = known.map(|s| s.place.apex_m).fold(f32::MAX, f32::min);
+        // Perguntou nesta volta, e com ela a conta mudou: não ouve outra curva um minuto depois da resposta.
+        let before = e.lap.number.wrapping_sub(1);
         if prefs.detail == Detail::Minimal
             || e.car_near == Some(true)
             || site.place.apex_m == first
             || self.announced.iter().any(|a| near(a.0, site.place.apex_m))
-            || self.answered.is_some_and(|a| near(a, site.place.apex_m))
+            || (self.answered).is_some_and(|(m, line)| line == before || near(m, site.place.apex_m))
         {
             return false;
         }
         let common = self.common();
-        // Também o que se perdeu atrás de outros: o anúncio é da corrida como ela foi.
-        let total = |s| self.lost_lately(s, &common, |_| true).0;
-        let mine = total(site);
-        self.sites.iter().all(|s| total(s) <= mine)
+        // A contar também o que perdeu atrás de outros, porque foi lá que o perdeu, e só com as passagens
+        // limpas, como em [`Self::losses`]: a quem pergunta não se diz outra curva.
+        let worst = |counts: fn(&Pass) -> bool| {
+            let total = |s| self.lost_lately(s, &common, counts).0;
+            let mine = total(site);
+            self.sites.iter().all(|s| total(s) <= mine)
+        };
+        worst(|_| true) && worst(|p| p.clean)
     }
 
     /// O que se perdeu ao todo neste sítio (ms) nas últimas voltas do stint, e em quantas passagens. Só nas que
@@ -1480,7 +1486,8 @@ impl Priorities {
     pub fn answered(&mut self, corner: u8) {
         let mut known = self.sites.iter().filter(|s| s.known);
         let here = known.find(|s| s.place.number == corner);
-        self.answered = here.map(|s| s.place.apex_m).or(self.answered);
+        let here = here.map(|s| (s.place.apex_m, self.lap));
+        self.answered = here.or(self.answered);
     }
 
     /// Na volta `lap` já se mediram as curvas que estão dentro deste troço, que era de duas? O que se

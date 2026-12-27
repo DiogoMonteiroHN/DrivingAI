@@ -286,6 +286,8 @@ pub struct CarHealth {
     /// Infinito: a pista ficou mais seca do que era, e o que se gasta nela sem poupar nunca se mediu
     /// ([`Self::unsaved`]).
     before_kg: Option<f32>,
+    /// O mesmo, de quando se lhe disse que já chega: volta, se a frase foi cortada.
+    told_kg: Option<f32>,
     /// A pista e os pneus com que se mede o consumo, e o que houve antes deles.
     grip: Option<Grip>,
     old_paces: Vec<OldPace>,
@@ -417,13 +419,15 @@ impl CarHealth {
     /// conta o que se gasta. Dá com que consumo se fez a conta, para [`Self::enough_unheard`].
     pub fn enough_told(&mut self) -> Option<f32> {
         let kg = self.unsaved();
-        self.before_kg = None;
+        self.told_kg = self.before_kg.take();
         kg
     }
 
-    /// Afinal não o soube (a frase foi cortada).
+    /// Afinal não o soube (a frase foi cortada). O que se contou por cima, por nunca se ter medido, não passa a
+    /// ser uma medida.
     pub fn enough_unheard(&mut self, before_kg: Option<f32>) {
-        self.before_kg = self.before_kg.or(before_kg);
+        let told = self.told_kg.take().filter(|_| before_kg.is_some());
+        self.before_kg = self.before_kg.or(told).or(before_kg);
     }
 
     /// Na volta `lap` disse-se quantas voltas o depósito dá: "poupa combustível" conta a partir daí as suas
@@ -933,6 +937,10 @@ mod tests {
         let kg = h.enough_told().unwrap();
         assert!((kg - 1.35 * UNSAVED_FACTOR).abs() < 1e-3, "{kg}");
         assert!(!h.unsaved_unknown());
+        // Cortaram-lhe a frase: continua por medir, e o que se contou por cima não passa a medida.
+        h.enough_unheard(Some(kg));
+        assert!(h.unsaved_unknown());
+        assert_eq!(h.enough_told(), Some(kg));
     }
 
     /// Só a pista, ou só o pneu: o que se mediu com um não serve para o outro, a não ser que gaste pelo menos o
