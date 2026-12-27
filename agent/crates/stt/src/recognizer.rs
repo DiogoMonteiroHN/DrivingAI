@@ -61,7 +61,8 @@ pub fn vocabulary(code: &str) -> &'static str {
              economizar pneus, economizar combustível, só o essencial, fala mais devagar, \
              fala mais alto, repete, qual é a minha melhor volta? Box nesta volta, vou parar, \
              fico na pista, quanto combustível eu tenho? Como estão os pneus? Como está a \
-             bateria? Última volta, carro da frente, carro de trás, quando a gente para?"
+             bateria? Última volta, carro da frente, carro de trás, quando a gente para? Onde \
+             eu perco tempo? Quantas voltas faltam?"
         }
         c if c.starts_with("es") => {
             "Radio del equipo. Modo carrera, modo clasificación, modo atacar, modo defender, \
@@ -69,20 +70,22 @@ pub fn vocabulary(code: &str) -> &'static str {
              habla más alto, repite, ¿cuál es mi mejor vuelta? Box en esta vuelta, voy a \
              parar, me quedo en pista, ¿cuánto combustible tengo? ¿Cómo están los neumáticos? \
              ¿Cómo está la batería? Última vuelta, coche de delante, coche de detrás, \
-             ¿cuándo paramos?"
+             ¿cuándo paramos? ¿Dónde pierdo tiempo? ¿Cuántas vueltas quedan?"
         }
         c if c.starts_with("en") => {
             "Team radio. Race mode, qualifying mode, attack mode, defend mode, save the tyres, \
              save fuel, essentials only, speak slower, speak louder, repeat, what's my best lap? \
              Box this lap, I want to stop, staying out, how much fuel do I have? How are the \
-             tyres? How is the battery? Last lap, car ahead, car behind, when do we stop?"
+             tyres? How is the battery? Last lap, car ahead, car behind, when do we stop? \
+             Where am I losing time? How many laps to go?"
         }
         _ => {
             "Rádio da equipa. Modo corrida, modo qualificação, modo atacar, modo defender, \
              poupar pneus, poupar combustível, só o essencial, fala mais devagar, \
              fala mais alto, repete, qual é a minha melhor volta? Box nesta volta, vou parar, \
              fico em pista, quanto combustível tenho? Como estão os pneus? Como está a \
-             bateria? Última volta, carro da frente, carro de trás, quando paramos?"
+             bateria? Última volta, carro da frente, carro de trás, quando paramos? Onde perco \
+             tempo? Quantas voltas faltam?"
         }
     }
 }

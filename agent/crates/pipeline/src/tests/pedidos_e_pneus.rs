@@ -10,7 +10,8 @@ use crate::conselheiros::{CHEGA, LEVANTAR, SAIDA};
 use crate::especialistas::{DESGASTE, STINT};
 use crate::pedidos::e_resposta;
 use drivingai_engineer::Detail;
-use drivingai_engineer::car_health::{SAVE_FUEL, WORN};
+use drivingai_engineer::car_health::{FuelState, SAVE_FUEL, WORN};
+use drivingai_engineer::race_follow::WINDOW_OPEN;
 use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, PNEUS_BEM, VER_PAINEL};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 
@@ -148,20 +149,157 @@ fn fine_tyres_are_not_said_twice_to_who_asks() {
     // As duas à espera ao mesmo tempo.
     assert_eq!(bem(&[(9, 50.0, PNEUS)]), [9]);
     assert_eq!(bem(&[(7, 500.0, PNEUS)]), [7]);
-    // Já lá vão umas voltas: a leitura faz falta.
-    assert_eq!(bem(&[(5, 500.0, PNEUS)]), [5, 9]);
+    // Mesmo umas voltas depois: continua a ser verdade, e já o sabe.
+    assert_eq!(bem(&[(5, 500.0, PNEUS)]), [5]);
     // Já a ouviu, e pergunta.
     assert_eq!(bem(&[(10, 500.0, PNEUS)]), [9, 10]);
 }
 
-/// Pneus bons agora que a este ritmo acabam gastos: a leitura vai pedir para os poupar, e a resposta de antes
-/// não diz que estão bem.
+/// Pneus bons agora que a este ritmo chegam gastos à paragem: a leitura vai pedir para os poupar, e a resposta
+/// de antes não diz que estão bem. Sem o jogo dizer onde se para, estão bem agora: é o que se responde, e o
+/// ecrã diz com quanto acabam. Quem o ouviu não ouve o contrário por mais um ponto.
 #[test]
 fn the_answer_does_not_say_the_opposite_of_the_reading() {
-    let (_, ditas) = Conversa::nova(3.7, 3.7).diz(&[(6, 500.0, PNEUS)]).corre();
-    assert_eq!(respostas(&ditas), [VER_PAINEL]);
-    assert_eq!(quando(&ditas, SAVE_TYRES), [9], "{ditas:?}");
-    assert!(quando(&ditas, PNEUS_BEM).is_empty());
+    let com = |gasta: f32, janela: (u8, u8), volta: u8| {
+        let mut c = Conversa::nova(gasta, gasta).diz(&[(volta, 500.0, PNEUS)]);
+        c.janela = janela;
+        let mut ecra = String::new();
+        let (_, ditas) = c.corre_e(|p, _, _, _| {
+            if let Some(t) = p.ultima_resposta() {
+                ecra = t.into();
+            }
+        });
+        let r = respostas(&ditas);
+        assert_eq!(r.len(), 1, "{ditas:?}");
+        (r[0].to_string(), quando(&ditas, SAVE_TYRES), ecra)
+    };
+    let (r, poupa, _) = com(5.0, (10, 12), 5);
+    assert_eq!((r.as_str(), poupa), (VER_PAINEL, vec![7]));
+    let (r, poupa, ecra) = com(4.0, (0, 0), 6);
+    assert_eq!((r.as_str(), poupa), (PNEUS_BEM, vec![9]));
+    assert!(ecra.contains("52 % no fim da corrida"), "{ecra}");
+    let (r, poupa, _) = com(3.7, (0, 0), 6);
+    assert_eq!((r.as_str(), poupa), (PNEUS_BEM, vec![]));
+}
+
+/// Trocou de pneus e pergunta por eles antes de voltar a passar na meta: na meta ainda se leram os de antes, e
+/// a resposta é sobre estes. E o aviso de que também estes se gastaram continua por dizer.
+#[test]
+fn new_tyres_are_never_answered_with_the_old_ones() {
+    // Cada jogo gasta 10 pontos por volta. O primeiro sai já dentro da 7, e só aí o jogo conta a paragem.
+    let com = |pergunta: bool, a_forca: bool| {
+        let mut c = Conversa::nova(0.0, 0.0);
+        c.paragens = &[6];
+        if pergunta {
+            c = c.diz(&[(7, 1_200.0, PNEUS)]);
+        }
+        let mut dada = !a_forca;
+        let (_, ditas) = c.corre_e(|p, n, ts, pk| {
+            if let Packet::LapData(l) = pk {
+                let eu = &mut l.cars[0];
+                eu.num_pit_stops = u8::from(n > 7 || n == 7 && eu.lap_distance_m >= 250.0);
+            }
+            let velhos = n < 7 || n == 7 && p.distancia_volta < 250.0;
+            if let Packet::CarDamage(d) = pk {
+                let voltas = f32::from(if velhos { n - 1 } else { n - 7 });
+                d.cars[0].tyres_wear = [1.0 + 10.0 * voltas; 4];
+            }
+            if !dada && (p.corrida.lap, p.distancia_volta) >= (7, 1_200.0) {
+                // A resposta era dos outros, e ouviu-se já com estes.
+                dada = true;
+                let k = "voice_reply.tyres";
+                let m = Message::new(k, Topic::Safety, Priority::High, WORN, ts, 15_000).reply();
+                p.arbiter
+                    .push(m.by(Specialist::Engineer), &DriverPrefs::default());
+            }
+        });
+        let gastos = |k: &str| {
+            let v = ditas.iter().filter(|d| d.2 == WORN && d.1 == k);
+            v.map(|d| d.0).filter(|v| *v > 7).collect::<Vec<_>>()
+        };
+        let depois = [STINT, DESGASTE].map(gastos).concat();
+        (respostas(&ditas).concat(), depois)
+    };
+    let (_, sem) = com(false, false);
+    assert_eq!(sem.len(), 1, "{sem:?}");
+    // Ainda estão frios.
+    assert_eq!(com(true, false), (VER_PAINEL.into(), sem.clone()));
+    assert_eq!(com(false, true), (WORN.into(), sem));
+}
+
+/// Falta combustível: quem pergunta ouve a ordem, e nunca quantas voltas tem (o número quer dizer que chega);
+/// o ecrã diz quanto falta. Conta como tê-la ouvido na meta.
+#[test]
+fn who_is_short_of_fuel_hears_the_order_and_not_a_number() {
+    let com = |diz: &[(u8, f32, &'static str)], ocupada: Option<(u8, f32)>| {
+        let mut c = Conversa::nova(1.0, 1.0).diz(diz);
+        (c.deposito, c.ocupada) = (Some(FALTA), ocupada);
+        let (p, ditas) = c.corre();
+        assert!(p.conselheiros.ordens.fuel);
+        let numeros = ditas.iter().filter(|d| d.2.starts_with("Tens combustível"));
+        assert_eq!(numeros.count(), 0, "{ditas:?}");
+        let ecra = p.ultima_resposta().unwrap_or("").to_string();
+        (quando(&ditas, SAVE_FUEL), respostas(&ditas).len(), ecra)
+    };
+    assert_eq!(com(&[], None).0, [4, 7, 10, 13]);
+    let (ordens, n, ecra) = com(&[(8, 500.0, COMB)], None);
+    // A seguinte é três voltas depois da resposta.
+    assert_eq!((ordens, n), (vec![4, 7, 8, 11, 14], 1));
+    assert!(ecra.contains("Falta para "), "{ecra}");
+    // Pergunta com a ordem à espera da vez: ouve-a uma vez, e fica em vigor.
+    let (ordens, n, _) = com(&[(4, 150.0, COMB)], Some((4, 300.0)));
+    assert_eq!((ordens, n), (vec![4, 7, 10, 13], 1));
+}
+
+/// A distância para o mesmo carro só se diz outra vez se mudou meio segundo; e quem a perguntou já a sabe.
+#[test]
+fn the_same_gap_is_said_once_even_to_who_asked() {
+    const FRENTE: &str = "A quanto está o carro da frente?";
+    let com = |diz: &[(u8, f32, &'static str)], foge_na: u8| {
+        let c = Conversa::nova(1.0, 1.0).diz(diz);
+        let (_, ditas) = c.corre_e(|_, n, _, pk| {
+            if let Packet::LapData(l) = pk {
+                l.cars[1] = l.cars[0];
+                (l.cars[0].car_position, l.cars[1].car_position) = (2, 1);
+                l.cars[0].delta_to_car_in_front_ms = if n < foge_na { 3_200 } else { 4_100 };
+                l.cars[1].lap_distance_m = (l.cars[0].lap_distance_m + 200.0).rem_euclid(LEN);
+            }
+        });
+        let v = ditas
+            .iter()
+            .filter(|d| d.2.ends_with("do carro da frente."));
+        v.map(|d| (d.0, e_resposta(&d.1))).collect::<Vec<_>>()
+    };
+    let sem = com(&[], 99);
+    assert_eq!(sem.len(), 1, "{sem:?}");
+    let volta = sem[0].0;
+    // Perguntou na volta antes da leitura.
+    assert_eq!(com(&[(volta - 1, 500.0, FRENTE)], 99), [(volta - 1, true)]);
+    // Fugiu nove décimas: já é outra coisa.
+    let foge = com(&[(volta - 1, 500.0, FRENTE)], 9);
+    assert_eq!(foge.len(), 2, "{foge:?}");
+    assert!(foge[1].0 >= 9 && !foge[1].1, "{foge:?}");
+}
+
+/// Já pediu para parar: não precisa de ouvir que a janela abriu. Se afinal não para, diz-se.
+#[test]
+fn who_already_asked_to_stop_is_not_told_the_window_is_open() {
+    let com = |diz: &[(u8, f32, &'static str)]| {
+        let mut c = Conversa::nova(1.0, 1.0).diz(diz);
+        c.janela = (6, 10);
+        quando(&c.corre().1, WINDOW_OPEN)
+    };
+    let pede = (5, 3_600.0, "Box na próxima volta.");
+    assert_eq!(com(&[]), [6]);
+    assert!(com(&[pede]).iter().all(|v| *v > 7));
+    assert_eq!(com(&[pede, (6, 1_500.0, "Afinal não.")]), [6]);
+    // A frase já esperava pela vez quando ele pediu.
+    let mut c = Conversa::nova(1.0, 1.0).diz(&[(6, 200.0, "Vou parar na volta oito.")]);
+    (c.janela, c.ocupada, c.paragens) = ((6, 10), Some((6, 600.0)), &[8]);
+    let mut esperou = false;
+    let (_, ditas) = c.corre_e(|p, _, _, _| esperou |= p.arbiter.waiting(PLANO_JANELA));
+    assert!(esperou);
+    assert!(quando(&ditas, WINDOW_OPEN).is_empty(), "{ditas:?}");
 }
 
 /// Perguntou quando o engenheiro lhe ia mandar poupar os pneus: ouve-o uma vez, e a ordem fica em vigor. Com o
@@ -284,14 +422,15 @@ fn a_puncture_changes_the_answer_and_takes_back_the_reading() {
 /// enquanto só chega por estar a poupar a resposta é a ordem.
 #[test]
 fn asking_about_the_fuel_does_not_make_him_stop_saving() {
-    for (sobra, poupa) in [(-0.4, 1.9), (-0.5, 1.86), (-0.6, 1.8)] {
+    for (sobra, poupa) in [(-0.4, 1.83), (-0.5, 1.8), (-0.6, 1.7)] {
         let (mut perguntou, mut so_a_poupar, mut ordem) = (4, 0, 0);
         let (kg, ouvidas) = obedece(sobra, poupa, |p, n, ts, _| {
             if n > perguntou && p.corrida.lap == n && p.distancia_volta > 500.0 {
                 perguntou = n;
                 let r = p.on_driver_said(COMB, ts).unwrap();
                 let a_poupar = p.so_chega_a_poupar();
-                assert_eq!(r == SAVE_FUEL, a_poupar, "volta {n}: {r}");
+                let falta = p.car_health.fuel_state() == Some(FuelState::Short);
+                assert_eq!(r == SAVE_FUEL, a_poupar || falta, "volta {n}: {r}");
                 so_a_poupar += u8::from(a_poupar);
             }
             if p.conselheiros.ordens.fuel {

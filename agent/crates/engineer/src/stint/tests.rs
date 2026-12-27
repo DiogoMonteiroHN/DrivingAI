@@ -167,8 +167,93 @@ fn the_answer_and_the_rule_agree_on_every_lap() {
     assert!(pedidos > 50 && bem > 5, "{pedidos} {bem}");
 }
 
-/// O que o piloto ouviu por perguntar conta como dito: "estão bem" durante umas voltas, o resto para este jogo
-/// de pneus.
+/// Trocou de pneus já depois da meta: o que lá se leu era dos de antes, e as contas deles não servem para
+/// estes. Na meta seguinte volta-se a medir, e o aviso do segundo jogo sai.
+#[test]
+fn tyres_changed_after_the_line_are_not_judged_by_the_old_ones() {
+    let c = Corrida {
+        voltas: 30,
+        tras: 6.0,
+        frente: 6.0,
+        ..CORRIDA
+    };
+    let mut s = Stint::new();
+    for n in 1..=10 {
+        s.on_lap(&c.volta(n, 1));
+    }
+    let velhos = c.volta(10, 1);
+    assert_eq!(s.asks(&velhos), Some(StintCall::TyresWorn));
+    assert!(s.wear_at_the_end(&velhos).is_some());
+    // Montou outros a meio da volta 10: o jogo conta a paragem, ou só se vê que estão novos.
+    let novos = LapStart {
+        wear: Some([1.0; 4]),
+        ..velhos
+    };
+    let contou = LapStart {
+        pit_stops: 1,
+        ..velhos
+    };
+    for v in [
+        novos,
+        contou,
+        LapStart {
+            pit_stops: 1,
+            ..novos
+        },
+    ] {
+        assert_eq!(s.asks(&v), None, "{v:?}");
+        assert_eq!(s.wear_at_the_end(&v), None, "{v:?}");
+    }
+    // Um pneu a menos não é outro jogo.
+    let um = LapStart {
+        wear: Some([1.0, 54.0, 54.0, 54.0]),
+        ..velhos
+    };
+    assert_eq!(s.asks(&um), Some(StintCall::TyresWorn));
+    // Os segundos também se gastam: 6 % por volta desde a 11.
+    let gastos = (11..=30).find(|&n| {
+        let mut v = c.volta(n, 10);
+        v.pit_stops = 1;
+        s.on_lap(&v) == Some(StintCall::TyresWorn)
+    });
+    assert_eq!(gastos, Some(18));
+}
+
+/// Quem já ouviu que estão bem não ouve o contrário por a conta ter mexido um ponto. Se piorarem mesmo, ouve.
+#[test]
+fn a_point_more_does_not_change_fine_into_save() {
+    // 46 ou 52 % na paragem da 13.
+    let ditas = |por_volta: f32, ouviu: bool| {
+        let c = Corrida {
+            janela: (13, 15),
+            tras: por_volta,
+            frente: por_volta,
+            ..CORRIDA
+        };
+        let mut s = Stint::new();
+        let mut d = Vec::new();
+        for n in 1..=12 {
+            let v = c.volta(n, 1);
+            d.extend(s.on_lap(&v).map(|x| (n, x)));
+            if n == 5 && ouviu {
+                s.answered(PNEUS_BEM);
+                assert!(s.said_fine());
+            }
+            if n == 8 {
+                // Quem pergunta ouve o mesmo que a leitura.
+                assert_eq!(poupar(&s, &v), !d.is_empty(), "{por_volta} {ouviu}");
+            }
+        }
+        d
+    };
+    let poupa = [(8, StintCall::EaseTyres)];
+    assert_eq!(ditas(3.55, false), poupa);
+    assert_eq!(ditas(3.55, true), []);
+    assert_eq!(ditas(4.0, true), poupa);
+}
+
+/// O que o piloto ouviu por perguntar conta como dito, até trocar de pneus: também que estão bem, se
+/// continuarem assim. (Mudou de propósito: ao fim de três voltas dizia-se outra vez.)
 #[test]
 fn what_was_answered_is_not_said_again() {
     let com = |c: Corrida, n: u8, ouviu: &str| {
@@ -179,7 +264,7 @@ fn what_was_answered_is_not_said_again() {
                 ditas.push((v, d));
             }
             if v == n {
-                s.answered(ouviu, v);
+                s.answered(ouviu);
                 // O que esperava pela vez já se ouviu: se sair da fila, não volta.
                 if let Some(d) = ditas.last().filter(|d| d.0 == v) {
                     s.unheard(d.1);
@@ -194,8 +279,9 @@ fn what_was_answered_is_not_said_again() {
         ..CORRIDA
     };
     let bem = (11, StintCall::TyresOk);
-    assert_eq!(com(gasta(2.0), 8, PNEUS_BEM), [bem]);
-    assert_eq!(com(gasta(2.0), 9, PNEUS_BEM), []);
+    for n in [4, 8, 9] {
+        assert_eq!(com(gasta(2.0), n, PNEUS_BEM), [], "{n}");
+    }
     assert_eq!(com(gasta(2.0), 11, PNEUS_BEM), [bem]);
     assert_eq!(
         com(gasta(2.6), 11, SAVE_TYRES),
@@ -628,12 +714,17 @@ fn fuel_laps_once_past_half_and_when_it_is_tight() {
         v.fuel_laps = Some(f32::from(v.total_laps - v.lap + 1) * 0.99);
     };
     assert_eq!(CORRIDA.ditas(empate), []);
-    // Não chega: diz quanto há (o "Poupa combustível" é do `car_health`).
-    let falta = |v: &mut LapStart| {
-        v.wear = None;
-        v.fuel_laps = (v.lap == 6).then_some(12.7);
+    // Não chega: um número destes parecia dizer que chega, e quem fala é o `car_health` ("Poupa combustível").
+    // Sem as regras de corrida diz quanto há, como sempre.
+    let falta = |race_rules: bool| {
+        move |v: &mut LapStart| {
+            v.wear = None;
+            v.fuel_laps = (v.lap == 6).then_some(12.7);
+            v.race_rules = race_rules;
+        }
     };
-    assert_eq!(CORRIDA.ditas(falta), [(6, StintCall::FuelLaps(12))]);
+    assert_eq!(CORRIDA.ditas(falta(true)), []);
+    assert_eq!(CORRIDA.ditas(falta(false)), [(6, StintCall::FuelLaps(12))]);
     // Com a ordem de poupar em vigor é outra frase que fala: só fica a leitura a meio.
     let a_poupar = |v: &mut LapStart| {
         justa(v);
@@ -707,7 +798,8 @@ fn quiet_laps_get_a_gap_now_and_then_with_a_cap() {
     };
     let d = longa.ditas(|v| {
         v.wear = None;
-        v.ahead = gap(3, 4_000);
+        // Todas as voltas outro carro (o mesmo, à mesma distância, só se diz uma vez).
+        v.ahead = gap(v.lap.into(), 4_000);
     });
     let voltas: Vec<u8> = d.iter().map(|x| x.0).collect();
     assert_eq!(voltas, [3, 8, 13, 18, 23, 28, 33, 38], "de 5 em 5, até 8");
@@ -741,6 +833,59 @@ fn quiet_laps_get_a_gap_now_and_then_with_a_cap() {
         d[..2],
         [(3, StintCall::GapAhead(40)), (8, StintCall::GapAhead(10))]
     );
+}
+
+/// A distância para o mesmo carro só se diz outra vez se mudou meio segundo; a que ele ouviu por perguntar
+/// conta como dita.
+#[test]
+fn the_same_gap_is_not_said_again() {
+    let corrida = |perguntou: Option<(u8, bool, Gap)>, f: &dyn Fn(u8) -> LapStart| {
+        let mut s = Stint::new();
+        let mut d = Vec::new();
+        for n in 1..=20 {
+            d.extend(s.on_lap(&f(n)).map(|c| (n, c)));
+            if let Some((_, ahead, g)) = perguntou.filter(|p| p.0 == n) {
+                s.gap_answered(n, ahead, g);
+            }
+        }
+        d
+    };
+    let com = |n: u8, ahead: Option<Gap>, behind: Option<Gap>| LapStart {
+        wear: None,
+        ahead,
+        behind,
+        ..CORRIDA.volta(n, 1)
+    };
+    let a = StintCall::GapAhead;
+    // Sempre a quatro segundos, mais uma ou duas décimas: uma vez.
+    let parado = |n: u8| com(n, gap(3, 4_000 + u32::from(n % 3) * 100), None);
+    assert_eq!(corrida(None, &parado), [(3, a(40))]);
+    // Meio segundo mais longe, ou outro carro: outra vez.
+    let foge = |n: u8| com(n, gap(3, if n < 10 { 4_000 } else { 4_500 }), None);
+    assert_eq!(corrida(None, &foge), [(3, a(40)), (10, a(45))]);
+    let outro = |n: u8| com(n, gap(if n < 10 { 3 } else { 4 }, 4_000), None);
+    assert_eq!(corrida(None, &outro), [(3, a(40)), (10, a(40))]);
+    // Se o da frente não tem novidade, fala-se do de trás.
+    let dois = |n: u8| com(n, gap(3, 4_000), gap(5, 3_000));
+    let d = [(3, a(40)), (8, StintCall::GapBehind(30))];
+    assert_eq!(corrida(None, &dois), d);
+    // Perguntou: a leitura dessa distância já não é precisa, e a do outro espera a vez dela.
+    let g = |car, ms| Gap { car, ms };
+    let pergunta = Some((2, true, g(3, 4_100)));
+    assert_eq!(corrida(pergunta, &parado), []);
+    let d = [(7, StintCall::GapBehind(30))];
+    assert_eq!(corrida(pergunta, &dois), d);
+    // A que saiu da fila sem se ouvir continua por dizer.
+    let mut s = Stint::new();
+    assert_eq!((1..=3).find_map(|n| s.on_lap(&parado(n))), Some(a(40)));
+    s.unheard(a(40));
+    assert_eq!(s.on_lap(&parado(4)), Some(a(41)));
+    // Fora das regras de corrida fica como era.
+    let antes = |n: u8| LapStart {
+        race_rules: false,
+        ..com(n, gap(3, 4_000), None)
+    };
+    assert_eq!(corrida(None, &antes).len(), 4);
 }
 
 #[test]
@@ -949,4 +1094,7 @@ fn every_phrase_is_in_the_catalog_word_for_word() {
         None
     );
     assert_eq!(pieces("Estás a dormir do carro da frente."), None);
+    assert_eq!(gap_said_ahead(&StintCall::GapAhead(9).text()), Some(true));
+    assert_eq!(gap_said_ahead(&StintCall::GapBehind(9).text()), Some(false));
+    assert_eq!(gap_said_ahead(WORN), None);
 }

@@ -1100,6 +1100,174 @@ const FALAS: &[(Lingua, VoiceRequest, [&str; 15])] = &[
             "Do you think the tyres will last?",
         ],
     ),
+    (
+        PtPt,
+        Ask(Question::WhereLosing),
+        [
+            "Onde estou a perder tempo?",
+            "Onde perco tempo?",
+            "Onde perco tempo",
+            "Onde é que perco tempo?",
+            "Engenheiro, onde é que estou a perder tempo?",
+            "Diz-me onde perco tempo nas curvas.",
+            "Quero saber onde perco tempo.",
+            "Onde perdi mais tempo?",
+            "Onde posso ganhar tempo?",
+            "Onde consigo ganhar tempo?",
+            "Em que curva perco mais tempo?",
+            "O que posso melhorar?",
+            "O que é que posso melhorar?",
+            "Como posso ser mais rápido?",
+            "Onde estou a perder tenpo?",
+        ],
+    ),
+    (
+        PtBr,
+        Ask(Question::WhereLosing),
+        [
+            "Onde eu tô perdendo tempo?",
+            "Onde estou perdendo tempo?",
+            "Onde estou perdendo mais tempo?",
+            "Onde perco tempo?",
+            "Onde eu perco mais tempo?",
+            "Onde posso ganhar tempo?",
+            "Onde eu posso ganhar mais tempo?",
+            "Onde perdi tempo?",
+            "Em que curva estou perdendo tempo?",
+            "O que eu posso melhorar?",
+            "O que posso fazer melhor?",
+            "Onde estou errando?",
+            "Onde devo melhorar?",
+            "Como eu posso melhorar?",
+            "Me diga onde perco tempo.",
+        ],
+    ),
+    (
+        EsEs,
+        Ask(Question::WhereLosing),
+        [
+            "¿Dónde pierdo tiempo?",
+            "¿Dónde pierdo más tiempo?",
+            "¿Dónde estoy perdiendo tiempo?",
+            "¿Dónde estoy perdiendo más tiempo?",
+            "¿Dónde pierdo tiempo en las curvas?",
+            "Dime dónde puedo ganar tiempo.",
+            "¿Dónde puedo mejorar?",
+            "¿Dónde he perdido más tiempo?",
+            "¿En qué curva pierdo tiempo?",
+            "¿En qué curva estoy perdiendo tiempo?",
+            "¿Qué puedo mejorar?",
+            "¿Qué tengo que mejorar?",
+            "¿Cómo puedo mejorar?",
+            "¿Cómo puedo ir más rápido?",
+            "Ingeniero, ¿dónde estoy fallando?",
+        ],
+    ),
+    (
+        EnGb,
+        Ask(Question::WhereLosing),
+        [
+            "Where am I losing time?",
+            "Where am I losing the most time?",
+            "Where do I lose time?",
+            "Where did I lose the most time?",
+            "Tell me where I am losing time.",
+            "Where am I losing time in the corners?",
+            "Where can I gain time?",
+            "Where can I find more time?",
+            "Where can I improve?",
+            "Which corner am I losing time in?",
+            "What can I improve?",
+            "What should I improve?",
+            "How can I go faster?",
+            "What can I do better?",
+            "Okay, where am I losing time now?",
+        ],
+    ),
+    (
+        PtPt,
+        Ask(Question::Race),
+        [
+            "Quantas voltas faltam?",
+            "Quantas voltas faltam para o fim?",
+            "Quantas voltas ainda faltam?",
+            "Quantas voltas faltam para acabar?",
+            "Quanto falta?",
+            "Quanto falta para acabar a corrida?",
+            "Em que volta vou?",
+            "Em que lugar estou?",
+            "Em que posição vou?",
+            "Qual é a minha posição?",
+            "Qual é o meu lugar?",
+            "Posição?",
+            "Como estou?",
+            "Como vou?",
+            "Diz-me quantas voltas faltam.",
+        ],
+    ),
+    (
+        PtBr,
+        Ask(Question::Race),
+        [
+            "Quantas voltas faltam?",
+            "Quantas voltas faltam pra acabar?",
+            "Quantas voltas faltam pro fim?",
+            "Faltam quantas voltas?",
+            "Quanto falta?",
+            "Quanto falta pra acabar?",
+            "Em que volta estou?",
+            "Em que posição eu estou?",
+            "Estou em que lugar?",
+            "Estou em que posição?",
+            "Qual a minha posição?",
+            "Como eu estou?",
+            "Como está a corrida?",
+            "Como vai a corrida?",
+            "Engenheiro, quantas voltas restam?",
+        ],
+    ),
+    (
+        EsEs,
+        Ask(Question::Race),
+        [
+            "¿Cuántas vueltas faltan?",
+            "¿Cuántas vueltas quedan?",
+            "¿Cuántas vueltas me quedan?",
+            "¿Cuántas vueltas quedan para el final?",
+            "¿Cuánto falta?",
+            "¿Cuánto queda?",
+            "¿Cuánto falta para el final?",
+            "¿En qué vuelta estoy?",
+            "¿En qué posición voy?",
+            "¿En qué puesto estoy?",
+            "¿Cuál es mi posición?",
+            "¿Qué posición llevo?",
+            "¿Cómo voy?",
+            "¿Cómo va la carrera?",
+            "Dime cuántas vueltas faltan.",
+        ],
+    ),
+    (
+        EnGb,
+        Ask(Question::Race),
+        [
+            "How many laps to go?",
+            "How many laps left?",
+            "How many laps are left?",
+            "How many laps do we have left?",
+            "How many more laps?",
+            "How long left?",
+            "What lap are we on?",
+            "What lap is it?",
+            "What position am I in?",
+            "What's my position?",
+            "What is my position?",
+            "What place am I in?",
+            "How am I doing?",
+            "How are we doing?",
+            "Position?",
+        ],
+    ),
 ];
 
 /// Maneiras comuns de dizer o mesmo, e frases com duas partes: conta o que ele quer.
@@ -1669,7 +1837,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "Qual é a vantagem dele?",
             "Qual é o desgaste do motor?",
             "Os travões aguentam até ao fim?",
-            "Quantas voltas faltam para o fim?",
         ],
     ),
     (
@@ -1717,7 +1884,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "When is Hamilton stopping?",
             "Is he boxing this lap?",
             "What time did Hamilton do?",
-            "How many laps to go?",
         ],
     ),
 ];
@@ -1733,6 +1899,65 @@ fn what_is_not_for_the_pits_changes_nothing() {
             );
             assert!(conversa, "{l:?} {f}: {r:?}");
         }
+    }
+}
+
+/// "Preciso de poupar?" pergunta pelo combustível, ou pelos pneus ou pela bateria se os disser. Sem perguntar
+/// é um pedido, ou conversa. (Mudou de propósito: o engenheiro dizia que não tinha percebido.)
+#[test]
+fn having_to_save_is_a_question_about_the_fuel() {
+    use Question::{Battery, Fuel, Tyres};
+    for (l, quer, falas) in [
+        (
+            PtPt,
+            Fuel,
+            &[
+                "Preciso de poupar?",
+                "Preciso de poupar combustível?",
+                "Ainda tenho de poupar?",
+                "Já posso parar de poupar?",
+                "Já não preciso de poupar combustível?",
+            ][..],
+        ),
+        (PtPt, Tyres, &["Preciso de poupar os pneus?"]),
+        (PtPt, Battery, &["Tenho de poupar a bateria?"]),
+        (
+            PtBr,
+            Fuel,
+            &[
+                "Preciso economizar?",
+                "Já posso parar de economizar combustível?",
+            ],
+        ),
+        (
+            EsEs,
+            Fuel,
+            &[
+                "¿Tengo que ahorrar?",
+                "¿Todavía tengo que ahorrar combustible?",
+            ],
+        ),
+        (EsEs, Tyres, &["¿Tengo que cuidar los neumáticos?"]),
+        (
+            EnGb,
+            Fuel,
+            &["Do I need to save fuel?", "Can I stop saving?"],
+        ),
+        (EnGb, Tyres, &["Should I save the tyres?"]),
+    ] {
+        for f in falas {
+            assert_eq!(interpret(f, l), Ask(quer), "{l:?} {f}");
+        }
+    }
+    let pede = interpret("Poupar combustível", PtPt);
+    assert!(matches!(pede, VoiceRequest::Command(_)), "{pede:?}");
+    for f in [
+        "Preciso de poupar.",
+        "Não sei onde perco tempo.",
+        "Onde perde ele tempo?",
+    ] {
+        let r = interpret(f, PtPt);
+        assert!(!matches!(r, Ask(_)), "{f}: {r:?}");
     }
 }
 

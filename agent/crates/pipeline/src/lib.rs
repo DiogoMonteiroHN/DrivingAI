@@ -2406,7 +2406,16 @@ impl Pipeline {
                     if let Some(t) = self.speaking_topic.take() {
                         self.usage.cut(t);
                     }
-                    self.arbiter.finished_speaking(now_ms);
+                    // Em corrida, de um aviso (segurança, regras, chuva, Safety Car) ele não ouviu o fim:
+                    // volta a dizer-se. O que ele pediu, não.
+                    let racing = self.em_corrida();
+                    let aviso = |m: &Message| {
+                        let pedida = pedidos::e_resposta(&m.key) || m.key == REPETE;
+                        let importa = m.priority == Priority::High
+                            || m.topic.mandatory() && m.priority != Priority::Low;
+                        racing && importa && !pedida
+                    };
+                    self.arbiter.driver_cuts(now_ms, aviso);
                     self.speaking_until_ms = 0;
                     self.speaking_topic = None;
                 }
@@ -3130,6 +3139,11 @@ impl Pipeline {
             // Já se lhe lembrou a paragem nesta volta, e era dizer o mesmo; ou ele disse que fica em pista.
             let fica = self.conselheiros.pedidos.fica_em(self.corrida.lap);
             if text == rf::WINDOW_LAST && (fica || self.ouviu_nesta_volta(pedidos::BOX)) {
+                continue;
+            }
+            // Já disse em que volta quer parar: não precisa de saber que pode. Se mudar de ideias, diz-se.
+            if text == rf::WINDOW_OPEN && self.conselheiros.pedidos.pediu_paragem() {
+                self.seguir_plano.unheard(text);
                 continue;
             }
             let (id, priority) = match text {

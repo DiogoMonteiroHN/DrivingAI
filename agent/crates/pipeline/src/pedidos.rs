@@ -12,18 +12,19 @@ use std::ops::RangeInclusive;
 
 use drivingai_engineer::answers::{self, Answer, Facts, Stop};
 use drivingai_engineer::arbiter::CORNER_KEY;
+use drivingai_engineer::car_health::FuelState;
 use drivingai_engineer::priorities::ANNOUNCE_KEY;
 use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_MIN_LAPS};
 use drivingai_engineer::voice_request::{self, NOT_UNDERSTOOD, Question, StopLap, VoiceRequest};
-use drivingai_engineer::{Message, PrefChange, Priority, Specialist, Stint, StintCall, Topic};
+use drivingai_engineer::{Gap, Message, PrefChange, Priority, Specialist, Stint, StintCall, Topic};
 use drivingai_telemetry_f1::Packet;
 
 use crate::conselheiros::{Conselheiro, LEVANTAR};
 use crate::especialistas::{DESGASTE, STINT, TEMPERATURA, vizinhos};
 use crate::{
-    FOLGA_RESPOSTA_MS, Game, PLANO_ULTIMA, Pipeline, REPEAT_TTL_MS, REPETE, SessionPhase,
-    lap_before, painel, pneu_mais_gasto,
+    FOLGA_RESPOSTA_MS, Game, PLANO_JANELA, PLANO_ULTIMA, Pipeline, REPEAT_TTL_MS, REPETE,
+    SessionPhase, lap_before, painel, pneu_mais_gasto,
 };
 
 /// Princípio da chave de uma resposta. Cada assunto tem a sua ([`chave`]): a dois pedidos seguidos
@@ -121,9 +122,9 @@ pub(crate) struct Pedidos {
     /// A última resposta de cada assunto.
     respostas: Vec<Resposta>,
     lidos_ms: u64,
-    /// Do último pacote das voltas: as distâncias (ms), o lugar e o tempo da última volta (0: não se sabe).
-    a_frente_ms: Option<u32>,
-    atras_ms: Option<u32>,
+    /// Do último pacote das voltas: as distâncias, o lugar e o tempo da última volta (0: não se sabe).
+    a_frente: Option<Gap>,
+    atras: Option<Gap>,
     lugar: u8,
     ultima_ms: u32,
     /// Compostos (categoria, real, visual) dos jogos de pneus que ele já usou, pela ordem.
@@ -169,6 +170,8 @@ fn chave(assunto: Assunto) -> &'static str {
         Question::Tyres => "voice_reply.tyres",
         Question::TyresLast => "voice_reply.tyres_last",
         Question::Battery => "voice_reply.battery",
+        Question::WhereLosing => "voice_reply.where_losing",
+        Question::Race => "voice_reply.race",
     }
 }
 
@@ -216,6 +219,11 @@ impl Pedidos {
         } else {
             q.alvo
         })
+    }
+
+    /// Pediu uma paragem que ainda não fez.
+    pub(crate) fn pediu_paragem(&self) -> bool {
+        self.quer.parar.is_some()
     }
 
     /// Disse que nesta volta fica em pista.
@@ -286,7 +294,7 @@ impl Pedidos {
             let Some(m) = p.arbiter.pending().iter().find(|m| m.key == chave) else {
                 continue;
             };
-            r.a = answers::answer(q, &f, &p.gravadas, p.lingua);
+            r.a = p.resposta(q, &f);
             if m.text != r.a.say {
                 let mut m = m.clone();
                 m.text.clone_from(&r.a.say);
@@ -320,15 +328,20 @@ impl Pedidos {
         // Atrás do Safety Car não se gastam, e na volta em que para já não há nada a fazer por eles.
         let pede = corrida && !p.pista_neutra() && !self.para_em(volta);
         let regra = p.stint().asks(&stint).filter(|_| pede);
+        let faltam = p.faltam(volta).filter(|&n| corrida && n > 0);
         let poupa = matches!(regra, Some(StintCall::SaveTyres | StintCall::EaseTyres))
             || pede && ainda_serve && !da_traseira;
         Facts {
             lap: volta,
             measures_fuel: corrida && f1,
             fuel_laps: combustivel.filter(|_| corrida && f1),
+            fuel_to_go: faltam
+                .filter(|_| p.em_corrida())
+                .map(|n| f32::from(n) - andou),
+            laps_to_go: faltam,
             position: if corrida { self.lugar } else { 0 },
-            ahead_ms: self.a_frente_ms.filter(|_| corrida),
-            behind_ms: self.atras_ms.filter(|_| corrida),
+            ahead_ms: self.a_frente.map(|g| g.ms).filter(|_| corrida),
+            behind_ms: self.atras.map(|g| g.ms).filter(|_| corrida),
             last: Some(self.ultima_ms).filter(|&t| t > 0),
             best: voltas.best_lap().map(|l| (l.number, l.time_ms)),
             no_valid_lap: voltas.laps().len() + 1 == agora
@@ -339,12 +352,16 @@ impl Pedidos {
             late_in_lap: p.tarde_na_volta(),
             wear: desgaste.filter(|_| painel.pneus.is_some()),
             fuel_only_saving: corrida && p.so_chega_a_poupar(),
+            fuel_short: p.em_corrida() && p.car_health.fuel_state() == Some(FuelState::Short),
             tyres_worn: regra == Some(StintCall::TyresWorn),
             save_tyres: poupa,
             rear_tyres: regra == Some(StintCall::RearTyres) || pede && ainda_serve && da_traseira,
+            tyres_said_fine: p.stint().said_fine(),
             tyres_doubt: ordem || p.pneus_por_ver(),
             tyres_end: p.stint().wear_at_the_end(&stint).filter(|_| corrida),
             battery_pct: bateria,
+            compares_corners: p.em_corrida(),
+            losses: p.conselheiros.onde_perde().filter(|_| p.em_corrida()),
         }
     }
 
@@ -359,9 +376,7 @@ impl Conselheiro for Pedidos {
         match pacote {
             Packet::LapData(l) => {
                 if let Some(i) = l.header.player_index() {
-                    let (frente, tras) = vizinhos(&l.cars, i);
-                    self.a_frente_ms = frente.map(|g| g.ms);
-                    self.atras_ms = tras.map(|g| g.ms);
+                    (self.a_frente, self.atras) = vizinhos(&l.cars, i);
                     self.lugar = l.cars[i].car_position;
                     self.ultima_ms = l.cars[i].last_lap_time_ms;
                 }
@@ -430,6 +445,7 @@ impl Conselheiro for Pedidos {
                     && !p.ouviu_nesta_volta(PLANO_ULTIMA),
             ),
             PLANO_ULTIMA if p.ouviu_nesta_volta(BOX) || self.fica_em(p.corrida.lap) => Some(false),
+            PLANO_JANELA if self.pediu_paragem() => Some(false),
             // Os pneus vão mudar.
             STINT if self.para_em(p.corrida.lap) => Some(false),
             _ => None,
@@ -505,8 +521,31 @@ impl Pipeline {
     /// Responde a uma pergunta com o que se sabe agora.
     pub(crate) fn pergunta(&mut self, q: Question, now_ms: u64) -> String {
         let f = self.conselheiros.pedidos.factos(self);
-        let a = answers::answer(q, &f, &self.gravadas, self.lingua);
+        let a = self.resposta(q, &f);
         self.entrega(Assunto::Pergunta(q), a, now_ms)
+    }
+
+    /// A resposta a uma pergunta. A quem quer saber onde perde tempo, o ecrã também diz o que fazer na curva
+    /// da prioridade.
+    fn resposta(&self, q: Question, f: &Facts) -> Answer {
+        let mut a = answers::answer(q, f, &self.gravadas, self.lingua);
+        let faz = (q == Question::WhereLosing && self.em_corrida())
+            .then(|| self.conselheiros.o_que_fazer(self))
+            .flatten();
+        if let Some(t) = faz.and_then(|t| self.na_lingua(&t)) {
+            a.screen = format!("{} {t}", a.screen);
+        }
+        a
+    }
+
+    /// A distância de agora para o carro da frente (`a_frente`) ou para o de trás.
+    pub(crate) fn distancia_para(&self, a_frente: bool) -> Option<Gap> {
+        let pedidos = &self.conselheiros.pedidos;
+        if a_frente {
+            pedidos.a_frente
+        } else {
+            pedidos.atras
+        }
     }
 
     /// Esta chave é a da resposta a uma pergunta: qual foi?

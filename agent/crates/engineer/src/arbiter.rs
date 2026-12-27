@@ -114,7 +114,7 @@ pub struct Message {
     /// Não conta para as frases da volta ([`Message::off_budget`]).
     pub(crate) off_budget: bool,
     /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez, a não ser que seja
-    /// [`Priority::High`]).
+    /// [`Priority::High`] ou que o piloto a corte: [`Arbiter::driver_cuts`]).
     cut: bool,
 }
 
@@ -168,8 +168,8 @@ impl Message {
         self.reply
     }
 
-    /// Diz-se uma vez por corrida e não pode esperar pela volta seguinte ("Janela de paragem
-    /// aberta."): não gasta o lugar das outras na volta, nem precisa dele.
+    /// Diz-se uma vez e não pode esperar pela volta seguinte ("Janela de paragem aberta.", "Volta de
+    /// saída, aquece os pneus."): não gasta o lugar das outras na volta, nem precisa dele.
     pub fn off_budget(mut self) -> Self {
         self.off_budget = true;
         self
@@ -566,6 +566,25 @@ impl Arbiter {
             self.last_firm_ms = Some(now_ms);
         }
         self.current = None;
+    }
+
+    /// O piloto carregou no botão para falar por cima do que se dizia (que não era crítico): cala-se. O que
+    /// `volta` aceitar ainda não foi ouvido inteiro e volta à fila, para se dizer do princípio quando ele
+    /// acabar; o resto conta como ouvido.
+    pub fn driver_cuts(&mut self, now_ms: u64, volta: impl Fn(&Message) -> bool) {
+        let said = self.current_msg.clone();
+        self.finished_speaking(now_ms);
+        let back = |m: &Message| m.priority != Priority::Critical && !m.only_now && volta(m);
+        if let Some(mut m) = said.filter(back)
+            && !self.waiting(&m.key)
+        {
+            m.cut = true;
+            if self.queue.len() < MAX_QUEUE {
+                self.queue.push(m);
+            } else {
+                keep_unheard(&mut self.unheard, m);
+            }
+        }
     }
 
     /// Esquece tudo o que estava à espera (ex.: nova sessão, flashback, ida às boxes).

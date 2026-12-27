@@ -35,10 +35,14 @@ pub enum Question {
     /// "Os pneus aguentam até ao fim?" Não é o mesmo que estarem bem agora.
     TyresLast,
     Battery,
+    /// "Onde estou a perder tempo?", "o que posso melhorar?"
+    WhereLosing,
+    /// "Quantas voltas faltam?", "em que lugar estou?"
+    Race,
 }
 
 impl Question {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Fuel,
         Self::GapAhead,
         Self::GapBehind,
@@ -48,6 +52,8 @@ impl Question {
         Self::Tyres,
         Self::TyresLast,
         Self::Battery,
+        Self::WhereLosing,
+        Self::Race,
     ];
 }
 
@@ -932,11 +938,15 @@ mod tests {
             "stop attack mode",
             "quit race mode",
             "cancel fuel saving",
-            "should I save the tyres?",
             "is it louder now",
         ] {
             assert_eq!(interpret(t, Lingua::EnGb), VoiceRequest::Unknown, "{t}");
         }
+        // (Pergunta como estão os pneus: responde-se.)
+        assert_eq!(
+            interpret("should I save the tyres?", Lingua::EnGb),
+            VoiceRequest::Ask(Question::Tyres)
+        );
         assert_eq!(
             interpret("modo carrera para la última vuelta", Lingua::EsEs),
             VoiceRequest::Command("modo corrida")

@@ -271,11 +271,13 @@ pub struct PneusView {
 }
 
 /// As voltas que o depósito dava no início desta, as que faltam a contar com ela, e quantas não chegam.
+/// `a_poupar`: chega, mas só ao que ele gasta por lhe terem pedido para poupar.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct CombustivelView {
     pub voltas: f32,
     pub faltam: Option<u8>,
     pub em_falta: Option<f32>,
+    pub a_poupar: bool,
 }
 
 /// O carro, com os números arredondados para a janela.
@@ -297,6 +299,7 @@ fn carro(c: CarroNaJanela) -> (Option<PneusView>, Option<CombustivelView>) {
             voltas,
             faltam,
             em_falta: em_falta.map(|f| f32::from(f) - voltas),
+            a_poupar: c.a_poupar && !c.nao_chega,
         }
     });
     (pneus, combustivel)
@@ -1846,6 +1849,7 @@ mod tests {
                 pneus: Some(pneus),
                 combustivel: Some(combustivel),
                 nao_chega,
+                a_poupar: false,
             })
         };
         let (p, f) = c(stint(30.4, Some(49.6), 2.9), (12.38, Some(10)), false);
@@ -1866,6 +1870,16 @@ mod tests {
             let (_, f) = c(stint(1.0, None, 0.0), (n, Some(10)), false);
             assert_eq!(f.unwrap().em_falta, None, "{n}");
         }
+        // Chega por ele estar a poupar: a janela diz isso, e não só o número.
+        for (nao_chega, a_poupar) in [(false, true), (false, false), (true, true)] {
+            let (_, f) = carro(CarroNaJanela {
+                pneus: None,
+                combustivel: Some((8.35, Some(8))),
+                nao_chega,
+                a_poupar,
+            });
+            assert_eq!(f.unwrap().a_poupar, a_poupar && !nao_chega);
+        }
         // Sem se saber quantas voltas faltam, só o que há; antes de haver medidas, sem previsão.
         let (p, f) = c(stint(1.0, None, 0.0), (f32::NAN, None), false);
         assert_eq!(p, Some(pneus(1, None, None)));
@@ -1880,6 +1894,7 @@ mod tests {
             "combustivel",
             "porFazer",
             "emFalta",
+            "aPoupar",
         ] {
             assert_eq!(textos.matches(&format!("\"carro.{chave}\": \"")).count(), 4);
             assert!(js.contains(&format!("\"carro.{chave}\"")), "{chave}");

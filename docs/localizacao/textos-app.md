@@ -28,6 +28,7 @@
 | `carro.combustivel` | Combustível: dá para {n} voltas. | Combustível: dá para {n} voltas. | Combustible: da para {n} vueltas. | Fuel: enough for {n} laps. |
 | `carro.porFazer` | Por fazer, com esta: {n}. | Por fazer, contando esta: {n}. | Por hacer, contando esta: {n}. | Laps to go, including this one: {n}. |
 | `carro.emFalta` | Não chega: falta combustível para {n} voltas. | Não chega: falta combustível para {n} voltas. | No llega: falta combustible para {n} vueltas. | Not enough: you're {n} laps short. |
+| `carro.aPoupar` | Só chega se continuares a poupar. | Só chega se você continuar poupando. | Solo llega si sigues ahorrando. | Only enough if you keep saving fuel. |
 | `estado.radio` | Rádio | Rádio | Radio | Radio |
 | `estado.aOuvir` | 🎙 A ouvir-te… | 🎙 Ouvindo você… | 🎙 Te escucho… | 🎙 Listening… |
 | `estado.abrirEcra` | Abrir o ecrã ao vivo | Abrir a tela ao vivo | Abrir la pantalla en directo | Open the live screen |

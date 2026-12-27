@@ -1,6 +1,6 @@
-//! As respostas às perguntas do piloto (combustível, distâncias, voltas, paragem, pneus, bateria):
-//! do que se sabe agora para a frase a dizer e o texto a mostrar. Uma resposta tem sempre áudio: no
-//! pior caso, "Tens os detalhes no painel.".
+//! As respostas às perguntas do piloto (combustível, distâncias, voltas, paragem, pneus, bateria, onde perde
+//! tempo, como vai a corrida): do que se sabe agora para a frase a dizer e o texto a mostrar. Uma resposta
+//! tem sempre áudio: no pior caso, "Tens os detalhes no painel.".
 //!
 //! Só se diz o que se mediu. O texto do ecrã diz também o que não se sabe, na língua da voz.
 
@@ -10,10 +10,10 @@ use crate::race_follow::WINDOW_OPEN;
 use crate::speech::Recorded;
 use crate::speech::corrida::{
     BATERIA_A_MEIO, BATERIA_BAIXA, BATERIA_CHEIA, BOX_NESTA_VOLTA, FICA_FORA, LONGE_DO_DA_FRENTE,
-    LONGE_DO_DE_TRAS, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PNEUS_BEM, SEM_VOLTA_VALIDA, VER_PAINEL,
-    com_numero, ultima_volta,
+    LONGE_DO_DE_TRAS, PARAGEM_NO_JOGO, PARAMOS_NA_VOLTA, PERDESTE_MAIS, PNEUS_BEM,
+    SEM_VOLTA_VALIDA, VER_PAINEL, com_numero, ultima_volta,
 };
-use crate::stint::{READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
+use crate::stint::{FINE_SLACK_PCT, READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
 use crate::voice_request::{Question, best_lap_call};
 
 /// Bateria baixa: até isto (%), com a conta do ecrã ao vivo.
@@ -24,10 +24,22 @@ pub const BATTERY_HALF_PCT: std::ops::RangeInclusive<f32> = 30.0..=70.0;
 /// passou de 75 % ouvia sempre que estava cheia.
 pub const BATTERY_FULL_PCT: f32 = 90.0;
 
+/// "Onde perdeste mais tempo" só se diz de uma curva que custe pelo menos isto (ms) por volta.
+pub const LOSS_WORTH_MS: f32 = 60.0;
+
+/// Onde se perde tempo nas últimas voltas do stint, para a melhor passagem do piloto em cada curva.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Losses {
+    /// Da curva que perde mais para a que perde menos: o número e os ms por volta.
+    pub worst: [Option<(u8, f32)>; 3],
+}
+
 /// O que se sabe agora. `None`: não se mediu, ou o jogo não o diz.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Facts {
     pub lap: u8,
+    /// Voltas da corrida que lhe faltam, a contar com a que vai a meio.
+    pub laps_to_go: Option<u8>,
     /// Mede-se o consumo nesta sessão (corrida do F1 25).
     pub measures_fuel: bool,
     /// Voltas que o depósito ainda dá, a contar do sítio onde o carro vai. Nunca mais do que as que dá a quem
@@ -35,6 +47,10 @@ pub struct Facts {
     pub fuel_laps: Option<f32>,
     /// Só chega ao fim por se estar a poupar, como o engenheiro pediu.
     pub fuel_only_saving: bool,
+    /// Não chega ao fim, e o engenheiro pede para poupar.
+    pub fuel_short: bool,
+    /// Voltas que faltam até ao fim, a contar do mesmo sítio. `None`: não se sabe.
+    pub fuel_to_go: Option<f32>,
     /// Lugar na corrida (0: não se sabe).
     pub position: u8,
     pub ahead_ms: Option<u32>,
@@ -58,6 +74,8 @@ pub struct Facts {
     pub save_tyres: bool,
     /// O mesmo com "Cuidado com a traseira na saída das curvas lentas.".
     pub rear_tyres: bool,
+    /// Já ouviu que estes estão bem: não se desdiz por um ponto ([`FINE_SLACK_PCT`]).
+    pub tyres_said_fine: bool,
     /// Há outra coisa a dizer deles (furo, frios, quentes, chuva, já se pediu para os poupar): não se diz
     /// que estão bem.
     pub tyres_doubt: bool,
@@ -65,6 +83,10 @@ pub struct Facts {
     /// corrida, ao ritmo medido.
     pub tyres_end: Option<(Option<f32>, f32)>,
     pub battery_pct: Option<f32>,
+    /// Comparam-se as curvas de umas voltas com as das outras (em corrida, sem ser em modo de qualificação).
+    pub compares_corners: bool,
+    /// `None`: ainda não há voltas que cheguem.
+    pub losses: Option<Losses>,
 }
 
 /// Uma resposta: o que se ouve (texto em PT-PT, sempre gravado) e o que o ecrã mostra (na língua da
@@ -98,6 +120,8 @@ pub fn answer(q: Question, f: &Facts, recorded: &Recorded, lingua: Lingua) -> An
         Question::Tyres => tyres(false, f, lingua),
         Question::TyresLast => tyres(true, f, lingua),
         Question::Battery => battery(f, lingua),
+        Question::WhereLosing => where_losing(f, lingua),
+        Question::Race => race(f, lingua),
     };
     Answer::new(say, screen, recorded)
 }
@@ -216,23 +240,27 @@ pub fn nothing_to_repeat(recorded: &Recorded, lingua: Lingua) -> Answer {
     Answer::new(None, escolhe(lingua, t).into(), recorded)
 }
 
-/// As perguntas que se podem anunciar nesta língua: as que têm a sua frase gravada. As outras respondem-se
-/// na mesma, mas só no painel.
-pub fn announced(recorded: &Recorded) -> Vec<Question> {
-    let phrase = |q: Question| match q {
+/// Uma frase das que respondem a esta pergunta. `None`: só se responde no painel.
+fn example(q: Question) -> Option<String> {
+    Some(match q {
         Question::Fuel => StintCall::FuelLaps(12).text(),
         Question::GapAhead => StintCall::GapAhead(12).text(),
         Question::GapBehind => StintCall::GapBehind(12).text(),
-        Question::LastLap => ultima_volta(83_456).unwrap_or_default(),
-        Question::BestLap => best_lap_call(3, 83_456).unwrap_or_default(),
+        Question::LastLap => ultima_volta(83_456)?,
+        Question::BestLap => best_lap_call(3, 83_456)?,
         Question::PitWindow => com_numero(PARAMOS_NA_VOLTA, 12),
         Question::Tyres | Question::TyresLast => PNEUS_BEM.into(),
         Question::Battery => BATERIA_A_MEIO.into(),
-    };
-    Question::ALL
-        .into_iter()
-        .filter(|&q| recorded.can_say(&phrase(q)))
-        .collect()
+        Question::WhereLosing => com_numero(PERDESTE_MAIS, 12),
+        Question::Race => return None,
+    })
+}
+
+/// As perguntas que se podem anunciar nesta língua: as que têm a sua frase gravada. As outras respondem-se
+/// na mesma, mas só no painel.
+pub fn announced(recorded: &Recorded) -> Vec<Question> {
+    let said = |q: &Question| example(*q).is_some_and(|t| recorded.can_say(&t));
+    Question::ALL.into_iter().filter(said).collect()
 }
 
 type Reply = (Option<String>, String);
@@ -258,6 +286,8 @@ fn time(ms: u32, l: Lingua) -> String {
     format!("{min}:{s:02}{}{mil:03}", l.decimal())
 }
 
+/// O número só se diz quando chega: quem o ouvisse a faltar julgava que podia deixar de poupar. Se falta,
+/// diz-se a ordem, e o ecrã mostra quanto.
 fn fuel(f: &Facts, l: Lingua) -> Reply {
     let nome = escolhe(l, ["Combustível", "Combustível", "Combustible", "Fuel"]);
     if f.fuel_only_saving {
@@ -294,10 +324,35 @@ fn fuel(f: &Facts, l: Lingua) -> Reply {
         Lingua::EsEs => format!("{nome} para {voltas} vueltas más."),
         Lingua::EnGb => format!("{nome} for {voltas} more laps."),
     };
+    let missing = f.fuel_to_go.map(|n| n - laps).filter(|n| *n > 0.0);
+    if f.fuel_short {
+        let screen = missing.map_or(screen.clone(), |n| format!("{screen} {}", short_by(n, l)));
+        return (Some(SAVE_FUEL.into()), screen);
+    }
+    if missing.is_some() {
+        // Pode ser só o erro da medida: não se diz que chega, nem se pede para poupar.
+        let t = [
+            "À justa para chegar ao fim.",
+            "No limite para chegar ao fim.",
+            "Muy justo para llegar al final.",
+            "Only just enough to finish.",
+        ];
+        return (None, format!("{screen} {}", escolhe(l, t)));
+    }
     // Voltas inteiras: nunca se promete mais do que há.
     let n = laps.floor() as u8;
     let say = (n >= 1).then(|| StintCall::FuelLaps(n).text());
     (say, screen)
+}
+
+/// Quantas voltas faltam ao combustível para chegar ao fim.
+fn short_by(laps: f32, l: Lingua) -> String {
+    let n = decimal((laps * 10.0).ceil() / 10.0, l);
+    match l {
+        Lingua::PtPt | Lingua::PtBr => format!("Falta para {n} voltas."),
+        Lingua::EsEs => format!("Falta para {n} vueltas."),
+        Lingua::EnGb => format!("Short by {n} laps."),
+    }
 }
 
 fn gap(ahead: bool, f: &Facts, l: Lingua) -> Reply {
@@ -486,8 +541,9 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
 }
 
 /// `last`: perguntou se aguentam até ao fim. Estarem bem agora não chega para lhe dizer que sim, nem
-/// aguentarem só até à paragem. A quem pergunta como estão, também não se diz que estão bem se a este ritmo não
-/// acabam bem o stint: a leitura a meio dele ia dizer o contrário.
+/// aguentarem só até à paragem. A quem pergunta como estão, também não se diz que estão bem se se sabe quando
+/// para e lá não chegam bem: a leitura a meio do stint ia dizer o contrário. Sem se saber da paragem, estão
+/// bem agora, e o ecrã mostra como chegam ao fim.
 fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
     let known = |w: &[f32; 4]| w.iter().all(|x| x.is_finite() && (0.0..=100.0).contains(x));
     let Some(w) = f.wear.filter(known) else {
@@ -505,7 +561,13 @@ fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
     let fine = if last {
         end.is_some_and(|e| e.1 < READING_PCT)
     } else {
-        worst < READING_PCT && end.is_none_or(|e| e.0.unwrap_or(e.1) < READING_PCT)
+        let slack = if f.tyres_said_fine {
+            FINE_SLACK_PCT
+        } else {
+            0.0
+        };
+        let stop = end.and_then(|e| e.0);
+        worst < READING_PCT && stop.is_none_or(|e| e < READING_PCT + slack)
     };
     // "Poupa os pneus" é uma ordem: só quando a regra dela a dava. Quem só pergunta vê os números.
     let say = if worst >= WORN_PCT || f.tyres_worn {
@@ -529,7 +591,7 @@ fn tyres(last: bool, f: &Facts, l: Lingua) -> Reply {
             format!("Tyre wear (left / right): front {fe} / {fd}%, rear {te} / {td}%.")
         }
     };
-    let screen = if last {
+    let screen = if last || end.is_some() {
         format!("{screen} {}", at_the_end(end, l))
     } else {
         screen
@@ -567,6 +629,85 @@ fn at_the_end(end: Option<(Option<f32>, f32)>, l: Lingua) -> String {
         (Lingua::EsEs, None) => format!("A este ritmo, {e} % al final de la carrera."),
         (Lingua::EnGb, None) => format!("At this rate, {e}% at the end of the race."),
     }
+}
+
+/// Onde perdeu mais tempo: a pior curva diz-se, as seguintes vêem-se.
+fn where_losing(f: &Facts, l: Lingua) -> Reply {
+    let Some(losses) = f.losses else {
+        let t = if f.compares_corners {
+            [
+                "Ainda não há voltas que cheguem para comparar as tuas curvas.",
+                "Ainda não há voltas suficientes para comparar as suas curvas.",
+                "Todavía no hay vueltas suficientes para comparar tus curvas.",
+                "Not enough laps yet to compare your corners.",
+            ]
+        } else {
+            [
+                "As curvas só se comparam em corrida, fora do modo qualificação.",
+                "As curvas só são comparadas em corrida, fora do modo classificação.",
+                "Las curvas solo se comparan en carrera, fuera del modo clasificación.",
+                "Corners are only compared in a race, outside qualifying mode.",
+            ]
+        };
+        return (None, escolhe(l, t).into());
+    };
+    let worst: Vec<(u8, f32)> = losses.worst.into_iter().flatten().collect();
+    let Some(&(corner, _)) = worst.first().filter(|w| w.1 >= LOSS_WORTH_MS) else {
+        let t = [
+            "Nenhuma curva se destaca: perdes pouco em todas.",
+            "Nenhuma curva se destaca: você perde pouco em todas.",
+            "Ninguna curva destaca: pierdes poco en todas.",
+            "No corner stands out: you lose little in all of them.",
+        ];
+        return (None, escolhe(l, t).into());
+    };
+    let curva = escolhe(l, ["curva", "curva", "curva", "corner"]);
+    let todas = worst.iter().filter(|w| w.1 >= LOSS_WORTH_MS / 2.0);
+    let todas = todas.map(|(n, ms)| format!("{curva} {n} ({} s)", decimal(ms / 1_000.0, l)));
+    let nome = escolhe(
+        l,
+        [
+            "Onde perdes mais tempo por volta",
+            "Onde você perde mais tempo por volta",
+            "Donde pierdes más tiempo por vuelta",
+            "Where you lose most time per lap",
+        ],
+    );
+    let screen = format!("{nome}: {}.", todas.collect::<Vec<_>>().join(", "));
+    (Some(com_numero(PERDESTE_MAIS, corner)), screen)
+}
+
+/// Em que lugar vai e quantas voltas faltam: não há frases gravadas para isso, vê-se.
+fn race(f: &Facts, l: Lingua) -> Reply {
+    let lugar = (f.position > 0).then(|| {
+        let n = f.position;
+        match l {
+            Lingua::PtPt => format!("Vais em {n}.º lugar."),
+            Lingua::PtBr => format!("Você está em {n}º lugar."),
+            Lingua::EsEs => format!("Vas en la posición {n}."),
+            Lingua::EnGb => format!("You are P{n}."),
+        }
+    });
+    let faltam = f.laps_to_go.filter(|&n| n > 0);
+    let faltam = faltam.map(|n| match (l, n) {
+        (Lingua::PtPt | Lingua::PtBr, 1) => "É a última volta.".to_string(),
+        (Lingua::EsEs, 1) => "Es la última vuelta.".into(),
+        (Lingua::EnGb, 1) => "This is the last lap.".into(),
+        (Lingua::PtPt | Lingua::PtBr, n) => format!("Faltam {n} voltas, a contar com esta."),
+        (Lingua::EsEs, n) => format!("Faltan {n} vueltas, contando esta."),
+        (Lingua::EnGb, n) => format!("{n} laps to go, counting this one."),
+    });
+    let partes: Vec<String> = lugar.into_iter().chain(faltam).collect();
+    if partes.is_empty() {
+        let t = [
+            "Não se sabe o lugar nem as voltas que faltam.",
+            "Não se sabe o lugar nem as voltas que faltam.",
+            "No se sabe la posición ni las vueltas que faltan.",
+            "Position and laps to go not known.",
+        ];
+        return (None, escolhe(l, t).into());
+    }
+    (None, partes.join(" "))
 }
 
 fn battery(f: &Facts, l: Lingua) -> Reply {

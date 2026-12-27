@@ -13,13 +13,13 @@ use drivingai_engineer::speech::corrida::{
     PNEUS_BEM, SEM_VOLTA_VALIDA, VER_PAINEL,
 };
 use drivingai_engineer::stint::SAVE_TYRES;
-use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
+use drivingai_engineer::voice_request::{NOT_UNDERSTOOD, VoiceRequest};
 use drivingai_engineer::{Lingua, Question};
 
 const NUNCA: [u8; 0] = [];
 const MAIS_TARDE: &str = "A seguir, curva 1: trava 15 metros mais tarde.";
 /// Uma pergunta de cada, pela ordem de [`Question::ALL`].
-const PERGUNTAS: [&str; 9] = [
+const PERGUNTAS: [&str; 11] = [
     "Quanto combustível tenho?",
     "A quanto está o carro da frente?",
     "A quanto está o carro de trás?",
@@ -29,6 +29,8 @@ const PERGUNTAS: [&str; 9] = [
     "Como estão os pneus?",
     "Os pneus aguentam até ao fim?",
     "Como está a bateria?",
+    "Onde é que estou a perder tempo?",
+    "Quantas voltas faltam?",
 ];
 
 /// Uma corrida já aos `d` metros da volta `volta`, com esta janela de paragem (0: não há).
@@ -76,7 +78,9 @@ fn every_question_is_answered_out_loud() {
         assert!(!e.falas.is_empty(), "{q}: não se ouviu");
         let ouviu = &e.falas[0].2;
         assert_eq!(*ouviu, r, "{q}");
-        assert!(Question::ALL.len() == PERGUNTAS.len() && k < 9);
+        assert_eq!(Question::ALL.len(), PERGUNTAS.len());
+        let p = drivingai_engineer::voice_request::interpret(q, Lingua::PtPt);
+        assert_eq!(p, VoiceRequest::Ask(Question::ALL[k]));
     }
 }
 
@@ -464,6 +468,8 @@ fn the_gaps_are_the_ones_of_now() {
 #[test]
 fn the_fuel_answer_counts_the_part_of_the_lap_already_done() {
     let mut e = Ensaio::corrida();
+    // Uma corrida de 15 voltas.
+    e.cena.total = 15;
     // 1,5 kg por volta; à partida para a volta 5 restam 12,3 voltas.
     let kg = |v: u8| 1.5 * (12.3 + f32::from(5 - v));
     e.cena.estado = false;
@@ -856,9 +862,13 @@ fn the_tyre_answer_follows_the_rule_that_gives_the_order() {
     let mut e = a_gastar(3.5, 6, 20);
     assert_eq!(pede(&mut e, PNEUS), SAVE_TYRES, "{:?}", e.falas);
     // Com 5 pontos acabavam com 98 %: nem a poupar lá chegam, e o jogo não diz onde se para. A regra não manda
-    // poupar por causa de uma paragem que ainda não conhece, e a resposta também não.
+    // poupar por causa de uma paragem que ainda não conhece, e a resposta também não: agora estão bem, e o
+    // ecrã diz com quanto acabavam. Se aguentam até ao fim é outra pergunta.
     let mut sem = a_gastar(5.0, 6, 20);
-    assert_eq!(pede(&mut sem, PNEUS), VER_PAINEL);
+    assert_eq!(pede(&mut sem, PNEUS), PNEUS_BEM);
+    let ecra = sem.p.ultima_resposta().unwrap();
+    assert!(ecra.contains("A este ritmo, "), "{ecra}");
+    assert_eq!(pede(&mut sem, "Os pneus aguentam até ao fim?"), VER_PAINEL);
     assert!(sem.quando(SAVE_TYRES).is_empty(), "{:?}", sem.falas);
     // Para já na próxima: já não há nada para poupar, e nesta volta muito menos.
     pede(&mut e, "Box na próxima volta.");

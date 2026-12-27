@@ -3,6 +3,7 @@
 //! no árbitro, em nome do especialista certo. É o árbitro que escolhe a altura (uma reta, sem
 //! trânsito).
 
+use drivingai_engineer::car_health::FuelState;
 use drivingai_engineer::praise::Praise;
 use drivingai_engineer::stint::fuel_laps_said;
 use drivingai_engineer::{
@@ -64,8 +65,13 @@ impl Especialistas {
         if fuel_laps_said(texto).is_some() {
             self.stint.fuel_answered(volta);
         } else {
-            self.stint.answered(texto, volta);
+            self.stint.answered(texto);
         }
+    }
+
+    /// Perguntou, e ouviu na volta `volta` a que distância está o carro da frente, ou o de trás.
+    pub(crate) fn distancia_dita(&mut self, volta: u8, a_frente: bool, g: Gap) {
+        self.stint.gap_answered(volta, a_frente, g);
     }
 
     /// Uma frase dos pneus, do combustível, das distâncias ou um elogio saiu da fila sem se ouvir:
@@ -160,10 +166,12 @@ impl Pipeline {
     pub(crate) fn especialistas_na_volta(&mut self, poupa_combustivel: bool, now_ms: u64) {
         let volta = self.corrida.lap;
         let corrida = self.em_corrida();
-        // Quem fala do combustível enquanto falta, e quando passa a chegar, é o conselheiro. Se só chega
-        // por se estar a poupar, quantas voltas dá não se diz: quem o ouvisse deixava de poupar.
+        // Quem fala do combustível enquanto falta, e quando passa a chegar, é o conselheiro. Se não chega, ou
+        // só chega por se estar a poupar, quantas voltas dá não se diz: o número quer sempre dizer que chega,
+        // e quem o ouvisse deixava de poupar.
         let a_poupar = corrida && self.car_health.short_of_fuel() == Some(true);
-        let calado = poupa_combustivel || corrida && self.combustivel_sem_leitura();
+        let falta = self.car_health.fuel_state() == Some(FuelState::Short);
+        let calado = poupa_combustivel || corrida && (falta || self.combustivel_sem_leitura());
         let agora = LapStart {
             fuel_laps: self.car_health.fuel_laps(volta).filter(|_| !calado),
             saving_fuel: a_poupar,

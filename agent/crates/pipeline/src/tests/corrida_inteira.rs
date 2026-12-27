@@ -189,10 +189,12 @@ impl Dita {
         self.m.is_repeat()
     }
 
-    /// Conta para as frases da volta. "Janela de paragem aberta." diz-se uma vez por corrida e não
-    /// conta.
+    /// Conta para as frases da volta. "Janela de paragem aberta." diz-se uma vez por corrida, "Volta de
+    /// saída" uma vez por paragem, e não contam.
     fn gasta_a_volta(&self) -> bool {
-        self.pode_esperar() && !self.outra_vez() && self.m.key != PLANO_JANELA
+        self.pode_esperar()
+            && !self.outra_vez()
+            && ![PLANO_JANELA, SAIDA].contains(&self.m.key.as_str())
     }
 }
 
@@ -680,6 +682,8 @@ fn corre(o: Opcoes, ouvintes: Vec<Ouvinte>) -> (Vec<Ouvinte>, Pista) {
 }
 
 fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouvinte>, Pista) {
+    // Um número de voltas quer dizer que chega ao fim: se não chega ouve a ordem ou, por pouco, vai ver ao ecrã.
+    let chega = o.combustivel_kg >= o.gasto_kg * f32::from(o.voltas);
     let cena = Cena {
         o,
         diz: vec![
@@ -700,8 +704,9 @@ fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouv
         let [combustivel, paragem, pedido, lembrete, melhor] = r[..] else {
             panic!("{r:?}\n{guiao}");
         };
+        let numero = combustivel.starts_with("Tens combustível para mais ");
         assert!(
-            combustivel.starts_with("Tens combustível para mais "),
+            numero == chega && (chega || [SAVE_FUEL, VER_PAINEL].contains(&combustivel)),
             "{guiao}"
         );
         assert_eq!(paragem, "Paramos na volta 12.", "{guiao}");
@@ -772,7 +777,7 @@ fn a_race_with_everything_to_say() {
     let c = Colunas {
         performance: 2..=10,
         // O Overtake e o modo esquecido só se dizem com o P3: hoje é tudo combustível. A frase geral de
-        // três em três voltas e a leitura a meio são 7; onde levantar o pé, mais três.
+        // três em três voltas são 6; onde levantar o pé, mais três.
         energia: 7..=12,
         // A traseira, poupar, a volta de saída e a traseira outra vez.
         pneus: 2..=5,
@@ -859,7 +864,7 @@ fn a_race_in_traffic() {
     );
     let c = Colunas {
         performance: 0..=0,
-        // Só a frase geral, de três em três voltas, e a leitura a meio: nunca onde levantar o pé.
+        // Só a frase geral, de três em três voltas: nunca onde levantar o pé, nem quantas voltas tem.
         energia: 5..=8,
         pneus: 2..=4,
         // As distâncias, a janela e o lembrete da paragem que ele pediu.
@@ -1107,11 +1112,8 @@ fn a_short_race_in_each_game() {
             assert!(o.disse("urva 7: acelera "), "{guiao}");
         } else {
             assert_eq!(*paragem, "Paramos na volta 4.", "{guiao}");
-            assert!(
-                combustivel.starts_with("Tens combustível para mais "),
-                "{guiao}"
-            );
-            assert!(o.disse(SAVE_FUEL), "{guiao}");
+            // Falta uma volta.
+            assert_eq!(*combustivel, SAVE_FUEL, "{guiao}");
             // "Cuidado com a traseira na saída" ouve-se antes: já não se pede para acelerar mais cedo.
             assert!(o.disse(REAR_TYRES), "{guiao}");
             assert!(!o.disse("urva 7: acelera "), "{guiao}");
