@@ -1,13 +1,15 @@
-//! O modelo do Whisper: qual, onde se descarrega e como se confere.
+//! O modelo do reconhecimento: qual é, onde se descarrega e como se confere.
 //!
 //! O ficheiro só é usado se tiver exatamente o tamanho e o SHA-256 esperados (um ficheiro
-//! trocado, cortado ou estragado nunca chega ao whisper.cpp). A descarga é feita uma vez,
-//! por HTTPS, para um `.tmp` que só passa a ser o modelo depois de conferido.
+//! trocado, cortado ou estragado nunca chega à biblioteca que o lê). A descarga é feita uma
+//! vez, por HTTPS, para um ficheiro `.parte` que só passa a ser o modelo depois de conferido.
+//! São 485 MB: uma descarga interrompida continua de onde ficou.
 
-use std::io::{Read, Write};
+use std::fs::File;
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 /// Um ficheiro de modelo conhecido.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,22 +22,145 @@ pub struct ModelFile {
     pub bytes: u64,
 }
 
-/// Whisper *tiny* multilíngue, quantizado (q5_1): o mais leve que percebe PT, ES e EN.
-/// Fonte: repositório oficial do whisper.cpp no Hugging Face (`ggerganov/whisper.cpp`).
+/// Parakeet TDT 0.6b v3 da NVIDIA (CC-BY-4.0), em GGUF e quantizado (Q4_K_M). Percebe PT, ES e
+/// EN. Fonte: `handy-computer/parakeet-tdt-0.6b-v3-gguf` no Hugging Face, preso a um commit.
 pub const MODEL: ModelFile = ModelFile {
-    file_name: "ggml-tiny-q5_1.bin",
-    url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin",
-    sha256: "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7",
-    bytes: 32_152_673,
+    file_name: "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
+    url: "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
+    sha256: "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181",
+    bytes: 485_425_504,
 };
+
+/// O modelo das versões até à 0.2.4 (31 MB), que já não serve para nada.
+pub const OLD_MODEL: &str = "ggml-tiny-q5_1.bin";
+
+/// Espaço que tem de sobrar no disco depois da descarga (o Windows e o jogo também precisam).
+const SPARE_BYTES: u64 = 200_000_000;
+
+/// O servidor calado durante isto: a ligação caiu.
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Porque é que o modelo não ficou pronto.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DownloadError {
+    /// Sem ligação, ligação cortada ou o servidor não deixou. O que já desceu fica guardado.
+    Network(String),
+    /// O servidor pediu para esperar (HTTP 429).
+    Busy,
+    /// Falta espaço no disco: são precisos `needed` bytes livres.
+    NoSpace { needed: u64 },
+    /// Não se conseguiu escrever na pasta dos modelos.
+    Disk(String),
+    /// Desceu tudo, mas não é o ficheiro certo. `resumed`: parte vinha de uma descarga anterior
+    /// (o mais provável é ter sido esse bocado a estragar-se).
+    Wrong { resumed: bool },
+}
+
+impl DownloadError {
+    /// O id para a janela, que diz o texto na língua dela.
+    pub fn id(&self) -> &'static str {
+        match self {
+            Self::Network(_) | Self::Busy => "ligacao",
+            Self::NoSpace { .. } => "espaco",
+            Self::Disk(_) => "disco",
+            Self::Wrong { .. } => "ficheiro",
+        }
+    }
+
+    /// Quanto se espera antes de tentar outra vez, com `failures` falhas seguidas (esta conta).
+    pub fn retry_after(&self, failures: u32) -> Duration {
+        const MINUTES: [u64; 6] = [1, 2, 5, 15, 30, 60];
+        let i = (failures.max(1) as usize - 1).min(MINUTES.len() - 1);
+        let minutes = match self {
+            Self::Busy => MINUTES[i].max(5),
+            // O ficheiro do servidor não é o certo: insistir gastava 485 MB de cada vez.
+            Self::Wrong { resumed: false } => 6 * 60,
+            _ => MINUTES[i],
+        };
+        Duration::from_secs(minutes * 60)
+    }
+}
+
+impl std::fmt::Display for DownloadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Network(e) => write!(f, "não descarreguei o modelo de voz: {e}"),
+            Self::Busy => write!(f, "o servidor do modelo de voz pediu para esperar"),
+            Self::NoSpace { needed } => write!(
+                f,
+                "falta espaço no disco para o modelo de voz: são precisos {} MB livres",
+                needed.div_ceil(1_000_000)
+            ),
+            Self::Disk(e) => write!(f, "não guardei o modelo de voz: {e}"),
+            Self::Wrong { .. } => {
+                write!(f, "o modelo de voz descarregado não é o certo (SHA-256)")
+            }
+        }
+    }
+}
+
+impl std::error::Error for DownloadError {}
+
+/// Um erro a ler ou a escrever o ficheiro no disco.
+fn disk(e: std::io::Error, needed: u64) -> DownloadError {
+    match e.kind() {
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => DownloadError::NoSpace { needed },
+        _ => DownloadError::Disk(e.to_string()),
+    }
+}
 
 /// Onde fica o modelo dentro da pasta dos modelos.
 pub fn path_in(dir: &Path, m: &ModelFile) -> PathBuf {
     dir.join(m.file_name)
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+/// Onde fica o que já desceu, até estar completo e conferido.
+fn part_in(dir: &Path, m: &ModelFile) -> PathBuf {
+    dir.join(format!("{}.parte", m.file_name))
+}
+
+/// SHA-256 e tamanho do que já passou.
+struct Sum {
+    ctx: ring::digest::Context,
+    bytes: u64,
+}
+
+impl Sum {
+    fn new() -> Self {
+        Self {
+            ctx: ring::digest::Context::new(&ring::digest::SHA256),
+            bytes: 0,
+        }
+    }
+
+    fn update(&mut self, b: &[u8]) {
+        self.ctx.update(b);
+        self.bytes += b.len() as u64;
+    }
+
+    /// Soma um ficheiro inteiro, de onde ele estiver até ao fim.
+    fn read_all(&mut self, f: &mut File) -> std::io::Result<()> {
+        let mut buf = vec![0u8; 256 * 1024];
+        loop {
+            match f.read(&mut buf) {
+                Ok(0) => return Ok(()),
+                Ok(n) => self.update(&buf[..n]),
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    fn is(self, m: &ModelFile) -> bool {
+        let hex: String = self
+            .ctx
+            .finish()
+            .as_ref()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        self.bytes == m.bytes && hex == m.sha256
+    }
 }
 
 /// O ficheiro existe, tem o tamanho certo e o SHA-256 certo.
@@ -46,65 +171,191 @@ pub fn verify(path: &Path, m: &ModelFile) -> bool {
     if !meta.is_file() || meta.len() != m.bytes {
         return false;
     }
-    let Ok(mut f) = std::fs::File::open(path) else {
+    let Ok(mut f) = File::open(path) else {
         return false;
     };
-    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
-    let mut buf = vec![0u8; 64 * 1024];
-    loop {
-        match f.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => ctx.update(&buf[..n]),
-            Err(_) => return false,
-        }
-    }
-    hex(ctx.finish().as_ref()) == m.sha256
+    let mut sum = Sum::new();
+    sum.read_all(&mut f).is_ok() && sum.is(m)
 }
 
-/// Copia `src` para `dest` (um `.tmp` ao lado), parando se passar de `m.bytes`, confere o
-/// SHA-256 e só então troca pelo nome final. Separado da rede para se testar.
-pub fn install_from(src: &mut dyn Read, dir: &Path, m: &ModelFile) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("não criei a pasta dos modelos: {e}"))?;
-    let dest = path_in(dir, m);
-    let tmp = dest.with_extension("tmp");
-    let result = (|| {
-        let mut out =
-            std::fs::File::create(&tmp).map_err(|e| format!("não escrevi o modelo: {e}"))?;
-        let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
-        let mut total: u64 = 0;
-        let mut buf = vec![0u8; 64 * 1024];
-        loop {
-            let n = src
-                .read(&mut buf)
-                .map_err(|e| format!("descarga interrompida: {e}"))?;
-            if n == 0 {
-                break;
+/// Um modelo já conferido (SHA-256) nesta execução da app, com o tamanho e a data que tinha.
+///
+/// Conferir 485 MB leva 0,5 s a 1,5 s: faz-se em cada arranque da app, à parte, e não em cada
+/// pergunta. A seguir só se volta a conferir se o tamanho ou a data mudarem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Verified {
+    path: PathBuf,
+    model: ModelFile,
+    stamp: (u64, SystemTime),
+}
+
+impl Verified {
+    /// Confere o ficheiro. `None` se não for o certo.
+    pub fn check(path: &Path, m: &ModelFile) -> Option<Self> {
+        // A data é a de antes de ler: uma mudança a meio também conta como mudança.
+        let stamp = stamp(path)?;
+        verify(path, m).then(|| Self {
+            path: path.to_path_buf(),
+            model: *m,
+            stamp,
+        })
+    }
+
+    /// O caminho, se o ficheiro ainda for o que se conferiu (senão, confere outra vez).
+    pub fn path(&mut self) -> Option<&Path> {
+        if stamp(&self.path) != Some(self.stamp) {
+            *self = Self::check(&self.path, &self.model)?;
+        }
+        Some(&self.path)
+    }
+}
+
+fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()?))
+}
+
+/// De onde vem o ficheiro (separado da rede para se testar).
+pub trait Source {
+    /// O conteúdo de `m` a partir do byte `from`.
+    fn open(&mut self, m: &ModelFile, from: u64) -> Result<Body, DownloadError>;
+}
+
+/// O que o servidor mandou.
+pub struct Body {
+    /// Em que byte começa: o que se pediu, ou 0 se o servidor mandou o ficheiro desde o início.
+    pub from: u64,
+    pub reader: Box<dyn Read>,
+}
+
+/// O que a descarga pergunta e conta a quem a pediu.
+pub trait Watch {
+    /// Já há `bytes` do ficheiro no disco.
+    fn progress(&mut self, bytes: u64);
+    /// Bytes livres no disco da pasta (`None`: não se sabe).
+    fn free_bytes(&mut self) -> Option<u64>;
+    /// Bytes por segundo no máximo (`None`: o que a ligação der).
+    fn max_rate(&mut self) -> Option<u64>;
+}
+
+/// O modelo em `dir`, já conferido, se lá estiver.
+pub fn installed(dir: &Path, m: &ModelFile) -> Option<Verified> {
+    Verified::check(&path_in(dir, m), m)
+}
+
+/// Descarrega o modelo para `dir`, continuando o que já lá estiver, e confere-o. Só passa a ter
+/// o nome final se o tamanho e o SHA-256 estiverem certos. Bloqueia: chamar numa thread à parte.
+pub fn download(
+    dir: &Path,
+    m: &ModelFile,
+    source: &mut dyn Source,
+    watch: &mut dyn Watch,
+) -> Result<Verified, DownloadError> {
+    std::fs::create_dir_all(dir).map_err(|e| disk(e, m.bytes))?;
+    let part = part_in(dir, m);
+    let mut out = open_part(&part).map_err(|e| disk(e, m.bytes))?;
+    let mut sum = Sum::new();
+    if out.metadata().is_ok_and(|f| f.len() > m.bytes) {
+        out.set_len(0).map_err(|e| disk(e, m.bytes))?;
+    }
+    sum.read_all(&mut out).map_err(|e| disk(e, m.bytes))?;
+    let mut resumed = sum.bytes > 0;
+    watch.progress(sum.bytes);
+    if sum.bytes < m.bytes {
+        let needed = m.bytes - sum.bytes + SPARE_BYTES;
+        if watch.free_bytes().is_some_and(|free| free < needed) {
+            return Err(DownloadError::NoSpace { needed });
+        }
+        let mut body = source.open(m, sum.bytes)?;
+        if body.from != sum.bytes {
+            if body.from != 0 {
+                return Err(DownloadError::Network(
+                    "o servidor mandou outra parte do ficheiro".into(),
+                ));
             }
-            total += n as u64;
-            if total > m.bytes {
-                return Err("o modelo descarregado é maior do que o esperado".to_string());
+            // O servidor não sabe continuar: começa do início.
+            out.set_len(0).map_err(|e| disk(e, needed))?;
+            sum = Sum::new();
+            resumed = false;
+        }
+        out.seek(SeekFrom::Start(sum.bytes))
+            .map_err(|e| disk(e, needed))?;
+        receive(&mut body.reader, &mut out, &mut sum, m, watch)?;
+        out.sync_all().map_err(|e| disk(e, needed))?;
+    }
+    drop(out);
+    if sum.is(m) {
+        let dest = path_in(dir, m);
+        std::fs::rename(&part, &dest).map_err(|e| disk(e, m.bytes))?;
+        let stamp =
+            stamp(&dest).ok_or_else(|| DownloadError::Disk("o modelo desapareceu".into()))?;
+        Ok(Verified {
+            path: dest,
+            model: *m,
+            stamp,
+        })
+    } else {
+        let _ = std::fs::remove_file(&part);
+        Err(DownloadError::Wrong { resumed })
+    }
+}
+
+/// O ficheiro da descarga, só para esta app: outra cópia do LapsMate a abrir ao mesmo tempo não
+/// escreve por cima (no Windows, a segunda fica com um erro e tenta mais tarde).
+fn open_part(path: &Path) -> std::io::Result<File> {
+    let mut o = std::fs::OpenOptions::new();
+    o.read(true).write(true).create(true).truncate(false);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut o, 0);
+    o.open(path)
+}
+
+/// Passa o que o servidor manda para o disco. Se a ligação cair, o que chegou fica.
+fn receive(
+    body: &mut dyn Read,
+    out: &mut File,
+    sum: &mut Sum,
+    m: &ModelFile,
+    watch: &mut dyn Watch,
+) -> Result<(), DownloadError> {
+    let mut buf = vec![0u8; 64 * 1024];
+    while sum.bytes < m.bytes {
+        // Nunca se lê mais do que falta: um servidor que mande demais não enche o disco.
+        let left = usize::try_from(m.bytes - sum.bytes).unwrap_or(usize::MAX);
+        let max = buf.len().min(left);
+        let n = match body.read(&mut buf[..max]) {
+            Ok(0) => {
+                return Err(DownloadError::Network("a ligação cortou-se a meio".into()));
             }
-            ctx.update(&buf[..n]);
-            out.write_all(&buf[..n])
-                .map_err(|e| format!("não escrevi o modelo: {e}"))?;
-        }
-        out.sync_all()
-            .map_err(|e| format!("não escrevi o modelo: {e}"))?;
-        if total != m.bytes || hex(ctx.finish().as_ref()) != m.sha256 {
-            return Err("o modelo descarregado não confere (SHA-256)".to_string());
-        }
-        Ok(())
-    })();
-    match result {
-        Ok(()) => {
-            std::fs::rename(&tmp, &dest).map_err(|e| format!("não guardei o modelo: {e}"))?;
-            Ok(dest)
-        }
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e)
+            Ok(n) => n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => {
+                return Err(DownloadError::Network(format!(
+                    "a ligação cortou-se a meio ({e})"
+                )));
+            }
+        };
+        out.write_all(&buf[..n])
+            .map_err(|e| disk(e, m.bytes - sum.bytes + SPARE_BYTES))?;
+        sum.update(&buf[..n]);
+        watch.progress(sum.bytes);
+        if let Some(rate) = watch.max_rate() {
+            std::thread::sleep(Duration::from_secs_f64(n as f64 / rate.max(1) as f64));
         }
     }
+    Ok(())
+}
+
+/// Apaga o modelo antigo de `dir`, se lá estiver. Só esse ficheiro, pelo nome exato, e só com o
+/// novo já conferido. Devolve se apagou.
+pub fn remove_old(dir: &Path, _new: &Verified) -> bool {
+    let old = dir.join(OLD_MODEL);
+    old.is_file() && std::fs::remove_file(old).is_ok()
+}
+
+/// O servidor a sério, por HTTPS.
+pub struct Https {
+    agent: ureq::Agent,
 }
 
 /// Criptografia do TLS: ring, como em `drivingai-cloud` (o aws-lc precisa de NASM e CMake
@@ -114,48 +365,106 @@ fn crypto() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()
 }
 
-/// O modelo em `dir`, descarregando-o se faltar (ou se o que lá está não conferir).
-/// Bloqueia: chamar numa thread à parte.
-pub fn ensure(dir: &Path, m: &ModelFile) -> Result<PathBuf, String> {
-    let dest = path_in(dir, m);
-    if verify(&dest, m) {
-        return Ok(dest);
+impl Default for Https {
+    fn default() -> Self {
+        Self::new()
     }
-    let tls = ureq::tls::TlsConfig::builder()
-        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-        .unversioned_rustls_crypto_provider(Arc::new(crypto()))
-        .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(tls)
-        // 31 MB numa ligação lenta (1 Mbit/s ≈ 4 min) ainda passa.
-        .timeout_global(Some(Duration::from_secs(15 * 60)))
-        .timeout_connect(Some(Duration::from_secs(20)))
-        // O Hugging Face redireciona para a CDN dele.
-        .max_redirects(5)
-        .https_only(true)
-        .user_agent(concat!("LapsMate/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .into();
-    let resp = agent
-        .get(m.url)
-        .call()
-        .map_err(|e| format!("não descarreguei o modelo de voz: {e}"))?;
-    let mut body = resp.into_body();
-    let mut reader = body.as_reader();
-    install_from(&mut reader, dir, m)
+}
+
+impl Https {
+    pub fn new() -> Self {
+        let tls = ureq::tls::TlsConfig::builder()
+            .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+            .unversioned_rustls_crypto_provider(Arc::new(crypto()))
+            .build();
+        let agent = ureq::Agent::config_builder()
+            .tls_config(tls)
+            // Sem limite para o total: uma ligação lenta demora o que demorar. O que não pode é
+            // ficar parada.
+            .timeout_connect(Some(Duration::from_secs(20)))
+            .timeout_per_read(Some(READ_TIMEOUT))
+            // O Hugging Face redireciona para a CDN dele.
+            .max_redirects(5)
+            .https_only(true)
+            // Os erros HTTP tratam-se aqui, pelo número.
+            .http_status_as_error(false)
+            .user_agent(concat!("LapsMate/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .into();
+        Self { agent }
+    }
+}
+
+impl Source for Https {
+    fn open(&mut self, m: &ModelFile, from: u64) -> Result<Body, DownloadError> {
+        let mut req = self.agent.get(m.url);
+        if from > 0 {
+            req = req.header("Range", format!("bytes={from}-"));
+        }
+        let resp = req
+            .call()
+            .map_err(|e| DownloadError::Network(e.to_string()))?;
+        let header = |name: &str| resp.headers().get(name).and_then(|v| v.to_str().ok());
+        let start = body_start(
+            resp.status().as_u16(),
+            header("content-range"),
+            header("content-length"),
+            from,
+            m.bytes,
+        )?;
+        match start {
+            Some(from) => Ok(Body {
+                from,
+                reader: Box::new(resp.into_body().into_reader()),
+            }),
+            // Não aceita continuar daqui: pede-se tudo outra vez.
+            None => self.open(m, 0),
+        }
+    }
+}
+
+/// Em que byte começa o que o servidor mandou (ver [`Body::from`]), conferindo que é mesmo o
+/// ficheiro que se pediu. `None`: recusou continuar e é preciso pedir tudo.
+fn body_start(
+    status: u16,
+    content_range: Option<&str>,
+    content_length: Option<&str>,
+    from: u64,
+    total: u64,
+) -> Result<Option<u64>, DownloadError> {
+    let bad = |what: String| Err(DownloadError::Network(what));
+    match status {
+        // O ficheiro inteiro (mesmo que se tenha pedido só o resto).
+        200 => match content_length.map(str::parse::<u64>) {
+            Some(Ok(n)) if n != total => bad(format!("o servidor tem outro ficheiro ({n} bytes)")),
+            _ => Ok(Some(0)),
+        },
+        // Só o resto: tem de ser exatamente "bytes <from>-<último>/<total>".
+        206 if from > 0
+            && content_range == Some(&format!("bytes {from}-{}/{total}", total - 1)) =>
+        {
+            Ok(Some(from))
+        }
+        206 => bad("o servidor mandou outra parte do ficheiro".into()),
+        416 if from > 0 => Ok(None),
+        429 => Err(DownloadError::Busy),
+        s => bad(format!("o servidor respondeu {s}")),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const TEXT: &[u8] = b"modelo de teste";
+
     fn tiny(content: &[u8]) -> ModelFile {
         let d = ring::digest::digest(&ring::digest::SHA256, content);
-        let sha: &'static str = Box::leak(hex(d.as_ref()).into_boxed_str());
+        let hex: String = d.as_ref().iter().map(|b| format!("{b:02x}")).collect();
         ModelFile {
             file_name: "teste.bin",
             url: "https://exemplo.invalid/teste.bin",
-            sha256: sha,
+            sha256: Box::leak(hex.into_boxed_str()),
             bytes: content.len() as u64,
         }
     }
@@ -166,47 +475,296 @@ mod tests {
         d
     }
 
+    /// O GitHub Actions descarrega este mesmo modelo para os testes.
+    #[test]
+    fn the_workflow_downloads_this_model() {
+        let yml = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../.github/workflows/windows.yml");
+        let yml = std::fs::read_to_string(yml).unwrap();
+        assert!(yml.contains(MODEL.url));
+        let key = format!("key: stt-modelo-{}", MODEL.sha256);
+        assert!(yml.lines().any(|l| l.trim() == key));
+        assert!(yml.contains(&format!("-ne '{}'", MODEL.sha256)));
+    }
+
+    /// Um servidor de faz de conta: manda `content` a partir do que se pedir, até `cut` bytes.
+    struct Server {
+        content: Vec<u8>,
+        cut: usize,
+        /// Sabe continuar (206) ou manda sempre tudo (200).
+        ranges: bool,
+        asked: Vec<u64>,
+    }
+
+    impl Server {
+        fn new(content: &[u8]) -> Self {
+            Self {
+                content: content.to_vec(),
+                cut: usize::MAX,
+                ranges: true,
+                asked: Vec::new(),
+            }
+        }
+    }
+
+    impl Source for Server {
+        fn open(&mut self, _: &ModelFile, from: u64) -> Result<Body, DownloadError> {
+            self.asked.push(from);
+            let from = if self.ranges { from } else { 0 };
+            let rest = &self.content[from as usize..];
+            Ok(Body {
+                from,
+                reader: Box::new(std::io::Cursor::new(
+                    rest[..rest.len().min(self.cut)].to_vec(),
+                )),
+            })
+        }
+    }
+
+    #[derive(Default)]
+    struct Seen {
+        progress: Vec<u64>,
+        free: Option<u64>,
+    }
+
+    impl Watch for Seen {
+        fn progress(&mut self, bytes: u64) {
+            self.progress.push(bytes);
+        }
+        fn free_bytes(&mut self) -> Option<u64> {
+            self.free
+        }
+        fn max_rate(&mut self) -> Option<u64> {
+            None
+        }
+    }
+
+    fn get(d: &Path, m: &ModelFile, s: &mut Server) -> Result<Verified, DownloadError> {
+        download(d, m, s, &mut Seen::default())
+    }
+
     #[test]
     fn a_good_download_is_installed_and_verified() {
-        let m = tiny(b"modelo de teste");
+        let m = tiny(TEXT);
         let d = dir("bom");
-        let p = install_from(&mut &b"modelo de teste"[..], &d, &m).unwrap();
-        assert!(verify(&p, &m));
-        assert!(!p.with_extension("tmp").exists());
+        assert_eq!(installed(&d, &m), None);
+        let mut seen = Seen::default();
+        let v = download(&d, &m, &mut Server::new(TEXT), &mut seen).unwrap();
+        assert_eq!(seen.progress, [0, m.bytes]);
+        assert_eq!(v.path, path_in(&d, &m));
+        assert_eq!(installed(&d, &m), Some(v));
+        assert!(!part_in(&d, &m).exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn a_wrong_or_too_long_download_is_thrown_away() {
-        let m = tiny(b"modelo de teste");
-        let d = dir("mau");
-        assert!(install_from(&mut &b"modelo de TESTE"[..], &d, &m).is_err());
-        assert!(install_from(&mut &b"modelo de teste e mais"[..], &d, &m).is_err());
-        assert!(install_from(&mut &b"modelo"[..], &d, &m).is_err());
+    fn a_cut_download_continues_where_it_stopped() {
+        let m = tiny(TEXT);
+        let d = dir("cortado");
+        let mut s = Server::new(TEXT);
+        s.cut = 6;
+        assert!(matches!(
+            get(&d, &m, &mut s),
+            Err(DownloadError::Network(_))
+        ));
+        // O que chegou fica guardado, mas ainda não é o modelo.
         assert!(!path_in(&d, &m).exists());
-        assert!(!path_in(&d, &m).with_extension("tmp").exists());
+        assert_eq!(std::fs::read(part_in(&d, &m)).unwrap(), TEXT[..6]);
+        let mut seen = Seen::default();
+        assert!(download(&d, &m, &mut s, &mut seen).is_err());
+        assert_eq!(seen.progress, [6, 12]);
+        get(&d, &m, &mut s).unwrap();
+        assert_eq!(s.asked, [0, 6, 12]);
+        assert!(verify(&path_in(&d, &m), &m));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_server_that_cannot_continue_sends_it_all_again() {
+        let m = tiny(TEXT);
+        let d = dir("semrange");
+        let mut s = Server::new(TEXT);
+        s.cut = 6;
+        assert!(get(&d, &m, &mut s).is_err());
+        s.cut = usize::MAX;
+        s.ranges = false;
+        get(&d, &m, &mut s).unwrap();
+        assert_eq!(s.asked, [0, 6]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_complete_part_needs_no_network() {
+        let m = tiny(TEXT);
+        let d = dir("completo");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(part_in(&d, &m), TEXT).unwrap();
+        let mut s = Server::new(TEXT);
+        get(&d, &m, &mut s).unwrap();
+        assert!(s.asked.is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_wrong_file_is_thrown_away() {
+        let m = tiny(TEXT);
+        let d = dir("mau");
+        let wrong = Err(DownloadError::Wrong { resumed: false });
+        assert_eq!(get(&d, &m, &mut Server::new(b"modelo de TESTE")), wrong);
+        assert!(!path_in(&d, &m).exists() && !part_in(&d, &m).exists());
+        // Um bocado guardado que se estragou: deita-se fora e recomeça-se.
+        std::fs::write(part_in(&d, &m), b"MODELO").unwrap();
+        let mut s = Server::new(TEXT);
+        assert_eq!(
+            get(&d, &m, &mut s),
+            Err(DownloadError::Wrong { resumed: true })
+        );
+        get(&d, &m, &mut s).unwrap();
+        // Um bocado maior do que o modelo não é dele.
+        std::fs::remove_file(path_in(&d, &m)).unwrap();
+        std::fs::write(part_in(&d, &m), [b'x'; 100]).unwrap();
+        get(&d, &m, &mut s).unwrap();
+        assert_eq!(s.asked, [6, 0, 0]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_server_that_sends_too_much_does_not_fill_the_disk() {
+        let m = tiny(TEXT);
+        let d = dir("demais");
+        let mut s = Server::new(&[TEXT, &[0; 1000]].concat());
+        get(&d, &m, &mut s).unwrap();
+        assert_eq!(std::fs::metadata(path_in(&d, &m)).unwrap().len(), m.bytes);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn without_space_nothing_is_asked() {
+        let m = tiny(TEXT);
+        let d = dir("espaco");
+        let mut s = Server::new(TEXT);
+        let needed = m.bytes + SPARE_BYTES;
+        let mut seen = Seen {
+            free: Some(needed - 1),
+            ..Seen::default()
+        };
+        let e = download(&d, &m, &mut s, &mut seen).unwrap_err();
+        assert_eq!(e, DownloadError::NoSpace { needed });
+        assert!(e.to_string().contains("201 MB"), "{e}");
+        assert!(s.asked.is_empty());
+        seen.free = Some(needed);
+        download(&d, &m, &mut s, &mut seen).unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+        // O disco a encher a meio diz o mesmo.
+        let cheio = std::io::Error::from(ErrorKind::StorageFull);
+        assert_eq!(disk(cheio, 7), DownloadError::NoSpace { needed: 7 });
     }
 
     #[test]
     fn a_changed_file_does_not_verify() {
-        let m = tiny(b"modelo de teste");
+        let m = tiny(TEXT);
         let d = dir("mudado");
-        let p = install_from(&mut &b"modelo de teste"[..], &d, &m).unwrap();
+        let mut v = get(&d, &m, &mut Server::new(TEXT)).unwrap();
+        let p = path_in(&d, &m);
+        assert_eq!(v.path(), Some(p.as_path()));
+        // Outra data e o mesmo conteúdo: volta a conferir e serve.
+        let f = File::options().write(true).open(&p).unwrap();
+        f.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+        drop(f);
+        assert_eq!(v.path(), Some(p.as_path()));
         std::fs::write(&p, b"modelo de tesTe").unwrap();
-        assert!(!verify(&p, &m));
+        assert_eq!(v.path(), None);
         assert!(!verify(&d.join("nao-existe.bin"), &m));
         let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
+    fn only_the_old_model_is_removed() {
+        let m = tiny(TEXT);
+        let d = dir("antigo");
+        let v = get(&d, &m, &mut Server::new(TEXT)).unwrap();
+        assert!(!remove_old(&d, &v));
+        for n in [OLD_MODEL, "ggml-tiny-q5_1.bin.txt", "outro.bin"] {
+            std::fs::write(d.join(n), b"x").unwrap();
+        }
+        assert!(remove_old(&d, &v));
+        let mut left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["ggml-tiny-q5_1.bin.txt", "outro.bin", m.file_name]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_servers_answer_is_checked() {
+        let start = |status, range, len, from| body_start(status, range, len, from, 100);
+        // Desde o início.
+        assert_eq!(start(200, None, Some("100"), 0), Ok(Some(0)));
+        assert_eq!(start(200, None, None, 0), Ok(Some(0)));
+        assert!(start(200, None, Some("99"), 0).is_err());
+        // O resto: só se for mesmo o que se pediu, do ficheiro com este tamanho.
+        assert_eq!(
+            start(206, Some("bytes 40-99/100"), Some("60"), 40),
+            Ok(Some(40))
+        );
+        for range in [
+            None,
+            Some("bytes 41-99/100"),
+            Some("bytes 40-98/100"),
+            Some("bytes 40-99/101"),
+            Some("bytes 40-99/*"),
+        ] {
+            assert!(start(206, range, None, 40).is_err(), "{range:?}");
+        }
+        assert!(start(206, Some("bytes 0-99/100"), None, 0).is_err());
+        // Pediu-se o resto e veio tudo, ou o servidor não aceita continuar.
+        assert_eq!(start(200, None, Some("100"), 40), Ok(Some(0)));
+        assert_eq!(start(416, Some("bytes */100"), None, 40), Ok(None));
+        assert!(start(416, None, None, 0).is_err());
+        assert_eq!(start(429, None, None, 0), Err(DownloadError::Busy));
+        for s in [204, 301, 403, 404, 500, 503] {
+            assert!(start(s, None, None, 40).is_err(), "{s}");
+        }
+    }
+
+    #[test]
+    fn each_failure_waits_longer() {
+        let min = |e: &DownloadError, n| e.retry_after(n).as_secs() / 60;
+        let rede = DownloadError::Network(String::new());
+        let waits: Vec<_> = (1..=8).map(|n| min(&rede, n)).collect();
+        assert_eq!(waits, [1, 2, 5, 15, 30, 60, 60, 60]);
+        assert_eq!(min(&rede, 0), 1);
+        assert_eq!(min(&DownloadError::Busy, 1), 5);
+        assert_eq!(min(&DownloadError::Wrong { resumed: true }, 1), 1);
+        assert_eq!(min(&DownloadError::Wrong { resumed: false }, 1), 360);
+    }
+
+    #[test]
     fn the_model_is_pinned() {
         assert_eq!(MODEL.sha256.len(), 64);
-        assert!(
-            MODEL
-                .url
-                .starts_with("https://huggingface.co/ggerganov/whisper.cpp/")
-        );
-        assert!(MODEL.url.ends_with(MODEL.file_name));
+        let (repo, file) = MODEL.url.rsplit_once('/').unwrap();
+        assert_eq!(file, MODEL.file_name);
+        // Preso a um commit (40 letras e números), nunca ao `main`.
+        let commit = repo
+            .strip_prefix(
+                "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/",
+            )
+            .unwrap();
+        assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+
+    /// Com o servidor a sério (`cargo test -p drivingai-stt -- --ignored`): os últimos bytes do
+    /// modelo, a continuar uma descarga. Só pede 1000 bytes.
+    #[test]
+    #[ignore = "precisa de internet"]
+    fn the_real_server_continues_a_download() {
+        let from = MODEL.bytes - 1000;
+        let mut body = Https::new().open(&MODEL, from).unwrap();
+        assert_eq!(body.from, from);
+        let mut end = Vec::new();
+        body.reader.read_to_end(&mut end).unwrap();
+        assert_eq!(end.len(), 1000);
     }
 }

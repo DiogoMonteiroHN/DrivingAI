@@ -1,0 +1,107 @@
+//! O reconhecimento no processo à parte, como a app o usa: com o modelo a sério, o programa
+//! `ouvir` desta crate no papel do `lapsmate.exe` e uma frase gravada.
+
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use drivingai_stt::{Audio, Heard, Launch, Listener, MODEL, SAMPLE_RATE, Verified};
+
+mod comum;
+use comum::{model_path, sound};
+
+fn wait(l: &Listener) -> Heard {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(90) {
+        if let Some(h) = l.try_heard() {
+            return h;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("sem resposta");
+}
+
+/// Quantos processos `ouvir` há, e acabar com eles à força (como um erro da biblioteca faria).
+fn helpers() -> usize {
+    let (exe, args): (_, &[&str]) = if cfg!(windows) {
+        ("tasklist", &["/FI", "IMAGENAME eq ouvir.exe", "/NH"])
+    } else {
+        ("ps", &["-A", "-o", "stat=,comm="])
+    };
+    let out = Command::new(exe).args(args).output().unwrap().stdout;
+    String::from_utf8_lossy(&out)
+        .lines()
+        .filter(|l| l.contains("ouvir") && !l.starts_with('Z'))
+        .count()
+}
+
+fn kill_helpers() {
+    let (exe, args): (_, &[&str]) = if cfg!(windows) {
+        ("taskkill", &["/F", "/IM", "ouvir.exe"])
+    } else {
+        ("pkill", &["-9", "-x", "ouvir"])
+    };
+    assert!(Command::new(exe).args(args).status().unwrap().success());
+}
+
+/// Um só teste, porque conta os processos `ouvir` do PC.
+#[test]
+fn the_helper_answers_and_survives_being_killed() {
+    let Some(path) = model_path() else { return };
+    let model = Verified::check(&path, &MODEL).expect("o modelo confere");
+    let launch = Launch {
+        exe: env!("CARGO_BIN_EXE_ouvir").into(),
+        args: Vec::new(),
+    };
+    let mut l = Listener::new(model.clone(), launch, "pt-PT");
+    let ask = |l: &Listener| {
+        l.submit(Audio {
+            mono: sound("pt-PT", "prefs.mode.corrida"),
+            rate: SAMPLE_RATE,
+        })
+        .unwrap();
+        wait(l)
+    };
+    let heard = Heard::Text("Modo corrida.".into());
+
+    // Fora das corridas: arranca para responder e sai logo a seguir.
+    assert_eq!(ask(&l), heard);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(helpers(), 0);
+
+    // Na corrida: fica à espera da próxima pergunta. Se alguém acabar com ele, arranca outro.
+    l.keep_loaded(true);
+    assert_eq!(ask(&l), heard);
+    assert_eq!(helpers(), 1);
+    kill_helpers();
+    assert_eq!(ask(&l), heard);
+    assert_eq!(helpers(), 1);
+
+    // Som sem fala: nada, e o processo continua.
+    l.submit(Audio {
+        mono: vec![0.0; 32_000],
+        rate: SAMPLE_RATE,
+    })
+    .unwrap();
+    assert_eq!(wait(&l), Heard::Nothing);
+
+    // Acabou a corrida: sai da memória. E sai também quando a app fecha.
+    l.keep_loaded(false);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(helpers(), 0);
+    l.keep_loaded(true);
+    assert_eq!(ask(&l), heard);
+    drop(l);
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(helpers(), 0);
+
+    // Um programa que não sabe responder: erro, sem ficar à espera.
+    let l = Listener::new(
+        model,
+        Launch {
+            exe: "programa-que-nao-existe".into(),
+            args: Vec::new(),
+        },
+        "pt-PT",
+    );
+    assert!(matches!(ask(&l), Heard::Failed(_)));
+}

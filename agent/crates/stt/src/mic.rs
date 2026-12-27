@@ -86,7 +86,7 @@ pub struct Audio {
 }
 
 impl Audio {
-    /// Em mono a 16 kHz, para o Whisper.
+    /// Em mono a 16 kHz, para o reconhecimento.
     pub fn to_16k(&self) -> Vec<f32> {
         crate::resample::to_16k(&self.mono, self.rate)
     }

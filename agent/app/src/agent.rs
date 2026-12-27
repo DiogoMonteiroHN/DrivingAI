@@ -129,6 +129,8 @@ pub struct Agent {
     sombra: Mutex<Option<std::sync::mpsc::SyncSender<crate::sombra::Lote>>>,
     /// Botão do volante lido diretamente (todos os jogos).
     volante: std::sync::OnceLock<Volante>,
+    /// Como está o ouvido do engenheiro, para a janela.
+    ouvido: crate::ouvido::Ouvido,
 }
 
 /// Intervalo entre leituras do próprio processo.
@@ -160,6 +162,8 @@ struct Inner {
     /// Microfone e reconhecimento de fala local (passo 8, parte 2), quando o modelo estiver
     /// pronto. O microfone só abre com o botão carregado.
     ouvido: Option<drivingai_stt::Listener>,
+    /// Quando é que o modelo do reconhecimento fica carregado.
+    corrida: crate::ouvido::Corrida,
 }
 
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
@@ -197,6 +201,8 @@ pub struct Status {
     pub volante: &'static str,
     /// O reconhecimento de voz está pronto (a janela mostra os exemplos de pedidos).
     pub microfone: bool,
+    /// Como está o que é preciso para perceber os pedidos por voz (descarga, o que falhou).
+    pub ouvido: crate::ouvido::Vista,
     pub ecra_url: Option<String>,
     pub voz_velocidade: u8,
     pub voz_volume: u8,
@@ -621,7 +627,9 @@ impl Agent {
                 prefs_error: None,
                 usage_saved,
                 ouvido: None,
+                corrida: crate::ouvido::Corrida::default(),
             }),
+            ouvido: crate::ouvido::Ouvido::default(),
             usage_io: Mutex::new(false),
             log,
             speaker,
@@ -658,7 +666,7 @@ impl Agent {
                 .warn("desempenho", format!("a medição não arrancou: {e}"));
         }
         // O modelo do reconhecimento de voz: conferido (ou descarregado uma vez) numa thread
-        // à parte; até estar pronto, o botão só serve para calar o engenheiro e repetir.
+        // à parte (ver `ouvido`).
         let models = agent
             .lock()
             .prefs_file
@@ -668,7 +676,10 @@ impl Agent {
             let a = agent.clone();
             let spawned = thread::Builder::new()
                 .name("modelo de voz".into())
-                .spawn(move || a.prepare_listener(&dir));
+                .spawn(move || {
+                    let l = crate::ouvido::preparar(&a, &dir, a.lingua.code());
+                    a.lock().ouvido = l;
+                });
             if let Err(e) = spawned {
                 agent.log.warn(
                     "microfone",
@@ -693,23 +704,24 @@ impl Agent {
         agent
     }
 
-    /// Confere (ou descarrega) o modelo do Whisper e liga o ouvinte.
-    fn prepare_listener(&self, dir: &std::path::Path) {
-        let m = drivingai_stt::MODEL;
-        match drivingai_stt::model::ensure(dir, &m) {
-            Ok(path) => {
-                let l = drivingai_stt::Listener::new(path, m, self.lingua.code());
-                self.lock().ouvido = Some(l);
-                self.log.info(
-                    "microfone",
-                    "reconhecimento de voz pronto (no PC, sem cloud)",
-                );
-            }
-            Err(e) => self.log.warn(
-                "microfone",
-                format!("{e}; os pedidos por voz ficam desligados até a app voltar a abrir"),
-            ),
-        }
+    /// Como está o ouvido do engenheiro (o modelo dos pedidos por voz).
+    pub fn ouvido(&self) -> &crate::ouvido::Ouvido {
+        &self.ouvido
+    }
+
+    pub fn registo(&self) -> &Log {
+        &self.log
+    }
+
+    /// O modelo do reconhecimento fica carregado durante a corrida e sai da memória no fim (ver
+    /// [`crate::ouvido::Corrida`]). Barato: chama-se a cada pacote.
+    fn manter_ouvido(s: &mut Inner) {
+        let Some(l) = s.ouvido.as_mut() else { return };
+        l.keep_loaded(s.corrida.carregar(
+            s.last_packet.map(|t| t.elapsed()),
+            s.volante == Estado::Ligado,
+            drivingai_syscheck::memoria_livre,
+        ));
     }
 
     /// O microfone segue o botão: abre logo ao carregar, fecha ao largar (e manda
@@ -729,7 +741,10 @@ impl Agent {
                 }
                 PttEvent::Repeat | PttEvent::Stuck => l.cancel(),
                 // Já não é um toque: o modelo carrega enquanto o piloto fala.
-                PttEvent::TalkStart => l.prepare(),
+                PttEvent::TalkStart => {
+                    s.corrida.falou = true;
+                    l.prepare();
+                }
             }
         }
         if s.pipe.talk_pressed() {
@@ -738,6 +753,10 @@ impl Agent {
             // O botão deixou de contar sem evento (sessão nova, botão trocado): fecha.
             l.cancel();
         }
+        Self::manter_ouvido(s);
+        let Some(l) = s.ouvido.as_mut() else {
+            return;
+        };
         let mut heard = Vec::new();
         while let Some(h) = l.try_heard() {
             heard.push(h);
@@ -888,6 +907,7 @@ impl Agent {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
                     }
+                    Self::manter_ouvido(&mut s);
                     // Jogo parado (fim da sessão, menus, jogo fechado): ver `paragem`.
                     let fase = s.pipe.session_phase();
                     match paragem.ver(s.last_packet, Instant::now(), fase) {
@@ -1109,6 +1129,7 @@ impl Agent {
             a_ouvir: snap.listening,
             volante: s.volante.id(),
             microfone: s.ouvido.is_some(),
+            ouvido: self.ouvido.vista(),
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,

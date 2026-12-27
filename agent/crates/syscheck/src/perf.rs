@@ -9,6 +9,10 @@
 //! Mede **só o processo do LapsMate**: a janela (WebView2) corre noutros processos
 //! (`msedgewebview2.exe`) e não entra nesta conta. A memória é o conjunto de trabalho
 //! (inclui páginas partilhadas).
+//!
+//! O reconhecimento de voz também é outro processo (ver `drivingai_stt::helper`) e também não
+//! entra: durante a corrida, para quem fala com o engenheiro, tem perto de 420 MB de memória e
+//! só gasta CPU quando há uma pergunta.
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 

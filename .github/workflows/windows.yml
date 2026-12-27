@@ -38,23 +38,42 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             agent/target
-          # À frente, o que obriga a compilar tudo outra vez (o whisper não dá conta de uma mudança
-          # na config do cargo). Uma dependência nova só muda o fim: aproveita a cache anterior.
+          # À frente, o que obriga a compilar tudo outra vez (o transcribe.cpp não dá conta de uma
+          # mudança na config do cargo). Uma dependência nova só muda o fim: aproveita a cache anterior.
           key: win-agent-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-${{ hashFiles('agent/Cargo.lock') }}
           restore-keys: win-agent-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-
       - name: Toolchain (de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      # Modelo do Whisper (31 MB, fora do git) para o teste do reconhecimento de voz com os
-      # pedaços gravados (`crates/stt/tests/reconhecer.rs`); o teste confere o SHA-256.
+      # Modelo do reconhecimento de voz (485 MB, fora do git) para os testes que ouvem os pedidos
+      # gravados (`crates/stt/tests`). Tem cache própria, com a soma SHA-256 na chave: só muda
+      # quando muda o modelo, e não vai em cada cache da compilação. Fica fora de `agent/target`
+      # por isso. Um teste confirma que o endereço e a soma são os da app (`model.rs`).
+      - uses: actions/cache@v4
+        id: stt-modelo
+        with:
+          path: stt-modelo
+          key: stt-modelo-b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181
       - name: Modelo do reconhecimento de voz
+        if: steps.stt-modelo.outputs.cache-hit != 'true'
+        working-directory: .
         run: |
-          New-Item -ItemType Directory -Force target/stt-modelo | Out-Null
-          if (-not (Test-Path target/stt-modelo/ggml-tiny-q5_1.bin)) {
-            Invoke-WebRequest -Uri https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin -OutFile target/stt-modelo/ggml-tiny-q5_1.bin
+          $f = 'stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M.gguf'
+          New-Item -ItemType Directory -Force stt-modelo | Out-Null
+          # O Hugging Face responde 429 a quem pede muito seguido: espera e tenta outra vez.
+          curl.exe --fail --location --silent --show-error --proto '=https' --proto-redir '=https' `
+            --retry 3 --retry-delay 120 --output $f `
+            https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf
+          if ($LASTEXITCODE) { throw 'não consegui descarregar o modelo do reconhecimento de voz' }
+          if ((Get-FileHash $f -Algorithm SHA256).Hash -ne 'b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181') {
+            throw 'o modelo do reconhecimento de voz não é o esperado'
           }
       - run: cargo test --workspace
+        env:
+          DRIVINGAI_STT_MODEL: ${{ github.workspace }}/stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M.gguf
+          # Sem o modelo, os testes falham em vez de passarem sem ouvir nada.
+          DRIVINGAI_STT_OBRIGATORIO: "1"
       # Orçamento do agente (PLANO: CPU médio < 1 %; bloqueia releases): uma sessão
       # simulada passa pelo agente inteiro e o custo é projetado para o ritmo do jogo.
       - name: Orçamento de CPU

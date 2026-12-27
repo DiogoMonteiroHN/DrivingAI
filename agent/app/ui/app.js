@@ -168,6 +168,23 @@
     $("carro-combustivel").textContent = c.join(" ");
     $("carro-combustivel").hidden = !c.length;
   }
+  // O ouvido do engenheiro (o que ele precisa para perceber os pedidos por voz): quanto falta
+  // descarregar, ou o que correu mal. Pronto, não se diz nada.
+  function ouvido(o, jogo) {
+    var progresso = "", erro = "";
+    if (o.id === "conferir") progresso = t("ouvido.conferir");
+    if (o.id === "descarregar") {
+      progresso = t("ouvido.descarregar", { pct: o.pct, mb: o.mb }) + (jogo ? " " + t("ouvido.devagar") : "");
+    }
+    if (o.id === "falhou") {
+      erro = t("ouvido.erro." + o.erro, { mb: o.precisa_mb }) + " " + t("ouvido.tentar", { min: o.minutos });
+    }
+    if (o.id === "processador") erro = t("ouvido.processador");
+    $("ouvido").textContent = progresso;
+    $("ouvido").hidden = !progresso;
+    // Só se mexe no aviso quando muda: um leitor de ecrã não o repete a cada segundo.
+    if ($("ouvido-erro").textContent !== erro) $("ouvido-erro").textContent = erro;
+  }
   function rate(v) {
     var x = (v / 100).toFixed(1);
     return (dec() === "." ? x : x.replace(".", dec())) + "×";
@@ -202,6 +219,7 @@
       el.hidden = !s.microfone || !!el.dataset.tVazio || !el.textContent;
     });
     microfoneOk = !!s.microfone;
+    ouvido(s.ouvido, s.jogo_ligado);
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;

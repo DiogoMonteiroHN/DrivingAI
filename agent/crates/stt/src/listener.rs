@@ -2,8 +2,9 @@
 //!
 //! - [`Listener::press`]: o botão foi carregado → abre o microfone (já, para não perder o
 //!   início da pergunta).
+//! - [`Listener::keep_loaded`]: há corrida → o modelo carrega já e fica carregado.
 //! - [`Listener::prepare`]: passou o tempo de um toque, é mesmo uma pergunta → carrega o
-//!   modelo enquanto o piloto fala.
+//!   modelo enquanto o piloto fala, se ainda não estiver.
 //! - [`Listener::release`]: o piloto acabou de falar → fecha o microfone e manda o som para
 //!   reconhecer.
 //! - [`Listener::cancel`]: toque curto ("repete") ou botão preso → fecha o microfone e o som
@@ -11,13 +12,18 @@
 //! - [`Listener::try_heard`]: o resultado, quando estiver pronto (nunca bloqueia).
 //!
 //! Nada disto espera pelo microfone nem pelo reconhecimento: quem chama pode ser a thread
-//! da telemetria. O som de cada pergunta só existe na memória até ser reconhecido; o modelo
-//! sai da memória logo depois de cada resposta.
+//! da telemetria. O som de cada pergunta só existe na memória até ser reconhecido.
+//!
+//! Medido num PC de 4 núcleos, com 2 threads: carregar leva 0,4 s com o ficheiro já em memória e
+//! 0,7 s do disco (mais 0,4 s a 1 s na primeira conta, enquanto o resto do ficheiro vem). Carregado,
+//! são 420 MB de memória e 480 MB do ficheiro, que o sistema pode recuperar. Por isso fica carregado
+//! durante a corrida e só aí.
 
-use std::path::PathBuf;
 use std::sync::mpsc;
 
-use crate::{Audio, ModelFile, Recognizer, Recording};
+use crate::helper::{Helper, HelperError, Launch};
+use crate::model::Verified;
+use crate::{Audio, Recording};
 
 /// Um modelo preparado sem pergunta a seguir (botão preso, microfone que não abriu) sai da
 /// memória ao fim disto.
@@ -39,7 +45,12 @@ pub enum Heard {
 
 enum Job {
     Prepare,
-    Transcribe { audio: Audio, code: String },
+    /// Ficar (ou deixar de ficar) com o modelo carregado entre perguntas.
+    Keep(bool),
+    Transcribe {
+        audio: Audio,
+        code: String,
+    },
 }
 
 /// Reconhece o som de uma pergunta (separado da thread para se testar).
@@ -49,71 +60,95 @@ pub trait Transcriber {
     fn prepare(&mut self) -> Result<(), String> {
         Ok(())
     }
+    /// Prepara-se com tempo, para a primeira pergunta já não esperar por nada.
+    fn warm_up(&mut self) -> Result<(), String> {
+        self.prepare()
+    }
     /// Liberta a memória (fica pronto a preparar-se de novo).
     fn unload(&mut self) {}
 }
 
-/// O Whisper, carregado só quando é preciso.
-struct Whisper {
-    path: PathBuf,
-    model: ModelFile,
-    rec: Option<Recognizer>,
-    /// O ficheiro já foi conferido (SHA-256) nesta execução, com este tamanho e esta data:
-    /// não se volta a ler os 31 MB a cada pergunta.
-    verified: Option<(u64, std::time::SystemTime)>,
+/// O modelo num processo à parte ([`crate::helper`]), que só existe quando é preciso.
+struct Remote {
+    model: Verified,
+    launch: Launch,
+    helper: Option<Helper>,
 }
 
-impl Whisper {
-    fn stamp(&self) -> Option<(u64, std::time::SystemTime)> {
-        let m = std::fs::metadata(&self.path).ok()?;
-        Some((m.len(), m.modified().ok()?))
+impl Remote {
+    fn helper(&mut self) -> Result<&mut Helper, HelperError> {
+        if self.helper.is_none() {
+            let path = self.model.path().ok_or_else(|| {
+                HelperError::Said("modelo de voz: em falta ou não confere".into())
+            })?;
+            self.helper = Some(Helper::start(&self.launch, path)?);
+        }
+        self.helper
+            .as_mut()
+            .ok_or(HelperError::Gone("não arrancou"))
+    }
+
+    /// Faz um pedido. Um processo que já estava parado à espera e entretanto acabou (outro
+    /// programa fechou-o, por exemplo) arranca-se outra vez, uma vez.
+    fn ask<T>(&mut self, f: impl Fn(&mut Helper) -> Result<T, HelperError>) -> Result<T, String> {
+        let waiting = self.helper.is_some();
+        let mut r = self.helper().and_then(&f);
+        if matches!(r, Err(HelperError::Gone(_))) {
+            self.helper = None;
+            if waiting {
+                r = self.helper().and_then(&f);
+            }
+        }
+        if matches!(r, Err(HelperError::Gone(_))) {
+            self.helper = None;
+        }
+        r.map_err(|e| e.to_string())
     }
 }
 
-impl Transcriber for Whisper {
+impl Transcriber for Remote {
     fn prepare(&mut self) -> Result<(), String> {
-        if self.rec.is_some() {
-            return Ok(());
-        }
-        let stamp = self.stamp();
-        let rec = if stamp.is_some() && stamp == self.verified {
-            Recognizer::load_verified(&self.path)
-        } else {
-            Recognizer::load(&self.path, &self.model)
-        }
-        .map_err(|e| e.to_string())?;
-        self.verified = stamp;
-        self.rec = Some(rec);
-        Ok(())
+        self.ask(|_| Ok(()))
+    }
+
+    fn warm_up(&mut self) -> Result<(), String> {
+        self.ask(Helper::warm_up)
     }
 
     fn transcribe(&mut self, samples: &[f32], code: &str) -> Result<String, String> {
-        self.prepare()?;
-        let Some(rec) = &self.rec else {
-            return Err("modelo de voz por carregar".into());
-        };
-        rec.transcribe(samples, code).map_err(|e| e.to_string())
+        self.ask(|h| h.transcribe(samples, code))
     }
 
     fn unload(&mut self) {
-        self.rec = None;
+        self.helper = None;
     }
 }
 
 fn work(mut t: Box<dyn Transcriber + Send>, jobs: mpsc::Receiver<Job>, out: mpsc::Sender<Heard>) {
+    let mut keep = false;
     loop {
         let job = match jobs.recv_timeout(IDLE_UNLOAD) {
             Ok(j) => j,
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                t.unload();
+                if !keep {
+                    t.unload();
+                }
                 continue;
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         };
         match job {
+            // Um erro a preparar volta a aparecer (e a ser registado) na transcrição.
             Job::Prepare => {
-                // Um erro aqui volta a aparecer (e a ser registado) na transcrição.
                 let _ = t.prepare();
+            }
+            Job::Keep(on) => {
+                keep = on;
+                if on {
+                    let _ = t.warm_up();
+                } else {
+                    t.unload();
+                }
             }
             Job::Transcribe { audio, code } => {
                 let samples = audio.to_16k();
@@ -123,9 +158,11 @@ fn work(mut t: Box<dyn Transcriber + Send>, jobs: mpsc::Receiver<Job>, out: mpsc
                     Ok(text) => Heard::Text(text),
                     Err(e) => Heard::Failed(e),
                 };
-                // O som da pergunta acaba aqui; o modelo sai da memória até à próxima.
+                // O som da pergunta acaba aqui. Fora das corridas, o modelo também sai da memória.
                 drop(samples);
-                t.unload();
+                if !keep {
+                    t.unload();
+                }
                 if out.send(heard).is_err() {
                     return;
                 }
@@ -141,6 +178,7 @@ pub struct Listener {
     /// Gravação em curso (o botão está carregado).
     rec: Option<Recording>,
     code: String,
+    keep: bool,
 }
 
 impl std::fmt::Debug for Listener {
@@ -153,15 +191,14 @@ impl std::fmt::Debug for Listener {
 }
 
 impl Listener {
-    /// Com o Whisper e o modelo em `path` (conferido contra `model` antes de carregar), na
-    /// língua `code` da voz ("pt-PT", "es-ES"…).
-    pub fn new(path: PathBuf, model: ModelFile, code: &str) -> Self {
+    /// Com o modelo já conferido, no processo à parte que `launch` arranca (ver
+    /// [`crate::helper`]), na língua `code` da voz ("pt-PT", "es-ES"…).
+    pub fn new(model: Verified, launch: Launch, code: &str) -> Self {
         Self::with(
-            Box::new(Whisper {
-                path,
+            Box::new(Remote {
                 model,
-                rec: None,
-                verified: None,
+                launch,
+                helper: None,
             }),
             code,
         )
@@ -180,6 +217,16 @@ impl Listener {
             heard,
             rec: None,
             code: code.to_string(),
+            keep: false,
+        }
+    }
+
+    /// Há corrida (`true`): o modelo carrega já e fica carregado entre perguntas, para nenhuma
+    /// esperar por ele. Fora dela sai da memória. Pode chamar-se a cada pacote: só faz alguma
+    /// coisa quando muda, e nunca espera.
+    pub fn keep_loaded(&mut self, on: bool) {
+        if on != self.keep && self.jobs.try_send(Job::Keep(on)).is_ok() {
+            self.keep = on;
         }
     }
 
@@ -246,6 +293,7 @@ mod tests {
     #[derive(Default)]
     struct Log {
         prepared: u32,
+        warmed: u32,
         unloaded: u32,
         langs: Vec<String>,
     }
@@ -255,6 +303,10 @@ mod tests {
     impl Transcriber for Fake {
         fn prepare(&mut self) -> Result<(), String> {
             self.0.lock().unwrap().prepared += 1;
+            Ok(())
+        }
+        fn warm_up(&mut self) -> Result<(), String> {
+            self.0.lock().unwrap().warmed += 1;
             Ok(())
         }
         fn transcribe(&mut self, samples: &[f32], code: &str) -> Result<String, String> {
@@ -303,6 +355,31 @@ mod tests {
         assert_eq!(log.langs, ["pt-PT", "pt-PT", "es-ES"]);
         // O modelo sai da memória depois de cada resposta.
         assert_eq!(log.unloaded, 3);
+    }
+
+    #[test]
+    fn in_a_race_the_model_stays_loaded() {
+        let log = Arc::new(Mutex::new(Log::default()));
+        let mut l = Listener::with(Box::new(Fake(Arc::clone(&log))), "pt-PT");
+        let seen = || {
+            let l = log.lock().unwrap();
+            (l.warmed, l.unloaded)
+        };
+        // Chama-se a cada pacote; só conta quando muda.
+        l.keep_loaded(false);
+        for _ in 0..100 {
+            l.keep_loaded(true);
+        }
+        for _ in 0..2 {
+            l.submit(audio(16_000)).unwrap();
+            wait(&l);
+        }
+        assert_eq!(seen(), (1, 0));
+        // Acabou a corrida: sai da memória já, e volta a sair depois de cada pergunta.
+        l.keep_loaded(false);
+        l.submit(audio(16_000)).unwrap();
+        wait(&l);
+        assert_eq!(seen(), (1, 2));
     }
 
     #[test]
