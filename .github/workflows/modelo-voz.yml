@@ -1,0 +1,76 @@
+# Aloja o ficheiro do reconhecimento de voz que a app descarrega (docs/ESTADO.md, "Ficheiro da voz").
+# É o Parakeet TDT 0.6b v3 da NVIDIA, regravado por scripts/voz/modelo_leve.py para gastar menos
+# memória. Fica num release próprio, que nunca é o "latest": esse é o da app.
+#
+# Corre à mão, no `main`, uma vez por versão do ficheiro. A app confere o tamanho e o SHA-256
+# (agent/crates/stt/src/model.rs): um ficheiro trocado aqui não se usa. Para outro ficheiro, outra
+# etiqueta: as versões da app já instaladas continuam a pedir a que conhecem.
+name: modelo-voz
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modelo-voz
+  cancel-in-progress: false
+
+env:
+  ETIQUETA: modelo-voz-1
+  FICHEIRO: parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf
+  SHA256: 20e09a817a8bbffdb24acf75595a7634227e8860ff5b4716df139c72940de3ea
+
+jobs:
+  converter:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Descarregar o original e regravar (o programa confere as duas somas)
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet --only-binary :all: numpy==2.5.3
+          # O Hugging Face responde 429 a quem pede muito seguido: espera e tenta outra vez.
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
+            --retry 3 --retry-delay 120 --output original.gguf \
+            https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf
+          .venv/bin/python scripts/voz/modelo_leve.py original.gguf "$FICHEIRO"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: modelo
+          path: ${{ env.FICHEIRO }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  publicar:
+    needs: converter
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: modelo
+      - name: Conferir e criar o release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$SHA256  $FICHEIRO" | sha256sum --check --strict
+          cat > notas.md <<'FIM'
+          Ficheiro que a app LapsMate descarrega para perceber os pedidos por voz. Tudo se passa no PC do piloto: o som não sai de lá. Não é preciso descarregá-lo à mão.
+
+          **De onde vem:** Parakeet TDT 0.6b v3, da NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), na versão GGUF Q4_K_M de https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf. Licença CC BY 4.0: https://creativecommons.org/licenses/by/4.0/.
+
+          **O que mudámos:** 48 tabelas (`conv.pointwise1` e `conv.pointwise2`) passaram de F16 para Q8_0, para gastar menos memória. O programa é o `scripts/voz/modelo_leve.py` deste repositório. A NVIDIA não reviu nem aprovou esta alteração.
+          FIM
+          gh release create "$ETIQUETA" "$FICHEIRO" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Ficheiro da voz 1" --notes-file notas.md --prerelease --latest=false
