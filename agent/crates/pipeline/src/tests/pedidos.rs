@@ -871,6 +871,10 @@ fn the_ways_of_giving_up_a_stop() {
         "Cancela.",
         "Esquece.",
         "Mudei de ideias, não paro.",
+        // Com um motivo que também começa por "não", dizia-se "Não percebi…" e a paragem ficava marcada.
+        "Cancela, já não chove.",
+        "Afinal não, não tenho danos.",
+        "Cancela, afinal não está a chover.",
     ] {
         let mut e = em(3, 400.0, (0, 0));
         pede(&mut e, "Box!");
@@ -879,6 +883,18 @@ fn the_ways_of_giving_up_a_stop() {
         acaba(&mut e, 3, 1_500.0);
         e.voltas(4..=4, &TRACK);
         assert_eq!((pedida(&e), lembretes(&e).len()), (None, 0), "{t}");
+    }
+    // Isto não é desistir: fica marcada.
+    for t in [
+        "Esquece os macios, está a chover.",
+        "Esquece, tenho um furo.",
+        "Box, não, não tenho pneus.",
+    ] {
+        let mut e = em(3, 400.0, (0, 0));
+        pede(&mut e, "Box!");
+        e.troco(3, &TRACK, 400.0..1_500.0, |_, _| ());
+        assert_ne!(pede(&mut e, t), FICA_FORA, "{t}");
+        assert_eq!(pedida(&e), Some(3), "{t}");
     }
     // Sem nada pedido, "cancela" não se sabe o que é.
     let mut e = em(3, 400.0, (0, 0));

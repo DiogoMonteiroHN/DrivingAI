@@ -333,6 +333,239 @@ fn a_reason_that_starts_with_no_does_not_cancel_the_stop() {
     ]);
 }
 
+/// "Cancela, já não chove." dava "Não percebi, podes repetir?", e a paragem ficava marcada: com o "não" ou sem ele,
+/// ele já não para.
+#[test]
+fn a_refusal_with_a_reason_that_starts_with_no_is_still_a_refusal() {
+    use VoiceRequest::Cancel;
+    let recusas: [(Lingua, VoiceRequest, &[&str], &[&str]); 10] = [
+        (
+            PtPt,
+            Cancel,
+            &["Cancela", "Esquece"],
+            &["já não chove", "não está a chover", "os pneus aguentam"],
+        ),
+        (
+            PtPt,
+            StayOut,
+            &["Afinal não", "Vou parar não", "Fico em pista"],
+            &["já não chove", "não tenho danos", "não está a chover"],
+        ),
+        (
+            PtPt,
+            NotThisLap,
+            &["Nesta volta não", "Mais uma volta"],
+            &["não está a chover", "já não chove"],
+        ),
+        (PtBr, Cancel, &["Cancela"], &["não tá chovendo"]),
+        (
+            PtBr,
+            StayOut,
+            &["Vou parar não", "Afinal não"],
+            &["não tá chovendo", "não tenho danos"],
+        ),
+        (
+            EsEs,
+            Cancel,
+            &["Cancela", "Olvídalo"],
+            &["ya no está lloviendo", "ya no llueve"],
+        ),
+        (EsEs, StayOut, &["Al final no"], &["no tengo daños"]),
+        (
+            EnGb,
+            Cancel,
+            &["Cancel"],
+            &["no damage", "it's not raining", "the tyres are fine"],
+        ),
+        (EnGb, StayOut, &["Actually no"], &["no damage", "no rain"]),
+        (EnGb, NotThisLap, &["Not this lap"], &["no rain"]),
+    ];
+    for (l, quer, pedidos, motivos) in recusas {
+        for p in pedidos {
+            for m in motivos {
+                for pausa in [", ", ". "] {
+                    let t = format!("{p}{pausa}{m}.");
+                    assert_eq!(interpret(&t, l), quer, "{l:?} {t}");
+                }
+            }
+        }
+    }
+    percebe(&[
+        // Com uma palavra pelo meio também.
+        (
+            PtPt,
+            Cancel,
+            &[
+                "Cancela, afinal não está a chover.",
+                "Cancela, ainda não chove.",
+                "Não, cancela, já não chove.",
+                "Cancela, por favor, já não chove.",
+                "Ok, então cancela, já não chove.",
+                "Cancela, já não chove e os pneus aguentam.",
+                "Cancela já não chove.",
+                "Cancela, já não... não chove.",
+            ],
+        ),
+        (
+            PtPt,
+            NotThisLap,
+            &[
+                "Nesta volta não, afinal não chove.",
+                "Mais uma volta, ainda não chove.",
+            ],
+        ),
+        (EsEs, Cancel, &["Olvídalo, aquí no está lloviendo."]),
+        (EnGb, Cancel, &["Cancel, actually no rain."]),
+        // O "não" é outra vez do motivo, e ele quer parar: a pista está a secar.
+        (
+            PtPt,
+            WantsStop,
+            &[
+                "Vou às boxes, já não chove.",
+                "Vou às boxes, não está a chover.",
+            ],
+        ),
+        (PtBr, WantsStop, &["Vou pro box, não tá chovendo."]),
+        (EsEs, WantsStop, &["Voy a boxes, no llueve."]),
+        (EsEs, BoxNow, &["Box, ya no llueve."]),
+        (EsEs, BoxNextLap, &["Voy a parar en la próxima, no llueve."]),
+        (EnGb, BoxNow, &["Box, not raining."]),
+        // Um "box" depois de uma pausa já é outro pedido.
+        (EnGb, BoxNextLap, &["No need to box, box next lap."]),
+        (PtPt, BoxNextLap, &["Não paro, paro na próxima."]),
+        (PtPt, BoxNow, &["Box, box, box, box!"]),
+        // E um "não" repetido sozinho não é.
+        (
+            PtPt,
+            NotThisLap,
+            &["Nesta volta não, não.", "Nesta volta não, não, não!"],
+        ),
+        (EsEs, NotThisLap, &["Esta vuelta no, no."]),
+        // "Só mais uma volta" não é uma condição.
+        (
+            PtPt,
+            NotThisLap,
+            &["Só mais uma volta com os pneus gastos."],
+        ),
+        (EsEs, NotThisLap, &["Solo una vuelta más con lluvia."]),
+        (EnGb, NotThisLap, &["Only one more lap in the rain."]),
+    ]);
+}
+
+/// Uma paragem marcada não se cancela sem ele o pedir: esqueceu os pneus que ia pôr, ou o motivo é para parar.
+#[test]
+fn forgetting_the_tyres_or_a_reason_to_stop_does_not_cancel_the_stop() {
+    let frases: [(Lingua, &[&str]); 4] = [
+        (
+            PtPt,
+            &[
+                "Esquece os pneus.",
+                "Esquece os pneus de chuva, já não chove.",
+                "Esquece os macios, está a chover.",
+                "Deixa estar os pneus, os pneus aguentam.",
+                "Já não chove, esquece os intermédios.",
+                "Esquece, tenho um furo.",
+                "Esquece, não tenho aderência.",
+                "Mudei de ideias, os pneus estão gastos.",
+                "Mudei de ideias, os pneus estão bem gastos.",
+                "Esquece, está a chover.",
+                "Esquece, com esta chuva não aguentam.",
+                "Mudei de ideias, nenhum dos pneus aguenta.",
+                "Mudei de ideias, só pneus está bem.",
+                "Mudei de ideias, macios porque já não chove.",
+                "Mudei de ideias, só a asa porque os pneus estão bons.",
+                "Não mudei de ideias, já não chove.",
+            ],
+        ),
+        (
+            PtBr,
+            &[
+                "Deixa pra lá os pneus, não tá chovendo.",
+                "Não cancela, não tá chovendo.",
+                "Não, não cancela, não tá chovendo.",
+                "Esquece, os pneus não aguentam.",
+            ],
+        ),
+        (
+            EsEs,
+            &[
+                "Cancela los intermedios, ya no llueve.",
+                "Cancela, si no llueve.",
+                "Olvídalo, con esta lluvia no aguantan.",
+                "He cambiado de idea, los neumáticos están muertos.",
+            ],
+        ),
+        (
+            EnGb,
+            &[
+                "Never mind the softs, it's raining.",
+                "I've changed my mind, the tyres are gone.",
+                "Forget it, no grip.",
+                "Cancel, no it's raining.",
+                "Changed my mind, rain tyres are fine.",
+                "Forget it, it's no good in the rain.",
+            ],
+        ),
+    ];
+    for (l, frases) in frases {
+        for t in frases {
+            let r = interpret(t, l);
+            let recusa = matches!(r, VoiceRequest::Cancel | StayOut | NotThisLap);
+            assert!(!recusa, "{l:?} {t}: {r:?}");
+        }
+    }
+}
+
+/// Quem hesita repete uma palavra, e o reconhecimento põe-lhe uma vírgula.
+#[test]
+fn a_repeated_word_does_not_change_the_request() {
+    percebe(&[
+        (
+            PtPt,
+            WantsStop,
+            &["Vou, vou às boxes.", "Vou às... às boxes."],
+        ),
+        (PtPt, BoxNextLap, &["Vou... vou parar na próxima."]),
+        (PtPt, StayOut, &["Fico, fico em pista."]),
+        (PtPt, NotThisLap, &["Mais, mais uma volta."]),
+        (EsEs, WantsStop, &["Voy, voy a boxes."]),
+        (EnGb, StayOut, &["Stay, stay out.", "Don't, don't box."]),
+        (EnGb, WantsStop, &["I want to, to box."]),
+        (
+            EnGb,
+            NotThisLap,
+            &["I won't box, box now.", "I'm not boxing, boxing this lap."],
+        ),
+        (EnGb, StayOut, &["Cancel the pit, pit stop."]),
+        (PtBr, NotThisLap, &["Não vou pro box... box agora."]),
+        // Um "não" repetido antes de um motivo para parar é do motivo.
+        (PtPt, BoxNow, &["Box! Não, não tenho pneus!"]),
+        (
+            PtPt,
+            WantsStop,
+            &["Vou às boxes, não, não tenho aderência."],
+        ),
+        (EsEs, WantsStop, &["Voy a boxes, no... no hay agarre."]),
+        (EnGb, BoxNow, &["I'm coming in. No... no grip."]),
+        (PtPt, BoxNow, &["Mais uma volta não, box!"]),
+        (PtPt, StayOut, &["Mais uma volta? Não."]),
+        // Aqui tanto pode ser do motivo como do pedido.
+        (
+            PtPt,
+            UnsureStop,
+            &[
+                "Box, não, não chove.",
+                "Box, já não... não chove.",
+                "Mais uma volta não aguentam os pneus.",
+                "Mais uma volta não, não tenho pneus.",
+                "Mais uma volta não, já não chove.",
+                "Mais uma volta não.",
+            ],
+        ),
+        (EnGb, UnsureStop, &["Box this lap. No. No rain."]),
+    ]);
+}
+
 /// "Só paro com chuva" é uma condição, como "só paro se chover".
 #[test]
 fn only_with_rain_is_a_condition() {
