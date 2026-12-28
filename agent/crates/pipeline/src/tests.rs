@@ -5,6 +5,7 @@ use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
 mod a_tempo;
+mod assuntos;
 mod boxes;
 mod cenas;
 mod conselheiros;

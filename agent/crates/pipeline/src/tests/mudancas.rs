@@ -127,7 +127,14 @@ impl Ensaio {
         e
     }
 
-    fn dar(&mut self, n: u8, d: f32, s: f32, mut b: Vec<u8>, muda: impl FnOnce(&mut Packet)) {
+    pub(super) fn dar(
+        &mut self,
+        n: u8,
+        d: f32,
+        s: f32,
+        mut b: Vec<u8>,
+        muda: impl FnOnce(&mut Packet),
+    ) {
         b[15..19].copy_from_slice(&s.to_le_bytes());
         let mut pk = parse(&b).expect("pacote");
         muda(&mut pk);

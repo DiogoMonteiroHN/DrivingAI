@@ -13,6 +13,7 @@ use drivingai_engineer::race_follow::WINDOW_OPEN;
 use drivingai_engineer::speech::corrida::{
     BOX_NESTA_VOLTA, FICA_FORA, PARAGEM_NO_JOGO, VER_PAINEL,
 };
+use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 
 /// Os momentos em que se chama um conselheiro.
 const MOMENTOS: [&str; 7] = [

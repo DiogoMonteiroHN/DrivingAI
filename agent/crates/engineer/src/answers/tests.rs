@@ -4,7 +4,7 @@ use std::path::Path;
 use super::*;
 use crate::speech::pieces;
 
-const LINGUAS: [Lingua; 4] = [Lingua::PtPt, Lingua::PtBr, Lingua::EsEs, Lingua::EnGb];
+pub(super) const LINGUAS: [Lingua; 4] = [Lingua::PtPt, Lingua::PtBr, Lingua::EsEs, Lingua::EnGb];
 /// As frases que este passo trouxe: uma biblioteca de voz antiga não as tem.
 const NOVAS: [&str; 3] = ["pit.ask_in_game", "tyres.ok", "energy.battery_half"];
 /// As que ainda não têm áudio: sem elas, essas respostas ficam no painel.
@@ -24,7 +24,7 @@ const PARAGENS: [Stop; 4] = [
 ];
 
 /// O que está gravado nesta língua, sem os pedaços `sem`.
-fn gravadas(l: Lingua, sem: &[&str]) -> Recorded {
+pub(super) fn gravadas(l: Lingua, sem: &[&str]) -> Recorded {
     gravadas_com(l, sem, &[])
 }
 

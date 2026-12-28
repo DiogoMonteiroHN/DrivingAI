@@ -738,7 +738,8 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 | "como estão os pneus?" | "Os pneus estão bem." `tyres.ok`; com 60 % ou mais, ou a 2 voltas disso, `tyres.worn`; se a ordem de os poupar vale, `mode.save_tyres`; se a que vale é a da traseira, `tyres.rear_exit` | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim |
 | "os pneus aguentam até ao fim?", "aguento até ao fim com estes pneus?" | "Os pneus estão bem." só se, ao ritmo medido, acabam a corrida com menos de 45 %; "Os pneus não aguentam até ao fim." (**por gravar**) se acabavam com 80 % ou mais [nosso] (`NOT_TO_END_PCT`, ⚠️ por confirmar no jogo) | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim, ou "Ainda não se sabe se chegam ao fim." |
 | "como está a bateria?" | `energy.battery_low`, `energy.battery_full` ou "Bateria a meio." `energy.battery_half`; onde nenhuma serve, "Volta ao modo de energia médio." `energy.medium`, se o deixou esquecido (P3); senão "Ainda tens mais de metade da bateria." ou "Tens menos de metade da bateria." (**as duas por gravar**) | Painel com a percentagem. O ecrã diz também o gasto e o recuperado na última volta |
-| os pneus, o combustível, a bateria, os tempos ou a paragem de outro carro | "Tens os detalhes no painel." | Painel: "Dos outros carros só sei a distância." |
+| os pneus, o combustível, a bateria ou os tempos de outro carro | "Tens os detalhes no painel." | Painel: "Dos outros carros só sei a distância e as paragens." |
+| danos, chuva, penalizações, travões, setup, Safety Car e o resto | Ver "As outras perguntas", em baixo | O painel diz o que se sabe, ou que não se sabe |
 | "repete" | A última frase, se ainda for verdade ("Não percebi, podes repetir?" não conta: é a de antes dela). Se foi a resposta a uma pergunta, responde-se outra vez com o que há agora | Painel: "Não há nada para repetir agora." |
 | Um pedido que não se percebe | `prefs.not_understood` (como hoje) | Se falou de parar e não se sabe se para, o ecrã diz «Não percebi se paras. Diz «box» ou «fico em pista».» |
 
@@ -762,6 +763,51 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 - Bateria baixa é 15 % ou menos, com a mesma conta que o ecrã ao vivo já mostra; cheia é 90 % ou mais dessa mesma percentagem (o máximo visto na sessão não conta: 70 % dizia-se cheia); a meio é de 30 a
   70 % [nosso]. Entre estas, diz-se se tem mais ou menos de metade.
 - "Quero saber **como** estão os pneus" é uma pergunta. Com o tema dos pneus calado, é querer voltar a ouvir falar deles, como "quero saber dos pneus".
+
+### As outras perguntas
+
+Quem pergunta uma coisa que se percebe nunca ouve "Não percebi, podes repetir?". Ouve uma frase inteira já gravada, se diz mesmo o que ele perguntou e o jogo dá esse facto **agora**; senão, "Tens os detalhes no painel.", e o ecrã diz o que
+se sabe. Se o jogo não o diz, o ecrã diz "O jogo não me dá esse dado."; se é a app que não sabe fazer essa conta, "Ainda não sei responder a isso.".
+
+| O piloto pergunta (exemplos) | Ouve (ids), e quando | Vê, na língua dele |
+|---|---|---|
+| "Tenho danos?", "Como está o carro?" | "Dano na asa da frente." `damage.front_wing`, a partir de 20 %, como no aviso | Os dois lados da asa e o resto do carro. "Sem danos…" só com o pacote dos danos inteiro |
+| "Como está o motor?" | Painel | O dano do motor e da caixa, ou que avariou |
+| "Vai chover?" | "Chuva dentro de N minutos." `rain.in.*`, até 30 min; "Chuva forte." `rain.heavy`, se já chove com força | Quando, e a probabilidade. "Sem chuva prevista nos próximos N minutos" só com a previsão **desta** sessão; sem ela, "O jogo não deu a previsão." |
+| "Tenho alguma penalização?" | `penalty.5s`, `penalty.10s` ou `penalty.drive_through`, só se é a única e exatamente essa | Os segundos e o que falta cumprir |
+| "Quantos avisos tenho?" | `limits.count.1` a `limits.count.5` | O número |
+| "Qual é a temperatura da pista?" | "Pista a N graus." `track.temp.*`, de 10 a 60 | A da pista e a do ar |
+| "Tenho Overtake?" | `energy.overtake_available` ou `energy.overtake_unavailable`: o dado do motor da bateria (P3), sem o que a direção de prova desligou. "Disponível" só quando esse conselheiro também o podia dizer (com Safety Car, por exemplo, painel); "indisponível" não convida a atacar e não tem esse limite | O mesmo. Num carro de 2025, o DRS |
+| "Há Safety Car, paro?", "Compensa parar agora?" | "Safety Car: boa altura para parar." `plan.sc_pit`, se a regra do conselheiro (`RaceFollow`) o dizia agora. Sem Safety Car, a volta da janela | Se há Safety Car, e a janela do jogo |
+| "Estás a ouvir-me?" | "Entendido." `prefs.ok`, e não a `radio.check`, que é a frase do início da sessão | "Estou a ouvir-te." |
+| "Se parar agora, em que lugar saio?" | Painel | O lugar que o jogo prevê (`m_pitStopRejoinPosition`) e o de agora |
+| "Como está o meu ritmo?" | Painel | As últimas três voltas dele, e a última do carro da frente |
+| "Como estão os travões?" | Painel | Temperatura dos quatro e o dano |
+| "Quanto fiz no primeiro setor?" | Painel | Os setores da última volta, da melhor e desta |
+| "Quem tem a volta mais rápida?" | Painel | O tempo, e se é dele. Só depois de o jogo ter mandado as voltas de todos os que correm |
+| "Que pneus tenho?" / "Que pneus ponho?" | Painel | O composto e as voltas dele. Na segunda, os que já usou, se falta usar outro, e que o jogo não diz quais pôr |
+| "Quanta asa tenho?", "Mudo a asa na paragem?" | Painel | A de agora e a que está marcada para a paragem |
+| "Que repartição de travagem uso?", "Mexo no diferencial?" | Painel | O valor de agora, e mais nada: nunca "passa para trás" (P5) |
+| "Em que modo de energia estou?" | Painel; com o modo forte esquecido, `energy.medium`, como a "como está a bateria?" | O modo que o jogo diz |
+| "Onde travo na curva 4?", "Em que mudança a faço?" | Painel | O que ele fez na volta de referência, com o número da curva. Sem número oficial, di-lo |
+| "O da frente já parou?", "Quem vai parar com o Safety Car?" | Painel | As paragens dos dois carros à volta, e se estão nas boxes. Quando vão parar, o jogo não diz |
+| "Como estamos?" | Painel | Lugar, voltas, distâncias, combustível, pneus e, se os há, danos, penalizações e chuva |
+| "O Hamilton tem danos?", "Quem foi penalizado?", "Que pneus tem o da frente?" | Painel | "Dos outros carros só sei a distância e as paragens." |
+| "O undercut funciona?", "Quem ganha?", "Quando sai o Safety Car?", "Isso dá penalização?" | Painel | "Ainda não sei responder a isso." |
+
+- **Nunca "sem danos", "sem penalizações" ou "sem chuva" por falta de dado.** Os outros jogos traduzem-se com zeros onde não dizem nada: quase tudo isto é só do F1 25. Neles responde-se com as voltas dele, a chuva, o piso, as
+  temperaturas e a volta de referência. O que deixou de chegar há 5 s já não se sabe (também os danos, o setup, a repartição e o modo de energia), e a ver outro carro também não. As voltas já feitas não envelhecem.
+- **O que é de outro carro nunca se responde com o que é do piloto.** Um nome com maiúscula, "quem", "alguém", "ele", "o da frente" ou "o carro atrás de mim" são de outro. "Tenho danos por causa do Hamilton?" é dele. Sem a maiúscula não se
+  sabe se é um nome, e nessa dúvida pede-se para repetir.
+- **"A minha melhor volta da corrida"** é a dele; "a melhor volta da corrida" é a de todos. **"Quantas voltas ainda têm os pneus?"** é quanto duram; "quantas voltas têm os pneus?" é a idade. **"Desliga os avisos"** não pergunta pelos
+  limites de pista.
+- **As penalizações e os avisos contam com dois pacotes seguidos iguais**, como no diretor desportivo.
+- **A mesma frase não se ouve duas vezes.** Se o engenheiro ia dizer sozinho o que ele perguntou, o aviso sai da fila; e o contrário também.
+- **Uma ordem é sempre uma ordem.** "Paro com o Safety Car?" é uma pergunta, "vou parar se chover" não pergunta pela chuva. Uma frase que manda e pergunta ("vou às boxes, que pneus ponho?") continua a pedir para repetir: não se
+  faz metade do que ele disse. O reconhecimento nem sempre escreve a vírgula, por isso vale o mesmo com "e", com "mas" ou sem nada ("vou às boxes que pneus ponho"), e por qualquer ordem (`voice_request/juntas.rs`). A dúvida
+  também fica: "I will box, will it rain?" e "¿Entro si llueve?" continuam a perguntar se para.
+- Nos assuntos novos não há "a pergunta mais parecida pelo som": ou se percebe à letra, ou se pede para repetir.
+- "Quanto fiz no primeiro setor?" ouvia o tempo da última volta, e "Que pneus devo pôr na paragem?" ouvia quando parar. Já não.
 
 ### A pergunta e a leitura do P4: a mesma verdade, uma só vez
 
@@ -911,7 +957,10 @@ palavra só, o reconhecimento escreve noutro alfabeto ("Бокс" por "box"): o 
 
 `engineer/src/voice_request.rs`
 ```rust
-pub enum Question { Fuel, GapAhead, GapBehind, LastLap, BestLap, PitWindow, Tyres, TyresLast, Battery, WhereLosing, Race }
+pub enum Question { Fuel, GapAhead, GapBehind, LastLap, BestLap, PitWindow, Tyres, TyresLast, Battery, WhereLosing, Race, Other(Subject) }
+/// Danos, chuva, penalizações, setup… (`voice_request/assuntos.rs`; as palavras em `assuntos/{pt,es,en}.rs`). `Question::ALL` são só as onze primeiras.
+pub enum Subject { Pace, Damage, Engine, Rain, Penalties, TrackLimits, Rejoin, TrackTemp, Track, Brakes, Sectors, FastestLap, TyresNow, TyresNext, WingSetup, Overtake,
+    EnergyMode, SafetyCar, StopNow, Report, Corner(Option<u8>), BrakeBias, Differential, OthersStop, Radio, NotYet }
 pub enum StopLap { Lap(u8), In(u8), WindowEnd }
 pub enum VoiceRequest { Repeat, BoxNow, BoxNextLap, BoxOn(StopLap), WantsStop, StayOut, NotThisLap, Cancel, HowToStop, Ask(Question), AskOtherCar, Complaint { topic: Topic, corner: Option<u8> }, Command(&'static str), Free(String), UnsureStop, Unknown }
 ```
@@ -934,6 +983,7 @@ pub fn stop(when: Stop, f: &Facts, recorded: &Recorded, lingua: Lingua) -> Answe
 /// Perguntas que se podem anunciar nesta língua, com o que está gravado.
 pub fn announced(recorded: &Recorded) -> Vec<Question>;
 ```
+`Facts.more: More` (`answers/assuntos.rs`) leva os factos das outras perguntas: cada um é `None` se o jogo não o deu. Quem os junta é `pipeline/src/pedidos/assuntos.rs`.
 Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), nunca "colado".
 
 `pipeline/src/pedidos.rs` (novo): recebe `on_driver_said` e guarda a intenção (a volta em que vale) e as últimas 16 mudanças dela, com o sítio de cada uma, para um flashback as desfazer. É o último dos seis conselheiros: o que ele pediu vale mais do que o que os outros iam dizer. Em `lib.rs` ficam as
@@ -948,7 +998,7 @@ quem é a culpa (do microfone, se ainda não tinha entregado som nenhum; senão,
 App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.sem_ouvido` diz porque é que ainda não há quem o ouça, e `Status.formato` que o jogo envia um formato que a app não lê, ou é um F1 anterior ao F1 25 (aí `jogo_ligado` é falso; fica assim com o jogo em pausa, até chegarem pacotes que se percebem). `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
-`engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco},answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer,mic,listener,onset}.rs`, `app/src/{main,agent,ouvido}.rs`,
+`engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco,juntas,assuntos,assuntos/{pt,es,en}},answers,answers/assuntos,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/pedidos/assuntos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer,mic,listener,onset}.rs`, `app/src/{main,agent,ouvido}.rs`,
 `app/ui/{index.html,app.js,textos.js}`, `docs/localizacao/textos-app.md`. A correção da queixa: `engineer/src/prefs.rs`.
 
 ### Testes
@@ -972,9 +1022,16 @@ App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a esco
   janela e com ela logo na 3, "fico em pista" antes e depois da ordem, e "vou às boxes" como resposta a ela.
 - `pipeline/src/tests/pedidos_e_pneus.rs`: tudo o que se cruza com o P4 (a mesma frase uma só vez, a ordem em vigor, o combustível a poupar, a volta da paragem, a paragem daqui a poucas voltas e o flashback que desfaz as duas coisas).
 
+- `engineer/src/voice_request/testes_perguntas.rs`: as 102 perguntas fixas em pt-PT e 64 em cada uma das outras línguas, com o assunto de cada uma, mais 335 formas de as dizer, e as frases que **não** são perguntas destas (ordens,
+  conversa, comentários). Escritas por nós: nenhuma é de um piloto.
+- `engineer/src/voice_request/testes_de_quem.rs`: de quem se fala (o piloto ou outro carro), o que se manda e se pergunta na mesma frase, e as perguntas com as palavras umas das outras.
+- `pipeline/src/tests/assuntos.rs`: sem dado, com outro jogo e a ver outro carro nada se afirma, nos 26 assuntos; o que cada frase gravada exige; o que deixou de chegar já não se diz; o que é de outro carro não se responde com o dele; e nenhuma pergunta mexe na paragem.
+
 ### O que confirma no jogo
 O que a janela de paragem passa a ser depois da primeira paragem (a sombra `paragem.janela_depois` guarda-o). Se o jogo conta como paragem a troca de pneus com a bandeira vermelha (se não contar, fica uma linha em
-`paragem.pneus_sem_paragem`). Quantos ms passam entre o botão e o primeiro som (está no registo que vai em "Reportar problema"), e o acerto com um piloto a falar e o jogo a correr (os testes usam vozes sintéticas); se `next_front_wing` muda quando ele mexe na asa no
+`paragem.pneus_sem_paragem`).
+Das outras perguntas: se o lugar previsto (`m_pitStopRejoinPosition`) acerta, se é para quem pare já ou na volta ideal, e quando vem a 0; se a chuva começa no minuto da previsão; se o histórico das voltas de quem desistiu continua a chegar; e se as temperaturas dos travões fazem sentido.
+Quantos ms passam entre o botão e o primeiro som (está no registo que vai em "Reportar problema"), e o acerto com um piloto a falar e o jogo a correr (os testes usam vozes sintéticas); se `next_front_wing` muda quando ele mexe na asa no
 menu das boxes; e se a regra dos dois compostos se aplica nas corridas em que o jogo dá uma janela de paragem.
 
 ---
@@ -1014,7 +1071,7 @@ Na ferramenta, uma volta "parecida" é só a que saiu da curva à mesma velocida
 - **O sítio do Overtake** só se diz se a energia de agora, com o que ele costuma gastar e recuperar até lá, chegar para o gasto normal dele nessa reta. Senão sai só "Overtake disponível.".
   A saída sugerida é a da curva que abre a reta onde ele mais ganhou nas próprias voltas; sem 2 passagens parecidas, a que abre a reta mais comprida. Contam as que faltam nesta volta: se a melhor é a reta em que já vai, sai só a primeira parte.
   Também sai só a primeira parte numa pista sem números oficiais, sem 1 volta limpa para saber o gasto dele, ou se a frase não acabar antes da travagem dessa curva.
-- **"Overtake indisponível." não se diz.** Gasta uma frase por volta e o piloto não faz nada com ela.
+- **"Overtake indisponível." não se diz sozinho.** Gasta uma frase por volta e o piloto não faz nada com ela. Só o ouve quem pergunta (secção 6).
 - **Modo esquecido:** modo 2 ou 3 ligado em 2 travagens seguidas, com uma **reta inteira de 300 m ou mais entre as duas** e energia a descer. Duas travagens a 150 m uma da outra
   não contam. Diz-se quando a velocidade já subiu menos de 5 km/h no último segundo, ou quando a potência elétrica está a zero: nunca no meio de uma reta em que o boost ainda ajuda.
   **Isto vale onde a frase se ouve, e não só onde nasce.** Se já não cabe antes da travagem, sai da fila e tenta-se na reta seguinte em que caiba: não se guarda para a saída da curva.
@@ -1522,6 +1579,7 @@ como "não se sabe". Nos três primeiros nunca se diz "trava mais tarde", porque
 | 5 | "Asa da frente mais um." e "Asa da frente menos um." | Conselho da asa, mais tarde |
 | 6 | Os quatro fins de "Curva N: mais X décimas.", na tabela em baixo (**gravados, 28/12**) | P1: o que uma curva acabou de custar, com a causa. Cada um serve a sua causa |
 | 7 | As sete frases da segunda tabela em baixo | P2 e P4: uma resposta em vez do painel, e não repetir o mesmo a quem já está a poupar. Cada uma funciona sozinha |
+| 8 | As da última tabela em baixo (**por decidir**) | P2: responder com voz ao que hoje só se lê no painel. Não estão no catálogo |
 
 **As da ordem 1 a 6 já estão gravadas nas 4 línguas** (estão nos manifestos; as duas da asa ainda não se usam). **Faltam as da ordem 7:** 7 frases curtas em 4 línguas, 28 gravações. A 28/12 o Diogo só mandou gravar os quatro fins.
 
@@ -1544,6 +1602,22 @@ como "não se sabe". Nos três primeiros nunca se diz "trava mais tarde", porque
 
 As sete da segunda tabela já estão no catálogo (`agent/voice/catalog/`), sem áudio; as traduções das onze estão por rever. Enquanto faltarem, a prontidão das línguas diz "faltam 7" em cada uma, e nenhuma pode subir de estado no Super
 Admin. Depois de gravar: `scripts/voz/frases_web.py`, `scripts/prontidao-linguas.py`, e alguém ouve as junções nas 4 línguas. No código não muda nada: a frase passa a ouvir-se sozinha.
+
+**Para o Diogo decidir** (P2, as outras perguntas). Nenhuma está no catálogo nem no código, e as traduções estão por rever. Por ordem de utilidade:
+
+| Id | pt-PT | pt-BR | en-GB | es-ES |
+|---|---|---|---|---|
+| `damage.none` | Não tens danos. | Você não tem danos. | No damage. | No tienes daños. |
+| `rain.none_forecast` | Não há chuva prevista. | Não há previsão de chuva. | No rain in the forecast. | No hay lluvia prevista. |
+| `penalty.none` | Não tens penalizações. | Você não tem punições. | No penalties. | No tienes sanciones. |
+| `answer.game_does_not_say` | O jogo não me dá esse dado. | O jogo não me dá esse dado. | The game doesn't give me that. | El juego no me da ese dato. |
+| `answer.not_yet` | Ainda não sei responder a isso. | Ainda não sei responder a isso. | I can't answer that yet. | Todavía no sé responder a eso. |
+| `pit.rejoin.1` a `pit.rejoin.22` (só depois de confirmado no jogo) | Se parares agora, voltas em nono. | Se parar agora, você volta em nono. | Box now and you're out in P9. | Si paras ahora, sales noveno. |
+| `limits.none` | Ainda não tens avisos de limites. | Você ainda não tem avisos de limites. | No track limits warnings yet. | Aún no tienes avisos de límites. |
+| `flag.no_safety_car` | Não há Safety Car. | Não há Safety Car. | No Safety Car. | No hay Safety Car. |
+| `radio.hear_you` | Estou a ouvir-te. | Estou te ouvindo. | I can hear you. | Te oigo. |
+
+São 30 frases em 4 línguas (as 22 do lugar, uma por lugar), 120 gravações; sem as do lugar, 8 frases e 32 gravações.
 
 Só depois do P5 confirmado: "Estás a bloquear as rodas da frente.", "Passa a travagem um ponto para trás." e "para a frente.", "Diferencial menos cinco.".
 

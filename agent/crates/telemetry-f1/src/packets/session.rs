@@ -147,6 +147,9 @@ pub struct PacketSession {
     pub pit_stop_window_ideal_lap: u8,
     /// Última volta para parar na estratégia atual do piloto (0 = sem janela).
     pub pit_stop_window_latest_lap: u8,
+    /// Em que lugar o jogo prevê que o piloto volte à pista depois de parar (0: não o diz). ⚠️ POR CONFIRMAR no jogo se é
+    /// para quem pare já, ou na volta ideal.
+    pub pit_stop_rejoin_position: u8,
     pub steering_assist: u8,
     pub braking_assist: u8,
     pub gearbox_assist: u8,
@@ -236,7 +239,7 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
     r.skip(3 * 4)?; // season/weekend/session link identifiers
     let pit_stop_window_ideal_lap = r.u8()?;
     let pit_stop_window_latest_lap = r.u8()?;
-    r.skip(1)?; // posição prevista ao voltar à pista
+    let pit_stop_rejoin_position = r.u8()?;
     let steering_assist = r.u8()?;
     let braking_assist = r.u8()?;
     let gearbox_assist = r.u8()?;
@@ -292,6 +295,7 @@ pub(crate) fn read(header: Header, r: &mut Reader<'_>) -> Result<PacketSession, 
         ai_difficulty,
         pit_stop_window_ideal_lap,
         pit_stop_window_latest_lap,
+        pit_stop_rejoin_position,
         steering_assist,
         braking_assist,
         gearbox_assist,
@@ -413,6 +417,7 @@ mod tests {
             (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap),
             (22, 26)
         );
+        assert_eq!(s.pit_stop_rejoin_position, 5);
         assert_eq!(s.braking_assist, 2);
         assert_eq!(s.gearbox_assist, 1);
         assert!(s.ers_assist);

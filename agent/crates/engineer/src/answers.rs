@@ -17,6 +17,12 @@ use crate::speech::corrida::{
 use crate::stint::{FINE_SLACK_PCT, READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
 use crate::voice_request::{NOT_UNDERSTOOD, Question, best_lap_call};
 
+mod assuntos;
+
+pub use assuntos::{
+    Boost, CornerRef, Damage, Forecast, More, OtherStops, Penalties, TyreSet, Weather,
+};
+
 /// Bateria baixa: até isto (%), com a conta do ecrã ao vivo.
 pub const BATTERY_LOW_PCT: f32 = 15.0;
 /// "Bateria a meio": entre estes (%). Fora disto, sem ser baixa nem cheia, tem mais ou menos de metade.
@@ -125,6 +131,8 @@ pub struct Facts {
     pub losses: Option<Losses>,
     /// Ouviu há menos de uma volta que uma curva lhe tinha custado tempo: qual, e os ms que se disseram.
     pub just_lost: Option<(u8, f32)>,
+    /// Danos, chuva, penalizações, setup e o resto do que se pergunta.
+    pub more: More,
 }
 
 impl Facts {
@@ -167,6 +175,7 @@ pub fn answer(q: Question, f: &Facts, recorded: &Recorded, lingua: Lingua) -> An
         Question::Battery => battery(f, lingua),
         Question::WhereLosing => where_losing(f, lingua),
         Question::Race => race(f, lingua),
+        Question::Other(s) => assuntos::reply(s, f, lingua),
     };
     Answer::new(say, screen, recorded)
 }
@@ -266,10 +275,10 @@ pub fn not_this_lap(next: Option<u8>, recorded: &Recorded, lingua: Lingua) -> An
 /// Perguntou pelos pneus, pelo combustível, pela bateria, pelos tempos ou pela paragem de outro carro.
 pub fn other_car(recorded: &Recorded, lingua: Lingua) -> Answer {
     let t = [
-        "Dos outros carros só sei a distância.",
-        "Dos outros carros só sei a distância.",
-        "De los otros coches solo sé la distancia.",
-        "For the other cars I only know the gap.",
+        "Dos outros carros só sei a distância e as paragens.",
+        "Dos outros carros só sei a distância e as paradas.",
+        "De los otros coches solo sé la distancia y las paradas.",
+        "For the other cars I only know the gap and their stops.",
     ];
     Answer::new(None, escolhe(lingua, t).into(), recorded)
 }
@@ -312,7 +321,8 @@ fn example(q: Question) -> Option<String> {
         Question::Tyres | Question::TyresLast => PNEUS_BEM.into(),
         Question::Battery => BATERIA_A_MEIO.into(),
         Question::WhereLosing => com_numero(PERDESTE_MAIS, 12),
-        Question::Race => return None,
+        // (As dos outros assuntos dependem do que houver para dizer.)
+        Question::Race | Question::Other(_) => return None,
     })
 }
 

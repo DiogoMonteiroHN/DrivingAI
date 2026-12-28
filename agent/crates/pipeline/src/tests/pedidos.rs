@@ -688,13 +688,15 @@ fn a_question_about_another_car_is_never_answered_with_his_own() {
         assert_eq!(pede(&mut e, t), VER_PAINEL, "{t}");
         assert_eq!(
             e.p.ultima_resposta(),
-            Some("Dos outros carros só sei a distância."),
+            Some("Dos outros carros só sei a distância e as paragens."),
             "{t}"
         );
     }
+    // O Safety Car também não é ele: percebe-se, e o jogo não diz quando entra.
+    assert_eq!(pede(&mut e, "Quando vai entrar o safety car?"), VER_PAINEL);
     assert_eq!(
-        pede(&mut e, "Quando vai entrar o safety car?"),
-        NOT_UNDERSTOOD
+        e.p.ultima_resposta(),
+        Some("Ainda não sei responder a isso.")
     );
     assert_eq!(pede(&mut e, "Como estão os pneus?"), PNEUS_BEM);
     // Pedir ao engenheiro que peça a paragem: a app não mexe no jogo, e não fica nada pedido.
