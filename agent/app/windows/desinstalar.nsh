@@ -1,4 +1,4 @@
-; Ao desinstalar, apaga o modelo do reconhecimento de voz (485 MB) que a app descarregou para
+; Ao desinstalar, apaga o modelo do reconhecimento de voz (415 MB) que a app descarregou para
 ; %LOCALAPPDATA%\LapsMate\modelos. O resto dos dados do piloto (registos, preferencias) fica.
 ;
 ; Nao apaga quando a seguir ha outra instalacao:

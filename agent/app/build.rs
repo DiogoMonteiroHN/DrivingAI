@@ -25,7 +25,7 @@ fn main() {
 /// e o que se mudou nele: é o que diz `licencas/parakeet.txt`.
 const MODELO: (&str, &str, &str, &str, [&str; 2]) = (
     "Parakeet TDT 0.6B v3 (NVIDIA)",
-    "GGUF Q4_K_M",
+    "GGUF Q4_K_M, alterado pelo LapsMate",
     "CC-BY-4.0",
     "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
     ["parakeet.txt", "CC-BY-4.0.txt"],

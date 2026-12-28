@@ -131,7 +131,11 @@ mod tests {
         let modelo = textos("Parakeet");
         for t in [
             "NVIDIA Corporation",
+            // As duas mudanças: a de quem o pôs em GGUF e a nossa.
             "Foi alterado",
+            "handy-computer",
+            "alterado por nós, LapsMate",
+            "modified by us, LapsMate",
             "Attribution 4.0 International",
         ] {
             assert!(modelo.contains(t), "{t}");

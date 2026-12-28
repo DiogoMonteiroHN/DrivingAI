@@ -3,7 +3,7 @@
 //! O ficheiro só é usado se tiver exatamente o tamanho e o SHA-256 esperados (um ficheiro
 //! trocado, cortado ou estragado nunca chega à biblioteca que o lê). A descarga é feita uma
 //! vez, por HTTPS, para um ficheiro `.parte` que só passa a ser o modelo depois de conferido.
-//! São 485 MB: uma descarga interrompida continua de onde ficou.
+//! São 415 MB: uma descarga interrompida continua de onde ficou.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
@@ -22,17 +22,30 @@ pub struct ModelFile {
     pub bytes: u64,
 }
 
-/// Parakeet TDT 0.6b v3 da NVIDIA (CC-BY-4.0), em GGUF e quantizado (Q4_K_M). Percebe PT, ES e
-/// EN. Fonte: `handy-computer/parakeet-tdt-0.6b-v3-gguf` no Hugging Face, preso a um commit.
+/// Parakeet TDT 0.6b v3 da NVIDIA (CC-BY-4.0), em GGUF e quantizado. Percebe PT, ES e EN.
+///
+/// Parte do Q4_K_M de `handy-computer/parakeet-tdt-0.6b-v3-gguf` (commit `d8d8c32c`, no Hugging
+/// Face), com 48 tabelas do codificador (`conv.pointwise1` e `conv.pointwise2`) regravadas por nós de
+/// F16 para Q8_0. As F16 passa-as a biblioteca para F32 ao abrir, em memória própria: eram mais
+/// 290 MB. As Q8_0 leem-se do ficheiro como estão. O que se percebe e o tempo de cada frase ficaram
+/// iguais.
+///
+/// É alojado por nós, num release deste repositório. O endereço reencaminha para o armazenamento do
+/// GitHub, com uma ligação que caduca: pede-se sempre este, também para continuar uma descarga.
 pub const MODEL: ModelFile = ModelFile {
-    file_name: "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
-    url: "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
-    sha256: "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181",
-    bytes: 485_425_504,
+    file_name: "parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf",
+    url: "https://github.com/DiogoMonteiroHN/DrivingAI/releases/download/modelo-voz-1/parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf",
+    sha256: "20e09a817a8bbffdb24acf75595a7634227e8860ff5b4716df139c72940de3ea",
+    bytes: 414_646_232,
 };
 
-/// O modelo das versões até à 0.2.4 (31 MB), que já não serve para nada.
-pub const OLD_MODEL: &str = "ggml-tiny-q5_1.bin";
+/// O que ficou na pasta dos modelos de versões anteriores e já não serve para nada: o modelo até à
+/// 0.2.4 (32 MB), e o de 485 MB que só versões de teste da 0.2.5 descarregaram, inteiro ou a meio.
+pub const OLD_FILES: [&str; 3] = [
+    "ggml-tiny-q5_1.bin",
+    "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
+    "parakeet-tdt-0.6b-v3-Q4_K_M.gguf.parte",
+];
 
 /// Espaço que tem de sobrar no disco depois da descarga (o Windows e o jogo também precisam).
 const SPARE_BYTES: u64 = 200_000_000;
@@ -79,7 +92,7 @@ impl DownloadError {
         let i = (failures.max(1) as usize - 1).min(MINUTES.len() - 1);
         let minutes = match self {
             Self::Busy => MINUTES[i].max(5),
-            // O ficheiro do servidor não é o certo: insistir gastava 485 MB de cada vez.
+            // O ficheiro do servidor não é o certo: insistir gastava 415 MB de cada vez.
             Self::Wrong { resumed: false } => 6 * 60,
             _ => MINUTES[i],
         };
@@ -189,7 +202,7 @@ pub fn verify(path: &Path, m: &ModelFile) -> bool {
 
 /// Um modelo já conferido (SHA-256) nesta execução da app, com o tamanho e a data que tinha.
 ///
-/// Conferir 485 MB leva 0,5 s a 1,5 s: faz-se em cada arranque da app, à parte, e não em cada
+/// Conferir 415 MB leva 0,5 s a 1,5 s: faz-se em cada arranque da app, à parte, e não em cada
 /// pergunta. A seguir só se volta a conferir se o tamanho ou a data mudarem.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
@@ -363,11 +376,15 @@ fn receive(
     Ok(())
 }
 
-/// Apaga o modelo antigo de `dir`, se lá estiver. Só esse ficheiro, pelo nome exato, e só com o
-/// novo já conferido. Devolve se apagou.
+/// Apaga de `dir` o que ficou de versões anteriores ([`OLD_FILES`]). Só esses ficheiros, pelo nome
+/// exato, e só com o novo já conferido. Devolve se apagou algum.
 pub fn remove_old(dir: &Path, _new: &Verified) -> bool {
-    let old = dir.join(OLD_MODEL);
-    old.is_file() && std::fs::remove_file(old).is_ok()
+    let mut removed = false;
+    for name in OLD_FILES {
+        let old = dir.join(name);
+        removed |= old.is_file() && std::fs::remove_file(old).is_ok();
+    }
+    removed
 }
 
 /// O servidor a sério, por HTTPS.
@@ -400,7 +417,8 @@ impl Https {
             // ficar parada.
             .timeout_connect(Some(Duration::from_secs(20)))
             .timeout_per_read(Some(READ_TIMEOUT))
-            // O Hugging Face redireciona para a CDN dele.
+            // O GitHub reencaminha para o armazenamento dele. Todos os passos têm de ser HTTPS, e o que
+            // chega só serve se tiver a soma certa.
             .max_redirects(5)
             .https_only(true)
             // Os erros HTTP tratam-se aqui, pelo número.
@@ -711,21 +729,25 @@ mod tests {
     }
 
     #[test]
-    fn only_the_old_model_is_removed() {
+    fn only_what_old_versions_left_is_removed() {
         let m = tiny(TEXT);
         let d = dir("antigo");
         let v = get(&d, &m, &mut Server::new(TEXT)).unwrap();
         assert!(!remove_old(&d, &v));
-        for n in [OLD_MODEL, "ggml-tiny-q5_1.bin.txt", "outro.bin"] {
+        let others = ["ggml-tiny-q5_1.bin.txt", "outro.bin", "outro.gguf.parte"];
+        for n in OLD_FILES.into_iter().chain(others) {
             std::fs::write(d.join(n), b"x").unwrap();
         }
         assert!(remove_old(&d, &v));
+        // O de agora, inteiro ou a meio, nunca está na lista.
+        let part = format!("{}.parte", MODEL.file_name);
+        assert!(!OLD_FILES.contains(&MODEL.file_name) && !OLD_FILES.contains(&part.as_str()));
         let mut left: Vec<_> = std::fs::read_dir(&d)
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
         left.sort();
-        assert_eq!(left, ["ggml-tiny-q5_1.bin.txt", "outro.bin", m.file_name]);
+        assert_eq!(left, [others[0], others[1], others[2], m.file_name]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -812,15 +834,52 @@ mod tests {
     #[test]
     fn the_model_is_pinned() {
         assert_eq!(MODEL.sha256.len(), 64);
-        let (repo, file) = MODEL.url.rsplit_once('/').unwrap();
+        let (release, file) = MODEL.url.rsplit_once('/').unwrap();
         assert_eq!(file, MODEL.file_name);
-        // Preso a um commit (40 letras e números), nunca ao `main`.
-        let commit = repo
+        // Preso a um release numerado, nunca ao mais recente: esse é o da app.
+        let number = release
             .strip_prefix(
-                "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/",
+                "https://github.com/DiogoMonteiroHN/DrivingAI/releases/download/modelo-voz-",
             )
             .unwrap();
-        assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert!(!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+    }
+
+    /// Com o GitHub a sério (`cargo test -p drivingai-stt -- --ignored`): um ficheiro pequeno de um
+    /// release nosso, parado a meio e continuado. Prova o reencaminhamento, o `Range` depois dele e a
+    /// soma no fim, sem descarregar o modelo.
+    #[test]
+    #[ignore = "precisa de internet"]
+    fn a_release_file_is_followed_stopped_and_continued() {
+        let m = ModelFile {
+            file_name: "latest.json",
+            url: "https://github.com/DiogoMonteiroHN/DrivingAI/releases/download/app-v0.2.4/latest.json",
+            sha256: "527c9049d41a67cb9c3070852581ca2acc2466a4305a5457601c9edbe332fb40",
+            bytes: 2199,
+        };
+        let d = dir("release");
+        // O que já tinha descido antes de parar: os primeiros 1000 bytes.
+        let mut all = Vec::new();
+        let mut body = Https::new().open(&m, 0).unwrap();
+        assert_eq!(body.from, 0);
+        body.reader.read_to_end(&mut all).unwrap();
+        assert_eq!(all.len() as u64, m.bytes);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(part_in(&d, &m), &all[..1000]).unwrap();
+        // Continua daí, com um pedido novo, e confere.
+        let mut seen = Seen::default();
+        download(&d, &m, &mut Https::new(), &mut seen).unwrap();
+        assert_eq!(seen.progress.first(), Some(&1000));
+        assert_eq!(seen.progress.last(), Some(&m.bytes));
+        assert_eq!(std::fs::read(path_in(&d, &m)).unwrap(), all);
+        // Um release que não existe é um erro do servidor, e a janela não manda ver a internet.
+        let none = ModelFile {
+            url: "https://github.com/DiogoMonteiroHN/DrivingAI/releases/download/app-v0.0.0/latest.json",
+            ..m
+        };
+        let e = Https::new().open(&none, 0).err().unwrap();
+        assert_eq!(e.id(), "servidor", "{e}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// Com o servidor a sério (`cargo test -p drivingai-stt -- --ignored`): os últimos bytes do

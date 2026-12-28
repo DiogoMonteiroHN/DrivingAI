@@ -16,10 +16,10 @@
 //! Nada disto espera pelo microfone nem pelo reconhecimento: quem chama pode ser a thread
 //! da telemetria. O som de cada pergunta só existe na memória até ser reconhecido.
 //!
-//! Medido em Linux, num PC de 4 núcleos: carregar leva 0,4 s com o ficheiro já em memória e 0,7 s do
-//! disco (mais 0,4 s a 1 s na primeira conta, enquanto o resto do ficheiro vem). Carregado, são 420 MB
-//! de memória e 480 MB do ficheiro, que o sistema pode recuperar. Por isso fica carregado durante a
-//! corrida e só aí.
+//! Medido em Linux, num PC de 4 núcleos: com o ficheiro já em memória, carregar leva 0,1 s e a primeira
+//! conta 0,35 s (do disco, mais o tempo de o ler). Carregado, são cerca de 110 MB de memória própria
+//! (perto de 190 MB enquanto se percebe uma fala de 20 s) e os 415 MB do ficheiro, que o sistema pode
+//! recuperar. Por isso fica carregado durante a corrida e só aí.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU32, Ordering};

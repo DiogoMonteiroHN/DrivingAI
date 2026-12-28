@@ -1,7 +1,7 @@
 //! O ouvido do engenheiro: ter neste PC o que é preciso para perceber os pedidos por voz.
 //!
 //! Numa thread à parte: vê se o processador serve, confere o modelo (SHA-256) ou descarrega-o
-//! (485 MB, uma vez) e só depois liga o microfone ao engenheiro. Uma descarga que falhe tenta-se
+//! (415 MB, uma vez) e só depois liga o microfone ao engenheiro. Uma descarga que falhe tenta-se
 //! outra vez, com esperas cada vez maiores, sem ser preciso reabrir a app. O piloto pode mandá-la parar e
 //! continuar na janela, e a escolha fica guardada. Até estar pronto, o botão do volante só serve para calar o
 //! engenheiro e repetir.
@@ -22,17 +22,17 @@ use crate::agent::Agent;
 pub const ARG: &str = "--ouvir";
 
 /// Com o jogo ligado, a descarga não passa disto (bytes por segundo): uma corrida online precisa
-/// da ligação. Assim o modelo todo leva uns 16 minutos.
+/// da ligação. Assim o modelo todo leva uns 14 minutos.
 const RITMO_COM_JOGO: u64 = 500_000;
 
 /// Sem pacotes há mais do que isto, a corrida acabou: o modelo sai da memória. Uma pausa mais
 /// curta não o faz sair.
 const LARGAR: Duration = Duration::from_secs(60);
 
-/// Memória livre para o modelo ficar carregado a corrida toda: os 0,9 GB dele (metade é o ficheiro,
-/// que o Windows pode recuperar) e uma folga para o jogo. Com menos, carrega enquanto o piloto fala
-/// e sai logo a seguir.
-const MEMORIA_LIVRE: u64 = 1_500_000_000;
+/// Memória livre para o modelo ficar carregado a corrida toda: os 0,5 GB dele (a maior parte é o
+/// ficheiro, que o Windows pode recuperar) e 0,6 GB de folga para o jogo. Com menos, carrega enquanto
+/// o piloto fala e sai logo a seguir.
+const MEMORIA_LIVRE: u64 = 1_100_000_000;
 
 /// Se existir na pasta dos modelos, o piloto mandou parar a descarga.
 const PARADA: &str = "descarga-parada.txt";
@@ -180,7 +180,7 @@ fn ver(e: &Estado, agora: Instant, parada: bool) -> Vista {
     let mut v = Vista {
         id: "conferir",
         pct: 0,
-        mb: MODEL.bytes / 1_000_000,
+        mb: (MODEL.bytes + 500_000) / 1_000_000,
         erro: None,
         precisa_mb: None,
         minutos: None,
@@ -287,7 +287,7 @@ pub fn preparar(agent: &Agent, pasta: &Path, lingua: &str) -> Option<Listener> {
     estado.lembra(pasta);
     let modelo = model::installed(pasta, &MODEL).unwrap_or_else(|| descarregar(agent, pasta));
     if model::remove_old(pasta, &modelo) {
-        log.info("microfone", "apaguei o modelo de voz antigo");
+        log.info("microfone", "apaguei o que havia de modelos de voz antigos");
     }
     let l = Listener::new(
         modelo,
@@ -391,8 +391,8 @@ mod tests {
         let agora = Instant::now();
         let v = |e| ver(&e, agora, false);
         assert_eq!(v(Estado::default()).id, "conferir");
-        let d = v(Estado::ADescarregar(165_044_671));
-        assert_eq!((d.id, d.pct, d.mb), ("descarregar", 33, 485));
+        let d = v(Estado::ADescarregar(165_858_493));
+        assert_eq!((d.id, d.pct, d.mb), ("descarregar", 40, 415));
         // Só diz 100 % quando já cá está tudo.
         assert_eq!(v(Estado::ADescarregar(MODEL.bytes - 1)).pct, 99);
         assert_eq!(v(Estado::ADescarregar(MODEL.bytes)).pct, 100);
@@ -413,9 +413,9 @@ mod tests {
         let erro = DownloadError::Server("o servidor respondeu 503".into());
         assert_eq!(falhou(erro, 60), ("servidor", None, 1));
         let espaco = DownloadError::NoSpace {
-            needed: 685_425_504,
+            needed: 614_646_232,
         };
-        assert_eq!(falhou(espaco, 300), ("espaco", Some(686), 5));
+        assert_eq!(falhou(espaco, 300), ("espaco", Some(615), 5));
         assert_eq!(v(Estado::SemProcessador).id, "processador");
         assert_eq!(v(Estado::Pronto).id, "pronto");
         // Mandou parar: vê-se logo, e só enquanto há alguma coisa para descarregar.
@@ -529,7 +529,7 @@ mod tests {
         assert!(js.contains("\"ouvido.surdo.\" + o.surdo"));
     }
 
-    /// O modelo tem 485 MB: ao desinstalar sai com a app, mas uma atualização não o deita fora.
+    /// O modelo tem 415 MB: ao desinstalar sai com a app, mas uma atualização não o deita fora.
     #[test]
     fn desinstalar_apaga_o_modelo() {
         let conf: serde_json::Value =
