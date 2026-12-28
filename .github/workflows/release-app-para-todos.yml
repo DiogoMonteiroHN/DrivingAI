@@ -3,8 +3,9 @@
 # "latest", que é o que as apps instaladas e o site leem. As apps procuram de 6 em 6 horas.
 #
 # Serve também para voltar atrás (opção "voltar atrás" e a versão antiga): quem ainda não atualizou
-# deixa de receber a versão que falhou. Quem já a tem fica com ela, porque a app nunca aceita uma
-# versão mais antiga: para esses é preciso publicar uma mais nova (docs/ESTADO.md, 1.10).
+# deixa de receber a versão que falhou. O instalador dela muda de nome, porque uma app que já a tinha
+# encontrado descarregava-a na mesma até voltar a procurar. Quem já a instalou fica com ela, porque a
+# app nunca aceita uma versão mais antiga: para esses publica-se uma mais nova (docs/ESTADO.md, 1.10).
 name: release-app-para-todos
 
 on:
@@ -61,8 +62,14 @@ jobs:
           TIRAR: ${{ steps.ver.outputs.tirar }}
         run: |
           set -euo pipefail
-          gh release edit "app-v$V" --prerelease=false --latest --title "LapsMate $V"
-          if [ -n "$TIRAR" ]; then gh release edit "$TIRAR" --prerelease --title "LapsMate ${TIRAR#app-v} (retirada)"; fi
+          # `--target main`: a etiqueta já existe e não muda. Sem ele, o GitHub pode recusar editar um
+          # release cujo commit tem workflows diferentes dos do `main` de hoje, que é o caso das antigas.
+          gh release edit "app-v$V" --target main --prerelease=false --latest --title "LapsMate $V"
+          for t in $TIRAR; do
+            gh api "repos/$GH_REPO/releases/tags/$t" --jq '.assets[] | select(.name | endswith("-setup.exe")) | "\(.id) \(.name)"' |
+              while read -r id nome; do gh api --silent -X PATCH "repos/$GH_REPO/releases/assets/$id" -f name="$nome.retirado"; done
+            gh release edit "$t" --target main --prerelease --title "LapsMate ${t#app-v} (retirada)"
+          done
       - name: Conferir o que as apps leem
         run: |
           set -euo pipefail

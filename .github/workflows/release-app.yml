@@ -182,11 +182,15 @@ jobs:
           printf '%s\n' "$NOTAS" > notas.txt
           extra=()
           if [ "$SEGURANCA" = true ]; then extra+=(--seguranca); fi
+          python3 scripts/verificar_assinatura.py --instalador "${exe[0]}" --assinatura "${exe[0]}.sig" --versao "$V" --conf agent/app/tauri.conf.json
           python3 scripts/latest_json.py --versao "$V" --instalador "$(basename "${exe[0]}")" --assinatura "${exe[0]}.sig" --notas notas.txt --repo "$GITHUB_REPOSITORY" --conf agent/app/tauri.conf.json --saida latest.json ${extra[@]+"${extra[@]}"}
-          gh release create "app-v$V" "${exe[0]}" "${exe[0]}.sig" latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LapsMate $V (ensaio)" --notes-file notas.txt --prerelease --latest=false
+          gh release create "app-v$V" "${exe[0]}" "${exe[0]}.sig" latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LapsMate $V (ensaio)" --notes-file notas.txt --prerelease --latest=false || {
+            echo "::error::O release não se criou. Se foi um 403, entrou no main uma mudança em .github/workflows depois do arranque: corre o release-app outra vez, com a mesma versão."
+            exit 1
+          }
           {
             echo "## LapsMate $V está em ensaio: ainda ninguém a recebe"
-            echo "1. No PC, descarregar e instalar por cima: https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$V/$(basename "${exe[0]}")"
+            echo "1. No PC, descarregar e instalar por cima (daqui, e não dos Artifacts desta página): https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$V/$(basename "${exe[0]}")"
             echo "2. Experimentar a lista de docs/ESTADO.md (1.10, \"Ensaio de uma versão\")."
             echo "3. Só depois: Actions → release-app-para-todos → Run workflow, versão $V."
           } >> "$GITHUB_STEP_SUMMARY"
