@@ -116,6 +116,8 @@ pub struct Message {
     reply: bool,
     /// Não conta para as frases da volta ([`Message::off_budget`]).
     pub(crate) off_budget: bool,
+    /// Importante, mas até aqui (ms) espera por um sítio onde caiba ([`Message::when_it_fits`]).
+    fits_until_ms: u64,
     /// Já foi cortada a meio uma vez e voltou à fila (não volta segunda vez, a não ser que seja
     /// [`Priority::High`] ou que o piloto a corte: [`Arbiter::driver_cuts`]).
     cut: bool,
@@ -150,6 +152,7 @@ impl Message {
             ms: 0,
             reply: false,
             off_budget: false,
+            fits_until_ms: 0,
             cut: false,
             by_driver: false,
         }
@@ -178,6 +181,14 @@ impl Message {
     /// saída, aquece os pneus."): não gasta o lugar das outras na volta, nem precisa dele.
     pub fn off_budget(mut self) -> Self {
         self.off_budget = true;
+        self
+    }
+
+    /// Uma frase importante que não é de segurança ("Box nesta volta.", por iniciativa do engenheiro): em
+    /// corrida, durante `ms` só começa onde acabe antes da travagem. Depois sai como as outras importantes,
+    /// que é melhor do que não sair.
+    pub fn when_it_fits(mut self, ms: u64) -> Self {
+        self.fits_until_ms = self.created_ms.saturating_add(ms);
         self
     }
 
@@ -855,7 +866,8 @@ impl Arbiter {
         {
             return false;
         }
-        if safety || prefs.speak_in_corners || (m.priority == Priority::High && !m.reply) {
+        let important = m.priority == Priority::High && !m.reply && s.now_ms >= m.fits_until_ms;
+        if safety || prefs.speak_in_corners || important {
             return true;
         }
         let needs = m.ms.saturating_add(BRAKE_GAP_MS).saturating_add(extra_ms);
