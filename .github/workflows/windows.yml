@@ -12,12 +12,15 @@ on:
     branches: [main]
     paths: ["agent/Cargo.lock", "agent/app/Cargo.lock", "agent/rust-toolchain.toml", "agent/.cargo/config.toml", ".github/workflows/windows.yml"]
   workflow_dispatch:
+  # O release-app corre estes testes no commit que vai publicar.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  # Com o nome de quem chama: um push ao `main` não cancela os testes de uma versão a publicar.
+  group: windows-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

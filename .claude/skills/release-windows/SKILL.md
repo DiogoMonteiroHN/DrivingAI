@@ -23,6 +23,7 @@ description: Build, assinatura, instalador e atualizações do agente para Windo
   - Ao clicar "Atualizar", descarrega e aplica **sem nova instalação** (o updater substitui a app e reinicia em segundos), mantendo definições, preferências e voltas guardadas.
   - Se a atualização falhar, volta à versão anterior e avisa.
   - Exceção: correção de segurança crítica pode ser marcada como "obrigatória", mas mesmo assim só se instala com o jogo parado e com aviso.
+- **Publicar em dois passos (decidido a 28/12/2026):** o `release-app` corre os testes do Windows no commit a publicar, assina e deixa a versão em ensaio, que ninguém recebe. O Diogo instala esse mesmo ficheiro e experimenta-o; só com o sim dele o `release-app-para-todos` a oferece. O mesmo workflow serve para voltar atrás. Passos e lista do ensaio em `docs/ESTADO.md`, 1.10.
 - Assinar o executável (certificado de code signing) para evitar avisos do SmartScreen — custo a prever no plano.
 
 ## Desempenho (bloqueia release)

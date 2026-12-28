@@ -1,0 +1,75 @@
+# Segundo passo de publicar a app: oferecer a todos uma versão que o `release-app` deixou em ensaio,
+# depois de alguém a instalar e experimentar. Não compila nem assina nada: só muda qual é o release
+# "latest", que é o que as apps instaladas e o site leem. As apps procuram de 6 em 6 horas.
+#
+# Serve também para voltar atrás (opção "voltar atrás" e a versão antiga): quem ainda não atualizou
+# deixa de receber a versão que falhou. Quem já a tem fica com ela, porque a app nunca aceita uma
+# versão mais antiga: para esses é preciso publicar uma mais nova (docs/ESTADO.md, 1.10).
+name: release-app-para-todos
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão a oferecer a todos (por exemplo 0.2.5)"
+        required: true
+        type: string
+      voltar_atras:
+        description: "Voltar atrás: a versão é mais antiga do que a de agora"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app-para-todos
+  cancel-in-progress: false
+
+jobs:
+  para-todos:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      V: ${{ inputs.versao }}
+      VOLTAR: ${{ inputs.voltar_atras }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Ver se se pode
+        id: ver
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | jq 'add' > releases.json
+          atual=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          extra=()
+          if [ "$VOLTAR" = true ]; then extra+=(--voltar-atras); fi
+          python3 scripts/release_para_todos.py --versao "$V" --releases releases.json --atual "$atual" ${extra[@]+"${extra[@]}"} | tee -a "$GITHUB_OUTPUT"
+          gh release download "app-v$V" --pattern latest.json
+          jq --exit-status --arg v "$V" --arg base "https://github.com/$GH_REPO/releases/download/app-v$V/" \
+            '.version == $v and (.platforms["windows-x86_64-nsis"].url | startswith($base))' latest.json > /dev/null \
+            || { echo "::error::o latest.json da app-v$V não é desta versão"; exit 1; }
+      - name: Passar a versão a todos
+        env:
+          TIRAR: ${{ steps.ver.outputs.tirar }}
+        run: |
+          set -euo pipefail
+          gh release edit "app-v$V" --prerelease=false --latest --title "LapsMate $V"
+          if [ -n "$TIRAR" ]; then gh release edit "$TIRAR" --prerelease --title "LapsMate ${TIRAR#app-v} (retirada)"; fi
+      - name: Conferir o que as apps leem
+        run: |
+          set -euo pipefail
+          for _ in $(seq 12); do
+            lida=$(curl --silent --show-error --fail --location "https://github.com/$GH_REPO/releases/latest/download/latest.json" | jq -r .version || true)
+            if [ "$lida" = "$V" ]; then echo "As apps já leem a $V." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::as apps ainda leem a versão '$lida', e não a $V"
+          exit 1
