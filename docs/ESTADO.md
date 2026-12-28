@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **27/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **28/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -10,7 +10,7 @@
 
 ## App 0.2.5 (por publicar): engenheiro em corrida
 
-**Ainda não publicar:** a base (#493), as prioridades (#497) e os pedidos por voz, os pneus e o combustível (#499) já estão no `main`, e também a bateria e a frase sobre a passagem que custou tempo (#500). A versão sai ainda com o reconhecimento de voz novo. **Antes de publicar falta gravar 4 fins de frase nas 4 línguas** (secção 12 do desenho): sem eles essa última frase não se ouve. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
+**Ainda não publicar:** a base (#493), as prioridades (#497) e os pedidos por voz, os pneus e o combustível (#499) já estão no `main`, a bateria e a frase sobre a passagem que custou tempo (#500), e o reconhecimento de voz novo com o microfone preparado (#501). **Antes de publicar falta o Diogo decidir três coisas:** gravar 11 frases curtas nas 4 línguas (os 4 fins `pass.*`, sem os quais a frase da passagem não se ouve, e 7 respostas; secção 12 do desenho), a memória que a voz gasta em corrida, e a linha da Política de Privacidade sobre a Hugging Face (as duas últimas mais abaixo). Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
 
 - **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
   - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
@@ -20,7 +20,7 @@
   - **Por ver no jogo:** Safety Car, flashbacks, ar sujo atrás de outro carro, e as corridas curtas, onde quase não há voltas para comparar.
 - **Perguntas por voz (P2).** Sem dado, ouve "Tens os detalhes no painel." e o ecrã diz porquê. A app nunca pede a paragem no jogo: só lembra.
   - **Limites:** nunca se experimentou com microfone e jogo a correr. As falas dos testes foram escritas por nós. Sem resposta própria ainda: "aguento com estes pneus até ao fim?", "como está o carro?", "que pneus ponho?". Depois de "fico em pista" não se ouve "Última volta da janela" até ele voltar a pedir a paragem.
-- **Ouvir e perceber o piloto (ramo `passo/corrida-ouvir`, por juntar).** O reconhecimento passou do Whisper para o Parakeet: 485 MB, descarregados uma vez, em segundo plano. Continua tudo no PC, agora num processo à parte que só fica carregado durante a corrida. O que ele escreve mal ("fox" por "box") lê-se com uma lista fechada, e uma pergunta também pela mais parecida. Uma ordem nunca sai de uma parecença.
+- **Ouvir e perceber o piloto (#501).** O reconhecimento passou do Whisper para o Parakeet: 485 MB, descarregados uma vez, em segundo plano. Continua tudo no PC, agora num processo à parte que só fica carregado durante a corrida. O que ele escreve mal ("fox" por "box") lê-se com uma lista fechada, e uma pergunta também pela mais parecida. Uma ordem nunca sai de uma parecença.
   - **Medido a 27/12, do som até ao pedido.** Em Linux e com vozes sintéticas: não são pilotos. "Antes" é o reconhecimento da 0.2.4 com o intérprete que já estava no ramo; a 0.2.4 que está publicada ainda nem conhece quase nenhum destes pedidos.
 
     | Antes → agora | pt-PT | pt-BR | es-ES | en-GB |
@@ -51,6 +51,7 @@
       | Quer parar, e diz porquê ou começa por "não" (420) | 106 → 220 | 161 → 4 | 153 → 196 |
 
       Nas 4 que ainda saem ao contrário, o reconhecimento comeu uma vírgula ou mudou-a de sítio ("No, box this lap." ouvido "No box this lap."). O preço: "No, I'm boxing." passou de 22 para 15 em 24. Nas 26 662 gravações mais antigas não mudou nenhum pedido.
+    - **Recusar dizendo porquê.** "Cancela, já não chove" e "nesta volta não, não está a chover" cancelam ou adiam. Os motivos são uma lista fechada, dita à letra (não chove, não tenho danos, os pneus aguentam, e variantes): com outro motivo, pede-se para repetir e a paragem fica. "Esquece os macios, está a chover" e "não cancela, não tá chovendo" não cancelam nada. Sem a pausa escrita, "nesta volta não não está a chover" também pede para repetir. Verificado só com texto; as 9568 frases distintas dos ensaios de voz dão a mesma resposta que antes.
     - **Ainda falha:** com uma vírgula que ele não disse, "No pit stop this lap." ouve-se "No, pit stop this lap." e dá ordem (1 em 24). E há condições ditas de outra maneira que ainda dão ordem: "com chuva é que vou parar", "sem chuva vou parar", "a gente vai parar com chuva" e "I'll box just in the rain".
     - Das 20 642 gravações mais antigas, 18 ainda trocam "não paro" por uma paragem. Em todas falta o início do som (abaixo, o que se fez para isso).
   - **Tempo e memória, em Linux e com prioridade normal:** 0,67 s por pedido, e 9 em cada 10 abaixo de 0,75 s. Era 0,37 s com duas threads; passou a uma para tirar menos ao jogo, com o texto igual em 210 gravações. Com a máquina toda ocupada, 1,7 s, e no pior caso 2,4 s. O que demorar mais de 4 s deita-se fora e pede-se para repetir nesse instante, também com o microfone preso a abrir; à terceira, a janela diz o que ver. "Não percebi, podes repetir?" não atrasa um aviso, não se diz se ele entretanto repetiu e já se percebeu, e não é o que "repete" repete. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" mostra-os numa linha à parte.
