@@ -10,7 +10,9 @@ use crate::pedidos::BOX;
 use drivingai_engineer::Lingua;
 use drivingai_engineer::car_health::HealthCall;
 use drivingai_engineer::race_follow::WINDOW_OPEN;
-use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, PARAGEM_NO_JOGO, VER_PAINEL};
+use drivingai_engineer::speech::corrida::{
+    BOX_NESTA_VOLTA, FICA_FORA, PARAGEM_NO_JOGO, VER_PAINEL,
+};
 
 /// Os momentos em que se chama um conselheiro.
 const MOMENTOS: [&str; 7] = [
@@ -133,6 +135,59 @@ fn whoever_breaks_is_the_only_one_to_go_silent() {
     }
 }
 
+/// O que o conselheiro das boxes sabe é lido por outros: as prioridades (a volta em que ele para), os pneus, os
+/// pedidos, o plano, e o próprio agente em cada pacote. Se a conta dele rebentar aí, desliga-se ele, e não quem
+/// perguntou, e o agente continua.
+#[test]
+fn a_rule_that_breaks_while_another_reads_it_turns_off_its_owner() {
+    let leituras = (0..12).chain([40, 41, 42, 900, 901, 902]);
+    for n in leituras {
+        let mut e = corrida((4, 9));
+        e.voltas(1..=3, &TRACK);
+        e.p.conselheiros.rede.espera = n.into();
+        rebenta(&e, Quem::Boxes, "leitura");
+        e.volta(4, &TRACK, |d, c| {
+            c.outro = (2_000.0..2_300.0).contains(&d).then_some((-2.0, -2.0));
+        });
+        assert!(!por_rebentar(&e), "{n}: não chegou a rebentar");
+        for outro in Quem::TODOS {
+            let desligado = e.p.conselheiros.desligado(outro);
+            assert_eq!(desligado, outro == Quem::Boxes, "{n}: {outro:?}");
+        }
+        let erros = e.p.take_advisor_errors();
+        assert_eq!(erros.len(), 1, "{n}: {erros:?}");
+        assert!(erros[0].contains("chamada às boxes") && erros[0].contains("leitura"));
+        // Já não manda parar, e o resto ouve-se.
+        assert!(!e.p.para_nesta_volta() && e.p.volta_da_paragem().is_none());
+        assert_eq!(
+            e.quando("Carro do lado esquerdo."),
+            [4],
+            "{n}: {:?}",
+            e.falas
+        );
+        assert_eq!(e.quando(BOX_NESTA_VOLTA), [0u8; 0], "{n}");
+    }
+    // Rebenta com a ordem já na fila: já não se diz.
+    let mut e = corrida((4, 9));
+    e.voltas(1..=3, &TRACK);
+    e.p.speaking_until_ms = e.now + 200_000;
+    e.troco(4, &TRACK, 0.0..2_500.0, |_, _| ());
+    assert!(e.p.arbiter.waiting(BOX));
+    rebenta(&e, Quem::Boxes, "leitura");
+    e.p.speaking_until_ms = 0;
+    e.troco(4, &TRACK, 2_500.0..LEN + 1.0, |_, _| ());
+    assert_eq!(e.quando(BOX_NESTA_VOLTA), [0u8; 0], "{:?}", e.falas);
+    // O que as prioridades sabem, lido por uma pergunta: os pedidos continuam.
+    let mut e = corrida((0, 0));
+    e.voltas(1..=2, &TRACK);
+    rebenta(&e, Quem::Prioridades, "leitura");
+    e.troco(3, &TRACK, 0.0..700.0, |_, _| ());
+    e.p.on_driver_said("Onde estou a perder tempo?", e.now);
+    e.troco(3, &TRACK, 700.0..1_000.0, |_, _| ());
+    assert!(e.p.conselheiros.desligado(Quem::Prioridades));
+    assert!(!e.p.conselheiros.desligado(Quem::Pedidos));
+}
+
 /// Rebenta a esquecer a sessão de antes: a nova começa sem ele, e só sem ele.
 #[test]
 fn one_that_breaks_when_the_session_changes_is_off_in_the_new_one() {
@@ -241,11 +296,11 @@ fn when_the_requests_break_he_is_told() {
         assert_eq!(e.p.take_advisor_errors().len(), 1);
     }
     // Em cada língua, e sem o que ele disse.
-    for (l, isto) in [
-        (Lingua::PtPt, "pedidos por voz pararam"),
-        (Lingua::PtBr, "Se você pediu uma parada"),
-        (Lingua::EsEs, "peticiones por voz"),
-        (Lingua::EnGb, "Voice requests"),
+    for (l, isto, fica) in [
+        (Lingua::PtPt, "pedidos por voz pararam", "Fico em pista"),
+        (Lingua::PtBr, "Se você pediu uma parada", "Fico na pista"),
+        (Lingua::EsEs, "peticiones por voz", "Me quedo en pista"),
+        (Lingua::EnGb, "Voice requests", "Stay out"),
     ] {
         let mut e = corrida((0, 0));
         e.p.set_language(l, Arc::new(|t| Some(t.to_string())));
@@ -258,7 +313,62 @@ fn when_the_requests_break_he_is_told() {
         assert!(e.p.ultima_resposta().unwrap().contains(isto), "{l:?}");
         let erros = e.p.take_advisor_errors();
         assert!(!erros[0].to_lowercase().contains("box"), "{erros:?}");
+        // O ecrã diz com que palavras ainda pode calar o engenheiro, e elas percebem-se.
+        assert!(e.p.ultima_resposta().unwrap().contains(fica), "{l:?}");
+        assert_eq!(e.p.on_driver_said(fica, e.now).as_deref(), Some(FICA_FORA));
     }
+}
+
+/// "Fico em pista" continua a valer com os pedidos parados: o que disse antes, e o que disser depois. Senão o
+/// engenheiro mandava-o parar até ao fim, e ele já não o podia calar.
+#[test]
+fn he_can_still_stay_out_after_the_requests_break() {
+    let com = |antes: bool, momento: &'static str| {
+        let mut e = corrida((6, 6));
+        e.cena.desgaste = 65.0;
+        e.troco(1, &TRACK, 0.0..LEN + 1.0, |_, _| ());
+        e.troco(2, &TRACK, 0.0..700.0, |_, _| ());
+        if antes {
+            let r = e.p.on_driver_said("Fico em pista.", e.now);
+            assert_eq!(r.as_deref(), Some(FICA_FORA));
+        }
+        e.troco(2, &TRACK, 700.0..LEN + 1.0, |_, _| ());
+        e.voltas(3..=3, &TRACK);
+        rebenta(&e, Quem::Pedidos, momento);
+        if momento == "falou" {
+            e.p.on_driver_said("Quando paramos?", e.now);
+        }
+        e.voltas(4..=5, &TRACK);
+        assert!(e.p.conselheiros.desligado(Quem::Pedidos));
+        e
+    };
+    for momento in ["falou", "progresso", "volta"] {
+        let mut e = com(true, momento);
+        e.voltas(6..=12, &TRACK);
+        assert_eq!(e.quando(BOX_NESTA_VOLTA), [0u8; 0], "{momento}");
+    }
+    // Não o tinha dito: ouve a ordem, e cala-a nessa altura. Uma frase cortada não chega para isso.
+    let mut e = com(false, "progresso");
+    e.troco(6, &TRACK, 0.0..3_300.0, |_, _| ());
+    assert_eq!(e.quando(BOX_NESTA_VOLTA), [6]);
+    let r = e.p.on_driver_said_cut("Fico em pista.", e.now);
+    assert_eq!(r.as_deref(), Some(VER_PAINEL));
+    let r = e.p.on_driver_said("Fico em pista.", e.now);
+    assert_eq!(r.as_deref(), Some(FICA_FORA));
+    e.troco(6, &TRACK, 3_300.0..LEN + 1.0, |_, _| ());
+    e.voltas(7..=10, &TRACK);
+    assert_eq!(e.quando(BOX_NESTA_VOLTA), [6], "{:?}", e.falas);
+    // Parou na mesma: a paragem seguinte é outra, e volta a ser chamado.
+    (e.cena.paragens, e.cena.desgaste) = (1, 5.0);
+    e.voltas(11..=11, &TRACK);
+    e.cena.janela = (16, 16);
+    e.voltas(12..=16, &TRACK);
+    assert_eq!(e.quando(BOX_NESTA_VOLTA), [6, 16], "{:?}", e.falas);
+    // Na sessão seguinte não sobra nada disto.
+    let mut e = com(true, "falou");
+    let agora = e.now;
+    e.p.on_datagram(&with_uid(race_session(20, 4, 9), 77), agora + 100);
+    assert!(!e.p.conselheiros.pedidos.fica_em(&e.p.corrida_com_trocas()));
 }
 
 /// Sem rebentar, nada disto se nota: nenhuma linha no registo, e todos ligados.

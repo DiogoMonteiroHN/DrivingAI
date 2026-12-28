@@ -31,9 +31,9 @@ mod pneus;
 mod prioridades;
 mod rede;
 
-#[cfg(test)]
-pub(crate) use boxes::JANELA_DEPOIS;
 pub(crate) use boxes::PLANO_VOLTA;
+#[cfg(test)]
+pub(crate) use boxes::{JANELA_DEPOIS, TROCA_SEM_PARAGEM};
 pub(crate) use energia::da_bateria;
 pub use pneus::CarroNaJanela;
 #[cfg(test)]
@@ -144,17 +144,20 @@ impl Conselheiros {
 
     /// Onde o piloto perde tempo nas últimas voltas.
     pub(crate) fn onde_perde(&self) -> Option<Losses> {
-        self.prioridades.onde_perde()
+        let c = &self.prioridades;
+        self.rede.le(Quem::Prioridades, || c.onde_perde())?
     }
 
     /// A curva que ele ouviu há menos de uma volta que lhe custou tempo, e quanto (ms).
     pub(crate) fn acabou_de_perder(&self, p: &Pipeline) -> Option<(u8, f32)> {
-        self.prioridades.acabou_de_perder(p)
+        let c = &self.prioridades;
+        self.rede.le(Quem::Prioridades, || c.acabou_de_perder(p))?
     }
 
     /// O que se pede agora na curva da prioridade (PT-PT), se se pode pedir.
     pub(crate) fn o_que_fazer(&self, p: &Pipeline) -> Option<String> {
-        self.prioridades.o_que_fazer(p)
+        let c = &self.prioridades;
+        self.rede.le(Quem::Prioridades, || c.o_que_fazer(p))?
     }
 
     /// Dos pneus, o que se mandou foi ter cuidado com a traseira, e não poupá-los.

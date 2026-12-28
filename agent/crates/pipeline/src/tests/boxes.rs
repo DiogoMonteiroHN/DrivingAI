@@ -5,7 +5,7 @@
 use super::mudancas::{Ensaio, cedo};
 use super::radio::vermelha;
 use super::*;
-use crate::conselheiros::{JANELA_DEPOIS, PLANO_VOLTA};
+use crate::conselheiros::{JANELA_DEPOIS, PLANO_VOLTA, TROCA_SEM_PARAGEM};
 use drivingai_engineer::car_health::WORN;
 use drivingai_engineer::race_follow::{SC_PIT, WINDOW_LAST, WINDOW_OPEN};
 use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, FICA_FORA, JA_PARASTE};
@@ -363,4 +363,280 @@ fn nothing_goes_against_the_order_on_its_lap() {
     }
     e.troco(6, &TRACK, 0.0..700.0, |_, _| ());
     assert_ne!(pede(&mut e, "Como estão os pneus?"), SAVE_TYRES);
+}
+
+/// "Vou parar" e "vou às boxes" são a resposta natural à ordem: na volta em que o engenheiro o manda parar são
+/// para essa volta, antes e depois de a ouvir. Só depois dos 85 %, em que já não dá, é que passam para a seguinte.
+#[test]
+fn saying_he_stops_on_the_lap_of_the_order_is_about_that_lap() {
+    let nesta = "A paragem pede-se no jogo. É nesta volta.";
+    for t in ["Vou parar.", "Vou às boxes."] {
+        for (d, pedida, escrito, ouviu) in [
+            (700.0, 4, nesta, &[4, 5][..]),
+            (3_300.0, 4, nesta, &[4, 5]),
+            (
+                3_800.0,
+                5,
+                "A paragem pede-se no jogo. É na volta 5.",
+                &[4, 5, 6],
+            ),
+        ] {
+            let mut e = corrida((4, 8), 5.0);
+            ate(&mut e, 1, 4, d);
+            pede(&mut e, t);
+            assert_eq!(e.p.ultima_resposta(), Some(escrito), "{t} {d}");
+            assert_eq!(e.p.paragem().unwrap().pedida, Some(pedida), "{t} {d}");
+            acaba(&mut e, 4, d);
+            e.voltas(5..=7, &TRACK);
+            // (O lembrete do que pediu ouve-se nessa volta e na seguinte, a quem não parou.)
+            assert_eq!(ordens(&e), ouviu, "{t} {d}: {:?}", e.falas);
+        }
+    }
+}
+
+/// Quem ia ouvir a ordem e diz que fica em pista já decidiu: "Janela de paragem aberta." logo a seguir era
+/// tornar a falar-lhe do que ele recusou. Com a corrida parada, nada disto se diz.
+#[test]
+fn the_open_window_is_not_said_right_after_he_refuses_to_stop() {
+    for t in ["Fico em pista.", "Afinal não paro."] {
+        // Na volta ideal, antes de ouvir a ordem, e na seguinte sem a ter ouvido (a voz esteve ocupada).
+        for (volta, d) in [(4, 700.0), (5, 700.0)] {
+            let mut e = corrida((4, 8), 5.0);
+            e.voltas(1..=3, &TRACK);
+            if volta == 5 {
+                e.p.speaking_until_ms = e.now + 200_000;
+                e.voltas(4..=4, &TRACK);
+                e.p.speaking_until_ms = 0;
+            }
+            e.troco(volta, &TRACK, 0.0..d, |_, _| ());
+            assert_eq!(pede(&mut e, t), FICA_FORA);
+            acaba(&mut e, volta, d);
+            e.voltas(volta + 1..=8, &TRACK);
+            assert_eq!(e.quando(WINDOW_OPEN), NUNCA, "{t} {volta}: {:?}", e.falas);
+            assert_eq!((ordens(&e), e.quando(WINDOW_LAST)), (vec![], vec![]));
+        }
+    }
+    // Um flashback para antes de o dizer: volta a ser chamado, e não a ouvir que a janela abriu.
+    let mut e = corrida((4, 8), 5.0);
+    ate(&mut e, 1, 4, 1_500.0);
+    pede(&mut e, "Fico em pista.");
+    e.troco(4, &TRACK, 1_500.0..1_900.0, |_, _| ());
+    e.troco(4, &TRACK, 1_000.0..LEN + 1.0, |_, _| ());
+    assert_eq!((ordens(&e), e.quando(WINDOW_OPEN)), (vec![4], vec![]));
+    // Bandeira vermelha, na volta ideal e na última da janela: já se manda toda a gente às boxes.
+    for (janela, volta) in [((6, 6), 6), ((6, 9), 6), ((3, 6), 6)] {
+        let mut e = corrida(janela, 5.0);
+        ate(&mut e, 1, volta, 200.0);
+        let antes = e.falas.len();
+        e.cena.ja = vec![vermelha()];
+        acaba(&mut e, volta, 200.0);
+        let depois = e.falas[antes..].iter().map(|f| f.2.as_str());
+        let planos: Vec<_> = depois
+            .filter(|t| [WINDOW_OPEN, WINDOW_LAST, BOX_NESTA_VOLTA].contains(t))
+            .collect();
+        assert_eq!(planos, [""; 0], "{janela:?}: {:?}", e.falas);
+    }
+}
+
+/// Dá uma corrida com uma bandeira vermelha a meio da volta 6, e a partida outra vez na 7, com pneus que já lá
+/// estavam ou novos. `conta`: o jogo conta a troca como uma paragem.
+fn com_vermelha(janela: (u8, u8), novos: bool, conta: bool) -> Ensaio {
+    let mut e = corrida(janela, 40.0);
+    ate(&mut e, 1, 6, 1_500.0);
+    e.cena.ja = vec![vermelha()];
+    e.troco(6, &TRACK, 1_500.0..2_500.0, |_, _| ());
+    e.cena.boxes = true;
+    acaba(&mut e, 6, 2_500.0);
+    if novos {
+        e.cena.desgaste = 0.0;
+        e.cena.paragens = conta.into();
+    }
+    e.troco(7, &TRACK, 0.0..100.0, |_, _| ());
+    e.cena.boxes = false;
+    e.cena.ja = vec![lights(b"LGOT")];
+    e.troco(7, &TRACK, 100.0..LEN + 1.0, |_, _| ());
+    e
+}
+
+/// Trocou de pneus com a bandeira vermelha, e o jogo não o contou como uma paragem (⚠️ por confirmar no jogo):
+/// não se manda parar quem acabou de receber pneus novos. Com os mesmos pneus, a paragem ainda está por fazer.
+#[test]
+fn new_tyres_under_a_red_flag_count_as_a_stop() {
+    for janela in [(6, 6), (6, 9)] {
+        for conta in [false, true] {
+            let mut e = com_vermelha(janela, true, conta);
+            e.voltas(8..=12, &TRACK);
+            let caso = format!("{janela:?} {conta}: {:?}", e.falas);
+            assert_eq!(ordens(&e), NUNCA, "{caso}");
+            assert_eq!(e.quando(WINDOW_LAST), NUNCA, "{caso}");
+            assert_eq!(e.quando(WINDOW_OPEN), NUNCA, "{caso}");
+        }
+        let e = com_vermelha(janela, false, false);
+        assert_eq!(ordens(&e), [7], "{janela:?}: {:?}", e.falas);
+    }
+    // Fica na sombra se o jogo a contou, com a janela que dá daí em diante; e a quem pergunta responde-se o mesmo.
+    let mut e = com_vermelha((6, 9), true, false);
+    assert_eq!(pede(&mut e, "Quando paramos?"), JA_PARASTE);
+    assert_eq!(e.p.paragem().unwrap().janela, None);
+    let sombra = e.p.take_shadow();
+    let da = |regra| sombra.iter().filter(move |l| l.rule == regra);
+    let troca: Vec<_> = da(TROCA_SEM_PARAGEM).collect();
+    assert_eq!(
+        (troca.len(), troca[0].lap, &troca[0].values[..]),
+        (
+            1,
+            7,
+            &[
+                ("antes_pct", 40.0),
+                ("agora_pct", 0.0),
+                ("paragens", 0.0),
+                ("vermelha", 1.0)
+            ][..]
+        )
+    );
+    assert_eq!(da(JANELA_DEPOIS).next().unwrap().lap, 7);
+    let mut e = com_vermelha((6, 9), true, true);
+    assert!(
+        e.p.take_shadow()
+            .iter()
+            .all(|l| l.rule != TROCA_SEM_PARAGEM)
+    );
+    // Uma janela nova, claramente depois: valem as regras da segunda paragem.
+    let mut e = com_vermelha((6, 9), true, false);
+    e.cena.janela = (13, 15);
+    e.voltas(8..=13, &TRACK);
+    assert_eq!(anuncios(&e)[1..], [(11, "Paramos na volta 13.")]);
+    assert_eq!(ordens(&e), [13], "{:?}", e.falas);
+}
+
+/// O jogo só conta a paragem depois de o carro voltar à pista: é uma, e não duas. E um flashback para antes da
+/// troca volta a deixar a paragem por fazer.
+#[test]
+fn a_stop_counted_late_is_one_stop_and_a_flashback_undoes_it() {
+    let paragens = |e: &Ensaio| e.p.corrida_com_trocas().pit_stops;
+    let mut e = corrida((4, 8), 40.0);
+    e.voltas(1..=3, &TRACK);
+    e.cena.boxes = true;
+    e.troco(4, &TRACK, 3_500.0..LEN + 1.0, |_, _| ());
+    (e.cena.boxes, e.cena.desgaste) = (false, 0.0);
+    e.troco(5, &TRACK, 0.0..600.0, |_, _| ());
+    assert_eq!(paragens(&e), 1);
+    e.cena.paragens = 1;
+    acaba(&mut e, 5, 600.0);
+    assert_eq!(paragens(&e), 1);
+    // Outra troca, voltas depois, com o jogo já a contar: são duas.
+    e.voltas(6..=8, &TRACK);
+    e.cena.paragens = 2;
+    e.voltas(9..=9, &TRACK);
+    assert_eq!(paragens(&e), 2);
+    // O flashback.
+    let mut e = com_vermelha((6, 9), true, false);
+    assert_eq!(paragens(&e), 1);
+    (e.cena.desgaste, e.cena.boxes) = (40.0, false);
+    // (Duas voltas para trás: antes da bandeira.)
+    e.volta_s -= 2.0 * e.last as f32 / 1_000.0;
+    e.troco(6, &TRACK, 1_000.0..LEN + 1.0, |_, _| ());
+    assert_eq!(paragens(&e), 0);
+    assert_eq!(ordens(&e), [6], "{:?}", e.falas);
+    // Os pneus que se escolhem na grelha não são uma troca.
+    let mut e = Ensaio::novo(15);
+    (e.cena.janela, e.cena.desgaste) = ((4, 8), 30.0);
+    e.troco(1, &TRACK, 0.0..50.0, |_, _| ());
+    e.cena.desgaste = 0.0;
+    e.troco(1, &TRACK, 50.0..90.0, |_, _| ());
+    e.cena.ja = vec![lights(b"LGOT")];
+    e.troco(1, &TRACK, 90.0..LEN + 1.0, |_, _| ());
+    e.voltas(2..=4, &TRACK);
+    assert_eq!((paragens(&e), ordens(&e)), (0, vec![4]), "{:?}", e.falas);
+    // O desgaste que desce porque o jogo voltou atrás também não.
+    let mut e = corrida((9, 12), 5.0);
+    e.volta(1, &TRACK, |d, c| c.desgaste = 5.0 + d / 400.0);
+    e.troco(2, &TRACK, 0.0..3_000.0, |d, c| {
+        c.desgaste = 15.0 + d / 400.0
+    });
+    // (O estado dos pneus chega antes do pacote das voltas, que é quem diz para onde se voltou.)
+    let mut atras = damage(0, 17.0);
+    atras[15..19].copy_from_slice(&(e.volta_s + 20.0).to_le_bytes());
+    let agora = e.now + 10;
+    e.p.on_datagram(&atras, agora);
+    e.troco(2, &TRACK, 1_000.0..LEN + 1.0, |d, c| {
+        c.desgaste = 15.0 + d / 400.0
+    });
+    assert_eq!(paragens(&e), 0);
+    assert!(
+        e.p.take_shadow()
+            .iter()
+            .all(|l| l.rule != TROCA_SEM_PARAGEM)
+    );
+}
+
+/// Pediu uma volta para lá do fim da janela: "para nesta volta" ia contra o que ele escolheu.
+#[test]
+fn the_last_lap_of_the_window_does_not_go_against_the_lap_he_chose() {
+    let mut e = corrida((4, 8), 5.0);
+    ate(&mut e, 1, 3, 400.0);
+    pede(&mut e, "Vou parar na volta dez.");
+    acaba(&mut e, 3, 400.0);
+    e.voltas(4..=10, &TRACK);
+    assert_eq!((ordens(&e), e.quando(WINDOW_LAST)), (vec![10], vec![]));
+    // Já à espera de vez, sai da fila no mesmo instante.
+    let mut e = corrida((4, 8), 5.0);
+    e.voltas(1..=7, &TRACK);
+    e.p.speaking_until_ms = e.now + 200_000;
+    e.troco(8, &TRACK, 0.0..700.0, |_, _| ());
+    assert!(e.p.arbiter.waiting(crate::PLANO_ULTIMA));
+    pede(&mut e, "Vou parar na volta dez.");
+    assert!(!e.p.arbiter.waiting(crate::PLANO_ULTIMA));
+    // Um flashback para antes de o pedir: a frase ainda está por dizer.
+    e.p.speaking_until_ms = 0;
+    e.troco(8, &TRACK, 700.0..1_200.0, |_, _| ());
+    e.troco(8, &TRACK, 400.0..LEN + 1.0, |_, _| ());
+    assert_eq!(e.quando(WINDOW_LAST), [8], "{:?}", e.falas);
+}
+
+/// Perguntou cedo em que volta se para: a resposta não tira o aviso de duas voltas antes. Perguntado já nessas
+/// duas voltas, não se diz outra vez.
+#[test]
+fn asking_early_when_he_stops_does_not_take_the_warning_away() {
+    let com = |volta: u8, d: f32| {
+        let mut e = corrida((8, 10), 5.0);
+        ate(&mut e, 1, volta, d);
+        assert_eq!(pede(&mut e, "Quando paramos?"), "Paramos na volta 8.");
+        acaba(&mut e, volta, d);
+        e.voltas(volta + 1..=8, &TRACK);
+        assert_eq!(ordens(&e), [8], "{:?}", e.falas);
+        anuncios(&e).iter().map(|a| a.0).collect::<Vec<u8>>()
+    };
+    assert_eq!(com(2, 700.0), [2, 6]);
+    assert_eq!(com(5, 700.0), [5, 6]);
+    assert_eq!(com(7, 700.0), [6, 7]);
+    // Com o aviso à espera de vez, a resposta é a mesma frase: ouve-se uma.
+    let mut e = corrida((8, 10), 5.0);
+    e.voltas(1..=5, &TRACK);
+    e.p.speaking_until_ms = e.now + 6_000;
+    e.troco(6, &TRACK, 0.0..150.0, |_, _| ());
+    assert!(e.p.arbiter.waiting(PLANO_VOLTA));
+    pede(&mut e, "Quando paramos?");
+    acaba(&mut e, 6, 150.0);
+    e.voltas(7..=8, &TRACK);
+    let voltas: Vec<u8> = anuncios(&e).iter().map(|a| a.0).collect();
+    assert_eq!((voltas, ordens(&e)), (vec![6], vec![8]), "{:?}", e.falas);
+}
+
+/// Com a volta ideal até à 3, o aviso calhava no instante em que as luzes se apagam. Diz-se na meta da volta 1 ou,
+/// se a ideal já é a 2, depois de a partida passar.
+#[test]
+fn the_lap_is_not_told_in_the_middle_of_the_start() {
+    for (janela, volta, na) in [((3, 4), 3, 2), ((2, 4), 2, 1)] {
+        let mut e = corrida(janela, 5.0);
+        e.voltas(1..=3, &TRACK);
+        let aviso = e.falas.iter().find(|f| f.2.starts_with("Paramos na "));
+        let (v, d, t) = aviso.unwrap();
+        assert_eq!(
+            (*v, t.as_str()),
+            (na, &*format!("Paramos na volta {volta}."))
+        );
+        assert!(na == 2 || *d > 1_000.0, "aos {d} m");
+        assert_eq!(ordens(&e), [volta], "{:?}", e.falas);
+    }
 }

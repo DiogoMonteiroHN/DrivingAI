@@ -1627,6 +1627,7 @@ impl Pipeline {
             m.window.is_none() && m.before_m.is_some_and(|b| too_late_for(b, d, len))
         });
         self.calar_na_volta_da_paragem();
+        self.arruma_quem_rebentou();
         let mut out = Vec::new();
         let racing = self.em_corrida();
         // Nas boxes ou parado (um pião) o tempo da referência não diz nada: não há travagem à espera.
@@ -2067,8 +2068,9 @@ impl Pipeline {
             distancia_mudou: self.distancia_mudou,
             azul: self.car_status().is_some_and(|c| c.vehicle_fia_flags == 2),
             amarela: self.spotter.track_is_yellow(),
-            janela_aberta: self.corrida.window_is_open(),
-            janela_acaba: self.corrida.window_ends_this_lap(),
+            // (Com a corrida parada já se mandou toda a gente às boxes.)
+            janela_aberta: self.corrida.window_is_open() && !self.corrida_parada(),
+            janela_acaba: self.corrida.window_ends_this_lap() && !self.corrida_parada(),
         }
     }
 
@@ -3197,23 +3199,39 @@ impl Pipeline {
         if !(self.arrancou || self.corrida.lap >= 2) {
             return;
         }
-        for text in self.seguir_plano.update(&self.corrida) {
+        let corrida = self.corrida_com_trocas();
+        for text in self.seguir_plano.update(&corrida) {
             // Uma chave por frase (o árbitro troca mensagens com a mesma chave).
             use drivingai_engineer::race_follow as rf;
             // A F2 e os clássicos não têm intermédios.
             if text == rf::RAIN_INTERS && !self.f1_tyres() {
                 continue;
             }
-            // Já se lhe lembrou a paragem nesta volta, e era dizer o mesmo; ou ele disse que fica em pista.
-            let fica = self.conselheiros.pedidos.fica_em(self.corrida.lap);
-            if text == rf::WINDOW_LAST && (fica || self.ouviu_nesta_volta(pedidos::BOX)) {
-                continue;
-            }
-            // Já disse em que volta quer parar, ou vai ouvir "Box nesta volta.": não precisa de saber que pode.
-            // Se mudar de ideias, diz-se.
             let c = &self.conselheiros;
-            let vai_saber = c.pedidos.pediu_paragem() || c.boxes.em_vez_da_janela(self, &c.pedidos);
-            if text == rf::WINDOW_OPEN && vai_saber {
+            let calada = match text {
+                // Já se lhe lembrou a paragem nesta volta, e era dizer o mesmo; ou ele disse que fica em pista,
+                // ou que para mais à frente.
+                rf::WINDOW_LAST => {
+                    self.ouviu_nesta_volta(pedidos::BOX) || c.pedidos.recusa_a_ultima(&corrida)
+                }
+                // Já disse em que volta quer parar, ou vai ouvir "Box nesta volta.": não precisa de saber que
+                // pode.
+                rf::WINDOW_OPEN => {
+                    let ordem = c.boxes.em_vez_da_janela(self, &c.pedidos);
+                    if ordem {
+                        let (volta, m) = (corrida.lap, self.distancia_volta);
+                        self.conselheiros.boxes.cala_a_janela(volta, m);
+                    } else if c.boxes.janela_calada() && c.pedidos.fica_em(&corrida) {
+                        // Ia ouvir a ordem, e disse que fica em pista: é como se já lho tivessem dito.
+                        continue;
+                    }
+                    ordem || self.conselheiros.pedidos.pediu_paragem()
+                }
+                _ => false,
+            };
+            // Se mudar de ideias, diz-se. Com a corrida parada já se mandou toda a gente às boxes.
+            let janela = [rf::WINDOW_OPEN, rf::WINDOW_LAST].contains(&text);
+            if calada || janela && self.corrida_parada() {
                 self.seguir_plano.unheard(text);
                 continue;
             }

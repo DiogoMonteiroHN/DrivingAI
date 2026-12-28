@@ -172,13 +172,48 @@ fn a_short_race_without_a_window() {
     assert!(o.vezes(DESGASTE) > 0, "{}", o.guiao());
 }
 
-/// "Fico em pista", antes de a volta chegar e logo a seguir à ordem: não ouve mais nenhuma, por muito gastos que
-/// estejam os pneus, nem "para nesta volta". A quem o disse antes ainda se diz que a janela abriu.
+/// Cinco voltas, com a janela logo na 3: a volta diz-se na meta da primeira, e não com as luzes a apagarem-se.
+#[test]
+fn a_short_race_with_an_early_window() {
+    let o = com(
+        Opcoes {
+            voltas: 5,
+            janela: (3, 4),
+            paragens: vec![(0, 3)],
+            ..corrida()
+        },
+        &[],
+        &[],
+    );
+    let esperado = [(2, "Paramos na volta 3."), (3, BOX_NESTA_VOLTA)];
+    assert_eq!(paragem(&o), esperado, "{}", o.guiao());
+}
+
+/// "Vou às boxes" é a resposta a "Box nesta volta.": vale para essa volta, e não para a seguinte.
+#[test]
+fn who_answers_the_order_stops_on_that_lap() {
+    let vou: Fala = ["vou às boxes", "vou pros boxes", "voy a boxes", "box now"];
+    for d in [900.0, 3_600.0] {
+        let o = Opcoes {
+            janela: (12, 15),
+            paragens: vec![(0, 12), (1, 12), (2, 14), (3, 13)],
+            ..gasta_pneus()
+        };
+        let o = com(o, &[], &[(12, d, vou)]);
+        let esperado = [(10, "Paramos na volta 12."), (12, BOX_NESTA_VOLTA)];
+        assert_eq!(paragem(&o), esperado, "{}", o.guiao());
+    }
+}
+
+/// "Fico em pista", antes de a volta chegar, na volta da ordem antes de a ouvir, e logo a seguir a ela: não ouve
+/// mais nenhuma, por muito gastos que estejam os pneus, nem "para nesta volta". Só a quem o disse numa volta de
+/// antes ainda se diz que a janela abriu.
 #[test]
 fn who_stays_out_is_left_alone() {
     let doze = (10, "Paramos na volta 12.");
-    let casos: [((u8, f64), &[NaVolta]); 2] = [
+    let casos: [((u8, f64), &[NaVolta]); 3] = [
         ((11, 330.0), &[doze, (11, FICA_FORA), (12, WINDOW_OPEN)]),
+        ((12, 900.0), &[doze, (12, FICA_FORA)]),
         (
             (12, 3_600.0),
             &[doze, (12, BOX_NESTA_VOLTA), (12, FICA_FORA)],

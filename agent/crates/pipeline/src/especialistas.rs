@@ -143,7 +143,7 @@ impl Pipeline {
             lap: c.lap,
             total_laps: c.total_laps,
             pit_window: para.map_or(c.pit_window, |v| (v, v)),
-            pit_stops: c.pit_stops,
+            pit_stops: self.corrida_com_trocas().pit_stops,
             in_pits: c.in_pits,
             neutral: c.safety_car != 0,
             wear: self.car_damage().map(|d| d.tyres_wear),

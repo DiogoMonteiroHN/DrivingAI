@@ -17,6 +17,7 @@ use drivingai_engineer::answers::{self, Answer, Facts, Stop};
 use drivingai_engineer::arbiter::CORNER_KEY;
 use drivingai_engineer::car_health::FuelState;
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, SLIP_KEY};
+use drivingai_engineer::race_follow::RaceNow;
 use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, VER_PAINEL};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_MIN_LAPS};
 use drivingai_engineer::voice_request::{self, NOT_UNDERSTOOD, Question, StopLap, VoiceRequest};
@@ -124,7 +125,7 @@ pub(crate) struct Pedidos {
     /// As últimas mudanças, para um flashback as desfazer.
     mudancas: Vec<Mudanca>,
     nas_boxes: bool,
-    /// Paragens feitas, no último pacote.
+    /// Paragens feitas, no último pacote ([`Pipeline::corrida_com_trocas`]).
     paragens: u8,
     /// A última resposta de cada assunto.
     respostas: Vec<Resposta>,
@@ -201,19 +202,19 @@ fn pedidos_pararam(l: Lingua) -> &'static str {
     match l {
         Lingua::PtPt => {
             "Os pedidos por voz pararam por um erro e voltam na próxima sessão. Se pediste uma paragem, já não \
-             ta lembro. Os avisos continuam."
+             ta lembro. «Fico em pista» ainda funciona. Os avisos continuam."
         }
         Lingua::PtBr => {
             "Os pedidos por voz pararam por um erro e voltam na próxima sessão. Se você pediu uma parada, não \
-             vou mais lembrar. Os avisos continuam."
+             vou mais lembrar. «Fico na pista» ainda funciona. Os avisos continuam."
         }
         Lingua::EsEs => {
             "Las peticiones por voz se han parado por un error y vuelven en la próxima sesión. Si pediste una \
-             parada, ya no te la recordaré. Los avisos siguen."
+             parada, ya no te la recordaré. «Me quedo en pista» todavía funciona. Los avisos siguen."
         }
         Lingua::EnGb => {
             "Voice requests have stopped because of an error and will be back in the next session. If you asked \
-             for a stop, I will not remind you. The warnings carry on."
+             for a stop, I will not remind you. \"Stay out\" still works. The warnings carry on."
         }
     }
 }
@@ -256,12 +257,37 @@ impl Pedidos {
         self.quer.parar.is_some()
     }
 
-    /// Disse que nesta volta fica em pista.
-    pub(crate) fn fica_em(&self, volta: u8) -> bool {
+    /// Disse que nesta volta fica em pista. "Não vou parar" era sobre a paragem que faltava então: feita uma, já
+    /// não vale (também com os pedidos parados, em que ninguém o apaga). `c`: [`Pipeline::corrida_com_trocas`].
+    pub(crate) fn fica_em(&self, c: &RaceNow) -> bool {
         match self.quer.fica {
-            Some(Fica::Nesta(v)) => v == volta,
-            f => f.is_some(),
+            Some(Fica::Nesta(v)) => v == c.lap,
+            Some(Fica::AteMudar) => c.pit_stops <= self.paragens,
+            None => false,
         }
+    }
+
+    /// Pediu uma volta que ainda está para vir.
+    pub(crate) fn para_depois(&self, volta: u8) -> bool {
+        self.quer.parar.is_some_and(|q| lap_before(volta, q.alvo))
+    }
+
+    /// "Última volta da janela: para nesta volta." ia contra o que ele disse: fica em pista, ou para mais à
+    /// frente.
+    pub(crate) fn recusa_a_ultima(&self, c: &RaceNow) -> bool {
+        self.fica_em(c) || self.para_depois(c.lap)
+    }
+
+    /// O que se guarda dos pedidos que rebentaram: só que ele não vai parar, se o disse.
+    pub(crate) fn so_se_fica(&self) -> Option<Self> {
+        (self.quer.fica == Some(Fica::AteMudar)).then(|| Self {
+            quer: Vontade {
+                parar: None,
+                ..self.quer
+            },
+            paragens: self.paragens,
+            ..Self::default()
+        })
     }
 
     /// Passa a querer isto, aqui.
@@ -279,8 +305,7 @@ impl Pedidos {
     /// A paragem que pediu ainda está por fazer.
     fn ainda_quer(&self, p: &Pipeline) -> bool {
         let volta = p.corrida.lap;
-        let por_vir = self.quer.parar.is_some_and(|q| lap_before(volta, q.alvo));
-        (por_vir || self.para_em(volta)) && p.pode_parar()
+        (self.para_depois(volta) || self.para_em(volta)) && p.pode_parar()
     }
 
     /// Está na altura de lhe lembrar a paragem, e ainda não se lhe lembrou nesta volta?
@@ -377,6 +402,7 @@ impl Pedidos {
         let da_traseira = p.conselheiros.ordem_e_da_traseira();
         // Os pneus duram até à paragem que ele pediu, ou à que o engenheiro manda.
         let boxes = &p.conselheiros.boxes;
+        let paragens = p.corrida_com_trocas().pit_stops;
         let manda = boxes.manda_parar(p, self);
         let para = self.volta_em_que_para(volta);
         let stint = p.inicio_da_volta(para.or_else(|| boxes.volta(p, self)));
@@ -403,8 +429,8 @@ impl Pedidos {
             no_valid_lap: voltas.laps().len() + 1 == agora
                 && voltas.laps().iter().all(|l| !l.valid),
             pit_window: p.corrida.window().filter(|_| corrida),
-            pit_stops: p.corrida.pit_stops,
-            next_window: p.corrida.pit_stops > 0 && boxes.janela(p).is_some(),
+            pit_stops: paragens,
+            next_window: paragens > 0 && boxes.janela(p).is_some(),
             box_now: manda,
             compound_due: corrida && f1 && self.falta_composto(p),
             asked_stop: self.quer.parar.map(|q| q.alvo),
@@ -466,14 +492,15 @@ impl Conselheiro for Pedidos {
 
     fn progresso(&mut self, p: &mut Pipeline, now_ms: u64) {
         // "Não vou parar" era sobre a paragem que afinal fez: a seguinte é outra.
-        if p.corrida.pit_stops > self.paragens && self.quer.fica.is_some() {
+        let paragens = p.corrida_com_trocas().pit_stops;
+        if paragens > self.paragens && self.quer.fica.is_some() {
             let quer = Vontade {
                 fica: None,
                 ..self.quer
             };
             self.muda(p.corrida.lap, p.distancia_volta, quer);
         }
-        self.paragens = p.corrida.pit_stops;
+        self.paragens = paragens;
         if self.quer.parar.is_some() {
             if self.ainda_quer(p) {
                 self.segue_a_janela(p);
@@ -521,7 +548,11 @@ impl Conselheiro for Pedidos {
                     && p.parte_da_volta().is_some_and(|x| x <= *LEMBRETE.end())
                     && !p.ouviu_nesta_volta(PLANO_ULTIMA),
             ),
-            PLANO_ULTIMA if p.ouviu_nesta_volta(BOX) || self.fica_em(p.corrida.lap) => Some(false),
+            PLANO_ULTIMA
+                if p.ouviu_nesta_volta(BOX) || self.recusa_a_ultima(&p.corrida_com_trocas()) =>
+            {
+                Some(false)
+            }
             PLANO_JANELA
                 if self.pediu_paragem() || p.conselheiros.boxes.em_vez_da_janela(p, self) =>
             {
@@ -574,25 +605,32 @@ impl Pipeline {
             return diz;
         }
         self.arbiter.driver_heard();
-        Some(self.sem_pedidos(heard, now_ms))
+        Some(self.sem_pedidos(heard, cut, now_ms))
     }
 
     /// Os pedidos pararam. O que ele quer que o engenheiro mude ("cala-te", "fala menos") não depende deles, e
-    /// continua a valer; ao resto diz-se que pararam.
-    fn sem_pedidos(&mut self, heard: &str, now_ms: u64) -> String {
+    /// continua a valer. "Fico em pista" também: sem isso o engenheiro mandava-o parar e ele não o podia calar.
+    /// Ao resto diz-se que pararam.
+    fn sem_pedidos(&mut self, heard: &str, cut: bool, now_ms: u64) -> String {
         let muda = |p: &mut Self| match voice_request::interpret(heard, p.lingua) {
-            VoiceRequest::Command(c) => Some(p.apply_spoken(c)),
-            VoiceRequest::Free(t) => Some(p.apply_spoken(&t)),
+            VoiceRequest::Command(c) => Some((Assunto::Outro, so(p.apply_spoken(c)))),
+            VoiceRequest::Free(t) => Some((Assunto::Outro, so(p.apply_spoken(&t)))),
+            pede if cut && pede.decides_stop() => None,
+            pede @ (VoiceRequest::StayOut | VoiceRequest::Cancel) => {
+                let a = p.paragem_pedida(&pede, now_ms)?;
+                p.decidiu_a_paragem(&pede);
+                Some((Assunto::Paragem, a))
+            }
             _ => None,
         };
         match self.com_rede(muda).flatten() {
-            Some(r) if r != NOT_UNDERSTOOD => self.entrega(Assunto::Outro, so(r), now_ms),
+            Some((assunto, a)) if a.say != NOT_UNDERSTOOD => self.entrega(assunto, a, now_ms),
             _ => self.diz_que_os_pedidos_pararam(now_ms),
         }
     }
 
-    /// "Tens os detalhes no painel.", e o ecrã diz que os pedidos por voz pararam, e que uma paragem que ele
-    /// tenha pedido já não se lhe lembra.
+    /// "Tens os detalhes no painel.", e o ecrã diz que os pedidos por voz pararam, que uma paragem que ele
+    /// tenha pedido já não se lhe lembra, e que ainda pode dizer que fica em pista.
     pub(crate) fn diz_que_os_pedidos_pararam(&mut self, now_ms: u64) -> String {
         let a = Answer {
             say: VER_PAINEL.into(),
@@ -613,9 +651,7 @@ impl Pipeline {
         };
         self.arbiter.driver_heard();
         if let Some(a) = self.paragem_pedida(&pede, now_ms) {
-            self.sabe_da_paragem(&pede);
-            // O que ele acabou de decidir tira já da fila o que lhe ia mandar o contrário.
-            self.o_que_ja_nao_serve();
+            self.decidiu_a_paragem(&pede);
             return Some(self.entrega(Assunto::Paragem, a, now_ms));
         }
         let a = match pede {
@@ -655,6 +691,12 @@ impl Pipeline {
     /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia; a janela diz porquê.
     pub fn on_driver_with_no_listener(&mut self) {
         self.arbiter.driver_heard();
+    }
+
+    /// O que ele acabou de decidir sobre a paragem tira já da fila o que lhe ia mandar o contrário.
+    fn decidiu_a_paragem(&mut self, pede: &VoiceRequest) {
+        self.sabe_da_paragem(pede);
+        self.o_que_ja_nao_serve();
     }
 
     /// Ele disse o que quer da paragem: o que se lhe estava a dizer sobre ela, e ele cortou para responder, não
@@ -835,6 +877,8 @@ impl Pipeline {
     /// Guarda a paragem que ele pediu, se se pode lembrar dela, e responde.
     fn quer_parar(&mut self, quando: Quando, now_ms: u64) -> Answer {
         let agora = self.corrida.lap;
+        // "Vou parar" na volta em que o engenheiro o manda parar é a resposta a isso: é nesta.
+        let mandada = quando == Quando::SemDizer && self.manda_parar();
         let pedidos = &self.conselheiros.pedidos;
         // "Vou parar" depois de "box" é insistir: não muda a volta que ele já disse.
         let antes = pedidos
@@ -846,6 +890,7 @@ impl Pipeline {
             (_, Some(_)) => (self.volta_que_da(), None),
             (Quando::Ja, _) => (self.volta_que_da(), None),
             (Quando::NaSeguinte, _) => (agora.wrapping_add(1), None),
+            (Quando::SemDizer, _) if mandada => (self.volta_que_da(), None),
             (Quando::SemDizer, _) => match self.volta_da_janela(Janela::Ideal) {
                 Some(v) => (v, Some(Janela::Ideal)),
                 None => (agora.wrapping_add(1), None),
@@ -865,22 +910,23 @@ impl Pipeline {
         self.paragem_no_jogo(match quando {
             _ if parar.is_none() => Stop::NoReminder,
             _ if alvo == agora => Stop::Now,
-            Quando::SemDizer if antes.is_none() || janela.is_some() => Stop::WaitsFor(alvo),
+            Quando::SemDizer if !mandada && (antes.is_none() || janela.is_some()) => {
+                Stop::WaitsFor(alvo)
+            }
             _ => Stop::OnLap(alvo),
         })
     }
 
     /// A volta que ele disse. Zero: não há janela, ou já passou, e não se sabe qual é.
     fn volta_dita(&self, l: StopLap) -> (u8, Option<Janela>) {
-        let agora = self.corrida.lap;
+        let corrida = self.corrida_com_trocas();
+        let agora = corrida.lap;
         match l {
             StopLap::Lap(n) => (n, None),
             StopLap::In(n) => (agora.saturating_add(n), None),
             StopLap::WindowEnd => match self.volta_da_janela(Janela::Ultima) {
                 Some(v) => (v, Some(Janela::Ultima)),
-                None if self.corrida.pit_stops == 0 && self.corrida.window_ends_this_lap() => {
-                    (agora, None)
-                }
+                None if corrida.pit_stops == 0 && corrida.window_ends_this_lap() => (agora, None),
                 None => (0, None),
             },
         }
@@ -920,6 +966,8 @@ impl Pipeline {
         };
         let m = self.distancia_volta;
         self.conselheiros.pedidos.muda(agora, m, quer);
+        // (Com os pedidos parados ninguém conta as paragens: é desta que ele fala.)
+        self.conselheiros.pedidos.paragens = self.corrida_com_trocas().pit_stops;
         match fica {
             Fica::Nesta(_) => {
                 answers::not_this_lap(parar.map(|q| q.alvo), &self.gravadas, self.lingua)

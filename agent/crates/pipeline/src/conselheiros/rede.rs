@@ -13,11 +13,19 @@
 //! - a sombra: falta uma linha;
 //! - as ordens em vigor refazem-se logo ([`Pipeline::rever_ordens`]) sem o que era dele.
 //!
+//! **Quem lê o que outro sabe.** As prioridades, o resumo do carro ou os pedidos precisam de saber em que volta o
+//! engenheiro manda parar, ou onde ele perde tempo. Essas contas são do conselheiro que as faz: passam por
+//! [`Rede::le`] e, se rebentarem, desliga-se esse, e não quem perguntou.
+//!
+//! Dos pedidos por voz que rebentaram guarda-se uma coisa: ele disse que fica em pista. Já não o podia voltar a
+//! dizer, e o engenheiro mandava-o parar contra a vontade dele ([`crate::pedidos::Pedidos::so_se_fica`]).
+//!
 //! Um *panic* não deixa memória estragada (o projeto não tem `unsafe`), e sem rebentar isto não custa nada que
 //! se meça: é uma chamada e um teste de um bit por conselheiro.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
+use std::sync::{Mutex, PoisonError};
 
 use drivingai_engineer::arbiter::CORNER_KEY;
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, CONFIRM_KEY, SLIP_KEY};
@@ -26,6 +34,9 @@ use super::boxes::PLANO_VOLTA;
 use super::{CHEGA, Conselheiro, Conselheiros, LEVANTAR, SAIDA, da_bateria};
 use crate::Pipeline;
 use crate::pedidos::{BOX, e_resposta};
+
+/// O momento em que outro lê o que este conselheiro sabe ([`Rede::le`]).
+const LEITURA: &str = "leitura";
 
 /// Quem é cada conselheiro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +50,7 @@ pub(crate) enum Quem {
 }
 
 impl Quem {
+    #[cfg(test)]
     pub(crate) const TODOS: [Quem; 6] = [
         Quem::Prioridades,
         Quem::Energia,
@@ -85,8 +97,8 @@ impl Quem {
 #[derive(Debug, Default)]
 pub(crate) struct Rede {
     desligados: AtomicU8,
-    /// Rebentou a responder se uma frase ainda serve, onde não se pode mexer em nada: arruma-se a seguir.
-    por_arrumar: AtomicU8,
+    /// Quem rebentou, e em que momento, onde não se pode mexer em nada (só a ler): arruma-se a seguir.
+    por_arrumar: Mutex<Vec<(Quem, &'static str)>>,
     /// Para o registo da app. Só quem foi e o que fazia: nada do piloto.
     erros: Vec<String>,
     /// Para os testes: rebenta uma vez, a este conselheiro, neste momento, depois de ele fazer o que tinha a
@@ -95,6 +107,9 @@ pub(crate) struct Rede {
     pub(crate) rebentar: std::sync::Mutex<Option<(Quem, &'static str)>>,
     #[cfg(test)]
     pub(crate) apanha: bool,
+    /// Para os testes: quantas vezes passa por esse momento antes de rebentar.
+    #[cfg(test)]
+    pub(crate) espera: std::sync::atomic::AtomicUsize,
 }
 
 impl Rede {
@@ -126,13 +141,48 @@ impl Rede {
     #[cfg(test)]
     fn rebenta(&self, quem: Quem, momento: &str) {
         let mut r = self.rebentar.lock().unwrap_or_else(|e| e.into_inner());
-        let agora = r.take_if(|r| r.0 == quem && r.1 == momento).is_some();
+        let e_este = |r: &mut (Quem, &'static str)| {
+            let este = r.0 == quem && r.1 == momento;
+            let faltam = self.espera.load(Relaxed);
+            if este && faltam > 0 {
+                self.espera.store(faltam - 1, Relaxed);
+            }
+            este && faltam == 0
+        };
+        let agora = r.take_if(e_este).is_some();
         drop(r);
         assert!(!agora, "um erro de propósito, para o teste");
     }
 
     #[cfg(not(test))]
     fn rebenta(&self, _quem: Quem, _momento: &str) {}
+
+    /// Faz esta conta, que é deste conselheiro, onde não se pode mexer em nada. `None`: está desligado, ou
+    /// rebentou agora, e desliga-se ([`Pipeline::arruma_quem_rebentou`]).
+    fn tenta<T>(&self, quem: Quem, momento: &'static str, f: impl FnOnce() -> T) -> Option<T> {
+        if self.desligado(quem) {
+            return None;
+        }
+        let fez = || {
+            self.rebenta(quem, momento);
+            f()
+        };
+        let r = Self::apanhar(fez, self.propaga());
+        if r.is_none() {
+            self.desligados.fetch_or(quem.bit(), Relaxed);
+            let mut fila = self
+                .por_arrumar
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            fila.push((quem, momento));
+        }
+        r
+    }
+
+    /// O que este conselheiro sabe, para quem precisa de o ler ([`Self::tenta`]).
+    pub(crate) fn le<T>(&self, quem: Quem, f: impl FnOnce() -> T) -> Option<T> {
+        self.tenta(quem, LEITURA, f)
+    }
 }
 
 impl Pipeline {
@@ -156,9 +206,9 @@ impl Pipeline {
             },
             propaga,
         );
-        match fez {
-            Some(()) => *onde(&mut self.conselheiros) = c,
-            None => self.desliga(quem, momento),
+        *onde(&mut self.conselheiros) = c;
+        if fez.is_none() {
+            self.desliga(quem, momento);
         }
     }
 
@@ -170,23 +220,11 @@ impl Pipeline {
         chave: &str,
         f: impl FnOnce() -> Option<bool>,
     ) -> Option<bool> {
-        let rede = &self.conselheiros.rede;
-        if !rede.desligado(quem) {
-            let r = Rede::apanhar(
-                || {
-                    rede.rebenta(quem, "ainda_serve");
-                    f()
-                },
-                rede.propaga(),
-            );
-            if let Some(r) = r {
-                return r;
-            }
-            rede.desligados.fetch_or(quem.bit(), Relaxed);
-            rede.por_arrumar.fetch_or(quem.bit(), Relaxed);
-        }
-        let dele = quem != Quem::Pedidos && quem.dele(chave, self.em_corrida());
-        dele.then_some(false)
+        let r = self.conselheiros.rede.tenta(quem, "ainda_serve", f);
+        r.unwrap_or_else(|| {
+            let dele = quem != Quem::Pedidos && quem.dele(chave, self.em_corrida());
+            dele.then_some(false)
+        })
     }
 
     /// Faz o que o piloto pediu por voz. `None`: rebentou, e os pedidos ficam desligados.
@@ -206,14 +244,11 @@ impl Pipeline {
         fez
     }
 
-    /// Arruma o que ficou de quem rebentou onde não se podia mexer em nada ([`Self::pergunta_a`]).
-    pub(super) fn arruma_quem_rebentou(&mut self) {
-        let quais = std::mem::take(self.conselheiros.rede.por_arrumar.get_mut());
-        if quais == 0 {
-            return;
-        }
-        for quem in Quem::TODOS.into_iter().filter(|q| quais & q.bit() != 0) {
-            self.desliga(quem, "ainda_serve");
+    /// Arruma o que ficou de quem rebentou onde não se podia mexer em nada ([`Rede::tenta`]).
+    pub(crate) fn arruma_quem_rebentou(&mut self) {
+        let fila = self.conselheiros.rede.por_arrumar.get_mut();
+        for (quem, momento) in std::mem::take(fila.unwrap_or_else(PoisonError::into_inner)) {
+            self.desliga(quem, momento);
         }
     }
 
@@ -236,7 +271,11 @@ impl Pipeline {
             Quem::Pneus => c.pneus = Default::default(),
             Quem::Aderencia => c.aderencia = Default::default(),
             Quem::Boxes => c.boxes = Default::default(),
-            Quem::Pedidos => c.pedidos = Default::default(),
+            // (A esquecer a sessão de antes, nem isso: era dela.)
+            Quem::Pedidos => {
+                let fica = c.pedidos.so_se_fica().filter(|_| momento != "sessao_nova");
+                c.pedidos = fica.unwrap_or_default();
+            }
         }
         self.rever_ordens();
         let corrida = self.em_corrida();
@@ -249,7 +288,8 @@ impl Pipeline {
     /// Sessão nova: todos voltam.
     pub(super) fn liga_todos(&mut self) {
         *self.conselheiros.rede.desligados.get_mut() = 0;
-        *self.conselheiros.rede.por_arrumar.get_mut() = 0;
+        let fila = self.conselheiros.rede.por_arrumar.get_mut();
+        fila.unwrap_or_else(PoisonError::into_inner).clear();
     }
 
     /// Os conselheiros que pararam por um erro, uma vez cada um, para o registo da app (o que segue no

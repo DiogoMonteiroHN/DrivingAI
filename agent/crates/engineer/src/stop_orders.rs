@@ -7,7 +7,8 @@
 //!   voltas, no máximo [`MAX_REPEATS`] vezes, e nunca nas últimas ([`NOT_IN_LAST_LAPS`]).
 //!
 //! Aqui só se decide em que volta: quem as diz é que vê se o tema está calado, se o piloto pediu outra
-//! coisa e em que parte da volta vai. Só conta o que ele ouviu ([`StopOrders::heard`]).
+//! coisa, em que parte da volta vai, e se trocou de pneus sem o jogo contar uma paragem (aqui, uma paragem é
+//! uma troca). Só conta o que ele ouviu ([`StopOrders::heard`]).
 //!
 //! **Depois de uma paragem** a janela que o jogo dá pode ainda ser a da paragem que já se fez. ⚠️ POR
 //! CONFIRMAR no jogo o que ela passa a ser. Enquanto não se confirma só vale se não pode ser a antiga
@@ -34,12 +35,24 @@ const MAX_HEARD: usize = 64;
 /// O que o piloto ouviu sobre parar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StopHeard {
-    /// "Paramos na volta N."
+    /// "Paramos na volta N.", dito pelo engenheiro.
     Lap(u8),
+    /// O mesmo, porque ele perguntou.
+    Asked(u8),
     /// Que é para parar nesta volta, por iniciativa do engenheiro.
     Order,
     /// O mesmo, dito de outra maneira ("Última volta da janela") ou porque ele o pediu.
     Told,
+}
+
+impl StopHeard {
+    /// A volta que se lhe disse. `None`: é uma ordem.
+    fn lap(self) -> Option<u8> {
+        match self {
+            Self::Lap(n) | Self::Asked(n) => Some(n),
+            Self::Order | Self::Told => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -128,16 +141,13 @@ impl StopOrders {
     /// As voltas em que ouviu que era para parar.
     fn ordered(&self, r: &RaceNow) -> impl DoubleEndedIterator<Item = u8> {
         self.about(r)
-            .filter(|h| !matches!(h.what, StopHeard::Lap(_)))
+            .filter(|h| h.what.lap().is_none())
             .map(|h| h.lap)
     }
 
     /// A última volta de que se lhe falou ("Paramos na volta N.").
     pub fn told_lap(&self, r: &RaceNow) -> Option<u8> {
-        self.about(r).rev().find_map(|h| match h.what {
-            StopHeard::Lap(n) => Some(n),
-            _ => None,
-        })
+        self.about(r).rev().find_map(|h| h.what.lap())
     }
 
     /// Já ouviu, nesta volta ou antes, que era para parar.
@@ -146,18 +156,24 @@ impl StopOrders {
     }
 
     /// A volta em que se para, se é altura de lha dizer: [`ANNOUNCE_LAPS`] voltas antes (ou uma, se não se
-    /// pôde dizer) e, a quem já a sabe, logo que mude [`CHANGE_LAPS`] ou mais.
+    /// pôde dizer) e, a quem já a sabe, logo que mude [`CHANGE_LAPS`] ou mais. Quem a perguntou antes disso
+    /// ouve-a na mesma quando faltarem essas voltas.
     pub fn announce(&self, r: &RaceNow) -> Option<u8> {
         let (ideal, _) = self.window(r)?;
         let left = ideal.checked_sub(r.lap).filter(|n| *n > 0)?;
         let news = match self.about(r).next_back() {
             None => left <= ANNOUNCE_LAPS,
             Some(h) => {
-                let known = match h.what {
-                    StopHeard::Lap(n) => n,
-                    _ => h.lap,
-                };
-                h.lap != r.lap && left >= CHANGE_LAPS && ideal.abs_diff(known) >= CHANGE_LAPS
+                let far = |n: u8| ideal.abs_diff(n) >= CHANGE_LAPS;
+                let known = h.what.lap().unwrap_or(h.lap);
+                let changed = h.lap != r.lap && left >= CHANGE_LAPS && far(known);
+                let early = matches!(h.what, StopHeard::Asked(_))
+                    && h.lap.saturating_add(ANNOUNCE_LAPS) < ideal
+                    && left <= ANNOUNCE_LAPS
+                    && !self
+                        .about(r)
+                        .any(|h| matches!(h.what, StopHeard::Lap(n) if !far(n)));
+                changed || early
             }
         };
         news.then_some(ideal)
@@ -204,9 +220,7 @@ impl StopOrders {
 
     /// Quantas vezes já se repetiu a ordem: a primeira que ele ouviu não conta.
     fn repeats(&self, r: &RaceNow) -> usize {
-        let orders = self
-            .about(r)
-            .filter(|h| !matches!(h.what, StopHeard::Lap(_)));
+        let orders = self.about(r).filter(|h| h.what.lap().is_none());
         orders
             .skip(1)
             .filter(|h| h.what == StopHeard::Order)
@@ -215,7 +229,7 @@ impl StopOrders {
 
     /// Ele ouviu isto, aos `m` metros da volta. Uma ordem conta uma vez por volta.
     pub fn heard(&mut self, r: &RaceNow, m: f32, what: StopHeard) {
-        let order = !matches!(what, StopHeard::Lap(_));
+        let order = what.lap().is_none();
         if order && self.ordered(r).any(|n| n == r.lap) {
             return;
         }
@@ -232,7 +246,11 @@ impl StopOrders {
 
     /// Afinal não o ouviu: cortaram-na a meio, e já não se diz outra vez.
     pub fn unheard(&mut self, order: bool) {
-        let same = |h: &Heard| matches!(h.what, StopHeard::Lap(_)) != order;
+        let same = |h: &Heard| match h.what {
+            StopHeard::Lap(_) => !order,
+            StopHeard::Asked(_) => false,
+            StopHeard::Order | StopHeard::Told => order,
+        };
         if let Some(i) = self.heard.iter().rposition(same) {
             self.heard.remove(i);
         }
@@ -386,6 +404,44 @@ mod tests {
         // Já ouviu a ordem, e o jogo passa a paragem para mais tarde: diz-se-lhe, e espera-se por ela.
         let depois = |lap: u8| race(if lap < 13 { (12, 12) } else { (17, 18) }, lap);
         assert_eq!(run(depois, 1), [(10, 12), (12, 0), (13, 17), (17, 0)]);
+    }
+
+    /// Perguntou em que volta se para. Cedo, não lhe tira o aviso; já nas duas voltas antes, é o mesmo aviso.
+    #[test]
+    fn asking_early_does_not_use_up_the_warning() {
+        // Pergunta na volta `asked`. A janela é a (12, 15) e, desde a volta 5, esta.
+        let ouve = |asked: u8, later: (u8, u8)| {
+            let mut o = StopOrders::default();
+            let mut out = Vec::new();
+            for lap in 1..=12 {
+                let r = race(if lap < 5 { (12, 15) } else { later }, lap);
+                o.update(&r);
+                if let Some(n) = o.announce(&r) {
+                    o.heard(&r, 100.0, StopHeard::Lap(n));
+                    out.push((lap, n));
+                }
+                if lap == asked {
+                    o.heard(&r, 900.0, StopHeard::Asked(r.pit_window.0));
+                    assert_eq!(o.told_lap(&r), Some(r.pit_window.0));
+                }
+                assert!(o.announce(&r).is_none(), "uma vez por volta");
+            }
+            out
+        };
+        for asked in [2, 9] {
+            assert_eq!(ouve(asked, (12, 15)), [(10, 12)], "{asked}");
+        }
+        assert_eq!(ouve(11, (12, 15)), [(10, 12)]);
+        // O que ele soube por perguntar já não é verdade: diz-se logo, e não se repete.
+        assert_eq!(ouve(2, (9, 9)), [(5, 9)]);
+        // O engenheiro já lhe disse esta volta por ter mudado: perguntar depois não a repete.
+        let mut o = StopOrders::default();
+        o.update(&race((12, 12), 10));
+        o.heard(&race((12, 12), 10), 100.0, StopHeard::Lap(12));
+        assert_eq!(o.announce(&race((17, 17), 11)), Some(17));
+        o.heard(&race((17, 17), 11), 100.0, StopHeard::Lap(17));
+        o.heard(&race((17, 17), 12), 100.0, StopHeard::Asked(17));
+        assert_eq!(o.announce(&race((17, 17), 15)), None);
     }
 
     /// Uma corrida em que ele para na volta `stop`, e o jogo passa a dar a janela `after`.

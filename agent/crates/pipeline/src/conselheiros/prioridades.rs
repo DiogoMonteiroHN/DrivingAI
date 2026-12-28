@@ -20,7 +20,7 @@ use drivingai_engineer::{
 };
 use drivingai_telemetry_f1::{Event, Packet};
 
-use super::Conselheiro;
+use super::{Conselheiro, Quem};
 use crate::pedidos::e_resposta;
 use crate::{Pipeline, curvas_da_sessao, forma_do_carro};
 
@@ -504,8 +504,11 @@ impl Pipeline {
     pub(crate) fn boa_volta(&mut self, texto: &'static str, n: u8) -> String {
         let perto = self.carro_perto();
         let prioridades = &self.conselheiros.prioridades;
-        let falta = prioridades.regras.braking_left(n);
-        let falta = falta.filter(|_| prioridades.pode_pedir(self));
+        let falta = self.conselheiros.rede.le(Quem::Prioridades, || {
+            let falta = prioridades.regras.braking_left(n);
+            falta.filter(|_| prioridades.pode_pedir(self))
+        });
+        let falta = falta.flatten();
         let mas = falta.map(|n| com_numero(BOA_VOLTA_MAS, n));
         match mas.filter(|t| self.gravadas.can_say(t)) {
             Some(t)
