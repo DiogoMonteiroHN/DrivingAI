@@ -67,6 +67,8 @@ test("a Política de Privacidade diz de onde vêm a app, as atualizações e o f
     const linhas = t.privacidade.secoes[3].p.flat().filter((x) => x.startsWith("GitHub: "));
     assert.equal(linhas.length, 1, l);
     assert.match(linhas[0], /\bIP\b.*\bPC\b/, l);
+    // Quem ainda tem a 0.2.4 (ou anterior) descarrega o ficheiro da voz do Hugging Face.
+    assert.match(linhas[0], /0\.2\.4,.*Hugging Face.*\bIP\b/, l);
   }
 });
 
