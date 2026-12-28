@@ -57,6 +57,27 @@ test("clips: a Política de Privacidade diz a duração do clip mais comprido qu
   }
 });
 
+test("a Política de Privacidade diz de onde vêm a app, as atualizações e o ficheiro da voz", () => {
+  const ler = (f: string) => readFileSync(new URL(`../../../agent/${f}`, import.meta.url), "utf8");
+  const daqui = "https://github.com/DiogoMonteiroHN/DrivingAI/releases/";
+  assert.ok(ler("crates/stt/src/model.rs").includes(`url: "${daqui}`), "ficheiro da voz");
+  assert.ok(ler("app/tauri.conf.json").includes(`"endpoints": ["${daqui}`), "atualizações");
+  // Em cada língua: o que vem do GitHub, e que a voz não sai do PC.
+  const diz: Record<string, RegExp> = {
+    pt: /app para Windows .*atualizações e, uma vez, o ficheiro .* O que dizes à app não sai do teu PC\.$/,
+    br: /app para Windows .*atualizações e, uma vez, o arquivo .* O que você diz ao app não sai do seu PC\.$/,
+    es: /app para Windows.*actualizaciones y, una vez, el archivo .* Lo que le dices a la app no sale de tu PC\.$/,
+    en: /Windows app .*updates and, once, the file .* What you say to the app never leaves your PC\.$/,
+  };
+  for (const [l, t] of Object.entries(TODAS)) {
+    const linhas = t.privacidade.secoes[3].p.flat().filter((x) => x.startsWith("GitHub: "));
+    assert.equal(linhas.length, 1, l);
+    assert.match(linhas[0], diz[l], l);
+    // Os dois recebem o IP: o GitHub e, até à 0.2.4, o Hugging Face.
+    assert.match(linhas[0], /\bIP\b.*0\.2\.4,.*Hugging Face.*\bIP\b/, l);
+  }
+});
+
 test("só conta como aceite a versão que a página mostrou, se ainda for a atual", () => {
   const formulario = (versao?: string) => {
     const d = new FormData();
