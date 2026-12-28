@@ -461,12 +461,24 @@ fn sem(words: &[&str], tirar: &[&[&str]]) -> String {
     ficam.join(" ")
 }
 
+/// Fala-se de outro carro: "o da frente", "ele", "os outros".
+pub(super) fn de_outro_carro(words: &[&str], lingua: Lingua) -> bool {
+    let f = Falas::de(lingua);
+    let tem = |l: &[&str]| l.iter().any(|x| tem_palavra(words, x));
+    tem(f.outro) || tem(f.carro_dele) || lingua == Lingua::EsEs && fala_de_el(words)
+}
+
+/// O número escrito a partir da palavra `i` (sem uma pausa antes), em algarismos ou por extenso.
+pub(super) fn numero(palavras: &[Palavra], i: usize, lingua: Lingua) -> Option<u8> {
+    paragem::numero(palavras, i, &Falas::de(lingua).parar, lingua)
+}
+
 fn comeca(w: &str, inicio: &str) -> bool {
     inicio.len() >= SO_O_INICIO && w.starts_with(inicio)
 }
 
 /// Está lá esta palavra (ou estas, seguidas)? Só numa palavra comprida se aceita um erro de letra.
-fn tem_palavra(words: &[&str], x: &str) -> bool {
+pub(super) fn tem_palavra(words: &[&str], x: &str) -> bool {
     if x.contains(' ') {
         return onde(words, x).is_some();
     }

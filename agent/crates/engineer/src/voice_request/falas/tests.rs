@@ -594,12 +594,10 @@ const NADA: &[(Lingua, &[&str])] = &[
             "Não fico em pista.",
             "Não paro de derrapar.",
             "Não digas box.",
-            "Quanto tempo perco nas boxes?",
             "Vou parar na próxima paragem para duros.",
             "Vou parar na volta zero.",
             "Vou parar na volta duzentas.",
             "Já parei.",
-            "Quem parou?",
             "Os pneus estão gastos.",
             "Os pneus estão frios.",
             "Acho que os pneus estão gastos.",
@@ -607,15 +605,9 @@ const NADA: &[(Lingua, &[&str])] = &[
             "Quero saber dos pneus.",
             "O da frente tem os pneus gastos.",
             "Quando vai entrar o safety car?",
-            "Quando vai parar o Hamilton?",
-            "Quando vai parar de chover?",
-            "Que tempo vai fazer?",
             "Que tempo fiz na volta 3?",
             "Que tempo fez o da frente?",
-            "Quem vai à frente?",
             "Qual é a vantagem dele?",
-            "Qual é o desgaste do motor?",
-            "Os travões aguentam até ao fim?",
         ],
     ),
     (
@@ -639,7 +631,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "Paro de atacar.",
             "El de delante entra en esta vuelta.",
             "¿Cuándo va a entrar el safety car?",
-            "¿Qué tiempo hace?",
         ],
     ),
     (
@@ -660,8 +651,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "The tyres are gone.",
             "Tyres are cold.",
             "When will the safety car come in?",
-            "When is Hamilton stopping?",
-            "Is he boxing this lap?",
             "What time did Hamilton do?",
         ],
     ),
@@ -681,6 +670,34 @@ fn what_is_not_for_the_pits_changes_nothing() {
             );
             assert!(conversa, "{l:?} {f}: {r:?}");
         }
+    }
+}
+
+/// Também não têm a ver com a paragem dele, mas agora têm resposta. (Mudou de propósito: o engenheiro dizia que não
+/// tinha percebido.)
+#[test]
+fn these_questions_are_not_for_the_pits_either() {
+    use crate::voice_request::Subject::{Brakes, Engine, NotYet, OthersStop, Rain};
+    for (l, frase, quer) in [
+        (PtPt, "Quanto tempo perco nas boxes?", NotYet),
+        (PtPt, "Quem parou?", OthersStop),
+        (PtPt, "Quando vai parar o Hamilton?", OthersStop),
+        (PtPt, "Quando vai parar de chover?", Rain),
+        (PtPt, "Que tempo vai fazer?", Rain),
+        (PtPt, "Quem vai à frente?", NotYet),
+        (PtPt, "Qual é o desgaste do motor?", Engine),
+        (PtPt, "Os travões aguentam até ao fim?", Brakes),
+        (PtPt, "Como estão os travões?", Brakes),
+        (PtPt, "Como está o tempo?", Rain),
+        (PtBr, "Como estão os freios?", Brakes),
+        (EsEs, "¿Cómo están los frenos?", Brakes),
+        (EnGb, "How are the brakes?", Brakes),
+        (EsEs, "¿Qué tiempo hace?", Rain),
+        (EnGb, "When is Hamilton stopping?", OthersStop),
+        (EnGb, "Is he boxing this lap?", OthersStop),
+    ] {
+        let r = interpret(frase, l);
+        assert_eq!(r, VoiceRequest::Ask(Question::Other(quer)), "{frase}");
     }
 }
 

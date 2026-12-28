@@ -684,7 +684,7 @@ fn a_question_about_another_car_is_never_answered_with_his_own() {
         assert_eq!(pede(&mut e, t), VER_PAINEL, "{t}");
         assert_eq!(
             e.p.ultima_resposta(),
-            Some("Dos outros carros só sei a distância."),
+            Some("Dos outros carros só sei a distância e as paragens."),
             "{t}"
         );
     }

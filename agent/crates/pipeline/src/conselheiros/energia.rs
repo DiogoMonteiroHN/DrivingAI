@@ -4,6 +4,7 @@
 //! Só no F1 25 com carros de 2026: os outros não têm Overtake, e a bateria deles não é a mesma.
 
 use drivingai_core::Lap;
+use drivingai_engineer::answers::Boost;
 use drivingai_engineer::arbiter::{BEFORE_BRAKE_MS, HURRIED_MS, SayWindow};
 use drivingai_engineer::energy::{
     EnergyCall, EnergyCoach, EnergyFacts, EnergyNow, MODE_KEY, OVERTAKE_KEY, Overtake, STRAIGHT_KEY,
@@ -267,6 +268,10 @@ impl Conselheiro for Energia {
                 p.ja_ouvida(MODE_KEY);
                 self.motor.heard(MODE_KEY, volta);
             }
+            k if e_resposta(k) && m.text == OVERTAKE => {
+                p.ja_ouvida(OVERTAKE_KEY);
+                self.motor.heard(OVERTAKE_KEY, volta);
+            }
             k if e_resposta(k) && m.text == BATERIA_CHEIA => {
                 self.motor.told_to_spend(volta, p.distancia_volta);
             }
@@ -325,6 +330,19 @@ impl Pipeline {
     #[cfg(test)]
     pub(crate) fn fichas_das_retas(&self) -> &[drivingai_engineer::energy::StraightSheet] {
         self.conselheiros.energia.motor.sheets()
+    }
+
+    /// O Overtake neste momento, para quem pergunta. `None`: o jogo não o diz, ou deixou de o dizer.
+    pub(crate) fn overtake_de_agora(&self) -> Option<Boost> {
+        let e = &self.conselheiros.energia;
+        let (_, ms) = e.carros.as_ref()?;
+        let velho = self.clock_ms.saturating_sub(*ms) > OVERTAKE_VELHO_MS;
+        let c = e.de_2026(e.eu).filter(|_| !velho && e.serve(self))?;
+        Some(Boost::Overtake {
+            ready: c.overtake_available && !e.desligado,
+            active: c.overtake_active != 0,
+            clear: e.pode(self),
+        })
     }
 
     /// O piloto deixou o modo forte ligado sem razão?

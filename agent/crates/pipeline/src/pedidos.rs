@@ -27,6 +27,8 @@ use crate::{
     REPEAT_TTL_MS, REPETE, SessionPhase, lap_before, painel, pneu_mais_gasto,
 };
 
+mod assuntos;
+
 /// Princípio da chave de uma resposta. Cada assunto tem a sua ([`chave`]): a dois pedidos seguidos
 /// responde-se aos dois.
 pub(crate) const RESPOSTA: &str = "voice_reply";
@@ -131,6 +133,8 @@ pub(crate) struct Pedidos {
     compostos: Vec<(u8, u8)>,
     /// O jogo deu uma janela de paragem nesta corrida: conta com uma paragem.
     houve_janela: bool,
+    /// O que se leu para responder aos outros assuntos (danos, chuva, penalizações…).
+    colhido: assuntos::Colhido,
 }
 
 /// O que se vê na janela antes de parar: só o que o jogo diz, sem conselho (F1 25, em corrida).
@@ -172,6 +176,7 @@ fn chave(assunto: Assunto) -> &'static str {
         Question::Battery => "voice_reply.battery",
         Question::WhereLosing => "voice_reply.where_losing",
         Question::Race => "voice_reply.race",
+        Question::Other(s) => assuntos::chave(s),
     }
 }
 
@@ -397,17 +402,20 @@ impl Pedidos {
                 .conselheiros
                 .acabou_de_perder(p)
                 .filter(|_| p.em_corrida()),
+            more: self.mais(p),
         }
     }
 
     fn guarda(&mut self, assunto: Assunto, a: Answer) {
-        self.respostas.retain(|r| r.assunto != assunto);
+        self.respostas
+            .retain(|r| chave(r.assunto) != chave(assunto));
         self.respostas.push(Resposta { assunto, a });
     }
 }
 
 impl Conselheiro for Pedidos {
-    fn pacote(&mut self, p: &mut Pipeline, pacote: &Packet, _now_ms: u64) {
+    fn pacote(&mut self, p: &mut Pipeline, pacote: &Packet, now_ms: u64) {
+        self.colhido.pacote(p, pacote, now_ms);
         match pacote {
             Packet::LapData(l) => {
                 if let Some(i) = l.header.player_index() {
@@ -485,6 +493,10 @@ impl Conselheiro for Pedidos {
             STINT if self.para_em(p.corrida.lap) => Some(false),
             _ => None,
         }
+    }
+
+    fn ouvida(&mut self, p: &mut Pipeline, m: &Message, _now_ms: u64) {
+        self.ja_ouviu_o_mesmo(p, m);
     }
 
     fn flashback(&mut self, p: &mut Pipeline, volta: u8, d: f32) {
@@ -617,7 +629,9 @@ impl Pipeline {
     /// A resposta a uma pergunta. A quem quer saber onde perde tempo, o ecrã também diz o que fazer na curva
     /// da prioridade.
     fn resposta(&self, q: Question, f: &Facts) -> Answer {
-        let mut a = answers::answer(q, f, &self.gravadas, self.lingua);
+        let mut f = *f;
+        f.more.corner = self.curva_pedida(q);
+        let mut a = answers::answer(q, &f, &self.gravadas, self.lingua);
         let faz = (q == Question::WhereLosing && self.em_corrida())
             .then(|| self.conselheiros.o_que_fazer(self))
             .flatten();
@@ -638,9 +652,15 @@ impl Pipeline {
     }
 
     /// Esta chave é a da resposta a uma pergunta: qual foi?
-    pub(crate) fn pergunta_da_chave(k: &str) -> Option<Question> {
+    pub(crate) fn pergunta_da_chave(&self, k: &str) -> Option<Question> {
+        // (De que curva era só o sabe a resposta que se deu.)
+        let mut dadas = self.conselheiros.pedidos.respostas.iter();
+        let dada = dadas.find_map(|r| match r.assunto {
+            Assunto::Pergunta(q) if chave(r.assunto) == k => Some(q),
+            _ => None,
+        });
         let dela = |&q: &Question| chave(Assunto::Pergunta(q)) == k;
-        Question::ALL.into_iter().find(dela)
+        dada.or_else(|| Question::ALL.into_iter().find(dela))
     }
 
     fn entrega(&mut self, assunto: Assunto, a: Answer, now_ms: u64) -> String {

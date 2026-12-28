@@ -2347,7 +2347,7 @@ impl Pipeline {
             // Sessão nova ou tudo desfeito por um flashback.
             return false;
         };
-        if let Some(q) = Self::pergunta_da_chave(&last.key) {
+        if let Some(q) = self.pergunta_da_chave(&last.key) {
             self.pergunta(q, now_ms);
             return true;
         }
