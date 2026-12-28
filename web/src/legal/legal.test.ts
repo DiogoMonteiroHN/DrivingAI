@@ -57,12 +57,14 @@ test("clips: a Política de Privacidade diz a duração do clip mais comprido qu
   }
 });
 
-test("pedidos por voz: a Política de Privacidade diz de onde a app descarrega o ficheiro que os percebe", () => {
-  const modelo = readFileSync(new URL("../../../agent/crates/stt/src/model.rs", import.meta.url), "utf8");
-  assert.match(modelo, /url: "https:\/\/huggingface\.co\//);
+test("a Política de Privacidade diz de onde vêm a app, as atualizações e o ficheiro da voz", () => {
+  const ler = (f: string) => readFileSync(new URL(`../../../agent/${f}`, import.meta.url), "utf8");
+  const daqui = "https://github.com/DiogoMonteiroHN/DrivingAI/releases/";
+  assert.ok(ler("crates/stt/src/model.rs").includes(`url: "${daqui}`), "ficheiro da voz");
+  assert.ok(ler("app/tauri.conf.json").includes(`"endpoints": ["${daqui}`), "atualizações");
   for (const [l, t] of Object.entries(TODAS)) {
     // Na secção de quem vê os dados: recebe o IP, e a voz não sai do PC.
-    const linhas = t.privacidade.secoes[3].p.flat().filter((x) => x.startsWith("Hugging Face: "));
+    const linhas = t.privacidade.secoes[3].p.flat().filter((x) => x.startsWith("GitHub: "));
     assert.equal(linhas.length, 1, l);
     assert.match(linhas[0], /\bIP\b.*\bPC\b/, l);
   }

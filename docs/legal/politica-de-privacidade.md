@@ -36,7 +36,7 @@ Usamos os dados das sessões de todos os utilizadores, agrupados por pista, carr
 - Colegas de equipa: só o que escolheres partilhar.
 - Outros pilotos: o teu perfil público (se estiver ativo): licença, indicadores, melhores voltas, setups partilhados.
 - Subcontratantes que nos prestam serviços: alojamento (Vercel), base de dados (Supabase), pagamentos (Stripe), faturação ([SOFTWARE DE FATURAÇÃO]), fornecedores de IA e voz ([FORNECEDORES]). Todos com contrato de tratamento de dados.
-- Hugging Face: a app para Windows descarrega de lá, uma vez, o ficheiro que percebe os pedidos por voz; recebe o IP do piloto. O que ele diz à app não sai do PC.
+- GitHub: é de lá que se descarrega a app para Windows e que ela recebe as atualizações e, uma vez, o ficheiro que percebe os pedidos por voz; recebe o IP do piloto. O que ele diz à app não sai do PC.
 - Preferimos servidores na UE. Quando algum fornecedor trata dados fora do EEE, usamos as garantias legais aplicáveis (decisão de adequação ou cláusulas contratuais-tipo).
 
 ## 6. Durante quanto tempo
