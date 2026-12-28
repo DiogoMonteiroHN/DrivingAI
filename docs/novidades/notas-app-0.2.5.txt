@@ -1,0 +1,10 @@
+LapsMate 0.2.5 — O engenheiro trabalha contigo durante a corrida.
+Depois de atualizares, deixa a app aberta uns minutos antes de correres: descarrega uma vez 415 MB, para o engenheiro te ouvir.
+Escolhe a curva onde perdes tempo sempre da mesma maneira, diz-te o que fazer lá e lembra-te na reta antes. À saída de uma curva que te custou tempo, diz-te porquê.
+Só fala onde a frase acaba antes da próxima travagem, e no máximo três vezes por volta, sem contar segurança, penalizações e respostas.
+Pneus e combustível: diz-te se aguentam, quando poupar e onde levantar o pé.
+No F1 25, chama-te às boxes: avisa duas voltas antes e outra vez na volta certa. "Fico em pista" cala-o.
+Nos carros de 2026, avisa quando tens Overtake disponível.
+Segura o botão e pergunta: pneus, combustível, chuva, danos, penalizações, distâncias e muito mais. Se ainda não houver voz para a resposta, vês o valor no ecrã.
+O que lhe dizes continua a perceber-se só no teu PC. O microfone só liga com o botão.
+"Jogo ligado" só fica verde quando a app percebe o que o jogo envia. Se o formato estiver errado, diz-te onde o mudar.
