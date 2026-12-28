@@ -203,13 +203,9 @@ const PT: &[(&str, Act)] = &[
     ("modo quali", Act::Cmd("modo qualificação")),
     ("modo atacar", Act::Cmd("modo atacar")),
     ("modo ataque", Act::Cmd("modo atacar")),
-    // Ouvido em vez de "modo atacar" (Windows, 28/12/2026). Só com "modo": "atacado" sozinho é outra coisa.
-    ("modo atacado", Act::Cmd("modo atacar")),
     ("modo defender", Act::Cmd("modo defender")),
     ("modo defesa", Act::Cmd("modo defender")),
     ("poupar pneus", Act::Cmd("modo poupar pneus")),
-    // Ouvido em vez de "modo poupar pneus", com ruído, em 3 gravações de teste. Também só com "modo".
-    ("modo culpar pneus", Act::Cmd("modo poupar pneus")),
     ("poupa os pneus", Act::Cmd("modo poupar pneus")),
     ("poupar combustivel", Act::Cmd("modo poupar combustível")),
     ("poupa combustivel", Act::Cmd("modo poupar combustível")),
@@ -521,6 +517,9 @@ fn que_caiba(heard: &str) -> Option<Cow<'_, str>> {
 
 /// O que ele quis dizer, se o que se ouviu está mal escrito. `marcada`: com um ponto de interrogação.
 fn mal_ouvido(heard: &str, lingua: Lingua, marcada: bool) -> Option<VoiceRequest> {
+    if let Some(m) = trocas::modo(&normalize(heard), lingua).filter(|_| !marcada) {
+        return Some(VoiceRequest::Command(m));
+    }
     let se_e = pergunta_se_e(heard, lingua);
     let heard = trocas::em_latim(heard);
     let palavras = com_pausas(&heard, lingua);
@@ -571,8 +570,9 @@ fn pergunta_se_e(heard: &str, lingua: Lingua) -> bool {
     }
 }
 
-/// Uma paragem ou uma pergunta sobre a corrida: o que se pode perceber por palavras trocadas. Mudar de modo não,
-/// nem o número de uma volta: onde "box" se ouviu "fox", "volta vinte" ouviu-se "volta 2".
+/// Uma paragem ou uma pergunta sobre a corrida: o que se pode perceber por palavras trocadas. Mudar de modo não
+/// (só pelas frases inteiras de [`trocas::modo`]), nem o número de uma volta: onde "box" se ouviu "fox", "volta
+/// vinte" ouviu-se "volta 2".
 fn e_da_corrida(r: &VoiceRequest) -> bool {
     match r {
         VoiceRequest::BoxOn(l) => *l == StopLap::WindowEnd,
@@ -891,18 +891,30 @@ mod tests {
                 ouve("Modo culpar pneus."),
                 VoiceRequest::Command("modo poupar pneus")
             );
-            // Sem "modo", a negar, a perguntar ou sobre outro carro, não muda nada.
+            // Só a frase inteira, letra a letra: "todo" está a uma letra de "modo".
             for t in [
                 "Fui atacado na curva três.",
-                "Estou a ser atacado.",
-                "Não podes culpar os pneus.",
-                "Culpar pneus não ajuda.",
+                "Estou todo atacado.",
+                "O Hamilton está todo atacado.",
+                "Modo atacada.",
+                "Estou em modo atacado.",
+                "Desliga o modo atacado.",
+                "Vou culpar pneus.",
+                "Todo culpar pneus.",
                 "Não quero o modo atacado.",
                 "Modo atacado?",
                 "O da frente está em modo atacado.",
             ] {
                 let r = ouve(t);
                 assert!(!matches!(r, VoiceRequest::Command(_)), "{l:?} {t:?}: {r:?}");
+            }
+            // Um pedido certo dito ao lado ganha.
+            for (t, quer) in [
+                ("Modo corrida, modo culpar pneus.", "modo corrida"),
+                ("Poupar pneus, modo atacado.", "modo poupar pneus"),
+                ("Mais devagar, modo atacado.", "fala mais devagar"),
+            ] {
+                assert_eq!(ouve(t), VoiceRequest::Command(quer), "{l:?} {t:?}");
             }
         }
     }
