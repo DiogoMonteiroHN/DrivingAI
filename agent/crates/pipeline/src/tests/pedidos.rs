@@ -274,7 +274,8 @@ fn on_the_last_lap_of_the_window_he_hears_only_one_of_them() {
     pede(&mut e, "Box na próxima volta.");
     acaba(&mut e, 3, 400.0);
     e.voltas(4..=4, &TRACK);
-    assert_eq!((e.quando(WINDOW_LAST).len(), lembretes(&e).len()), (1, 0));
+    // (Na 2, a ideal, quem o chamou foi o engenheiro.)
+    assert_eq!((e.quando(WINDOW_LAST), lembretes(&e)), (vec![4], vec![2]));
     // O jogo só dá a janela depois do lembrete.
     let mut e = em(4, 400.0, (0, 0));
     pede(&mut e, "Box!");
@@ -371,7 +372,9 @@ fn an_answer_that_waited_says_what_is_true_now() {
     e.falas.clear();
     e.troco(4, &TRACK, 0.0..600.0, |_, _| ());
     assert_eq!(e.quando("Paramos na volta 4."), NUNCA);
-    assert!(e.quando(WINDOW_OPEN).contains(&4), "{:?}", e.falas);
+    // (Mudou de propósito: na volta em que o engenheiro o manda parar, a resposta é essa, e não que a janela
+    // está aberta.)
+    assert_eq!(e.quando(BOX_NESTA_VOLTA), [4], "{:?}", e.falas);
     assert_eq!(
         e.p.ultima_resposta(),
         Some("Janela de paragem: voltas 4 a 6. Está aberta.")
@@ -380,7 +383,8 @@ fn an_answer_that_waited_says_what_is_true_now() {
     let mut e = em(3, 750.0, (4, 6));
     pede(&mut e, "Quando paramos?");
     acaba(&mut e, 3, 750.0);
-    assert_eq!(e.quando("Paramos na volta 4."), [3]);
+    // (Na 2 foi o engenheiro que lho disse.)
+    assert_eq!(e.quando("Paramos na volta 4."), [2, 3]);
     // Sem se ouvir mais nada entretanto.
     e.p.prefs_mut().mute(Topic::Tyres);
     e.troco(4, &TRACK, 0.0..750.0, |_, _| ());
@@ -935,7 +939,8 @@ fn who_stays_out_is_not_told_to_stop_on_the_last_lap_of_the_window() {
     pede(&mut e, "Box na próxima volta.");
     acaba(&mut e, 3, 1_000.0);
     e.voltas(4..=4, &TRACK);
-    assert_eq!(e.quando(WINDOW_LAST).len() + lembretes(&e).len(), 1);
+    let na_ultima = lembretes(&e).into_iter().filter(|v| *v == 4);
+    assert_eq!(e.quando(WINDOW_LAST).len() + na_ultima.count(), 1);
 }
 
 /// Na última volta da janela calam-se os conselhos das curvas, porque ele vai parar. Se fica em pista, não.

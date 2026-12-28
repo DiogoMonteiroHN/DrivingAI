@@ -446,6 +446,9 @@ impl Agent {
         if let Some(erro) = s.pipe.take_extras_error() {
             self.log.warn("extras", erro);
         }
+        for erro in s.pipe.take_advisor_errors() {
+            self.log.error("engenheiro", erro);
+        }
         // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
         if !fechadas.is_empty()
             && let Some(c) = self

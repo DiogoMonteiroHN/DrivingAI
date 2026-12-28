@@ -250,8 +250,8 @@ fn the_place_has_the_official_number() {
     assert_eq!(do_overtake(&p).text, OVERTAKE);
 }
 
-/// Na última volta da janela já se lhe disse "para nesta volta": é o mesmo que ter pedido "box". Se já parou, ou
-/// disse que fica fora, é uma volta como as outras.
+/// Na última volta da janela, ou na ideal, o engenheiro manda-o parar: é o mesmo que ter pedido "box". Se já
+/// parou, ou disse que fica fora, é uma volta como as outras.
 #[test]
 fn on_the_last_lap_of_the_window_overtake_has_no_place() {
     let com = |janela: (u8, u8), pede: Option<&'static str>| {
@@ -265,8 +265,11 @@ fn on_the_last_lap_of_the_window_overtake_has_no_place() {
         do_overtake(&p).text
     };
     assert_eq!(com((3, 5), None), OVERTAKE);
-    assert_ne!(com((3, 6), None), OVERTAKE);
-    assert_ne!(com((3, 5), Some("Fico em pista.")), OVERTAKE);
+    assert_eq!(com((5, 8), None), OVERTAKE);
+    assert_ne!(com((6, 8), None), OVERTAKE);
+    for janela in [(3, 5), (5, 8)] {
+        assert_ne!(com(janela, Some("Fico em pista.")), OVERTAKE);
+    }
 }
 
 /// Pede "box" na volta em que o Overtake fica disponível: ouve a resposta, que o tem, e o lembrete. O sítio não se

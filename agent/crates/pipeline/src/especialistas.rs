@@ -134,8 +134,8 @@ pub(crate) fn vizinhos(carros: &[LapData], eu: usize) -> (Option<Gap>, Option<Ga
 }
 
 impl Pipeline {
-    /// O que se sabe da volta em que ele vai, para o [`Stint`] (sem o combustível). `para`: a volta em que o
-    /// piloto disse que para, que manda mais do que a janela do jogo.
+    /// O que se sabe da volta em que ele vai, para o [`Stint`] (sem o combustível). `para`: a volta em que ele
+    /// para ([`Self::volta_da_paragem`]), que manda mais do que a janela do jogo.
     pub(crate) fn inicio_da_volta(&self, para: Option<u8>) -> LapStart {
         let c = self.corrida;
         LapStart {
@@ -175,7 +175,7 @@ impl Pipeline {
         let agora = LapStart {
             fuel_laps: self.car_health.fuel_laps(volta).filter(|_| !calado),
             saving_fuel: a_poupar,
-            ..self.inicio_da_volta(self.conselheiros.pedidos.volta_em_que_para(volta))
+            ..self.inicio_da_volta(self.volta_da_paragem())
         };
         let call = self.especialistas.stint.on_lap(&agora);
         let sombra = self.especialistas.stint.take_shadow();

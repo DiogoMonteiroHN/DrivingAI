@@ -567,6 +567,43 @@ fn the_stop_lap_is_only_the_one_the_game_gave() {
     assert_eq!(com(13, 0, Some((12, 12))), VER_PAINEL);
 }
 
+/// Na volta em que o engenheiro manda parar, "Janela de paragem aberta." dizia-lhe que ainda podia esperar.
+/// Depois de uma paragem, só conta a janela que já é a da seguinte.
+#[test]
+fn the_answer_agrees_with_the_order_and_with_the_next_stop() {
+    let ordem = Facts {
+        lap: 12,
+        box_now: true,
+        ..factos()
+    };
+    assert_eq!(diz(Question::PitWindow, &ordem), BOX_NESTA_VOLTA);
+    let tarde = Facts {
+        late_in_lap: true,
+        ..ordem
+    };
+    assert_eq!(diz(Question::PitWindow, &tarde), WINDOW_OPEN);
+    // Já com a janela passada: quem manda são os pneus gastos.
+    let passou = Facts { lap: 18, ..ordem };
+    assert_eq!(diz(Question::PitWindow, &passou), BOX_NESTA_VOLTA);
+    for compound_due in [false, true] {
+        let seguinte = Facts {
+            pit_stops: 1,
+            next_window: true,
+            compound_due,
+            ..factos()
+        };
+        assert_eq!(diz(Question::PitWindow, &seguinte), "Paramos na volta 12.");
+        let l = Lingua::PtPt;
+        let vou = stop(Stop::WaitsFor(12), &seguinte, &gravadas(l, &[]), l);
+        assert!(vou.screen.contains("12 a 16"), "{}", vou.screen);
+        let antiga = Facts {
+            next_window: false,
+            ..seguinte
+        };
+        assert_eq!(diz(Question::PitWindow, &antiga), VER_PAINEL);
+    }
+}
+
 /// Depois de "box na próxima volta", "quando paramos?" responde com a volta que ele pediu.
 #[test]
 fn the_lap_he_asked_for_wins() {

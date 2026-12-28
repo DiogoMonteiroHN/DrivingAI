@@ -469,13 +469,6 @@ impl Pipeline {
         (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
     }
 
-    /// Já se disse que é nesta volta que se para (a última da janela, ou a que o piloto pediu)?
-    pub(super) fn para_nesta_volta(&self) -> bool {
-        let (c, pedidos) = (&self.corrida, &self.conselheiros.pedidos);
-        c.pit_stops == 0 && c.window_ends_this_lap() && !pedidos.fica_em(c.lap)
-            || pedidos.para_em(c.lap)
-    }
-
     /// Há um carro logo à frente, logo atrás ou ao lado.
     fn carro_perto(&self) -> bool {
         self.carros_perto(self.logo_atras).next().is_some()

@@ -86,6 +86,10 @@ pub struct Facts {
     /// Janela de paragem do jogo (volta ideal, última).
     pub pit_window: Option<(u8, u8)>,
     pub pit_stops: u8,
+    /// Já parou, e a janela é a da paragem seguinte ([`crate::StopOrders::window`]).
+    pub next_window: bool,
+    /// O engenheiro manda parar nesta volta, sem ele o ter pedido.
+    pub box_now: bool,
     /// Só usou um composto e a regra pede dois: a paragem obrigatória ainda está por fazer.
     pub compound_due: bool,
     /// A volta em que o piloto pediu para parar.
@@ -121,6 +125,13 @@ pub struct Facts {
     pub losses: Option<Losses>,
     /// Ouviu há menos de uma volta que uma curva lhe tinha custado tempo: qual, e os ms que se disseram.
     pub just_lost: Option<(u8, f32)>,
+}
+
+impl Facts {
+    /// Já parou, e não se sabe da paragem seguinte: a janela do jogo pode ainda ser a de antes.
+    fn stopped(&self) -> bool {
+        self.pit_stops > 0 && !self.next_window
+    }
 }
 
 /// Uma resposta: o que se ouve (texto em PT-PT, sempre gravado) e o que o ecrã mostra (na língua da
@@ -207,7 +218,7 @@ pub fn stop(when: Stop, f: &Facts, recorded: &Recorded, lingua: Lingua) -> Answe
                     "Say box if it is this lap.",
                 ],
             );
-            let janela = f.pit_window.filter(|w| w.0 == v && f.pit_stops == 0);
+            let janela = f.pit_window.filter(|w| w.0 == v && !f.stopped());
             let volta = janela.map_or_else(|| na_volta(v), |w| window_text(w, l));
             format!("{volta} {diz}")
         }
@@ -556,7 +567,7 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         };
         return (say, screen);
     }
-    if f.pit_stops > 0 && f.compound_due {
+    if f.stopped() && f.compound_due {
         // Parou por um dano, com o mesmo composto: "Já paraste." soava a paragem feita.
         let t = [
             "Já paraste. Falta usar outro composto.",
@@ -566,7 +577,7 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         ];
         return (None, escolhe(l, t).into());
     }
-    if f.pit_stops > 0 {
+    if f.stopped() {
         // A janela que o jogo dá pode ainda ser a da paragem que já se fez.
         let t = [
             "Já paraste. O jogo não diz a volta da próxima paragem.",
@@ -606,6 +617,9 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         ];
         (None, t)
     };
+    // "Janela aberta", na volta em que ele ouve "Box nesta volta.", era dizer-lhe que ainda pode esperar.
+    let manda = f.box_now && !f.late_in_lap;
+    let say = manda.then(|| BOX_NESTA_VOLTA.into()).or(say);
     (say, format!("{janela} {}", escolhe(l, estado)))
 }
 

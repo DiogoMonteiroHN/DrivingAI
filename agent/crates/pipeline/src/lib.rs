@@ -3209,8 +3209,11 @@ impl Pipeline {
             if text == rf::WINDOW_LAST && (fica || self.ouviu_nesta_volta(pedidos::BOX)) {
                 continue;
             }
-            // Já disse em que volta quer parar: não precisa de saber que pode. Se mudar de ideias, diz-se.
-            if text == rf::WINDOW_OPEN && self.conselheiros.pedidos.pediu_paragem() {
+            // Já disse em que volta quer parar, ou vai ouvir "Box nesta volta.": não precisa de saber que pode.
+            // Se mudar de ideias, diz-se.
+            let c = &self.conselheiros;
+            let vai_saber = c.pedidos.pediu_paragem() || c.boxes.em_vez_da_janela(self, &c.pedidos);
+            if text == rf::WINDOW_OPEN && vai_saber {
                 self.seguir_plano.unheard(text);
                 continue;
             }
