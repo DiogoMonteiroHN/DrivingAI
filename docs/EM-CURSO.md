@@ -20,7 +20,7 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493), as prioridades (#497), os pedidos por voz, pneus e combustível (#499), a bateria e o que uma curva acabou de custar (#500) e o reconhecimento de voz novo (#501) já estão no `main`. Os 4 fins `pass.*` estão gravados nas 4 línguas (#505). Faltam 7 frases curtas (secção 12 do desenho) e ver no jogo (Conta A, 27/12)
+- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493), as prioridades (#497), os pedidos por voz, pneus e combustível (#499), a bateria e o que uma curva acabou de custar (#500), o reconhecimento de voz novo (#501), a chamada às boxes, as perguntas com resposta e o modelo de voz leve (#508) já estão no `main`. Os 4 fins `pass.*` estão gravados nas 4 línguas (#505). Falta: a linha da Política de Privacidade (#502, texto aprovado pelo Diogo a 28/12), publicar em ensaio, e ver no jogo. 15 frases curtas por gravar, sem impedir a versão (secção 12 do desenho) (Conta A, 28/12)
 
 ## Conta B (línguas, vozes, marketing)
 
