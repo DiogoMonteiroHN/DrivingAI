@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 3.03209,
+ "custo_total_usd": 3.03611,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -8503,6 +8503,58 @@
    "data": "2026-12-20",
    "custo_usd": 0.00174,
    "request_id": "7bcd8a72-838d-41ce-bb96-3078bc917d98"
+  },
+  "pass.early": {
+   "texto": "Você freou cedo.",
+   "tipo": "fim",
+   "hash": "6a8e11edaca3fd74",
+   "ficheiro": "pass.early.ogg",
+   "duracao_s": 1.292,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00088,
+   "request_id": "da78c8ee-60b6-4f95-a035-be9ba37a4b04"
+  },
+  "pass.late": {
+   "texto": "Você freou tarde.",
+   "tipo": "fim",
+   "hash": "f73310b0a1b3073c",
+   "ficheiro": "pass.late.ogg",
+   "duracao_s": 1.355,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00094,
+   "request_id": "da78c8ee-60b6-4f95-a035-be9ba37a4b04"
+  },
+  "pass.slow": {
+   "texto": "Você passou devagar.",
+   "tipo": "fim",
+   "hash": "4631a506dc303d3f",
+   "ficheiro": "pass.slow.ogg",
+   "duracao_s": 1.649,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.0011,
+   "request_id": "da78c8ee-60b6-4f95-a035-be9ba37a4b04"
+  },
+  "pass.throttle": {
+   "texto": "Você acelerou tarde.",
+   "tipo": "fim",
+   "hash": "26471770632a3935",
+   "ficheiro": "pass.throttle.ogg",
+   "duracao_s": 1.7,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.0011,
+   "request_id": "da78c8ee-60b6-4f95-a035-be9ba37a4b04"
   },
   "penalty.10s": {
    "texto": "Punição de dez segundos.",

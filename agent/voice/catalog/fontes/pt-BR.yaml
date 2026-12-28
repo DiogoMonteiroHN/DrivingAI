@@ -252,7 +252,7 @@ fixas:
   wing.front_more: "Asa dianteira mais um."
   wing.front_less: "Asa dianteira menos um."
   # Engenheiro em corrida: o que uma curva acabou de custar. Dizem-se depois de corner.N + delta.plus.N
-  # ("Curva oito, mais três décimas. Travaste tarde."). Ainda sem áudio.
+  # ("Curva oito, mais três décimas. Travaste tarde.").
   pass.late: "Você freou tarde."
   pass.early: "Você freou cedo."
   pass.slow: "Você passou devagar."
