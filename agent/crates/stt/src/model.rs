@@ -735,7 +735,13 @@ mod tests {
         let v = get(&d, &m, &mut Server::new(TEXT)).unwrap();
         assert!(!remove_old(&d, &v));
         let others = ["ggml-tiny-q5_1.bin.txt", "outro.bin", "outro.gguf.parte"];
-        for n in OLD_FILES.into_iter().chain(others) {
+        // Os nomes com que as versões anteriores os deixaram.
+        let old = [
+            "ggml-tiny-q5_1.bin",
+            "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
+            "parakeet-tdt-0.6b-v3-Q4_K_M.gguf.parte",
+        ];
+        for n in old.into_iter().chain(others) {
             std::fs::write(d.join(n), b"x").unwrap();
         }
         assert!(remove_old(&d, &v));
