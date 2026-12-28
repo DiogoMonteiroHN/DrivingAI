@@ -430,9 +430,9 @@ pub struct Heard {
     pub good: u32,
     /// Pacotes de F1 noutro formato (o jogo está configurado para 2024, 2025…).
     pub other_f1: u32,
-    /// O formato da maioria desses.
-    pub other_format: Option<u16>,
-    /// Quantos a mais do que os de outros formatos (a conta dos votos da maioria).
+    /// O formato da maioria desses, e o ano do jogo que os manda (os dois do cabeçalho).
+    pub other: Option<(u16, u8)>,
+    /// Quantos a mais do que os outros (a conta dos votos da maioria).
     votes: u32,
     /// Não deu para ouvir a porta (ocupada entre as duas verificações).
     pub bind_failed: bool,
@@ -453,10 +453,11 @@ impl Heard {
             }
             Ok(h) if plausible_f1_format(h.packet_format) && h.packet_id <= 16 => {
                 self.other_f1 = self.other_f1.saturating_add(1);
-                if self.other_format == Some(h.packet_format) {
+                let this = Some((h.packet_format, h.game_year));
+                if self.other == this {
                     self.votes = self.votes.saturating_add(1);
                 } else if self.votes == 0 {
-                    (self.other_format, self.votes) = (Some(h.packet_format), 1);
+                    (self.other, self.votes) = (this, 1);
                 } else {
                     self.votes -= 1;
                 }
@@ -467,21 +468,46 @@ impl Heard {
 
     /// O jogo está a enviar noutro formato, e qual: é o que chega em quase tudo. Um ou outro pacote
     /// perdido, de um lado ou do outro, não muda nada.
-    pub fn wrong_format(&self) -> Option<u16> {
+    pub fn wrong_format(&self) -> Option<WrongFormat> {
         let most = self.other_f1.saturating_mul(2) >= self.datagrams;
         let almost_no_good = self.good.saturating_mul(9) <= self.other_f1;
-        self.other_format.filter(|_| most && almost_no_good)
+        let (format, year) = self.other.filter(|_| most && almost_no_good)?;
+        Some(WrongFormat {
+            format,
+            old_game: OLD_GAMES.contains(&year).then_some(year),
+        })
     }
 }
 
-/// O que dizer a quem tem o jogo a enviar no formato `f` (PT-PT; as outras línguas estão em
-/// `docs/localizacao/textos-app.md`, `aviso.formato`). Os nomes do menu são os de
-/// `docs/GRAVAR-SESSAO.md`; por confirmar no jogo em cada língua.
-pub fn wrong_format_text(f: u16) -> String {
-    format!(
-        "O F1 25 está a enviar no formato {f}. Muda para 2026 em Definições > Definições de \
-         telemetria > Formato UDP. Se 2026 não aparecer, falta o 2026 Season Pack."
-    )
+/// Os jogos de F1 anteriores ao F1 25 que dizem o ano no cabeçalho. Fora daqui (0 nos eventos de botão
+/// antes da corrida, ou os cabeçalhos mais antigos, que não o têm) não se sabe, e não se acusa o jogo.
+const OLD_GAMES: std::ops::Range<u8> = 23..25;
+
+/// O que chega à porta e o LapsMate não lê.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WrongFormat {
+    pub format: u16,
+    /// Vem de um jogo anterior ao F1 25 (24: F1 24). Esse não tem o formato 2026, nem o Season Pack.
+    pub old_game: Option<u8>,
+}
+
+impl WrongFormat {
+    /// O que dizer a quem tem o jogo assim (PT-PT; as outras línguas estão em
+    /// `docs/localizacao/textos-app.md`, `aviso.formato` e `aviso.jogoAntigo`). Os nomes do menu são os de
+    /// `docs/GRAVAR-SESSAO.md`; por confirmar no jogo em cada língua.
+    pub fn text(&self) -> String {
+        match self.old_game {
+            Some(year) => format!(
+                "O LapsMate não lê o F1 {year}. Dos jogos de F1, só lê o F1 25, com o 2026 Season \
+                 Pack e o formato UDP em 2026."
+            ),
+            None => format!(
+                "O F1 25 está a enviar no formato {}. Muda para 2026 em Definições > Definições de \
+                 telemetria > Formato UDP. Se 2026 não aparecer, falta o 2026 Season Pack.",
+                self.format
+            ),
+        }
+    }
 }
 
 /// Escuta a porta durante `wait` (ou até chegarem pacotes bons suficientes).
@@ -514,14 +540,14 @@ pub fn game_check(h: Heard, port: u16) -> Check {
             .fix("Outra app ficou com a porta. Fecha-a e volta a verificar.")
             .disables("engenheiro ao vivo");
     }
-    if let Some(f) = h.wrong_format() {
+    if let Some(w) = h.wrong_format() {
         return Check::new(
             "game",
             title,
             Status::Fail,
-            format!("o jogo envia no formato {f}"),
+            format!("o jogo envia no formato {}", w.format),
         )
-        .fix(wrong_format_text(f))
+        .fix(w.text())
         .disables("engenheiro ao vivo");
     }
     if h.good > 0 {

@@ -8,7 +8,7 @@ pub mod painel;
 pub mod server;
 pub mod snapshot;
 
-pub use aviso::{Aviso, SemOuvido};
+pub use aviso::{Aviso, FormatoErrado, SemOuvido};
 pub use painel::Painel;
 pub use server::{LiveConfig, LiveHub, LiveServer};
 pub use snapshot::{LiveSnapshot, SectorColor, TeamEntry, TrackMap};

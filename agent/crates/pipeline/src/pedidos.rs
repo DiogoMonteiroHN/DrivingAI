@@ -133,7 +133,7 @@ pub(crate) struct Pedidos {
     compostos: Vec<(u8, u8)>,
     /// O jogo deu uma janela de paragem nesta corrida: conta com uma paragem.
     houve_janela: bool,
-    /// Já ouviu, nesta sessão, que o ecrã diz porque é que ninguém o ouve.
+    /// Já ouviu até ao fim, nesta sessão, que o ecrã diz porque é que ninguém o ouve.
     sabe_que_nao_ouvem: bool,
 }
 
@@ -473,10 +473,6 @@ impl Conselheiro for Pedidos {
         }
     }
 
-    fn ouvida(&mut self, _: &mut Pipeline, m: &Message, _: u64) {
-        self.sabe_que_nao_ouvem |= m.key == SEM_OUVINTE;
-    }
-
     /// O lembrete só serve até à parte da volta em que já não dá para entrar nas boxes. Ele e "Última volta
     /// da janela: para nesta volta." dizem o mesmo: ouve-se um dos dois.
     fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
@@ -575,12 +571,12 @@ impl Pipeline {
 
     /// O piloto falou, e não há quem o ouça (o modelo da voz ainda a descarregar, ou o PC não serve): o que ele
     /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia. Se o ecrã lhe diz
-    /// porquê (`ecra_diz`), ouve "Tens os detalhes no painel.", uma vez por sessão: calado, ele não sabia se o
-    /// pedido valeu. Sem isso no ecrã, a frase mandava-o ver o que lá não está. Devolve se a pôs na fila.
+    /// porquê (`ecra_diz`), ouve "Tens os detalhes no painel.", uma vez inteira por sessão: calado, ele não sabia
+    /// se o pedido valeu. Sem isso no ecrã, a frase mandava-o ver o que lá não está. Devolve se a pôs na fila.
     pub fn on_driver_with_no_listener(&mut self, ecra_diz: bool, now_ms: u64) -> bool {
         self.arbiter.driver_heard();
-        let ja = self.conselheiros.pedidos.sabe_que_nao_ouvem || self.arbiter.waiting(SEM_OUVINTE);
-        if ja || !ecra_diz {
+        let vem = self.arbiter.waiting(SEM_OUVINTE) || self.arbiter.saying(SEM_OUVINTE);
+        if vem || self.conselheiros.pedidos.sabe_que_nao_ouvem || !ecra_diz {
             return false;
         }
         let msg = Message::new(
@@ -594,6 +590,12 @@ impl Pipeline {
         // Não diz nada da corrida: um aviso de segurança ou uma penalização não esperam por ela.
         self.responde(msg.by(Specialist::Engineer).yielding(true));
         true
+    }
+
+    /// A frase que se estava a dizer acabou, sem ninguém a cortar. O "Tens os detalhes no painel." só conta aqui:
+    /// cortado, ele ficava a ouvir "Tens os…" e mais nada na sessão toda.
+    pub(crate) fn ouviu_ate_ao_fim(&mut self) {
+        self.conselheiros.pedidos.sabe_que_nao_ouvem |= self.arbiter.saying(SEM_OUVINTE);
     }
 
     /// Há (ou deixou de haver) quem ouça o piloto: sem ninguém, o ecrã não diz que o está a ouvir. Passando a

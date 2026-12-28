@@ -897,6 +897,50 @@ fn without_a_listener_he_is_sent_to_the_screen_once_a_session() {
     }
 }
 
+/// Só conta a que ele ouviu até ao fim. Insiste no botão mal ela começa (ou dá um toque) e a voz cala-se: diz-se
+/// outra vez quando ele voltar a falar. Senão ouvia "Tens os…" e mais nada até ao fim da corrida.
+#[test]
+fn being_sent_to_the_screen_only_counts_if_he_heard_it_to_the_end() {
+    for corrida in [true, false] {
+        for larga in [0.1, 1.2] {
+            let mut b = Luta::nova();
+            b.corrida = corrida;
+            b.ate(60.0);
+            assert!(b.p.on_driver_with_no_listener(true, b.pc_ms));
+            let s = b.ate_dizer(VER_PAINEL);
+            b.ate(s + 0.3);
+            b.p.on_wheel_button(true, b.pc_ms);
+            assert!(b.p.take_hush());
+            b.ate(s + 0.3 + larga);
+            b.p.on_wheel_button(false, b.pc_ms);
+            b.ate(s + 3.0);
+            let caso = format!("{corrida} {larga}");
+            assert_eq!(b.vezes(VER_PAINEL).0, 1, "{caso}: {:?}", b.falas);
+            assert!(b.p.on_driver_with_no_listener(true, b.pc_ms), "{caso}");
+            let s = b.ate_dizer(VER_PAINEL);
+            // A meio dela não vai outra para a fila. Ouvida inteira, não se diz mais.
+            assert!(!b.p.on_driver_with_no_listener(true, b.pc_ms), "{caso}");
+            for mais in [6.0, 20.0, 40.0] {
+                b.ate(s + mais);
+                assert!(!b.p.on_driver_with_no_listener(true, b.pc_ms), "{caso}");
+            }
+            b.ate(s + 60.0);
+            assert_eq!(b.vezes(VER_PAINEL).0, 2, "{caso}: {:?}", b.falas);
+        }
+    }
+    // Acabou de se dizer com o jogo em pausa, e só depois é que ele carregou no botão: ouviu-a.
+    let mut b = Luta::nova();
+    b.ate(60.0);
+    b.p.on_driver_with_no_listener(true, b.pc_ms);
+    b.ate_dizer(VER_PAINEL);
+    b.pausa(300);
+    b.p.on_wheel_button(true, b.pc_ms);
+    assert!(!b.p.take_hush());
+    b.pausa(60);
+    b.p.on_wheel_button(false, b.pc_ms);
+    assert!(!b.p.on_driver_with_no_listener(true, b.pc_ms));
+}
+
 /// A frase e o porquê no ecrã vão juntos, ou não vai nenhum. Passando a haver quem o ouça antes de ela sair, já
 /// não se diz: o ecrã deixou de ter o porquê.
 #[test]
@@ -936,7 +980,7 @@ fn sending_him_to_the_screen_never_delays_a_warning() {
         assert!(espera < 0.1, "{depois}: {espera} {:?}", b.falas);
         b.ate(80.0);
         assert_eq!(b.vezes(CINCO), (1, 1), "{depois}: {:?}", b.falas);
-        assert!(b.vezes(VER_PAINEL).1 <= 1, "{depois}: {:?}", b.falas);
+        assert_eq!(b.vezes(VER_PAINEL).1, 1, "{depois}: {:?}", b.falas);
     }
 }
 

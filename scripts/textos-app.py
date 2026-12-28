@@ -108,8 +108,9 @@ def main():
         if m:
             espaco = " " if "começa por um espaço" in c[0] else ""
             pedacos[m.group(1)] = [espaco + limpo(v) for v in c[1:]]
-    # A verificação do PC diz o mesmo de um jogo noutro formato.
-    pc.append([comuns[l]["aviso.formato"] for l in LINGUAS])
+    # A verificação do PC diz o mesmo de um jogo noutro formato, ou de um que a app não lê.
+    for k in ["aviso.formato", "aviso.jogoAntigo"]:
+        pc.append([comuns[l][k] for l in LINGUAS])
     # Estados da verificação ("verde / amarelo / …", na tabela das mensagens do código).
     for linha in secao(doc, "## Mensagens do código da app").splitlines():
         c = celulas(linha)

@@ -204,10 +204,11 @@
       $("jogo").textContent = t("estado.erro");
       $("ajuda").textContent = s.erro_telemetria;
     } else if (s.formato) {
-      // Chegam pacotes, mas num formato que a app não lê: o engenheiro não fala até ele o mudar.
+      // Chegam pacotes (ou chegavam, antes da pausa), mas num formato que a app não lê: o engenheiro não
+      // fala até ele o mudar.
       dot.className = "dot err";
-      $("jogo").textContent = t("aviso.formatoCurto");
-      $("ajuda").textContent = t("aviso.formato", { formato: s.formato });
+      $("jogo").textContent = t("aviso." + s.formato.curto);
+      $("ajuda").textContent = t("aviso." + s.formato.id, s.formato);
     } else if (s.jogo_ligado) {
       dot.className = "dot on";
       // O nome do jogo é um nome próprio: igual em todas as línguas.
@@ -234,7 +235,7 @@
       el.hidden = !s.microfone || !!el.dataset.tVazio || !el.textContent;
     });
     microfoneOk = !!s.microfone;
-    ouvido(s.ouvido, s.jogo_ligado || s.formato);
+    ouvido(s.ouvido, s.jogo_ligado || (s.formato && !s.formato.calado));
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;

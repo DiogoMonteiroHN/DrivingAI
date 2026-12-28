@@ -838,7 +838,7 @@ era um toque, a frase diz-se outra vez do princípio.
 
 ### Ainda não há quem o ouça
 O modelo da voz pode estar a descarregar (415 MB; com o jogo ligado vai a 0,5 MB/s e leva uns 14 minutos), a descarga pode ter parado ou falhado, ou o PC pode não servir. Até 28/12/2026 quem falava ouvia silêncio, por regra. **A regra mudou:** calado, ele fica sem saber se o "box" dele valeu.
-- Da **primeira vez em cada sessão** que fala, ouve "Tens os detalhes no painel." (`summary.see_panel`). Depois disso já sabe, e o botão só cala e repete.
+- Da **primeira vez em cada sessão** que fala, ouve "Tens os detalhes no painel." (`summary.see_panel`). Só conta se a ouvir até ao fim: se ele insistir no botão a meio, a voz cala-se e a frase diz-se da próxima vez que ele falar. Depois disso já sabe, e o botão só cala e repete.
 - O **ecrã ao vivo** escreve o porquê por cima do rádio, logo que ele começa a falar e até haver quem o ouça (ou começar outra sessão): "Ainda não te ouço: falta descarregar 60 %.", ou a razão certa (descarga parada, internet, servidor, disco cheio, ficheiro estragado, processador). A percentagem anda com a descarga. A janela da app diz o mesmo no cimo, enquanto durar, mesmo que ele não fale.
 - **As duas coisas ou nenhuma.** Sem o porquê no ecrã (o ecrã ao vivo não arrancou, ou só falta 1 ou 2 segundos para o modelo estar pronto), a frase não se diz. Se o modelo ficar pronto antes de ela sair, também não.
 - Cede como "Não percebi, podes repetir?": um aviso de segurança ou de regras corta-a e não espera por ela. "Repete" depois dela é a frase de antes.
@@ -888,7 +888,7 @@ fecha-se 200 ms depois de largar o botão, ou logo que o engenheiro vá falar. S
 O que se perceber mais de 4 s depois de ele largar o botão deita-se fora (`listener.rs`, `TOO_LATE`), e um pedido sem resposta não se tenta outra vez. Não se espera por ela: passados os 4 s, `try_heard` diz que não se ouviu, e de
 quem é a culpa (do microfone, se ainda não tinha entregado som nenhum; senão, do reconhecimento). As respostas leem-se também sem pacotes do jogo. Sempre que não se percebe nada, `on_driver_not_heard` responde
 "Não percebi, podes repetir?"; à terceira vez seguida, a janela diz o que ver.
-App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.sem_ouvido` diz porque é que ainda não há quem o ouça, e `Status.formato` que o F1 25 está a enviar num formato que a app não lê (aí `jogo_ligado` é falso). `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
+App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.sem_ouvido` diz porque é que ainda não há quem o ouça, e `Status.formato` que o jogo envia um formato que a app não lê, ou é um F1 anterior ao F1 25 (aí `jogo_ligado` é falso; fica assim com o jogo em pausa, até chegarem pacotes que se percebem). `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
 `engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco},answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer,mic,listener,onset}.rs`, `app/src/{main,agent,ouvido}.rs`,
@@ -906,7 +906,7 @@ App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a esco
 - Quem erra cada volta numa curva diferente não ouve conselhos, e ouve onde perdeu mais quando pergunta. Um aviso cortado pelo botão volta a dizer-se; um conselho não.
 - Uma frase que pode vir cortada nunca muda a paragem combinada, e as perguntas têm resposta na mesma.
 - "Não percebi, podes repetir?" e um aviso ao mesmo tempo: o aviso sai como se ela não existisse, e ela diz-se depois. Com o microfone preso a abrir, ouve-se aos 4 s, uma vez por pergunta.
-- Sem quem o ouça: "Tens os detalhes no painel." uma vez por sessão, só com o porquê no ecrã, sem atrasar um aviso, e nunca "podes repetir?".
+- Sem quem o ouça: "Tens os detalhes no painel." uma vez inteira por sessão (cortada pelo botão, volta quando ele falar outra vez), só com o porquê no ecrã, sem atrasar um aviso, e nunca "podes repetir?".
 - Se o volante se desligar logo a seguir a calar um aviso, o aviso volta a dizer-se.
 - O microfone, com um falso: não guarda nada antes do botão nem depois do fim, larga tudo no fim da corrida, abre-se na hora se o que estava preparado falhar, e nunca ficam dois ligados.
 - A voz cala-se ao carregar no botão, menos num aviso crítico; depois de um toque a mesma frase diz-se do princípio, uma vez.

@@ -14,7 +14,9 @@ use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, Topic, speech};
-use drivingai_live::{Aviso as AvisoNoEcra, LiveConfig, LiveHub, LiveServer, SemOuvido};
+use drivingai_live::{
+    Aviso as AvisoNoEcra, FormatoErrado, LiveConfig, LiveHub, LiveServer, SemOuvido,
+};
 use drivingai_pipeline::{CarroNaJanela, Game, Pipeline, Source};
 use drivingai_stt::{Heard, What};
 use drivingai_telemetry_acc::AccSource;
@@ -23,7 +25,7 @@ use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_telemetry_lmu::LmuSource;
 use drivingai_voice::{Library, Speech};
 
-use crate::formato::Formato;
+use crate::formato::{Errado, Formato};
 use crate::ouvido::Porque;
 use crate::paragem::{Fazer, Paragem};
 use crate::volante::{Aviso, BotaoVolante, Estado, Falha, Volante};
@@ -243,8 +245,8 @@ fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
 pub struct Status {
     /// Chegam pacotes que a app percebe.
     pub jogo_ligado: bool,
-    /// O F1 está a enviar neste formato, que a app não lê.
-    pub formato: Option<u16>,
+    /// O que o jogo de F1 envia (ou estava a enviar, antes da pausa) e a app não lê.
+    pub formato: Option<Errado>,
     /// Que jogo está a enviar (nome próprio, igual em todas as línguas).
     pub jogo: Option<&'static str>,
     /// Porta da telemetria ocupada ou outro problema a ouvir o jogo.
@@ -835,7 +837,12 @@ impl Agent {
                 falta: p.falta,
                 mb: p.mb,
             }),
-            formato: s.formato.errado(s.avisado),
+            formato: s.formato.errado(s.avisado).map(|e| FormatoErrado {
+                id: e.id,
+                curto: e.curto,
+                formato: e.formato,
+                jogo: e.jogo,
+            }),
         });
     }
 
@@ -1042,10 +1049,11 @@ impl Agent {
                         // outra app.
                         continue;
                     }
-                    if let Some(f) = s.formato.chegou(dados, agora) {
+                    if let Some(w) = s.formato.chegou(dados, agora) {
+                        let jogo = w.old_game.map_or("jogo".into(), |ano| format!("F1 {ano}"));
                         self.log.warn(
                             "telemetria",
-                            format!("o jogo envia no formato {f}, e só leio o 2026"),
+                            format!("o {jogo} envia no formato {}, e só leio o 2026", w.format),
                         );
                     }
                     let Ok(pacote) = parse(dados) else {
@@ -1289,6 +1297,7 @@ impl Agent {
         if *s.pipe.source() != source {
             s.pipe.set_source(source);
         }
+        s.formato.esquece();
         s.last_packet = Some(Instant::now());
         s.last_data = s.last_packet;
         let now_ms = s.started.elapsed().as_millis() as u64;
@@ -2089,7 +2098,7 @@ mod tests {
     }
 
     /// O jogo a enviar em 2025: nem a janela nem o ecrã ao vivo dizem que está ligado, e dizem o formato que
-    /// chega. Em 2026, verde logo.
+    /// chega. Em pausa, enquanto ele o muda, continuam a dizer o que fazer. Em 2026, verde logo.
     #[test]
     fn o_jogo_so_esta_ligado_com_pacotes_que_se_percebem() {
         // Um evento de botões (nenhum carregado), com o cabeçalho deste formato. Sintético.
@@ -2109,10 +2118,16 @@ mod tests {
             let _ = jogo.send_to(&evento(formato), ("127.0.0.1", porta));
         };
         let ecra = || a.lock().hub.aviso_json().1.to_string();
+        let aviso = |id: &str| {
+            format!(
+                r#"{{"formato":{{"id":"{id}","curto":"formatoCurto","formato":2025,"jogo":0}}}}"#
+            )
+        };
+        let formato = || a.status().formato.map(|e| (e.id, e.formato));
         espera("não viu o formato 2025", || {
             manda(2025);
             assert!(!a.status().jogo_ligado);
-            a.status().formato == Some(2025)
+            formato() == Some(("formato", 2025))
         });
         // Um de 2026 perdido no meio não o faz ligado.
         manda(2026);
@@ -2124,10 +2139,17 @@ mod tests {
         }
         espera("o ecrã ao vivo não o disse", || {
             manda(2025);
-            ecra() == r#"{"formato":2025}"#
+            ecra() == aviso("formato")
         });
         // Mas há alguém a jogar: nada de atualizações, e a descarga vai devagar.
         assert!(a.a_jogar() && a.game_heard());
+        // Pausa: o jogo cala-se, e a janela e o ecrã continuam a dizer onde se muda.
+        espera("a pausa apagou o que fazer", || {
+            let e = a.status().formato.expect("o que fazer desapareceu");
+            assert_eq!(e.formato, 2025);
+            e.calado && ecra() == aviso("formatoCalado")
+        });
+        assert!(!a.status().jogo_ligado);
         // Muda nas definições do jogo.
         espera("não ficou verde", || {
             manda(2026);
@@ -2138,9 +2160,18 @@ mod tests {
             manda(2026);
             ecra() == "{}"
         });
+        // Outra vez em 2025, e a seguir abre outro jogo: já não é do F1 que se fala.
+        espera("não viu o formato 2025 outra vez", || {
+            manda(2025);
+            formato() == Some(("formato", 2025))
+        });
+        let evento = parse(&evento(2026)).unwrap();
+        a.feed(Game::IRacing, &[evento], None, None);
+        let s = a.status();
+        assert!(s.jogo_ligado && s.formato.is_none() && s.jogo == Some("iRacing"));
         let linhas: Vec<_> = log.snapshot().into_iter().map(|e| e.text).collect();
         let formato = linhas.iter().filter(|t| t.contains("formato 2025"));
-        assert_eq!(formato.count(), 1, "{linhas:?}");
+        assert_eq!(formato.count(), 2, "{linhas:?}");
     }
 
     /// Fala enquanto o modelo desce: o ecrã ao vivo diz porquê e quanto falta, e a voz manda-o lá ver. As duas

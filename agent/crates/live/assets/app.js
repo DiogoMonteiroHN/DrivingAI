@@ -260,15 +260,18 @@
 
   // ---- Avisos (evento "aviso", só quando mudam): porque é que o engenheiro ainda não ouve o
   // piloto, e o jogo a enviar num formato que o LapsMate não lê. O agente manda o id e os números.
-  var ligado = false, formatoErrado = false;
+  var ligado = false, formatoErrado = "";
   function mostraLigado() {
     if (!ligado) return;
-    text("state", formatoErrado ? T("aviso.formatoCurto", "Jogo no formato errado") : T("ligado", "ligado ao agente"));
+    text("state", formatoErrado ? T("aviso." + formatoErrado, "Jogo no formato errado") : T("ligado", "ligado ao agente"));
   }
   function avisos(json) {
     var a = {}, frases = [];
     try { a = JSON.parse(json) || {}; } catch (err) { /* ignora dados estragados */ }
-    if (a.formato) frases.push(T("aviso.formato", "").replace("{formato}", String(a.formato)));
+    if (a.formato) {
+      frases.push(T("aviso." + a.formato.id, "")
+        .replace("{formato}", String(a.formato.formato)).replace("{jogo}", String(a.formato.jogo)));
+    }
     if (a.ouvido) {
       frases.push(T("aviso.ouvido." + a.ouvido.id, "")
         .replace("{falta}", String(a.ouvido.falta)).replace("{mb}", String(a.ouvido.mb)));
@@ -276,7 +279,7 @@
     // O "%" não passa sozinho para a linha de baixo.
     text("aviso", frases.join(" ").replace(" %", "\u00a0%"));
     $("aviso").hidden = !frases.length;
-    formatoErrado = !!a.formato;
+    formatoErrado = a.formato ? a.formato.curto : "";
     mostraLigado();
   }
 

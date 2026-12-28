@@ -20,12 +20,23 @@ pub struct SemOuvido {
     pub mb: u64,
 }
 
+/// O jogo envia (ou estava a enviar, antes da pausa) o que o LapsMate não lê.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FormatoErrado {
+    /// Fim da chave do texto (`aviso.*`), e da que se põe em vez de "ligado".
+    pub id: &'static str,
+    pub curto: &'static str,
+    /// O formato que chega, e o ano do jogo se for anterior ao F1 25 (0: não é).
+    pub formato: u16,
+    pub jogo: u8,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Aviso {
     /// O piloto falou, e ainda não há quem o ouça.
     pub sem_ouvido: Option<SemOuvido>,
-    /// O jogo envia neste formato, que o LapsMate não lê.
-    pub formato: Option<u16>,
+    /// O jogo no formato errado, ou um que o LapsMate não lê.
+    pub formato: Option<FormatoErrado>,
 }
 
 impl Aviso {
@@ -40,7 +51,11 @@ impl Aviso {
             if self.sem_ouvido.is_some() {
                 o.push(',');
             }
-            o.push_str(&format!("\"formato\":{f}"));
+            o.push_str("\"formato\":{\"id\":");
+            text(&mut o, f.id);
+            o.push_str(",\"curto\":");
+            text(&mut o, f.curto);
+            o.push_str(&format!(",\"formato\":{},\"jogo\":{}}}", f.formato, f.jogo));
         }
         o.push('}');
         o
@@ -103,22 +118,33 @@ mod tests {
         let (v, j) = p.ler();
         assert_eq!(v, 1);
         assert_eq!(&*j, r#"{"ouvido":{"id":"descarregar","falta":60,"mb":0}}"#);
+        let formato = |formato| {
+            Some(FormatoErrado {
+                id: "formato",
+                curto: "formatoCurto",
+                formato,
+                jogo: 0,
+            })
+        };
         p.publicar(Aviso {
-            formato: Some(2025),
+            formato: formato(2025),
             ..falta(59)
         });
         let (v, j) = p.ler();
         assert_eq!(v, 2);
         let j: serde_json::Value = serde_json::from_str(&j).unwrap();
         assert_eq!(
-            (&j["ouvido"]["falta"], &j["formato"]),
+            (&j["ouvido"]["falta"], &j["formato"]["formato"]),
             (&59.into(), &2025.into())
         );
         p.publicar(Aviso {
             sem_ouvido: None,
-            formato: Some(2024),
+            formato: formato(2024),
         });
-        assert_eq!(&*p.ler().1, r#"{"formato":2024}"#);
+        assert_eq!(
+            &*p.ler().1,
+            r#"{"formato":{"id":"formato","curto":"formatoCurto","formato":2024,"jogo":0}}"#
+        );
         p.publicar(Aviso::default());
         assert_eq!((p.ler().0, &*p.ler().1), (4, "{}"));
     }

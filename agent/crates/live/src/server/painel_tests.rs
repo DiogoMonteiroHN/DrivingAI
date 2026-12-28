@@ -1,6 +1,6 @@
 //! Painel "Pneus e condições" e avisos no servidor: ficheiros da página, eventos à parte e textos.
 use super::*;
-use crate::aviso::SemOuvido;
+use crate::aviso::{FormatoErrado, SemOuvido};
 use crate::painel::{Combustivel, Painel};
 use std::io::{BufRead, BufReader};
 
@@ -128,9 +128,17 @@ fn os_avisos_vao_a_parte_e_so_quando_mudam() {
     assert!(f.so("aviso").contains("\"falta\":59"));
     hub.publish_aviso(Aviso {
         sem_ouvido: None,
-        formato: Some(2025),
+        formato: Some(FormatoErrado {
+            id: "jogoAntigo",
+            curto: "jogoAntigoCurto",
+            formato: 2024,
+            jogo: 24,
+        }),
     });
-    assert_eq!(f.so("aviso"), r#"{"formato":2025}"#);
+    assert_eq!(
+        f.so("aviso"),
+        r#"{"formato":{"id":"jogoAntigo","curto":"jogoAntigoCurto","formato":2024,"jogo":24}}"#
+    );
     hub.publish_aviso(Aviso::default());
     assert_eq!(f.so("aviso"), "{}");
 }
@@ -145,13 +153,22 @@ fn a_pagina_escreve_os_avisos() {
         "\"aviso.ouvido.\" + a.ouvido.id",
         "a.ouvido.falta",
         "a.ouvido.mb",
-        "T(\"aviso.formato\"",
-        "formatoErrado ? T(\"aviso.formatoCurto\"",
+        "\"aviso.\" + a.formato.id",
+        "a.formato.formato",
+        "a.formato.jogo",
+        "formatoErrado ? T(\"aviso.\" + formatoErrado",
     ] {
         assert!(APP_JS.contains(uso), "{uso}");
     }
     assert!(!APP_JS.contains("innerHTML"));
-    for k in ["formato", "formatoCurto", "ouvido.descarregar"] {
+    for k in [
+        "formato",
+        "formatoCalado",
+        "formatoCurto",
+        "jogoAntigo",
+        "jogoAntigoCurto",
+        "ouvido.descarregar",
+    ] {
         let n = TEXTOS_JS.matches(&format!("\"aviso.{k}\": \"")).count();
         assert_eq!(n, 4, "aviso.{k}");
     }

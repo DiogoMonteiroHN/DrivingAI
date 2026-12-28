@@ -287,7 +287,9 @@ pub fn download(
     watch.progress(sum.bytes);
     if sum.bytes < m.bytes {
         let needed = m.bytes - sum.bytes + SPARE_BYTES;
-        if watch.free_bytes().is_some_and(|free| free < needed) {
+        let short = |w: &mut dyn Watch| w.free_bytes().is_some_and(|free| free < needed);
+        // O que falta pode ser o que ocupa um modelo antigo: esta versão já não o usa para nada.
+        if short(watch) && (!delete_old(dir) || short(watch)) {
             return Err(DownloadError::NoSpace { needed });
         }
         if watch.stop() {
@@ -376,9 +378,14 @@ fn receive(
     Ok(())
 }
 
-/// Apaga de `dir` o que ficou de versões anteriores ([`OLD_FILES`]). Só esses ficheiros, pelo nome
-/// exato, e só com o novo já conferido. Devolve se apagou algum.
+/// Apaga de `dir` o que ficou de versões anteriores ([`OLD_FILES`]), com o novo já conferido. Só se apaga antes
+/// disso se faltar espaço para ele ([`download`]). Devolve se apagou algum.
 pub fn remove_old(dir: &Path, _new: &Verified) -> bool {
+    delete_old(dir)
+}
+
+/// Só esses ficheiros, pelo nome exato.
+fn delete_old(dir: &Path) -> bool {
     let mut removed = false;
     for name in OLD_FILES {
         let old = dir.join(name);
@@ -708,6 +715,69 @@ mod tests {
         // O disco a encher a meio diz o mesmo.
         let cheio = std::io::Error::from(ErrorKind::StorageFull);
         assert_eq!(disk(cheio, 7), DownloadError::NoSpace { needed: 7 });
+    }
+
+    /// Quanto ocupa o modelo de testes, que já não serve.
+    const OLD_BYTES: u64 = 485_000_000;
+
+    /// O disco de quem ainda o tem: esse espaço só fica livre se se apagar.
+    struct FullDisk {
+        dir: PathBuf,
+        /// Bytes livres sem ele.
+        free: u64,
+        asked: u32,
+    }
+
+    impl Watch for FullDisk {
+        fn progress(&mut self, _: u64) {}
+        fn free_bytes(&mut self) -> Option<u64> {
+            self.asked += 1;
+            let old = OLD_FILES.iter().filter(|n| self.dir.join(n).exists());
+            Some(self.free - OLD_BYTES * old.count() as u64)
+        }
+        fn max_rate(&mut self) -> Option<u64> {
+            None
+        }
+        fn stop(&mut self) -> bool {
+            false
+        }
+    }
+
+    /// O que falta de espaço pode ser o modelo antigo, que já não serve: apaga-se, e só isso, em vez de se pedir ao
+    /// piloto que arranje espaço.
+    #[test]
+    fn an_old_model_gives_its_space_to_the_new_one() {
+        let m = tiny(TEXT);
+        let d = dir("espacoantigo");
+        std::fs::create_dir_all(&d).unwrap();
+        let (old, other) = (
+            d.join("parakeet-tdt-0.6b-v3-Q4_K_M.gguf"),
+            d.join("outro.gguf"),
+        );
+        std::fs::write(&old, b"x").unwrap();
+        std::fs::write(&other, b"x").unwrap();
+        let needed = m.bytes + SPARE_BYTES;
+        let mut s = Server::new(TEXT);
+        let disk = |free| FullDisk {
+            dir: d.clone(),
+            free,
+            asked: 0,
+        };
+        // Há espaço para os dois: só se apaga depois de o novo estar conferido.
+        download(&d, &m, &mut s, &mut disk(needed + OLD_BYTES)).unwrap();
+        assert!(old.exists());
+        std::fs::remove_file(path_in(&d, &m)).unwrap();
+        // Não há, mas apagar o antigo chega.
+        let mut full = disk(needed + OLD_BYTES - 1);
+        download(&d, &m, &mut s, &mut full).unwrap();
+        assert!(!old.exists() && other.exists());
+        assert_eq!(full.asked, 2);
+        // Sem nada nosso para apagar, falta mesmo espaço.
+        std::fs::remove_file(path_in(&d, &m)).unwrap();
+        let e = download(&d, &m, &mut s, &mut disk(needed - 1)).unwrap_err();
+        assert_eq!(e, DownloadError::NoSpace { needed });
+        assert!(other.exists());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

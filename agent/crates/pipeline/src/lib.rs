@@ -1618,6 +1618,7 @@ impl Pipeline {
             .map_or(f32::NAN, |s| s.distance_m);
         let speaking = self.speaking(now_ms);
         if !speaking && self.speaking_until_ms != 0 {
+            self.ouviu_ate_ao_fim();
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;
             self.speaking_topic = None;
@@ -2436,7 +2437,10 @@ impl Pipeline {
     /// desse não se aceitava. Um aviso crítico acaba de ser dito, e a voz da conversa só pára quando ele falar.
     fn carregou(&mut self, now_ms: u64) {
         let frase = self.arbiter.current_priority();
-        if self.speaking(now_ms) && frase.is_some_and(|p| p != Priority::Critical) {
+        if !self.speaking(now_ms) {
+            // Já tinha acabado, e o jogo é que não enviou nada desde então.
+            self.ouviu_ate_ao_fim();
+        } else if frase.is_some_and(|p| p != Priority::Critical) {
             (self.calar, self.calada) = (true, true);
             // Não acaba por si antes de se saber o que ele quer.
             self.speaking_until_ms = self.speaking_until_ms.max(now_ms + ATE_SE_SABER_MS);

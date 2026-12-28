@@ -140,6 +140,11 @@ mod tests {
         ] {
             assert!(modelo.contains(t), "{t}");
         }
+        // A lista é a mesma em todas as línguas: o campo da versão identifica o ficheiro, sem frases.
+        let p = l.pacotes.iter().find(|p| p.nome.starts_with("Parakeet"));
+        let tipo = p.unwrap().versao.strip_prefix("GGUF ").unwrap();
+        let ficheiro = format!("-{tipo}.gguf");
+        assert!(drivingai_stt::model::MODEL.file_name.ends_with(&ficheiro));
         let motor = textos("transcribe-cpp-sys");
         for t in [
             "The transcribe.cpp authors",

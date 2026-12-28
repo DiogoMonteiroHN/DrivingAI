@@ -22,10 +22,11 @@ fn main() {
 }
 
 /// O modelo do reconhecimento de voz. A CC-BY-4.0 pede que se diga de quem é, a licença, onde está
-/// e o que se mudou nele: é o que diz `licencas/parakeet.txt`.
+/// e o que se mudou nele: é o que diz `licencas/parakeet.txt`. Aqui só o que é igual em todas as línguas: a
+/// versão é o fim do nome do ficheiro.
 const MODELO: (&str, &str, &str, &str, [&str; 2]) = (
     "Parakeet TDT 0.6B v3 (NVIDIA)",
-    "GGUF Q4_K_M, alterado pelo LapsMate",
+    "GGUF Q4_K_M-leve",
     "CC-BY-4.0",
     "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
     ["parakeet.txt", "CC-BY-4.0.txt"],

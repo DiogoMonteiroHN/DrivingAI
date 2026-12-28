@@ -426,7 +426,7 @@ Ainda só os testes as usam; aparecem quando o rádio estiver ligado. São ditas
 
 ## Avisos (janela da app e ecrã ao vivo)
 
-Os mesmos textos nos dois sítios: porque é que o engenheiro ainda não ouve o piloto (`agent/app/src/ouvido.rs`, `Vista::porque`) e o jogo a enviar num formato que o LapsMate não lê (`agent/crates/syscheck/src/lib.rs`, `wrong_format_text`; também na verificação do PC, como "o que fazer").
+Os mesmos textos nos dois sítios: porque é que o engenheiro ainda não ouve o piloto (`agent/app/src/ouvido.rs`, `Vista::porque`) e o jogo a enviar num formato que o LapsMate não lê (`agent/crates/syscheck/src/lib.rs`, `WrongFormat::text`; também na verificação do PC, como "o que fazer"). `aviso.formatoCalado` é o mesmo com o jogo em pausa, nos menus ou fechado: fica até chegarem pacotes que se percebem (`agent/app/src/formato.rs`). `aviso.jogoAntigo` é para o F1 24 e o F1 23, que não têm o formato 2026 ({jogo} é o ano que vem no cabeçalho dos pacotes).
 
 | Chave | PT-PT | PT-BR | ES-ES | EN-GB |
 |---|---|---|---|---|
@@ -442,8 +442,11 @@ Os mesmos textos nos dois sítios: porque é que o engenheiro ainda não ouve o 
 | `aviso.ouvido.avaria` | Não te consigo ouvir: algo falhou neste PC. Fecha e abre o LapsMate. | Não consigo ouvir você: algo falhou neste PC. Feche e abra o LapsMate. | No puedo oírte: algo ha fallado en este PC. Cierra y abre LapsMate. | I can't hear you: something failed on this PC. Close and reopen LapsMate. |
 | `aviso.formatoCurto` | Jogo no formato errado | Jogo no formato errado | Juego en el formato equivocado | Game in the wrong format |
 | `aviso.formato` | O F1 25 está a enviar no formato {formato}. Muda para 2026 em Definições > Definições de telemetria > Formato UDP. Se 2026 não aparecer, falta o 2026 Season Pack. | O F1 25 está enviando no formato {formato}. Mude para 2026 em Configurações > Configurações de telemetria > Formato UDP. Se 2026 não aparecer, falta o 2026 Season Pack. | F1 25 está enviando en formato {formato}. Cámbialo a 2026 en Ajustes > Ajustes de telemetría > Formato UDP. Si no aparece 2026, falta el 2026 Season Pack. | F1 25 is sending in {formato} format. Change it to 2026 in Settings > Telemetry Settings > UDP Format. If 2026 isn't there, you're missing the 2026 Season Pack. |
+| `aviso.formatoCalado` | O F1 25 estava a enviar no formato {formato}. Muda para 2026 em Definições > Definições de telemetria > Formato UDP e volta à pista. Se 2026 não aparecer, falta o 2026 Season Pack. | O F1 25 estava enviando no formato {formato}. Mude para 2026 em Configurações > Configurações de telemetria > Formato UDP e volte à pista. Se 2026 não aparecer, falta o 2026 Season Pack. | F1 25 estaba enviando en formato {formato}. Cámbialo a 2026 en Ajustes > Ajustes de telemetría > Formato UDP y vuelve a la pista. Si no aparece 2026, falta el 2026 Season Pack. | F1 25 was sending in {formato} format. Change it to 2026 in Settings > Telemetry Settings > UDP Format and go back on track. If 2026 isn't there, you're missing the 2026 Season Pack. |
+| `aviso.jogoAntigoCurto` | Jogo que o LapsMate não lê | Jogo que o LapsMate não lê | Juego que LapsMate no lee | A game LapsMate can't read |
+| `aviso.jogoAntigo` | O LapsMate não lê o F1 {jogo}. Dos jogos de F1, só lê o F1 25, com o 2026 Season Pack e o formato UDP em 2026. | O LapsMate não lê o F1 {jogo}. Dos jogos de F1, só lê o F1 25, com o 2026 Season Pack e o formato UDP em 2026. | LapsMate no lee F1 {jogo}. De los juegos de F1, solo lee F1 25, con el 2026 Season Pack y el formato UDP en 2026. | LapsMate can't read F1 {jogo}. Of the F1 games, it only reads F1 25, with the 2026 Season Pack and the UDP format set to 2026. |
 
-**⚠️ Por confirmar no jogo:** os nomes dos menus em `aviso.formato`. Os de PT-PT e EN são os de `docs/GRAVAR-SESSAO.md` (nome em português e nome em inglês); os de PT-BR e ES-ES são tradução nossa, ninguém os viu no jogo. Que o formato 2026 só aparece com o 2026 Season Pack também vem daí.
+**⚠️ Por confirmar no jogo:** os nomes dos menus em `aviso.formato` e `aviso.formatoCalado`. Os de PT-PT e EN são os de `docs/GRAVAR-SESSAO.md` (nome em português e nome em inglês); os de PT-BR e ES-ES são tradução nossa, ninguém os viu no jogo. Que o formato 2026 só aparece com o 2026 Season Pack também vem daí.
 
 ## Verificação do PC (`agent/crates/syscheck/src/`)
 
