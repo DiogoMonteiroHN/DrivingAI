@@ -45,8 +45,8 @@ Treino em modo Corrida e corrida em modo Qualificação ficam como hoje.
 | Normal | 3 | 2 | 1 | 1 | 1 | 1 |
 | Mais detalhe | 5 | 3 | 1 | 2 | 1 | 1 |
 
-- **Não contam:** segurança (`Critical`), regras, penalizações, chuva e asa partida (`High`), e respostas ao piloto. Nem o que só serve nesse momento e se diz uma vez: "Janela de paragem aberta." (uma por
-  corrida) e "Volta de saída, aquece os pneus." (uma por paragem: o combustível já podia ter gasto a vez do tema na meta).
+- **Não contam:** segurança (`Critical`), regras, penalizações, chuva e asa partida (`High`), e respostas ao piloto. Nem o que só serve nesse momento e se diz uma vez: "Paramos na volta doze." e "Janela de paragem aberta."
+  (a primeira uma vez por janela, a segunda uma por corrida) e "Volta de saída, aquece os pneus." (uma por paragem: o combustível já podia ter gasto a vez do tema na meta).
 - **Um só limite.** Em corrida manda este orçamento; `max_corner_calls_per_lap` fica só para treino e qualificação.
 - **A última vaga da volta fica para conselhos.** Uma informação que pode esperar (`Low`: distâncias, elogios, leitura de combustível) nunca a gasta.
 - **Quem passa à frente:** prioridade da mensagem, depois a mais antiga (regra de hoje).
@@ -192,7 +192,18 @@ impl Pipeline {
     pub fn take_shadow(&mut self) -> Vec<ShadowLine>;                            // no máximo 256 à espera
 }
 ```
-- Cada função chama os quatro ficheiros sempre na mesma ordem. Assim P1, P3, P4 e P5 não tocam em `lib.rs`.
+- Cada função chama os conselheiros sempre na mesma ordem. Assim P1, P3, P4 e P5 não tocam em `lib.rs`. Hoje são seis: os quatro ficheiros, a chamada às boxes (`conselheiros/boxes.rs`) e os
+  pedidos por voz (`pedidos.rs`).
+- **Um conselheiro que rebenta não cala o engenheiro** (`conselheiros/rede.rs`). Cada chamada apanha o erro (`catch_unwind`), como já se fazia nos extras da volta. Desliga-se só esse, até à sessão seguinte: o estado dele, as
+  ordens em vigor que deu e as frases dele que esperavam na fila deitam-se fora; os outros, o carro ao lado, as bandeiras e o diretor continuam. Fica uma linha no registo que o "Reportar problema" leva
+  (`take_advisor_errors`): que conselheiro foi e o que estava a fazer, nada do piloto.
+  - **O que pode ficar a meio.** O conselheiro corre fora do `Pipeline` e recebe-o por `&mut`: o estado dele perde-se inteiro, mas o que já tinha mudado no `Pipeline` fica. Aceita-se porque só lá mexe por chamadas que acabam o
+    que começam: uma frase entrou na fila ou não entrou, uma marca de "já dito" pode ficar a mais ou a menos (no pior caso uma frase diz-se uma vez a mais, ou cala-se uma vez), e as ordens refazem-se logo.
+  - **Os pedidos por voz** não podem ficar mudos: quem fala ouve "Tens os detalhes no painel.", e o ecrã diz, na língua dele, que os pedidos pararam até à próxima sessão e que a paragem se vê no jogo. "Fala menos" e as outras
+    preferências continuam a funcionar. Uma paragem que tinha pedido esquece-se, e volta a chamá-lo o engenheiro.
+  - "Poupa os pneus" vem do stint, e não do conselheiro dos pneus: se este rebentar, essa ordem continua.
+  - **O que a rede não cobre:** o código comum a todos (o árbitro, as contas da volta, o que junta as respostas) e as leituras que a janela da app faz.
+  - Custa 11 ns por chamada, seis chamadas por pacote (medido a 28/12/2026 no ambiente de desenvolvimento, e não no PC do piloto).
 - `conselheiros_por_ouvir` trata também do que já existe: `CarHealth::unheard`, `TyreWatch`, `RaceFollow`, `Praise` e `Stint` voltam a poder dizer o que não se ouviu.
 - O filtro que já existe antes de `coach.on_progress` e em `lap_closed` ganha `&& !self.prioridades_mandam()`. O P0 devolve `false`; o P1 passa a devolver `em_corrida()`.
   O treinador continua a ser chamado, porque é ele que escolhe a referência.
@@ -216,6 +227,9 @@ Os botões na janela ("Guardar medições para afinar o engenheiro (só neste PC
 O primeiro ato do P0a é conferir `Message`, `DrivingState` e `poll` no `main` e publicar os tipos. A partir daí as partes puras dos outros passos podem começar.
 
 ### Testes
+- `pipeline/src/tests/rede.rs`: cada um dos seis a rebentar em cada momento em que é chamado. Os avisos (carro ao lado, amarela, vermelha) são os mesmos, na mesma volta; só esse se cala, nada do que mandou continua, e volta na sessão
+  seguinte. Nos outros testes a rede não apanha nada: um conselheiro que rebente deita o teste abaixo.
+- `corrida_inteira/estragada.rs`: corridas inteiras com pacotes trocados, repetidos, perdidos, cortados e com valores absurdos, e o piloto a falar pelo meio. Nada rebenta.
 - Frase de 3,4 s com 3,0 s até à travagem não começa; a de 1,2 s que está atrás na fila começa.
 - Um conselho criado a 600 m da travagem ouve-se, e outro criado na reta anterior também. O treinador antigo continua a não falar a mais de 400 m.
 - "Entendido." sai no primeiro momento de reta, sem 2,5 s; um carro ao lado continua a passar à frente. Uma resposta comprida sai, o mais tardar, na reta mais comprida.
@@ -790,8 +804,43 @@ As duas usam as mesmas contas (`Stint::asks`) e a mesma dúvida (`pneus_por_ver`
 8. **"Mais uma volta"** e "não paro nesta volta" passam para a volta seguinte uma paragem pedida para esta (ou para antes). Sem nada pedido, só calam "Última volta da janela" nessa volta.
 9. **Quem disse que fica em pista** não ouve "Última volta da janela: para nesta volta.", até voltar a pedir uma paragem. As outras frases do plano (janela aberta, Safety Car, chuva) continuam.
    **Quem já pediu uma paragem** não ouve "Janela de paragem aberta."; se afinal não para, ouve-a.
+   Também não ouve as ordens do engenheiro (em baixo).
 10. A resposta a um pedido de paragem tem a sua chave (`voice_reply.box`): uma pergunta ou uma frase que não se percebeu não a substituem. Só outra frase sobre a paragem. Ao entrar nas boxes retira-se,
    mas ao que ele pede já lá dentro responde-se.
+
+### A ordem de parar, por iniciativa do engenheiro
+
+Só em corrida, no F1 25 (é quem dá a janela), e só com frases já gravadas nas 4 línguas. Em que volta, decide `engineer/src/stop_orders.rs`; onde se diz, `pipeline/src/conselheiros/boxes.rs`. Antes disto, com uma janela
+de uma volta só ouvia-se "Janela de paragem aberta." e mais nada até ao fim.
+
+1. **Duas voltas antes da volta ideal** do jogo: "Paramos na volta doze.". Uma vez por janela. Se o jogo mudar a volta depois de ele o ouvir, só se diz outra vez se mudou 2 voltas ou mais e ainda faltam pelo menos 2.
+   Mudou só uma: vale a que ele ouviu.
+2. **Na volta ideal, entre 60 % e 85 %:** "Box nesta volta.". Vale para uma janela de uma volta e para uma larga: a volta ideal é a que o jogo recomenda. Se não couber nessa volta, diz-se numa das
+   seguintes, enquanto a janela estiver aberta (ou só na seguinte, se era de uma volta).
+3. **Quem vai ouvir a ordem, ou já a ouviu, não ouve "Janela de paragem aberta.":** eram duas frases a dizer o mesmo. Essa fica para quem não a pode ouvir (disse que fica em pista) e para quem está em modo Qualificação.
+4. **"Última volta da janela: para nesta volta."** continua, só para a primeira paragem, a quem não parou.
+5. **Não parou e os pneus já passaram os 60 %** ("gastos"): "Box nesta volta." outra vez, de duas em duas voltas, no máximo 3 vezes, e nunca nas últimas 3 da corrida.
+6. **O que ele diz manda mais.** "Fico em pista", "afinal não paro" ou outra volta calam logo estas ordens, e tiram-nas da fila, até voltar a pedir. Quem pediu uma volta ouve o lembrete dela, e não a ordem. "Não paro nesta volta", na
+   volta da ordem, passa a paragem para a seguinte.
+7. **Nunca duas vezes na mesma volta**, venha de onde vier. Só a ouve outra vez se perguntar "quando paramos?": é uma resposta. Nunca com o carro nas boxes. Com o Safety Car em pista não se anuncia uma volta que está para vir:
+   vale "Safety Car: aproveita para parar.".
+8. **É do plano, não é segurança.** O carro ao lado, as bandeiras e as penalizações passam à frente. Espera até 10 s por um sítio onde caiba antes da travagem, depois diz-se fora de uma curva, e caduca nos 85 % da volta. Um flashback
+   para antes repõe o que houver a repor.
+9. **Na volta da ordem** calam-se os conselhos de ritmo e de pneus e "levanta o pé antes da curva N", como na volta que ele pediu (regra 2 de cima). "Poupa os pneus" e "Os pneus estão bem." contam os pneus até essa volta.
+10. **Segunda paragem.** Valem as mesmas regras se o jogo der uma janela nova: a volta ideal tem de vir 5 voltas ou mais depois da última paragem **e** da volta ideal que valia antes, antes das 3 últimas, e já ser a mesma na volta anterior.
+    Cinco voltas [nosso] é o que já se trata como uma paragem recente: menos do que isso é a mesma janela a andar um pouco, ou a de quem parou antes dela. Na dúvida não se diz nada.
+    ⚠️ **Por confirmar no jogo** o que a janela passa a ser depois da primeira paragem. Para se saber, a sombra guarda em cada volta depois de parar a janela que o jogo dá (`paragem.janela_depois`: `ideal`, `ultima`,
+    `paragens`, `parou_na`, e `vale`, 1 se as ordens contavam com ela).
+
+O que se ouve sobre parar, em 22 voltas com os pneus a perder 4 % por volta, sem ele parar [sim]:
+
+| Janela do jogo | Volta 10 | Volta 12 | Depois |
+|---|---|---|---|
+| (12, 12) | "Paramos na volta doze." | "Box nesta volta." | "Box nesta volta." na 16 e na 18 |
+| (12, 15) | o mesmo | o mesmo | "Última volta da janela: para nesta volta." na 15, "Box nesta volta." na 17 |
+| (12, 22) | o mesmo | o mesmo | "Box nesta volta." na 16 e na 18 |
+
+### Antes de parares
 
 **O que se vê antes de parar (só factos do jogo, sem conselho; F1 25, em corrida):** a volta que ele pediu, a janela de paragem, os compostos já usados e "Falta usar outro composto" quando a regra dos dois
 compostos se aplica, o pneu mais gasto, o dano na asa, e a asa de agora ao lado da asa escolhida para a paragem. O jogo não diz se aplica essa regra: conta-se com ela só a seco, com pneus da F1 e se
@@ -868,7 +917,7 @@ pub fn announced(recorded: &Recorded) -> Vec<Question>;
 ```
 Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), nunca "colado".
 
-`pipeline/src/pedidos.rs` (novo): recebe `on_driver_said` e guarda a intenção (a volta em que vale) e as últimas 16 mudanças dela, com o sítio de cada uma, para um flashback as desfazer. É o quinto conselheiro. Em `lib.rs` ficam as
+`pipeline/src/pedidos.rs` (novo): recebe `on_driver_said` e guarda a intenção (a volta em que vale) e as últimas 16 mudanças dela, com o sítio de cada uma, para um flashback as desfazer. É o último dos seis conselheiros: o que ele pediu vale mais do que o que os outros iam dizer. Em `lib.rs` ficam as
 ligações. As respostas usam `Message::reply()`, cada pergunta com a sua chave (`voice_reply.fuel`…), e as da paragem com a delas (`voice_reply.box`).
 `Pipeline::escrito(&Message)` dá o texto do ecrã de uma frase; `ultima_resposta()` dá-o logo que ele pergunta; `paragem()` dá os factos de antes de parar.
 `stt`: o modelo é o Parakeet (`model.rs`), num processo à parte (`helper.rs`), carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
@@ -899,10 +948,12 @@ App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a esco
 - O microfone, com um falso: não guarda nada antes do botão nem depois do fim, larga tudo no fim da corrida, abre-se na hora se o que estava preparado falhar, e nunca ficam dois ligados.
 - A voz cala-se ao carregar no botão, menos num aviso crítico; depois de um toque a mesma frase diz-se do princípio, uma vez.
 - Cortado o aviso da paragem e respondido "box" ou "fico em pista", com o reconhecimento a demorar de 0,3 a 3 s: o aviso não se diz outra vez, e a frase a seguir é a resposta. Cortado e "repete": uma vez.
+- `engineer/src/stop_orders.rs` e `pipeline/src/tests/boxes.rs`: a ordem de parar, regra a regra; `corrida_inteira/paragens.rs`: as janelas de uma volta, estreita e até ao fim, nas 4 línguas e nos três níveis de conversa, duas paragens, 5 voltas sem
+  janela, e "fico em pista" antes e depois da ordem.
 - `pipeline/src/tests/pedidos_e_pneus.rs`: tudo o que se cruza com o P4 (a mesma frase uma só vez, a ordem em vigor, o combustível a poupar, a volta da paragem, a paragem daqui a poucas voltas e o flashback que desfaz as duas coisas).
 
 ### O que confirma no jogo
-Quantos ms passam entre o botão e o primeiro som (está no registo que vai em "Reportar problema"), e o acerto com um piloto a falar e o jogo a correr (os testes usam vozes sintéticas); se `next_front_wing` muda quando ele mexe na asa no
+O que a janela de paragem passa a ser depois da primeira paragem (a sombra `paragem.janela_depois` guarda-o). Quantos ms passam entre o botão e o primeiro som (está no registo que vai em "Reportar problema"), e o acerto com um piloto a falar e o jogo a correr (os testes usam vozes sintéticas); se `next_front_wing` muda quando ele mexe na asa no
 menu das boxes; e se a regra dos dois compostos se aplica nas corridas em que o jogo dá uma janela de paragem.
 
 ---
@@ -1384,7 +1435,8 @@ Cada linha tem o seu teste (`pipeline/src/tests/juntas.rs` e `energia.rs`):
 | Falta combustível: ouviu a ordem na meta, ou como resposta à pergunta com a frase já à espera | "Travaste cedo." não se diz. "Passaste devagar." só numa curva onde não se mandou levantar o pé |
 | Mandou-se poupar os pneus | O mesmo com "Travaste cedo." e "Aceleraste tarde." |
 | A ordem de poupar nasce na mesma meta do anúncio de uma curva | Só a ordem, se ela calava o conselho dessa curva. Se não calava, as duas |
-| Última volta da janela | "Overtake disponível." sem o sítio, e nada do que uma curva custou |
+| Última volta da janela, ou a volta em que o engenheiro manda parar | "Overtake disponível." sem o sítio, e nada do que uma curva custou |
+| O engenheiro anunciou a 12 e ele disse "vou parar na treze" | "Box nesta volta." só na 13: é o lembrete dele |
 | "Última volta da janela: para nesta volta." e "Com esta chuva, trava mais cedo." à espera ao mesmo tempo | Primeiro a ordem de parar. O conselho de chuva só passa à frente quando corta uma frase ou o intervalo a seguir a ela, que a ordem respeita. **É o único que dá a vez:** carro lento, bandeira azul, penalização, limites de pista ou dano saem antes da ordem de parar, mesmo que ela tenha chegado primeiro |
 | "Onde estou a perder tempo?" logo a seguir ao que uma curva custou | A resposta conta com essa passagem. Antes disto podia ouvir "Tens os detalhes no painel.", com o ecrã a dizer que perdia pouco em todas |
 | "Não dá para travar mais tarde na curva 1", a seguir a ouvir que travou cedo lá | "Entendido.", e até ao fim da corrida não se fala dessa curva, a não ser que ele pergunte |
@@ -1612,4 +1664,5 @@ Depois comprime o ficheiro `.dai` em zip e envia-o. São 300 a 400 MB antes de c
 
 **Fica para outro dia, porque não cabe em 10 minutos**
 - Uma corrida de 5 voltas com carros: é a única forma de ver o Overtake a ficar disponível.
+- Uma corrida com duas paragens, com a app aberta: mostra que janela dá o jogo depois da primeira. Fica na sombra, em `paragem.janela_depois`.
 - 3 voltas a fundo e 3 a levantar 50 metros em todas as travagens fortes: mede quanto combustível e bateria se poupam, quanto tempo custa e se a asa ativa se fecha.
