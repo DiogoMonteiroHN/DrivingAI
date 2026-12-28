@@ -172,6 +172,7 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 
 ## Histórico (PRs juntados ao `main`, mais recentes primeiro)
 
+- 2026-12-28 · [#508](https://github.com/DiogoMonteiroHN/DrivingAI/pull/508) — App 0.2.5: chamar às boxes, mais respostas e ouvir com menos memória
 - 2026-12-28 · [#507](https://github.com/DiogoMonteiroHN/DrivingAI/pull/507) — Publicar a app em ensaio, e só depois para todos
 - 2026-12-28 · [#506](https://github.com/DiogoMonteiroHN/DrivingAI/pull/506) — Progresso: quatro frases da 0.2.5 gravadas nas 4 línguas
 - 2026-12-28 · [#505](https://github.com/DiogoMonteiroHN/DrivingAI/pull/505) — Voz: os quatro fins de "o que uma curva acabou de custar", nas 4 línguas
@@ -211,4 +212,3 @@ Estado detalhado e como continuar: [`ESTADO.md`](ESTADO.md) · forma de trabalha
 - 2026-12-25 · [#471](https://github.com/DiogoMonteiroHN/DrivingAI/pull/471) — Progresso e estado: PC ligado com 2FA em produção
 - 2026-12-25 · [#470](https://github.com/DiogoMonteiroHN/DrivingAI/pull/470) — Conta: entrar no site com o código já não desliga o PC
 - 2026-12-25 · [#469](https://github.com/DiogoMonteiroHN/DrivingAI/pull/469) — Conta: o segundo passo decide-se pelo servidor, não pelo cookie
-- 2026-12-25 · [#467](https://github.com/DiogoMonteiroHN/DrivingAI/pull/467) — Site: a curva onde mais varias, o ritmo dos pneus e travagens mal medidas de fora
