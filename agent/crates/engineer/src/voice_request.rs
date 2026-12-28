@@ -203,9 +203,13 @@ const PT: &[(&str, Act)] = &[
     ("modo quali", Act::Cmd("modo qualificação")),
     ("modo atacar", Act::Cmd("modo atacar")),
     ("modo ataque", Act::Cmd("modo atacar")),
+    // Ouvido em vez de "modo atacar" (Windows, 28/12/2026). Só com "modo": "atacado" sozinho é outra coisa.
+    ("modo atacado", Act::Cmd("modo atacar")),
     ("modo defender", Act::Cmd("modo defender")),
     ("modo defesa", Act::Cmd("modo defender")),
     ("poupar pneus", Act::Cmd("modo poupar pneus")),
+    // Ouvido em vez de "modo poupar pneus", com ruído, em 3 gravações de teste. Também só com "modo".
+    ("modo culpar pneus", Act::Cmd("modo poupar pneus")),
     ("poupa os pneus", Act::Cmd("modo poupar pneus")),
     ("poupar combustivel", Act::Cmd("modo poupar combustível")),
     ("poupa combustivel", Act::Cmd("modo poupar combustível")),
@@ -875,6 +879,32 @@ mod tests {
 
     fn pt(t: &str) -> VoiceRequest {
         interpret(t, Lingua::PtPt)
+    }
+
+    /// O que o Parakeet escreveu, com ruído, em vez de um modo (gravações de teste, 28/12/2026).
+    #[test]
+    fn modes_heard_as_another_word() {
+        for l in [Lingua::PtPt, Lingua::PtBr] {
+            let ouve = |t| interpret(t, l);
+            assert_eq!(ouve("Modo Atacado."), VoiceRequest::Command("modo atacar"));
+            assert_eq!(
+                ouve("Modo culpar pneus."),
+                VoiceRequest::Command("modo poupar pneus")
+            );
+            // Sem "modo", a negar, a perguntar ou sobre outro carro, não muda nada.
+            for t in [
+                "Fui atacado na curva três.",
+                "Estou a ser atacado.",
+                "Não podes culpar os pneus.",
+                "Culpar pneus não ajuda.",
+                "Não quero o modo atacado.",
+                "Modo atacado?",
+                "O da frente está em modo atacado.",
+            ] {
+                let r = ouve(t);
+                assert!(!matches!(r, VoiceRequest::Command(_)), "{l:?} {t:?}: {r:?}");
+            }
+        }
     }
 
     #[test]
