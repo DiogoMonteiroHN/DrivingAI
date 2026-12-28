@@ -7,7 +7,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 
 ## Latência e recursos
 - Os avisos durante a volta são decididos LOCALMENTE por regras (sem LLM): objetivo < 100 ms do evento à voz.
-- Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais.
+- Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais. O reconhecimento de voz corre num processo à parte, que passa dos 100 MB: limite por decidir (`docs/PLANO.md`).
 - TTS local (Piper; Kokoro como opção) ou frases pré-geradas em cache. STT só enquanto o botão de push-to-talk está carregado.
 
 ## Preferências de voz

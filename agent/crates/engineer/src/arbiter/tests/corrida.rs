@@ -849,6 +849,33 @@ fn safety_and_rules_do_not_wait_for_a_phrase_that_can() {
 
 /// O conselho cortado diz-se outra vez do princípio, uma vez só, e passa atrás do que chegou primeiro.
 #[test]
+fn a_reply_that_yields_does_not_delay_a_warning() {
+    let p = DriverPrefs::default();
+    let speaking = |now, on| DrivingState {
+        speaking: on,
+        ..em_corrida(now)
+    };
+    let regra = |now| msg("limites", Topic::TrackLimits, Priority::High, now);
+    for (cede, logo) in [(true, true), (false, false)] {
+        // A meio dela, e no intervalo a seguir.
+        for acabou in [false, true] {
+            let mut a = Arbiter::new();
+            let r = msg("resposta", Topic::Safety, Priority::High, 0);
+            a.push(r.yielding(cede).reply(), &p);
+            assert!(a.poll(em_corrida(0), &p).is_some());
+            if acabou {
+                a.finished_speaking(900);
+            }
+            a.push(regra(1_000), &p);
+            let diz = a.poll(speaking(1_000, !acabou), &p);
+            assert_eq!(diz.is_some(), logo, "{cede} {acabou}");
+            // A que se cortou volta: quem a pediu ainda não a ouviu.
+            assert_eq!(a.waiting("resposta"), logo && !acabou, "{cede} {acabou}");
+        }
+    }
+}
+
+#[test]
 fn advice_cut_by_a_penalty_is_said_again_once() {
     let p = DriverPrefs::default();
     let mut a = arbitro();

@@ -1,8 +1,8 @@
-//! Reconhecimento de fala local com o Whisper (whisper.cpp, só CPU).
+//! Reconhecimento de fala local com o Parakeet (transcribe.cpp, só CPU).
 
 use std::path::Path;
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use transcribe_cpp::{Error, Model, RunOptions, SessionOptions};
 
 use crate::{MAX_SECS, MIN_SECS, SAMPLE_RATE};
 
@@ -10,38 +10,36 @@ use crate::{MAX_SECS, MIN_SECS, SAMPLE_RATE};
 pub enum SttError {
     /// O modelo não existe ou não confere.
     Model(String),
-    /// O whisper.cpp falhou.
-    Whisper(String),
+    /// A biblioteca falhou.
+    Engine(String),
+    /// O processador não tem as instruções de que a biblioteca precisa (ver [`crate::cpu`]).
+    Processor,
 }
 
 impl std::fmt::Display for SttError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SttError::Model(e) => write!(f, "modelo de voz: {e}"),
-            SttError::Whisper(e) => write!(f, "reconhecimento de voz: {e}"),
+            SttError::Engine(e) => write!(f, "reconhecimento de voz: {e}"),
+            SttError::Processor => {
+                write!(f, "reconhecimento de voz: este processador é antigo demais")
+            }
         }
     }
 }
 
 impl std::error::Error for SttError {}
 
-/// Threads do reconhecimento: poucas, para não tirar CPU ao jogo (o reconhecimento só corre
-/// depois de o piloto largar o botão, e dura menos de um segundo com o modelo tiny).
-pub const THREADS: i32 = 2;
+/// Threads do reconhecimento: uma, para tirar o menos possível ao jogo (só corre depois de o piloto largar o
+/// botão). O texto é o mesmo com duas; o que muda é o tempo (medido em `docs/ESTADO.md`, em Linux).
+pub const THREADS: i32 = 1;
 
-/// Acima disto, o Whisper acha que não houve fala: não se usa o texto (evita "ouvir"
-/// pedidos no ruído do motor).
-const MAX_NO_SPEECH: f32 = 0.6;
-
-/// Palavras no máximo numa resposta do Whisper (um pedido ao rádio tem poucas).
-const MAX_TOKENS: i32 = 40;
-
-/// Som demasiado baixo (RMS) para ser fala: nem se chama o Whisper.
+/// Som demasiado baixo (RMS) para ser fala: nem se chama a biblioteca.
 const MIN_RMS: f32 = 0.003;
 
-/// Código de língua do Whisper para a língua da voz ("pt-PT", "pt-BR" → "pt"; "es-ES" →
-/// "es"; "en-GB" → "en"). Desconhecida: português (a língua da app).
-pub fn whisper_language(code: &str) -> &'static str {
+/// Código de língua do modelo para a língua da voz ("pt-PT", "pt-BR" → "pt"; "es-ES" → "es";
+/// "en-GB" → "en"). Desconhecida: português (a língua da app).
+pub fn model_language(code: &str) -> &'static str {
     let c = code.to_ascii_lowercase();
     if c.starts_with("es") {
         "es"
@@ -52,44 +50,9 @@ pub fn whisper_language(code: &str) -> &'static str {
     }
 }
 
-/// Pedidos que o engenheiro sabe responder, ditos como o piloto os diria (dá contexto ao
-/// Whisper: não é o que o piloto disse).
-///
-/// A lista é curta de propósito. Com as perguntas inteiras ("quanto combustível tenho?"), o
-/// modelo pequeno repetia-se ou punha palavras da lista no que o piloto disse, e deixava de
-/// perceber pedidos que já percebia. Das perguntas só ficam as palavras que importam, e no
-/// início: com elas no fim, percebia pior as frases gravadas.
-pub fn vocabulary(code: &str) -> &'static str {
-    match code.to_ascii_lowercase().as_str() {
-        "pt-br" => {
-            "Rádio da equipe. Box, vou parar, combustível, pneus, bateria, última volta, carro da \
-             frente, carro de trás. Modo corrida, modo classificação, modo atacar, modo defender, \
-             economizar pneus, economizar combustível, só o essencial, fala mais devagar, \
-             fala mais alto, repete, qual é a minha melhor volta?"
-        }
-        c if c.starts_with("es") => {
-            "Radio del equipo. Box, voy a parar, combustible, neumáticos, batería, última vuelta, \
-             coche de delante, coche de detrás. Modo carrera, modo clasificación, modo atacar, \
-             modo defender, cuidar los neumáticos, ahorrar combustible, solo lo esencial, habla \
-             más despacio, habla más alto, repite, ¿cuál es mi mejor vuelta?"
-        }
-        c if c.starts_with("en") => {
-            "Team radio. Box, I want to stop, fuel, tyres, battery, last lap, car ahead, car behind. Race \
-             mode, qualifying mode, attack mode, defend mode, save the tyres, save fuel, \
-             essentials only, speak slower, speak louder, repeat, what's my best lap?"
-        }
-        _ => {
-            "Rádio da equipa. Box, vou parar, combustível, pneus, bateria, última volta, carro da \
-             frente, carro de trás. Modo corrida, modo qualificação, modo atacar, modo defender, \
-             poupar pneus, poupar combustível, só o essencial, fala mais devagar, \
-             fala mais alto, repete, qual é a minha melhor volta?"
-        }
-    }
-}
-
 /// O modelo carregado.
 pub struct Recognizer {
-    ctx: WhisperContext,
+    model: Model,
 }
 
 impl std::fmt::Debug for Recognizer {
@@ -98,10 +61,10 @@ impl std::fmt::Debug for Recognizer {
     }
 }
 
-/// O whisper.cpp escreve muito no stderr: desliga-se uma vez.
+/// A biblioteca escreve no stderr o que vai fazendo: desliga-se antes da primeira chamada.
 fn quiet_logs() {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(whisper_rs::install_logging_hooks);
+    ONCE.call_once(transcribe_cpp::disable_logging);
 }
 
 impl Recognizer {
@@ -113,93 +76,65 @@ impl Recognizer {
         Self::load_verified(path)
     }
 
-    /// Carrega um modelo que quem chama já conferiu ([`crate::model::verify`]) e que não
-    /// mudou desde então (mesmo tamanho e data).
+    /// Carrega um modelo que quem chama já conferiu (ver [`crate::model::Verified`]).
     pub fn load_verified(path: &Path) -> Result<Self, SttError> {
+        if !crate::cpu::supported() {
+            return Err(SttError::Processor);
+        }
         quiet_logs();
-        let mut params = WhisperContextParameters::default();
-        params.use_gpu(false);
-        let p = path
-            .to_str()
-            .ok_or_else(|| SttError::Model("caminho com caracteres inválidos".into()))?;
-        let ctx = WhisperContext::new_with_params(p, params)
-            .map_err(|e| SttError::Model(e.to_string()))?;
-        Ok(Self { ctx })
+        let model = Model::load(path).map_err(|e| SttError::Model(e.to_string()))?;
+        Ok(Self { model })
     }
 
     /// Texto do que foi dito (mono, 16 kHz, `[-1, 1]`), na língua `code` da voz. Vazio se
-    /// não houve fala (silêncio, só ruído, curto demais). Só os primeiros
-    /// [`MAX_SECS`] segundos contam.
+    /// não houve fala (silêncio, só ruído, curto demais) ou se não se percebeu. Só os
+    /// primeiros [`MAX_SECS`] segundos contam.
     pub fn transcribe(&self, samples: &[f32], code: &str) -> Result<String, SttError> {
         let max = (MAX_SECS * SAMPLE_RATE) as usize;
         let samples = &samples[..samples.len().min(max)];
         if (samples.len() as f32) < MIN_SECS * SAMPLE_RATE as f32
+            || !samples.iter().all(|s| s.is_finite())
             || rms(samples) < MIN_RMS
             || !looks_like_speech(samples)
         {
             return Ok(String::new());
         }
-        // O Whisper precisa de pelo menos 1 s: completa com silêncio.
-        let mut padded;
-        let audio = if samples.len() < SAMPLE_RATE as usize + SAMPLE_RATE as usize / 10 {
-            padded = samples.to_vec();
-            padded.resize(SAMPLE_RATE as usize + SAMPLE_RATE as usize / 10, 0.0);
-            &padded[..]
-        } else {
-            samples
+        self.run(samples, code).map(|t| clean(&t))
+    }
+
+    /// Faz uma conta com um segundo de silêncio. O ficheiro do modelo só vem do disco à medida
+    /// que é preciso: assim vem todo agora, e não na primeira pergunta.
+    pub fn warm_up(&self) -> Result<(), SttError> {
+        self.run(&[0.0; SAMPLE_RATE as usize], "pt").map(drop)
+    }
+
+    fn run(&self, samples: &[f32], code: &str) -> Result<String, SttError> {
+        let engine = |e: Error| SttError::Engine(e.to_string());
+        let mut session = self
+            .model
+            .session_with(&SessionOptions {
+                n_threads: THREADS,
+                ..Default::default()
+            })
+            .map_err(engine)?;
+        let options = RunOptions {
+            language: Some(model_language(code).into()),
+            ..Default::default()
         };
-        let mut state = self
-            .ctx
-            .create_state()
-            .map_err(|e| SttError::Whisper(e.to_string()))?;
-        let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        p.set_language(Some(whisper_language(code)));
-        p.set_n_threads(THREADS);
-        p.set_translate(false);
-        p.set_no_context(true);
-        p.set_single_segment(true);
-        p.set_no_timestamps(true);
-        p.set_print_special(false);
-        p.set_print_progress(false);
-        p.set_print_realtime(false);
-        p.set_print_timestamps(false);
-        p.set_suppress_blank(true);
-        p.set_suppress_nst(true);
-        // Sem novas tentativas a temperaturas mais altas: mais rápido e não inventa.
-        p.set_temperature(0.0);
-        p.set_temperature_inc(0.0);
-        // O codificador do Whisper trabalha sempre sobre 30 s de som; uma pergunta ao rádio
-        // tem 1 a 3 s. Encurtar a janela ao tamanho da fala (50 posições por segundo, mais
-        // folga) corta o tempo de CPU para menos de metade.
-        let ctx = ((audio.len() as f32 / SAMPLE_RATE as f32) * 50.0).ceil() as i32 + 64;
-        p.set_audio_ctx(ctx.min(1500));
-        // Um pedido ao rádio é curto: sem isto, a janela curta faz o Whisper repetir a frase.
-        p.set_max_tokens(MAX_TOKENS);
-        // O vocabulário dos pedidos (os que o engenheiro sabe responder) ajuda o modelo
-        // pequeno a acertar nas palavras.
-        p.set_initial_prompt(vocabulary(code));
-        state
-            .full(p, audio)
-            .map_err(|e| SttError::Whisper(e.to_string()))?;
-        let mut text = String::new();
-        for i in 0..state.full_n_segments() {
-            let Some(seg) = state.get_segment(i) else {
-                continue;
-            };
-            if seg.no_speech_probability() > MAX_NO_SPEECH {
-                continue;
+        match session.run(samples, &options) {
+            Ok(t) => Ok(t.text),
+            // Começou a repetir-se ou ficou a meio: não se sabe o que o piloto disse.
+            Err(Error::OutputRepetition { .. } | Error::OutputTruncated { .. }) => {
+                Ok(String::new())
             }
-            if let Ok(t) = seg.to_str_lossy() {
-                text.push_str(&t);
-            }
+            Err(e) => Err(engine(e)),
         }
-        Ok(clean(&text))
     }
 }
 
 /// A fala tem altos e baixos (sílabas e pausas); um ruído constante (motor, ventoinha,
-/// chiado) não. Sem esta diferença, o Whisper tende a "ouvir" as palavras do vocabulário no
-/// ruído. Compara a energia das janelas mais fortes com a das mais fracas (30 ms cada).
+/// chiado) não. Sem esta diferença, o modelo pode "ouvir" palavras no ruído. Compara a energia
+/// das janelas mais fortes com a das mais fracas (30 ms cada).
 fn looks_like_speech(s: &[f32]) -> bool {
     const FRAME: usize = 480;
     let mut e: Vec<f32> = s
@@ -227,8 +162,9 @@ fn rms(s: &[f32]) -> f32 {
     (s.iter().map(|x| f64::from(*x) * f64::from(*x)).sum::<f64>() / s.len() as f64).sqrt() as f32
 }
 
-/// Tira o que o Whisper põe à volta do texto ("[música]", "(ruído)", espaços) e corta o
-/// tamanho (um pedido ao rádio é curto).
+/// Tira o que não é fala ("[música]", "(ruído)", espaços) e corta o tamanho (um pedido ao rádio
+/// é curto). Numa palavra só, o modelo às vezes escreve noutro alfabeto ("Бокс." por "box"): fica
+/// como veio, que quem interpreta o pedido (`drivingai_engineer::voice_request`) sabe lê-lo.
 fn clean(t: &str) -> String {
     let mut out = String::new();
     let mut depth = 0u32;
@@ -269,7 +205,7 @@ fn without_loop(t: &str) -> String {
     words[..once].join(" ")
 }
 
-/// O Whisper às vezes repete a frase ("modo corrida, modo corrida, modo corrida"): fica cada
+/// O modelo pode repetir a frase ("modo corrida, modo corrida, modo corrida"): fica cada
 /// parte (separada por pontuação) só uma vez, pela ordem.
 fn without_repeats(t: &str) -> String {
     let mut seen: Vec<String> = Vec::new();
@@ -302,18 +238,19 @@ fn without_repeats(t: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use drivingai_engineer::{Lingua, VoiceRequest, voice_request::interpret};
 
     #[test]
     fn languages() {
-        assert_eq!(whisper_language("pt-PT"), "pt");
-        assert_eq!(whisper_language("pt-BR"), "pt");
-        assert_eq!(whisper_language("es-ES"), "es");
-        assert_eq!(whisper_language("en-GB"), "en");
-        assert_eq!(whisper_language("fr-FR"), "pt");
+        assert_eq!(model_language("pt-PT"), "pt");
+        assert_eq!(model_language("pt-BR"), "pt");
+        assert_eq!(model_language("es-ES"), "es");
+        assert_eq!(model_language("en-GB"), "en");
+        assert_eq!(model_language("fr-FR"), "pt");
     }
 
     #[test]
-    fn cleans_whisper_markers() {
+    fn cleans_what_is_not_speech() {
         assert_eq!(clean("  [Música] Modo corrida. (ruído) "), "Modo corrida.");
         assert_eq!(clean("a\u{7}b"), "ab");
         assert_eq!(clean(&"x".repeat(1000)).len(), 300);
@@ -350,59 +287,13 @@ mod tests {
     }
 
     #[test]
-    fn every_language_has_a_vocabulary() {
-        for c in ["pt-PT", "pt-BR", "es-ES", "en-GB"] {
-            assert!(vocabulary(c).len() > 50);
+    fn other_alphabets_go_through_as_they_came() {
+        for t in ["Бокс.", "Às boxes já, não ouvi.", "¿Cuánto falta? ¡Ñoño!"] {
+            assert_eq!(clean(t), t);
         }
-        assert_ne!(vocabulary("pt-PT"), vocabulary("pt-BR"));
-    }
-
-    /// O que se diz ao Whisper que o piloto pode pedir é mesmo o que o engenheiro percebe.
-    #[test]
-    fn everything_in_the_vocabulary_is_understood() {
-        use drivingai_engineer::voice_request::{Question, VoiceRequest, interpret};
-        use drivingai_engineer::{DriverPrefs, Lingua, PrefChange};
-        for (code, lingua) in [
-            ("pt-PT", Lingua::PtPt),
-            ("pt-BR", Lingua::PtBr),
-            ("es-ES", Lingua::EsEs),
-            ("en-GB", Lingua::EnGb),
-        ] {
-            let (_, pedidos) = vocabulary(code).split_once(". ").unwrap();
-            let mut perguntas = Vec::new();
-            let mut paragem = 0;
-            for t in pedidos.split_inclusive([',', '.', '?']) {
-                let t = t.trim().trim_end_matches([',', '.']);
-                match interpret(t, lingua) {
-                    VoiceRequest::Ask(q) => perguntas.push(q),
-                    VoiceRequest::BoxNow | VoiceRequest::WantsStop => paragem += 1,
-                    VoiceRequest::Repeat | VoiceRequest::Command(_) => {}
-                    VoiceRequest::Free(t) => assert_ne!(
-                        DriverPrefs::default().apply_command(&t),
-                        PrefChange::NotUnderstood,
-                        "{code}: {t}"
-                    ),
-                    r => panic!("{code}: {t:?} → {r:?}"),
-                }
-            }
-            for q in [
-                Question::Fuel,
-                Question::Tyres,
-                Question::Battery,
-                Question::LastLap,
-                Question::BestLap,
-                Question::GapAhead,
-                Question::GapBehind,
-            ] {
-                assert!(
-                    perguntas.contains(&q),
-                    "{code}: falta {q:?} em {perguntas:?}"
-                );
-            }
-            assert_eq!(paragem, 2, "{code}");
-            // Mais comprida do que isto, o modelo pequeno começa a repetir-se.
-            assert!(vocabulary(code).chars().count() <= 320, "{code}");
-        }
+        // Quem interpreta o pedido lê o que daqui sai.
+        let heard = clean("Бокс, бокс.");
+        assert_eq!(interpret(&heard, Lingua::PtPt), VoiceRequest::BoxNow);
     }
 
     #[test]

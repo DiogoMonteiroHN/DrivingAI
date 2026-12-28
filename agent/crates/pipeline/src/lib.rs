@@ -22,6 +22,7 @@ use drivingai_engineer::spotter::{
 };
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
+use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LapFacts, LiveCoach,
     Message, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -240,6 +241,10 @@ pub struct Pipeline {
     plano_a_falar: bool,
     /// Cortar a voz da conversa já (o plano estava a falar e a partida começou).
     cortar_conversa: bool,
+    /// Ele carregou no botão a meio de uma frase ([`Self::carregou`]): a app cala-a já…
+    calar: bool,
+    /// …e ainda não se sabe se vai falar ou se foi um toque.
+    calada: bool,
     /// Último setup do carro do piloto (pacote Car Setups).
     setup: Option<drivingai_telemetry_f1::CarSetup>,
     /// A asa da frente escolhida para a próxima paragem ([`Self::next_front_wing`]).
@@ -576,6 +581,8 @@ pub enum TalkSource {
 pub const DEFAULT_TALK_ACTION: u8 = 1;
 /// Quanto tempo uma repetição pedida pelo piloto espera por uma reta (ms).
 const REPEAT_TTL_MS: u64 = 15_000;
+/// Depois de ele carregar no botão, em quanto tempo já se sabe se fala ou se foi um toque (ms).
+const ATE_SE_SABER_MS: u64 = 1_000;
 /// Em corrida, uma resposta vale pelo menos uma volta e mais isto (ms): numa pista comprida, a reta onde
 /// ela cabe pode só voltar daqui a uma volta.
 const FOLGA_RESPOSTA_MS: u64 = 10_000;
@@ -800,6 +807,8 @@ impl Pipeline {
             viu_a_meta: false,
             plano_a_falar: false,
             cortar_conversa: false,
+            calar: false,
+            calada: false,
             setup: None,
             proxima_asa: None,
             desgaste: drivingai_engineer::WearLearner::new(),
@@ -863,9 +872,7 @@ impl Pipeline {
         if self.talk_source != TalkSource::Wheel {
             return;
         }
-        if let Some(ev) = self.ptt.on_button(down, now_ms) {
-            self.on_talk(ev, now_ms);
-        }
+        self.on_button(down, now_ms);
     }
 
     /// Passagem do tempo para o botão do volante sem pacotes do jogo (menu, pausa): o
@@ -951,6 +958,11 @@ impl Pipeline {
     /// A sessão é uma corrida (os briefings parados não se dizem nas paragens nas boxes).
     pub fn is_race(&self) -> bool {
         matches!(self.session_kind, SessionKind::Race)
+    }
+
+    /// O engenheiro está a falar.
+    pub fn speaking(&self, now_ms: u64) -> bool {
+        now_ms < self.speaking_until_ms
     }
 
     /// A voz está a dizer um aviso crítico: um `TalkStart` não o corta.
@@ -1472,12 +1484,16 @@ impl Pipeline {
             && let Event::Buttons { status } = e.event
         {
             let down = buttons::is_udp_action_pressed(status, self.talk_action);
-            if let Some(ev) = self.ptt.on_button(down, now_ms) {
-                self.on_talk(ev, now_ms);
-            }
+            self.on_button(down, now_ms);
         }
         if let Some(ev) = self.ptt.tick(now_ms) {
             self.on_talk(ev, now_ms);
+        }
+        // Calou-se a voz, e o botão desapareceu antes de se saber o que ele queria (o volante desligou-se): o
+        // aviso que se estava a dizer volta a dizer-se.
+        if self.calada && !self.ptt.pressed() {
+            self.calada = false;
+            self.cortou(now_ms);
         }
         // Fim da sessão dito pelo jogo: resumo já (com as voltas ainda todas aqui).
         if let Packet::Event(e) = packet
@@ -1598,7 +1614,7 @@ impl Pipeline {
             .current_samples()
             .last()
             .map_or(f32::NAN, |s| s.distance_m);
-        let speaking = now_ms < self.speaking_until_ms;
+        let speaking = self.speaking(now_ms);
         if !speaking && self.speaking_until_ms != 0 {
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;
@@ -2324,10 +2340,10 @@ impl Pipeline {
 
     /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
     /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora, e a uma pergunta
-    /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. `false`: não há
-    /// nada para repetir.
+    /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. "Não percebi,
+    /// podes repetir?" não conta: quem a ouve e diz "repete" quer a de antes. `false`: não há nada para repetir.
     fn repeat_last(&mut self, now_ms: u64) -> bool {
-        let Some(last) = self.said.last() else {
+        let Some(last) = self.said.iter().rfind(|s| s.text != NOT_UNDERSTOOD) else {
             // Sessão nova ou tudo desfeito por um flashback.
             return false;
         };
@@ -2402,32 +2418,71 @@ impl Pipeline {
         self.ptt.blocks_engineer()
     }
 
+    fn on_button(&mut self, down: bool, now_ms: u64) {
+        let antes = self.ptt.pressed();
+        if let Some(ev) = self.ptt.on_button(down, now_ms) {
+            self.on_talk(ev, now_ms);
+        } else if !antes && self.ptt.pressed() {
+            self.carregou(now_ms);
+        }
+    }
+
+    /// Carregou no botão a meio de uma frase: cala-se já, sem esperar para saber se é um toque. Pelas colunas,
+    /// a voz do engenheiro no princípio da gravação parecia a dele (ver `onset`, na `stt`), e a ordem que ele
+    /// desse não se aceitava. Um aviso crítico acaba de ser dito, e a voz da conversa só pára quando ele falar.
+    fn carregou(&mut self, now_ms: u64) {
+        let frase = self.arbiter.current_priority();
+        if self.speaking(now_ms) && frase.is_some_and(|p| p != Priority::Critical) {
+            (self.calar, self.calada) = (true, true);
+            // Não acaba por si antes de se saber o que ele quer.
+            self.speaking_until_ms = self.speaking_until_ms.max(now_ms + ATE_SE_SABER_MS);
+        }
+    }
+
+    /// A app deve calar já a voz: ele carregou no botão para falar.
+    pub fn take_hush(&mut self) -> bool {
+        std::mem::take(&mut self.calar)
+    }
+
+    /// Ele cortou o que se estava a dizer (se não for crítico).
+    fn cortou(&mut self, now_ms: u64) {
+        if self.speaking_until_ms == 0
+            || self.arbiter.current_priority() == Some(Priority::Critical)
+        {
+            return;
+        }
+        // Em corrida, de um aviso (segurança, regras, chuva, Safety Car) ele não ouviu o fim: volta a
+        // dizer-se. O que ele pediu, não.
+        let racing = self.em_corrida();
+        let aviso = |m: &Message| {
+            let pedida = pedidos::e_resposta(&m.key) || m.key == REPETE;
+            let importa =
+                m.priority == Priority::High || m.topic.mandatory() && m.priority != Priority::Low;
+            racing && importa && !pedida
+        };
+        self.arbiter.driver_cuts(now_ms, aviso);
+        self.speaking_until_ms = 0;
+        self.speaking_topic = None;
+    }
+
     fn on_talk(&mut self, ev: PttEvent, now_ms: u64) {
+        let calada = std::mem::take(&mut self.calada);
         match ev {
             PttEvent::TalkStart => {
                 // O piloto vai falar: a voz do engenheiro pára (quem chama corta o áudio),
                 // exceto um aviso crítico, que acaba de ser dito.
-                let critical = self.arbiter.current_priority() == Some(Priority::Critical);
-                if self.speaking_until_ms != 0 && !critical {
+                if !self.saying_critical()
+                    && let Some(t) = self.speaking_topic.take()
+                {
                     // Cortou a frase a meio: conta para aprender com o uso.
-                    if let Some(t) = self.speaking_topic.take() {
-                        self.usage.cut(t);
-                    }
-                    // Em corrida, de um aviso (segurança, regras, chuva, Safety Car) ele não ouviu o fim:
-                    // volta a dizer-se. O que ele pediu, não.
-                    let racing = self.em_corrida();
-                    let aviso = |m: &Message| {
-                        let pedida = pedidos::e_resposta(&m.key) || m.key == REPETE;
-                        let importa = m.priority == Priority::High
-                            || m.topic.mandatory() && m.priority != Priority::Low;
-                        racing && importa && !pedida
-                    };
-                    self.arbiter.driver_cuts(now_ms, aviso);
-                    self.speaking_until_ms = 0;
-                    self.speaking_topic = None;
+                    self.usage.cut(t);
                 }
+                self.cortou(now_ms);
             }
             PttEvent::TalkEnd { .. } => {
+                if calada {
+                    self.cortou(now_ms);
+                }
                 // A seguir vem a resposta à pergunta: as dicas esperam o intervalo normal. Um
                 // aviso crítico que ainda se está a dizer não acabou: ninguém o pode cortar.
                 if self.arbiter.current_priority() != Some(Priority::Critical)
@@ -2438,7 +2493,11 @@ impl Pipeline {
                 self.arbiter.driver_done(now_ms);
             }
             PttEvent::Repeat => {
-                if self.said.is_empty() {
+                // Já se calou: diz-se do princípio, sem esperar pelo tempo que lhe faltava.
+                if calada {
+                    self.cortou(now_ms);
+                }
+                if self.said.iter().all(|s| s.text == NOT_UNDERSTOOD) {
                     // Nada para repetir: o toque nem se anuncia.
                     return;
                 }
@@ -3379,6 +3438,7 @@ impl Pipeline {
         self.pos = None;
         self.map_lap = None;
         self.ptt.reset();
+        (self.calar, self.calada) = (false, false);
         self.talk_events.clear();
         self.hub.publish_map(&TrackMap::default());
         self.map_version = self.map_version.wrapping_add(1);

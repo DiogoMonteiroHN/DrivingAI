@@ -362,6 +362,13 @@ pub fn pc_basico(dir: &Path) -> (Option<usize>, Option<f64>, Option<f64>) {
     (nucleos, ram, disco)
 }
 
+/// Memória livre agora, em bytes (`None` se não se conseguir ler).
+pub fn memoria_livre() -> Option<u64> {
+    let mut sys = sysinfo::System::new().ok()?;
+    sys.refresh_memory();
+    Some(sys.available_memory()).filter(|b| *b > 0)
+}
+
 /// Caminho absoluto sem o prefixo `\\?\` do Windows (que o `canonicalize` põe e que os
 /// pontos de montagem `C:\` não têm).
 pub fn absolute_plain(dir: &Path) -> std::path::PathBuf {

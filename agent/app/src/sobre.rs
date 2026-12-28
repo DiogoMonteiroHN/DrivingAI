@@ -121,6 +121,32 @@ mod tests {
             assert!(p.textos.iter().all(|&i| i < l.textos.len()));
         }
         assert!(licenca_texto(l.textos.len()).is_err());
+        // O modelo da voz, com quem o fez e o que se mudou (CC-BY-4.0), e o que a biblioteca que o
+        // lê traz dentro dela.
+        let textos = |nome: &str| -> String {
+            let p = l.pacotes.iter().find(|p| p.nome.starts_with(nome));
+            let p = p.unwrap_or_else(|| panic!("falta {nome}"));
+            p.textos.iter().map(|&i| l.textos[i].as_str()).collect()
+        };
+        let modelo = textos("Parakeet");
+        for t in [
+            "NVIDIA Corporation",
+            "Foi alterado",
+            "Attribution 4.0 International",
+        ] {
+            assert!(modelo.contains(t), "{t}");
+        }
+        let motor = textos("transcribe-cpp-sys");
+        for t in [
+            "The transcribe.cpp authors",
+            "The ggml authors",
+            "miniz",
+            // Só estão nos próprios ficheiros do código (ver `licencas/transcribe-cpp-sys.txt`).
+            "Copyright 2024 Mozilla Foundation",
+            "Jeffrey Quesnelle and Bowen Peng",
+        ] {
+            assert!(motor.contains(t), "{t}");
+        }
     }
 
     #[test]

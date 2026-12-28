@@ -4,8 +4,11 @@
 //! segue só as dependências normais (as de build e de testes não vão no instalador) e junta,
 //! por pacote: nome, versão, licença (SPDX, como o pacote a declara), autores, repositório e os
 //! textos dos ficheiros de licença que o pacote traz (LICENSE*, COPYING*, NOTICE*…), sem
-//! repetidos. Nada aqui é escrito à mão: muda sozinho quando mudam as dependências.
+//! repetidos. Muda sozinho quando mudam as dependências.
 //! Os crates do próprio LapsMate (sem `source`) entram só uma vez, pela app (o mesmo LICENSE.md).
+//!
+//! À mão só está o que não é código e a app descarrega: o modelo do reconhecimento de voz (ver
+//! [`MODELO`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -18,6 +21,16 @@ fn main() {
     licencas();
 }
 
+/// O modelo do reconhecimento de voz. A CC-BY-4.0 pede que se diga de quem é, a licença, onde está
+/// e o que se mudou nele: é o que diz `licencas/parakeet.txt`.
+const MODELO: (&str, &str, &str, &str, [&str; 2]) = (
+    "Parakeet TDT 0.6B v3 (NVIDIA)",
+    "GGUF Q4_K_M",
+    "CC-BY-4.0",
+    "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+    ["parakeet.txt", "CC-BY-4.0.txt"],
+);
+
 /// Ficheiros com o texto da licença na pasta do pacote.
 fn ficheiro_de_licenca(nome: &str) -> bool {
     let n = nome.to_ascii_lowercase();
@@ -28,6 +41,8 @@ fn ficheiro_de_licenca(nome: &str) -> bool {
         "notice",
         "copyright",
         "unlicense",
+        // As do código que o pacote traz dentro dele (transcribe-cpp-sys: ggml, miniz…).
+        "third-party",
     ]
     .iter()
     .any(|p| n.starts_with(p))
@@ -182,6 +197,12 @@ fn lista(meta: &Value, referencia: &Path) -> String {
                 texto(p, "version")
             );
         }
+        // O código de outros que o pacote traz dentro dele e que não está nos ficheiros de licença dele.
+        if let Ok(t) = std::fs::read_to_string(referencia.join(format!("{}.txt", texto(p, "name"))))
+        {
+            let t = t.replace("\r\n", "\n").trim().to_string();
+            ids.push(guardar(&mut textos, &mut indice, t));
+        }
         let mut unicos = Vec::new();
         ids.retain(|i| {
             !unicos.contains(i) && {
@@ -198,6 +219,24 @@ fn lista(meta: &Value, referencia: &Path) -> String {
             "textos": ids,
         }));
     }
+    let (nome, versao, licenca, repositorio, ficheiros) = MODELO;
+    let ids: Vec<usize> = ficheiros
+        .iter()
+        .map(|f| {
+            let t = std::fs::read_to_string(referencia.join(f))
+                .unwrap_or_else(|e| panic!("ler licencas/{f}: {e}"));
+            let t = t.replace("\r\n", "\n").trim().to_string();
+            guardar(&mut textos, &mut indice, t)
+        })
+        .collect();
+    lista.push(json!({
+        "nome": nome,
+        "versao": versao,
+        "licenca": licenca,
+        "autores": ["NVIDIA"],
+        "repositorio": repositorio,
+        "textos": ids,
+    }));
     lista.sort_by(|a, b| {
         let k = |v: &Value| (texto(v, "nome").to_lowercase(), texto(v, "versao"));
         k(a).cmp(&k(b))

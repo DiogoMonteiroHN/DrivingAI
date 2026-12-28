@@ -724,8 +724,8 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 | "os pneus aguentam até ao fim?", "aguento até ao fim com estes pneus?" | "Os pneus estão bem." só se, ao ritmo medido, acabam a corrida com menos de 45 %; "Os pneus não aguentam até ao fim." (**por gravar**) se acabavam com 80 % ou mais [nosso] (`NOT_TO_END_PCT`, ⚠️ por confirmar no jogo) | Painel com os 4 desgastes e com quanto chegam à paragem e ao fim, ou "Ainda não se sabe se chegam ao fim." |
 | "como está a bateria?" | `energy.battery_low`, `energy.battery_full` ou "Bateria a meio." `energy.battery_half`; onde nenhuma serve, "Volta ao modo de energia médio." `energy.medium`, se o deixou esquecido (P3); senão "Ainda tens mais de metade da bateria." ou "Tens menos de metade da bateria." (**as duas por gravar**) | Painel com a percentagem. O ecrã diz também o gasto e o recuperado na última volta |
 | os pneus, o combustível, a bateria, os tempos ou a paragem de outro carro | "Tens os detalhes no painel." | Painel: "Dos outros carros só sei a distância." |
-| "repete" | A última frase, se ainda for verdade. Se foi a resposta a uma pergunta, responde-se outra vez com o que há agora | Painel: "Não há nada para repetir agora." |
-| Um pedido que não se percebe | `prefs.not_understood` (como hoje) | |
+| "repete" | A última frase, se ainda for verdade ("Não percebi, podes repetir?" não conta: é a de antes dela). Se foi a resposta a uma pergunta, responde-se outra vez com o que há agora | Painel: "Não há nada para repetir agora." |
+| Um pedido que não se percebe | `prefs.not_understood` (como hoje) | Se falou de parar e não se sabe se para, o ecrã diz «Não percebi se paras. Diz «box» ou «fico em pista».» |
 
 - As três primeiras frases que faltavam já estão gravadas nas 4 línguas; as cinco marcadas em cima ainda não (secção 12), e até lá essas perguntas têm a resposta de sempre, no painel. Uma pergunta sem a sua frase na biblioteca funciona, mas **não se anuncia** na lista de coisas que se podem dizer.
 - **A duas perguntas seguidas responde-se às duas.** Enquanto a resposta espera por uma reta, os factos continuam a ler-se: o que se ouve é o de agora. Um flashback não a apaga; refaz-se com o que há nesse momento.
@@ -807,9 +807,37 @@ Se a frase tem um tema e uma negação sem verbo de falar, é uma **queixa**. Se
 
 Os temas já calados por engano não se ligam sozinhos: mostram-se na janela ("Temas calados: Pneus, Travagem", com um botão "Voltar a ligar" em cada um).
 
-### Palavras curtas
-Em palavras com menos de 10 letras não se aceita nenhum erro de letra, como hoje. O que o reconhecimento costuma ouvir em vez de "box" entra numa **lista fechada por língua**, tirada de
-gravações de teste e nunca inventada à secretária. **Ainda não há gravações: a lista está vazia e só conta a palavra certa.**
+### O que o reconhecimento escreve mal
+O texto lê-se primeiro à letra. Em palavras com menos de 10 letras não se aceita nenhum erro de letra. Só o que assim não se percebe passa por isto:
+1. **Lista fechada de trocas por língua** (`voice_request/trocas.rs`): "fox" por "box", por exemplo. Tirada de gravações de teste com vozes sintéticas, nunca inventada à secretária. É a única
+via que vale para ordens, e só se a frase inteira ficar um pedido de paragem. Não muda o modo nem aceita o número de uma volta.
+2. **A pergunta mais parecida pelo som** (`voice_request/parecido.rs`), com um limite e uma margem para a segunda. Só dá perguntas: "passo na próxima volta" está quase colado a "paro na próxima volta".
+
+Na dúvida não é uma ordem, e o engenheiro pede para repetir. Também isto saiu de gravações de teste:
+- **Pode ser o contrário do que ele disse** (`falas/paragem.rs`, listas `talvez_…`): "I won't box" ouve-se "I will box" ou "I want box", "don't box" ouve-se "the box", "nã vou parar" ouve-se "na vou parar",
+"nem vou parar" ouve-se "e vou parar". Quem quer parar diz "I'll box" ou "vou parar", e isso percebe-se.
+- **Só para se acontecer alguma coisa:** "vou parar se chover", também mal escrito ("vou parar de chover", "vou às boxes chover", "voy a boxes y llueve"), e "só vou às boxes com chuva" ("solo… con", "only… in the rain"). "Vou às boxes com danos" é um pedido.
+- **Um "não" colado ao pedido:** "no need to box", "no reason to stop" e "no pit stop" são recusas. Outro "no" sem pausa antes de um pedido para parar ("no going to box") não dá ordem; "no, box!", com pausa, dá.
+- **Um "não" que é do motivo:** em "vou às boxes, não tenho aderência" ou "box this lap, no grip", para. Sem a pausa ("box não tem aderência") tanto pode ser uma coisa como a outra: nunca se responde "Fica fora.".
+- **Fala de outro carro** (`sobre_ele`): "o da frente está em modo atacar" não muda o modo, e "ele vai mais depressa" não muda a voz. O que ele pedir antes, ou noutra parte da frase, vale.
+
+Quando se sabe que ele falou de parar, e não se sabe se para, é `VoiceRequest::UnsureStop`: ouve "Não percebi, podes repetir?" e o ecrã diz-lhe com que palavras se percebe, sem escrever o que ele disse.
+
+"Não percebi, podes repetir?" não diz nada da corrida, e por isso cede (`Message::yields`): um aviso de segurança ou de regras corta-a e não espera pelo intervalo depois dela. Cortada, volta a dizer-se: ele tem de saber que não foi
+ouvido. Se entretanto ele repetiu e já se percebeu, sai da fila.
+
+### Uma frase sem o princípio
+"Não vou às boxes" sem os primeiros 100 ms é "Vou às boxes". Se já se falava quando o som começou (`stt/src/onset.rs`; um estalo do botão ou uma respiração, com silêncio a seguir, não contam), ou se o som parou a meio, a frase pode vir cortada:
+- **O que decide a paragem não se aceita** (box, vou parar, na volta 12, fico em pista, nesta volta não, cancela; `VoiceRequest::decides_stop`). Ouve "Não percebi, podes repetir?", e o que já estava combinado fica como estava.
+- **O resto faz-se na mesma:** perguntas, "repete", queixas e preferências.
+
+O sinal vem com o texto (`Heard::cut`) e entra por `Pipeline::on_driver_said_cut`. Sem quem o ouça (o modelo ainda a descarregar), o botão só cala e repete: `on_driver_with_no_listener` não lhe pede para repetir.
+
+Para a voz do engenheiro, nas colunas, não parecer a do piloto, a frase que se está a dizer cala-se no instante em que ele carrega no botão (`Pipeline::take_hush`), sem esperar os 350 ms de um toque. Um aviso crítico acaba de ser dito. Se afinal
+era um toque, a frase diz-se outra vez do princípio.
+
+As frases do próprio engenheiro, apanhadas das colunas, não são pedidos (`voice_request/eco.rs`). "Box, box" e "Modo corrida" são iguais às do piloto e não se distinguem pelo texto. Às vezes, numa
+palavra só, o reconhecimento escreve noutro alfabeto ("Бокс" por "box"): o texto chega como veio, e a lista sabe lê-lo.
 
 ### Contratos
 
@@ -817,7 +845,7 @@ gravações de teste e nunca inventada à secretária. **Ainda não há gravaç�
 ```rust
 pub enum Question { Fuel, GapAhead, GapBehind, LastLap, BestLap, PitWindow, Tyres, TyresLast, Battery, WhereLosing, Race }
 pub enum StopLap { Lap(u8), In(u8), WindowEnd }
-pub enum VoiceRequest { Repeat, BoxNow, BoxNextLap, BoxOn(StopLap), WantsStop, StayOut, NotThisLap, Cancel, HowToStop, Ask(Question), AskOtherCar, Complaint { topic: Topic, corner: Option<u8> }, Command(&'static str), Free(String), Unknown }
+pub enum VoiceRequest { Repeat, BoxNow, BoxNextLap, BoxOn(StopLap), WantsStop, StayOut, NotThisLap, Cancel, HowToStop, Ask(Question), AskOtherCar, Complaint { topic: Topic, corner: Option<u8> }, Command(&'static str), Free(String), UnsureStop, Unknown }
 ```
 As perguntas estão em `voice_request/falas.rs`, os pedidos de paragem em `falas/paragem.rs` e as palavras das 4 línguas em `falas/palavras.rs`. "quero parar", "vou parar", "quiero parar" e "I want to box" têm de ser vistos **antes** da lista de palavras que bloqueiam
 (`BLOCK_PT` tem "para", "pare" e "parar"; `BLOCK_ES` tem "parar").
@@ -834,7 +862,7 @@ As perguntas estão em `voice_request/falas.rs`, os pedidos de paragem em `falas
 pub struct Answer { pub say: String, pub screen: String }             // `say` tem sempre áudio: o pior caso é "Tens os detalhes no painel."
 pub fn answer(q: Question, f: &Facts, recorded: &Recorded, lingua: Lingua) -> Answer;
 pub enum Stop { Now, OnLap(u8), WaitsFor(u8), NoReminder }
-pub fn stop(when: Stop, f: &Facts, recorded: &Recorded, lingua: Lingua) -> Answer;      // e `stay_out`, `not_this_lap`, `other_car`, `nothing_to_repeat`
+pub fn stop(when: Stop, f: &Facts, recorded: &Recorded, lingua: Lingua) -> Answer;      // e `stay_out`, `not_this_lap`, `other_car`, `nothing_to_repeat`, `unsure_stop`
 /// Perguntas que se podem anunciar nesta língua, com o que está gravado.
 pub fn announced(recorded: &Recorded) -> Vec<Question>;
 ```
@@ -843,11 +871,16 @@ Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), 
 `pipeline/src/pedidos.rs` (novo): recebe `on_driver_said` e guarda a intenção (a volta em que vale) e as últimas 16 mudanças dela, com o sítio de cada uma, para um flashback as desfazer. É o quinto conselheiro. Em `lib.rs` ficam as
 ligações. As respostas usam `Message::reply()`, cada pergunta com a sua chave (`voice_reply.fuel`…), e as da paragem com a delas (`voice_reply.box`).
 `Pipeline::escrito(&Message)` dá o texto do ecrã de uma frase; `ultima_resposta()` dá-o logo que ele pergunta; `paragem()` dá os factos de antes de parar.
-`stt/src/recognizer.rs::vocabulary`: "box, boxes, parar, combustível, pneus, bateria, última volta, carro da frente, carro de trás, onde perco tempo, quantas voltas faltam" e o equivalente nas outras 3 línguas.
-App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
+`stt`: o modelo é o Parakeet (`model.rs`), num processo à parte (`helper.rs`), carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
+O microfone (`mic.rs`) tem uma thread própria, com a mesma regra do modelo: com o jogo a enviar dados (também em treinos e na qualificação) e até 1 minuto depois, e com o botão ligado (ou depois de ele já ter falado), fica preparado, **parado**; o botão só o liga. Cada pergunta tem a sua captura, que nasce vazia, e
+fecha-se 200 ms depois de largar o botão, ou logo que o engenheiro vá falar. Só fica preparado o que se sabe ligado por USB ou à placa do PC: uns auscultadores Bluetooth, ou um microfone que não se saiba como está ligado, nunca ficam abertos fora do botão. Sem conseguir preparar, abre-se com o botão, como antes.
+O que se perceber mais de 4 s depois de ele largar o botão deita-se fora (`listener.rs`, `TOO_LATE`), e um pedido sem resposta não se tenta outra vez. Não se espera por ela: passados os 4 s, `try_heard` diz que não se ouviu, e de
+quem é a culpa (do microfone, se ainda não tinha entregado som nenhum; senão, do reconhecimento). As respostas leem-se também sem pacotes do jogo. Sempre que não se percebe nada, `on_driver_not_heard` responde
+"Não percebi, podes repetir?"; à terceira vez seguida, a janela diz o que ver.
+App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
-`engineer/{voice_request,voice_request/falas,voice_request/falas/paragem,voice_request/falas/palavras,answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/recognizer.rs`, `app/src/{main,agent}.rs`,
+`engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco},answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer,mic,listener,onset}.rs`, `app/src/{main,agent,ouvido}.rs`,
 `app/ui/{index.html,app.js,textos.js}`, `docs/localizacao/textos-app.md`. A correção da queixa: `engineer/src/prefs.rs`.
 
 ### Testes
@@ -860,11 +893,16 @@ App: `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com
 - Duas corridas seguidas: a intenção da primeira não passa para a segunda. O mesmo com bandeira vermelha e flashback.
 - Depois de parar, "quando paramos?" nunca responde com a volta ideal da primeira paragem.
 - Quem erra cada volta numa curva diferente não ouve conselhos, e ouve onde perdeu mais quando pergunta. Um aviso cortado pelo botão volta a dizer-se; um conselho não.
+- Uma frase que pode vir cortada nunca muda a paragem combinada, e as perguntas têm resposta na mesma.
+- "Não percebi, podes repetir?" e um aviso ao mesmo tempo: o aviso sai como se ela não existisse, e ela diz-se depois. Com o microfone preso a abrir, ouve-se aos 4 s, uma vez por pergunta.
+- Se o volante se desligar logo a seguir a calar um aviso, o aviso volta a dizer-se.
+- O microfone, com um falso: não guarda nada antes do botão nem depois do fim, larga tudo no fim da corrida, abre-se na hora se o que estava preparado falhar, e nunca ficam dois ligados.
+- A voz cala-se ao carregar no botão, menos num aviso crítico; depois de um toque a mesma frase diz-se do princípio, uma vez.
 - Cortado o aviso da paragem e respondido "box" ou "fico em pista", com o reconhecimento a demorar de 0,3 a 3 s: o aviso não se diz outra vez, e a frase a seguir é a resposta. Cortado e "repete": uma vez.
 - `pipeline/src/tests/pedidos_e_pneus.rs`: tudo o que se cruza com o P4 (a mesma frase uma só vez, a ordem em vigor, o combustível a poupar, a volta da paragem, a paragem daqui a poucas voltas e o flashback que desfaz as duas coisas).
 
 ### O que confirma no jogo
-O tempo do microfone e o acerto com o jogo a correr (as falas dos testes são inventadas à secretária, e o vocabulário do reconhecimento ficou maior); se `next_front_wing` muda quando ele mexe na asa no
+Quantos ms passam entre o botão e o primeiro som (está no registo que vai em "Reportar problema"), e o acerto com um piloto a falar e o jogo a correr (os testes usam vozes sintéticas); se `next_front_wing` muda quando ele mexe na asa no
 menu das boxes; e se a regra dos dois compostos se aplica nas corridas em que o jogo dá uma janela de paragem.
 
 ---

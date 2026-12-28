@@ -231,10 +231,38 @@ mod perf_tests {
             return; // sistema sem acesso aos processos: nada a medir
         };
         std::thread::sleep(std::time::Duration::from_millis(250));
-        let s = m.sample();
+        let s = m.sample(None);
         assert_eq!(s.samples, 1);
         assert!(s.ram_mb > 1.0, "{s:?}");
         assert!(s.cpu_avg_pct >= 0.0);
+        assert_eq!(s.voice_mb, None);
+    }
+
+    /// O processo que reconhece a voz mede-se à parte e não entra no orçamento.
+    #[test]
+    fn the_voice_process_is_measured_on_its_own() {
+        let Some(mut m) = SelfMonitor::new() else {
+            return;
+        };
+        let espera = if cfg!(windows) { "pause" } else { "read x" };
+        let shell = if cfg!(windows) { "cmd" } else { "sh" };
+        let mut filho = std::process::Command::new(shell)
+            .args([if cfg!(windows) { "/C" } else { "-c" }, espera])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let s = m.sample(Some(filho.id()));
+        assert!(s.voice_mb.is_some_and(|mb| mb > 0.0), "{s:?}");
+        let so = m.sample(None);
+        assert_eq!((so.voice_mb, s.within_budget()), (None, so.within_budget()));
+        filho.kill().unwrap();
+        filho.wait().unwrap();
+        // Já acabou, ou o número é de um programa que não é desta app.
+        assert_eq!(m.sample(Some(filho.id())).voice_mb, None);
+        if cfg!(target_os = "linux") {
+            assert_eq!(m.sample(Some(1)).voice_mb, None);
+        }
     }
 }
 

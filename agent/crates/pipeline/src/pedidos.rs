@@ -508,12 +508,23 @@ impl Pipeline {
     /// vai ouvir (PT-PT), para o registo; `None` se só se repete a última frase. O texto do ecrã está em
     /// [`Self::escrito`] e, já, no ecrã ao vivo.
     pub fn on_driver_said(&mut self, heard: &str, now_ms: u64) -> Option<String> {
+        self.said(heard, false, now_ms)
+    }
+
+    /// Como [`Self::on_driver_said`], quando à frase pode faltar um bocado (quem a gravou é que sabe). O que
+    /// decide a paragem não se aceita assim: ele ouve "Não percebi, podes repetir?". O resto faz-se na mesma.
+    pub fn on_driver_said_cut(&mut self, heard: &str, now_ms: u64) -> Option<String> {
+        self.said(heard, true, now_ms)
+    }
+
+    fn said(&mut self, heard: &str, cut: bool, now_ms: u64) -> Option<String> {
         let pede = match voice_request::interpret(heard, self.lingua) {
             VoiceRequest::Ask(_)
                 if voice_request::wants_topic_back(heard, self.lingua, &self.prefs) =>
             {
                 VoiceRequest::Free(heard.trim().to_string())
             }
+            r if cut && r.decides_stop() => VoiceRequest::UnsureStop,
             r => r,
         };
         self.arbiter.driver_heard();
@@ -522,7 +533,10 @@ impl Pipeline {
             return Some(self.entrega(Assunto::Paragem, a, now_ms));
         }
         let a = match pede {
-            VoiceRequest::Repeat if self.repeat_last(now_ms) => return None,
+            VoiceRequest::Repeat if self.repeat_last(now_ms) => {
+                self.ja_se_percebeu();
+                return None;
+            }
             VoiceRequest::Repeat => answers::nothing_to_repeat(&self.gravadas, self.lingua),
             VoiceRequest::Ask(q) => return Some(self.pergunta(q, now_ms)),
             VoiceRequest::AskOtherCar => answers::other_car(&self.gravadas, self.lingua),
@@ -532,14 +546,28 @@ impl Pipeline {
             }
             VoiceRequest::Command(c) => so(self.apply_spoken(c)),
             VoiceRequest::Free(t) => so(self.apply_spoken(&t)),
+            VoiceRequest::UnsureStop => answers::unsure_stop(self.lingua),
             _ => so(NOT_UNDERSTOOD),
         };
         Some(self.entrega(Assunto::Outro, a, now_ms))
     }
 
-    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou): o que ele cortou já não espera por
-    /// isso.
-    pub fn on_driver_not_heard(&mut self) {
+    /// Ele repetiu, e já se percebeu: um "Não percebi, podes repetir?" por ouvir já não se diz.
+    fn ja_se_percebeu(&mut self) {
+        self.arbiter.forget(|m| m.text == NOT_UNDERSTOOD);
+    }
+
+    /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou, ou chegou tarde demais): o que ele
+    /// cortou já não espera por isso, e pede-se-lhe para repetir. Calado, ele ficava a pensar que o "box" dele
+    /// tinha valido. Devolve o que se vai ouvir, como [`Self::on_driver_said`].
+    pub fn on_driver_not_heard(&mut self, now_ms: u64) -> String {
+        self.arbiter.driver_heard();
+        self.entrega(Assunto::Outro, so(NOT_UNDERSTOOD), now_ms)
+    }
+
+    /// O piloto falou, e não há quem o ouça (o modelo da voz ainda a descarregar, ou o PC não serve): o que ele
+    /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia; a janela diz porquê.
+    pub fn on_driver_with_no_listener(&mut self) {
         self.arbiter.driver_heard();
     }
 
@@ -616,6 +644,10 @@ impl Pipeline {
     }
 
     fn entrega(&mut self, assunto: Assunto, a: Answer, now_ms: u64) -> String {
+        let percebeu = a.say != NOT_UNDERSTOOD;
+        if percebeu {
+            self.ja_se_percebeu();
+        }
         let msg = Message::new(
             chave(assunto),
             Topic::Safety,
@@ -624,7 +656,9 @@ impl Pipeline {
             now_ms,
             REPEAT_TTL_MS,
         )
-        .by(Specialist::Engineer);
+        .by(Specialist::Engineer)
+        // Não diz nada da corrida: uma penalização não espera por ela.
+        .yielding(!percebeu);
         self.responde(msg);
         // Escrita, vê-se já: a voz pode ter de esperar por uma reta.
         if !a.screen.is_empty() {

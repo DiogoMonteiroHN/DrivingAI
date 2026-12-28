@@ -168,6 +168,27 @@
     $("carro-combustivel").textContent = c.join(" ");
     $("carro-combustivel").hidden = !c.length;
   }
+  // O ouvido do engenheiro (o que ele precisa para perceber os pedidos por voz): quanto falta
+  // descarregar, ou o que correu mal. Pronto, só se diz alguma coisa se ele não te ouvir várias vezes.
+  function ouvido(o, jogo) {
+    var progresso = "", erro = "";
+    if (o.id === "conferir") progresso = t("ouvido.conferir");
+    if (o.id === "descarregar") {
+      progresso = t("ouvido.descarregar", { pct: o.pct, mb: o.mb }) + (jogo ? " " + t("ouvido.devagar") : "");
+    }
+    if (o.id === "falhou") {
+      erro = t("ouvido.erro." + o.erro, { mb: o.precisa_mb }) + " " + t("ouvido.tentar", { min: o.minutos });
+    }
+    if (o.id === "parada") progresso = t("ouvido.parada", { mb: o.mb });
+    if (o.id === "processador") erro = t("ouvido.processador");
+    if (o.id === "pronto" && o.surdo) erro = t("ouvido.surdo." + o.surdo);
+    $("ouvido-parar").hidden = o.id !== "descarregar" && o.id !== "falhou";
+    $("ouvido-baixar").hidden = o.id !== "parada";
+    $("ouvido").textContent = progresso;
+    $("ouvido").hidden = !progresso;
+    // Só se mexe no aviso quando muda: um leitor de ecrã não o repete a cada segundo.
+    if ($("ouvido-erro").textContent !== erro) $("ouvido-erro").textContent = erro;
+  }
   function rate(v) {
     var x = (v / 100).toFixed(1);
     return (dec() === "." ? x : x.replace(".", dec())) + "×";
@@ -202,6 +223,7 @@
       el.hidden = !s.microfone || !!el.dataset.tVazio || !el.textContent;
     });
     microfoneOk = !!s.microfone;
+    ouvido(s.ouvido, s.jogo_ligado);
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;
@@ -214,6 +236,8 @@
       ? t("pc.desempenho", { valor: s.desempenho }) +
         (s.dentro_orcamento ? "" : " " + t("pc.acima"))
       : "";
+    $("voz-memoria").textContent = s.voz_mb ? t("ouvido.memoria", { mb: s.voz_mb }) : "";
+    $("voz-memoria").hidden = !s.voz_mb;
     if (modes.length === 0 && s.modos) {
       modes = s.modos;
       modes.forEach(function (m) { $("modo").appendChild(new Option(m.nome, m.id)); });
@@ -400,6 +424,13 @@
     invoke("definir_modo", { modo: $("modo").value })
       .then(function (s) { $("modo").blur(); show(s); })
       .catch(function (e) { $("modo-ajuda").textContent = String(e); });
+  });
+
+  // Parar ou continuar a descarga do ouvido do engenheiro (a app guarda a escolha).
+  [["ouvido-parar", false], ["ouvido-baixar", true]].forEach(function (b) {
+    $(b[0]).addEventListener("click", function () {
+      invoke("ouvido_descarregar", { descarregar: b[1] }).then(show).catch(function () {});
+    });
   });
 
   // ---- Botão do volante para falar (igual em todos os jogos) -----------------------

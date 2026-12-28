@@ -120,6 +120,43 @@ fn box_is_remembered_once_a_lap_and_in_two_laps_at_most() {
     assert_eq!(pedida(&e), None);
 }
 
+/// "Não vou às boxes" sem o princípio é "Vou às boxes": de uma frase que pode vir cortada não se tira nenhuma
+/// decisão sobre a paragem. O resto faz-se na mesma.
+#[test]
+fn a_cut_sentence_never_decides_the_stop() {
+    let ordens = [
+        "Vou às boxes.",
+        "Box.",
+        "Vou parar.",
+        "Paro na próxima volta.",
+        "Vou parar na volta doze.",
+        "Fico em pista.",
+        "Mais uma volta.",
+        "Cancela.",
+    ];
+    let mut e = em(4, 0.3 * LEN, (0, 0));
+    for diz in ordens {
+        let r = e.p.on_driver_said_cut(diz, e.now);
+        assert_eq!(r.as_deref(), Some(NOT_UNDERSTOOD), "{diz}");
+        assert_eq!(pedida(&e), None, "{diz}");
+    }
+    // A mesma frase inteira vale, e as cortadas também não mudam o que ele já pediu.
+    pede(&mut e, "Vou parar na volta seis.");
+    for diz in ordens {
+        e.p.on_driver_said_cut(diz, e.now);
+        assert_eq!(pedida(&e), Some(6), "{diz}");
+    }
+    for diz in PERGUNTAS {
+        let r = e.p.on_driver_said_cut(diz, e.now).expect("há resposta");
+        assert_ne!(r, NOT_UNDERSTOOD, "{diz}");
+    }
+    let r =
+        e.p.on_driver_said_cut("Posso pedir a paragem por aqui?", e.now);
+    assert_ne!(r.as_deref(), Some(NOT_UNDERSTOOD));
+    let r = e.p.on_driver_said_cut("Modo atacar.", e.now);
+    assert_eq!(r.as_deref(), Some("Modo atacar."));
+}
+
 /// Pedido aos 90 % da volta: já não dá nesta.
 #[test]
 fn box_too_late_in_the_lap_is_for_the_next_one() {
@@ -661,6 +698,98 @@ fn a_question_about_another_car_is_never_answered_with_his_own() {
     assert_eq!((r.as_str(), pedida(&e)), (PARAGEM_NO_JOGO, None));
 }
 
+/// Falou e não se percebeu nada (microfone calado, reconhecimento que falhou): ouve "Não percebi, podes
+/// repetir?", e o que ele tinha pedido antes não muda.
+#[test]
+fn when_nothing_is_heard_he_is_asked_to_repeat() {
+    let mut e = em(3, 400.0, (10, 13));
+    pede(&mut e, "Box!");
+    assert_eq!(pedida(&e), Some(3));
+    e.troco(3, &TRACK, 400.0..700.0, |_, _| ());
+    let ouviu = |e: &Ensaio| {
+        let falas = e.falas.iter();
+        falas.filter(|f| f.2 == NOT_UNDERSTOOD).count()
+    };
+    assert_eq!(ouviu(&e), 0);
+    assert_eq!(e.p.on_driver_not_heard(e.now), NOT_UNDERSTOOD);
+    e.troco(3, &TRACK, 700.0..1500.0, |_, _| ());
+    assert_eq!(ouviu(&e), 1);
+    assert_eq!(pedida(&e), Some(3));
+}
+
+/// Falou numa curva, não se percebeu, e repetiu antes da reta: na reta só ouve a resposta ao que se percebeu.
+/// Com as duas, ficava sem saber se o "box" tinha valido.
+#[test]
+fn once_understood_he_is_not_asked_to_repeat() {
+    for primeiro in ["", "blá blá blá"] {
+        for (diz, ouve) in [
+            ("Box!", PARAGEM_NO_JOGO),
+            ("Como estão os pneus?", PNEUS_BEM),
+        ] {
+            let mut e = Ensaio::corrida();
+            (e.cena.desgaste, e.cena.janela) = (38.0, (6, 9));
+            e.voltas(1..=2, &TRACK);
+            e.troco(3, &TRACK, 0.0..560.0, |_, _| ());
+            e.falas.clear();
+            if primeiro.is_empty() {
+                e.p.on_driver_not_heard(e.now);
+            } else {
+                assert_eq!(pede(&mut e, primeiro), NOT_UNDERSTOOD);
+            }
+            e.troco(3, &TRACK, 560.0..620.0, |_, _| ());
+            assert!(e.falas.is_empty(), "ainda na curva: {:?}", e.falas);
+            assert_eq!(pede(&mut e, diz), ouve);
+            acaba(&mut e, 3, 620.0);
+            assert_eq!(e.quando(NOT_UNDERSTOOD), NUNCA, "{diz}: {:?}", e.falas);
+            assert_eq!(e.quando(ouve), [3], "{diz}: {:?}", e.falas);
+        }
+    }
+}
+
+/// Falou de parar e não se sabe se para: não se pede nada, e o ecrã diz-lhe com que palavras se percebe. O que
+/// ele disse não se escreve.
+#[test]
+fn an_unsure_stop_tells_him_what_to_say() {
+    for (lingua, frases, ecra) in [
+        (
+            Lingua::PtPt,
+            ["Então vou às boxes.", "Só vou às boxes com chuva."],
+            "Não percebi se paras. Diz «box» ou «fico em pista».",
+        ),
+        (
+            Lingua::PtBr,
+            ["Só vou pro box com chuva.", "Só vou parar com chuva."],
+            "Não entendi se você para. Diga \"box\" ou \"fico na pista\".",
+        ),
+        (
+            Lingua::EsEs,
+            ["Paro si llueve.", "Solo voy a boxes con lluvia."],
+            "No he entendido si paras. Di «box» o «me quedo en pista».",
+        ),
+        (
+            Lingua::EnGb,
+            ["I will box this lap.", "I'm in box."],
+            "Not sure if you are stopping. Say \"box\" or \"stay out\".",
+        ),
+    ] {
+        for t in frases {
+            let mut e = em(3, 400.0, (10, 13));
+            e.p.set_language(lingua, Arc::new(|t| Some(t.into())));
+            assert_eq!(pede(&mut e, t), NOT_UNDERSTOOD, "{t}");
+            assert_eq!(e.p.ultima_resposta(), Some(ecra), "{t}");
+            assert_eq!(pedida(&e), None, "{t}");
+        }
+        // As palavras que se sugerem percebem-se.
+        let mut e = em(3, 400.0, (10, 13));
+        e.p.set_language(lingua, Arc::new(|t| Some(t.into())));
+        let sugere: Vec<&str> = ecra.split(['«', '»', '"']).skip(1).step_by(2).collect();
+        assert_eq!(pede(&mut e, sugere[0]), PARAGEM_NO_JOGO, "{lingua:?}");
+        assert_eq!(pedida(&e), Some(3), "{lingua:?}");
+        assert_eq!(pede(&mut e, sugere[1]), FICA_FORA, "{lingua:?}");
+        assert_eq!(pedida(&e), None, "{lingua:?}");
+    }
+}
+
 /// "Vou parar" depois de "box" é insistir: fica a volta que ele já tinha pedido.
 #[test]
 fn insisting_with_other_words_keeps_the_lap_he_asked_for() {
@@ -742,6 +871,10 @@ fn the_ways_of_giving_up_a_stop() {
         "Cancela.",
         "Esquece.",
         "Mudei de ideias, não paro.",
+        // Com um motivo que também começa por "não", dizia-se "Não percebi…" e a paragem ficava marcada.
+        "Cancela, já não chove.",
+        "Afinal não, não tenho danos.",
+        "Cancela, afinal não está a chover.",
     ] {
         let mut e = em(3, 400.0, (0, 0));
         pede(&mut e, "Box!");
@@ -750,6 +883,18 @@ fn the_ways_of_giving_up_a_stop() {
         acaba(&mut e, 3, 1_500.0);
         e.voltas(4..=4, &TRACK);
         assert_eq!((pedida(&e), lembretes(&e).len()), (None, 0), "{t}");
+    }
+    // Isto não é desistir: fica marcada.
+    for t in [
+        "Esquece os macios, está a chover.",
+        "Esquece, tenho um furo.",
+        "Box, não, não tenho pneus.",
+    ] {
+        let mut e = em(3, 400.0, (0, 0));
+        pede(&mut e, "Box!");
+        e.troco(3, &TRACK, 400.0..1_500.0, |_, _| ());
+        assert_ne!(pede(&mut e, t), FICA_FORA, "{t}");
+        assert_eq!(pedida(&e), Some(3), "{t}");
     }
     // Sem nada pedido, "cancela" não se sabe o que é.
     let mut e = em(3, 400.0, (0, 0));

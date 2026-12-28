@@ -93,7 +93,8 @@ pub struct Message {
     /// Especialista que a entregou (por defeito, o do tema: [`Specialist::for_topic`]).
     pub from: Specialist,
     /// Uma mensagem crítica nova pode cortá-la a meio, mesmo que esta também seja crítica
-    /// ("Livre." nunca atrasa um aviso).
+    /// ("Livre." nunca atrasa um aviso). Se não for crítica, também a cortam os avisos de segurança e de
+    /// regras ("Não percebi, podes repetir?").
     pub yields: bool,
     /// Só vale no momento em que se mede (a distância para outro carro): cortada a meio, não
     /// volta à fila.
@@ -197,7 +198,7 @@ impl Message {
         self.cut
     }
 
-    /// Deixa que qualquer mensagem crítica nova a corte a meio.
+    /// Não atrasa ninguém: ver [`Self::yields`].
     pub fn yielding(mut self, on: bool) -> Self {
         self.yields = on;
         self
@@ -349,9 +350,10 @@ pub struct Arbiter {
     rate: u8,
 }
 
-/// Uma frase que pode esperar: um conselho ou uma informação.
+/// Uma frase que pode esperar: um conselho, uma informação, ou uma que cede.
 fn can_wait(m: &Message) -> bool {
-    m.priority > Priority::High && !m.topic.mandatory() && !m.reply
+    let tip = m.priority > Priority::High && !m.topic.mandatory() && !m.reply;
+    tip || m.yields && m.priority != Priority::Critical
 }
 
 /// Passou o intervalo entre frases desde `last`?
