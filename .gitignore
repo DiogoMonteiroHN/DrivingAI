@@ -22,3 +22,6 @@ agent/app/gen/
 
 # Cópias de trabalho temporárias do Claude Code
 .claude/worktrees/
+
+# Ficheiros temporários da ferramenta do Supabase (nunca vão para o repositório)
+supabase/.temp/
