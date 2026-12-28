@@ -1,6 +1,6 @@
 {
  "lingua": "en-GB",
- "custo_total_usd": 2.87355,
+ "custo_total_usd": 2.8781,
  "frases": {
   "brake.current.100": {
    "texto": "you're braking at the hundred board.",
@@ -8503,6 +8503,58 @@
    "data": "2026-12-20",
    "custo_usd": 0.00193,
    "request_id": "45587742-7909-45ce-9075-e8116eeb2c66"
+  },
+  "pass.early": {
+   "texto": "You braked early.",
+   "tipo": "fim",
+   "hash": "8c9413fd34ef27d2",
+   "ficheiro": "pass.early.ogg",
+   "duracao_s": 1.132,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00088,
+   "request_id": "3d4bcbc5-b95f-4719-8a7f-b0c1d1d7e240"
+  },
+  "pass.late": {
+   "texto": "You braked late.",
+   "tipo": "fim",
+   "hash": "6c9fece8ac6119be",
+   "ficheiro": "pass.late.ogg",
+   "duracao_s": 1.139,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00083,
+   "request_id": "3d4bcbc5-b95f-4719-8a7f-b0c1d1d7e240"
+  },
+  "pass.slow": {
+   "texto": "You were slow mid-corner.",
+   "tipo": "fim",
+   "hash": "0620e7e1182a7851",
+   "ficheiro": "pass.slow.ogg",
+   "duracao_s": 1.598,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00129,
+   "request_id": "3d4bcbc5-b95f-4719-8a7f-b0c1d1d7e240"
+  },
+  "pass.throttle": {
+   "texto": "You were late on the throttle.",
+   "tipo": "fim",
+   "hash": "52fd272da45eae48",
+   "ficheiro": "pass.throttle.ogg",
+   "duracao_s": 1.298,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00155,
+   "request_id": "3d4bcbc5-b95f-4719-8a7f-b0c1d1d7e240"
   },
   "penalty.10s": {
    "texto": "Ten-second penalty.",

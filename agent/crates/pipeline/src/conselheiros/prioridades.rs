@@ -424,10 +424,11 @@ impl Conselheiro for Prioridades {
     }
 
     fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
-        let devagar = p.pista_neutra() || p.corrida.in_pits;
+        // Se passou ao modo Qualificação, já nem espera pelo sítio onde acabe antes da travagem.
+        let pode = p.em_corrida() && !p.pista_neutra() && !p.corrida.in_pits;
         match chave {
-            ANNOUNCE_KEY | SLIP_KEY => Some(!devagar && !p.spotter.track_is_yellow()),
-            CONFIRM_KEY => Some(!devagar),
+            ANNOUNCE_KEY | SLIP_KEY => Some(pode && !p.spotter.track_is_yellow()),
+            CONFIRM_KEY => Some(pode),
             _ => None,
         }
     }

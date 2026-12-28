@@ -400,15 +400,18 @@ fn almost_the_same_text_has_no_pieces() {
     }
 }
 
-/// A curva e as décimas já têm áudio nas 4 línguas. As quatro causas estão no catálogo de cada uma, e
-/// enquanto faltar o áudio de uma a frase dela não se diz. Só o tempo já se pode dizer.
+/// A curva, as décimas e as quatro causas têm áudio nas 4 línguas. Se faltar o de uma causa, a frase dela não
+/// se diz. Só o tempo pode dizer-se sempre.
 #[test]
 fn without_the_reason_recorded_only_the_time_can_be_said() {
     for lingua in LINGUAS {
         let m = manifesto(lingua);
         let mut ids: BTreeSet<String> = m["frases"].as_object().unwrap().keys().cloned().collect();
-        let gravados = (1..=30).map(|n| format!("corner.{n}"));
-        for id in gravados.chain((1..=9).map(|n| format!("delta.plus.{n}"))) {
+        let gravados = (1..=30)
+            .map(|n| format!("corner.{n}"))
+            .chain((1..=9).map(|n| format!("delta.plus.{n}")))
+            .chain(CAUSAS.map(|(_, id)| id.to_string()));
+        for id in gravados {
             assert!(ids.contains(&id), "{id} em {lingua}");
         }
         let catalogo = pasta("catalog").join(format!("{lingua}.yaml"));

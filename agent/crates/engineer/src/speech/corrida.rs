@@ -164,9 +164,9 @@ pub const EM_PRIMEIRO: &str = "Vais em primeiro.";
 pub const MAIS_DE_METADE: &str = "Ainda tens mais de metade da bateria.";
 pub const MENOS_DE_METADE: &str = "Tens menos de metade da bateria.";
 
-/// Escritas antes de haver áudio. O das cinco primeiras já está gravado nas 4 línguas, e cada uma passa
-/// para [`FRASES`] no passo que a disser. Os quatro fins de [`passagem`] e o que vem a seguir ainda estão por
-/// gravar. Sem o pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
+/// Escritas antes de haver áudio. O das duas da asa, que ainda ninguém diz, e o dos quatro fins de
+/// [`passagem`] já está gravado nas 4 línguas; o que vem a seguir ainda está por gravar. Sem o pedaço na
+/// biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
 const POR_GRAVAR: &[Frase] = &[
     Frase(ASA_MAIS_UM, &["wing.front_more"], Manda::Nada),
     Frase(ASA_MENOS_UM, &["wing.front_less"], Manda::Nada),

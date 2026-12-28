@@ -254,7 +254,7 @@ fixas:
   wing.front_more: "Front wing up one."
   wing.front_less: "Front wing down one."
   # Engenheiro em corrida: o que uma curva acabou de custar. Dizem-se depois de corner.N + delta.plus.N
-  # ("Curva oito, mais três décimas. Travaste tarde."). Ainda sem áudio.
+  # ("Curva oito, mais três décimas. Travaste tarde.").
   pass.late: "You braked late."
   pass.early: "You braked early."
   pass.slow: "You were slow mid-corner."

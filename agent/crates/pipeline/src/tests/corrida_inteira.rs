@@ -139,28 +139,26 @@ const LINGUAS: [(Lingua, &str); 4] = [
     (Lingua::EnGb, "en-GB"),
 ];
 
-/// O que ainda não tem áudio e estas corridas já dizem, com um tempo a fingir (ms, e a pausa a seguir). Um
-/// pedaço que já esteja gravado fica com o tempo dele.
-const POR_GRAVAR: [(&str, (u32, u32)); 4] = [
-    ("pass.late", (950, 300)),
-    ("pass.early", (950, 300)),
-    ("pass.slow", (950, 300)),
-    ("pass.throttle", (950, 300)),
-];
+/// Os quatro fins de "Curva 8: mais três décimas. Travaste tarde.": sem o fim de uma causa, a frase dela não sai.
+const CAUSAS: [&str; 4] = ["pass.late", "pass.early", "pass.slow", "pass.throttle"];
 
-/// As gravações de uma língua, com o tempo que cada frase demora, como na app, e o que falta gravar.
+/// As gravações de uma língua, com o tempo que cada frase demora, como na app.
 fn voz(id: &str) -> Recorded {
-    voz_com(id, &POR_GRAVAR)
+    voz_sem(id, &[])
 }
 
-fn voz_com(id: &str, mais: &[(&str, (u32, u32))]) -> Recorded {
+/// O mesmo, como se os pedaços `faltam` ainda não estivessem gravados.
+fn voz_sem(id: &str, faltam: &[&str]) -> Recorded {
     let pasta = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
     let lib = Library::load(&pasta.join(id)).unwrap();
     let ms = |d: Duration| d.as_millis() as u32;
-    let mais = mais.iter().map(|&(i, t)| (i.to_string(), t));
-    let ha = lib.durations();
-    let ha = ha.map(|(i, dura, pausa)| (i.into(), (ms(dura), ms(pausa))));
-    let pedacos: HashMap<String, (u32, u32)> = mais.chain(ha).collect();
+    let mut pedacos: HashMap<String, (u32, u32)> = lib
+        .durations()
+        .map(|(i, dura, pausa)| (i.into(), (ms(dura), ms(pausa))))
+        .collect();
+    for i in faltam {
+        assert!(pedacos.remove(*i).is_some(), "{id}: falta gravar {i}");
+    }
     let pedacos = Arc::new(pedacos);
     let tem = pedacos.clone();
     Recorded::new(move |t| {
@@ -603,7 +601,7 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
         let mut iguais = ditas.filter(|d| d.m.text == l.would_say);
         assert!(iguais.next().is_none(), "{l:?}\n{guiao}");
     }
-    // 5. Tudo o que se disse está gravado, nas quatro línguas (ou espera por isso: [`POR_GRAVAR`]).
+    // 5. Tudo o que se disse está gravado, nas quatro línguas.
     for (_, id) in LINGUAS {
         let v = voz(id);
         for d in &o.ditas {
@@ -988,6 +986,7 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
 #[test]
 fn the_short_tests_give_these_phrases_their_real_time() {
     for (_, id) in LINGUAS {
+        let voz = voz(id);
         for curva in 1..=3 {
             for decimas in [
                 "uma décima",
@@ -995,9 +994,17 @@ fn the_short_tests_give_these_phrases_their_real_time() {
                 "três décimas",
                 "quatro décimas",
             ] {
-                let t = format!("Curva {curva}: mais {decimas}. Travaste tarde.");
-                let ms = u64::from(voz(id).ms(&t));
-                assert!(ms > 2_000 && ms <= dura(&t), "{id} {t} {ms}");
+                for causa in [
+                    "",
+                    " Travaste tarde.",
+                    " Travaste cedo.",
+                    " Passaste devagar.",
+                    " Aceleraste tarde.",
+                ] {
+                    let t = format!("Curva {curva}: mais {decimas}.{causa}");
+                    let ms = u64::from(voz.ms(&t));
+                    assert!(ms > 1_000 && ms <= dura(&t), "{id} {t} {ms}");
+                }
             }
         }
     }
@@ -1054,8 +1061,8 @@ fn a_race_where_loose_mistakes_meet_the_battery_and_the_fuel() {
 }
 
 /// Um piloto que quase não repete os erros: um em cada volta, cada vez noutra curva. As prioridades não têm
-/// nada para dizer; ouve o que cada um lhe custou, a seguir à curva. Quem ainda não tem os quatro pedaços
-/// gravados não ouve nada disso, nem metade, e o resto é igual.
+/// nada para dizer; ouve o que cada um lhe custou, a seguir à curva. A quem faltassem os quatro pedaços
+/// gravados não ouvia nada disso, nem metade, e o resto é igual.
 #[test]
 fn a_race_with_mistakes_that_never_come_back() {
     let o = Opcoes {
@@ -1063,7 +1070,7 @@ fn a_race_with_mistakes_that_never_come_back() {
         ..corrida()
     };
     let mut por_gravar = Ouvinte::novo("por gravar", 0, Detail::Normal);
-    por_gravar.p.set_recorded(voz_com("pt-PT", &[]));
+    por_gravar.p.set_recorded(voz_sem("pt-PT", &CAUSAS));
     let (o, _) = corre(
         o,
         vec![
@@ -1090,8 +1097,7 @@ fn a_race_with_mistakes_that_never_come_back() {
     assert!((4..=8).contains(&passagens(normal)), "{}", normal.guiao());
     assert!((4..=8).contains(&passagens(detalhe)), "{}", detalhe.guiao());
     assert_eq!(passagens(essencial), 0);
-    // (Quando os quatro estiverem gravados, este também as diz.)
-    assert!([0, passagens(normal)].contains(&passagens(por_gravar)));
+    assert_eq!(passagens(por_gravar), 0, "{}", por_gravar.guiao());
 }
 
 /// O Safety Car sai a meio da volta 9 e recolhe a meio da 11, com a paragem por fazer: ainda há uma volta
