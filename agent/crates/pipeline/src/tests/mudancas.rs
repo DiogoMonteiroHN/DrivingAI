@@ -44,6 +44,9 @@ pub(super) struct Cena {
     /// Safety Car (0: não, 1: em pista).
     pub(super) sc: u8,
     pub(super) boxes: bool,
+    /// `m_resultStatus` do piloto (2: em pista), e se está a ver outro carro.
+    pub(super) estado_dele: u8,
+    pub(super) a_assistir: bool,
     /// Paragens que o jogo já contou.
     pub(super) paragens: u8,
     /// O jogo anulou a volta em curso.
@@ -102,6 +105,8 @@ impl Ensaio {
                 janela: (0, 0),
                 sc: 0,
                 boxes: false,
+                estado_dele: 2,
+                a_assistir: false,
                 paragens: 0,
                 anulada: false,
                 meta_atrasada: false,
@@ -127,7 +132,14 @@ impl Ensaio {
         e
     }
 
-    fn dar(&mut self, n: u8, d: f32, s: f32, mut b: Vec<u8>, muda: impl FnOnce(&mut Packet)) {
+    pub(super) fn dar(
+        &mut self,
+        n: u8,
+        d: f32,
+        s: f32,
+        mut b: Vec<u8>,
+        muda: impl FnOnce(&mut Packet),
+    ) {
         b[15..19].copy_from_slice(&s.to_le_bytes());
         let mut pk = parse(&b).expect("pacote");
         muda(&mut pk);
@@ -180,10 +192,11 @@ impl Ensaio {
                 self.p.on_driver_said("repete", self.now);
             }
             if self.quadro.is_multiple_of(30) {
-                let janela = self.cena.janela;
+                let (janela, a_assistir) = (self.cena.janela, self.cena.a_assistir);
                 self.dar(n, d, s, self.sessao(), |pk| {
                     if let Packet::Session(s) = pk {
                         (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap) = janela;
+                        s.is_spectating = a_assistir;
                     }
                 });
             }
@@ -199,6 +212,7 @@ impl Ensaio {
                 None => self.dar(n, d, s, tres[1].1.clone(), |_| ()),
             }
             let (boxes, paragens) = (self.cena.boxes, self.cena.paragens);
+            let estado_dele = self.cena.estado_dele;
             let (dobrado, anulada) = (self.cena.dobrado, self.cena.anulada);
             let atrasada = self.cena.meta_atrasada && d < 25.0;
             self.dar(n, d, s, tres[2].1.clone(), |pk| {
@@ -206,7 +220,7 @@ impl Ensaio {
                     unreachable!()
                 };
                 let eu = &mut l.cars[0];
-                (eu.result_status, eu.driver_status) = (2, 4);
+                (eu.result_status, eu.driver_status) = (estado_dele, 4);
                 eu.pit_status = boxes.into();
                 eu.num_pit_stops = paragens;
                 eu.current_lap_invalid = anulada;

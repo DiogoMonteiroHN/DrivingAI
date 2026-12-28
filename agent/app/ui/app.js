@@ -180,7 +180,7 @@
       erro = t("ouvido.erro." + o.erro, { mb: o.precisa_mb }) + " " + t("ouvido.tentar", { min: o.minutos });
     }
     if (o.id === "parada") progresso = t("ouvido.parada", { mb: o.mb });
-    if (o.id === "processador") erro = t("ouvido.processador");
+    if (o.id === "processador" || o.id === "avaria") erro = t("ouvido." + o.id);
     if (o.id === "pronto" && o.surdo) erro = t("ouvido.surdo." + o.surdo);
     $("ouvido-parar").hidden = o.id !== "descarregar" && o.id !== "falhou";
     $("ouvido-baixar").hidden = o.id !== "parada";
@@ -198,10 +198,17 @@
   function show(s) {
     ultimoEstado = s;
     var dot = $("dot");
+    $("ajuda").className = s.formato && !s.erro_telemetria ? "muted err" : "muted";
     if (s.erro_telemetria) {
       dot.className = "dot err";
       $("jogo").textContent = t("estado.erro");
       $("ajuda").textContent = s.erro_telemetria;
+    } else if (s.formato) {
+      // Chegam pacotes (ou chegavam, antes da pausa), mas num formato que a app não lê: o engenheiro não
+      // fala até ele o mudar.
+      dot.className = "dot err";
+      $("jogo").textContent = t("aviso." + s.formato.curto);
+      $("ajuda").textContent = t("aviso." + s.formato.id, s.formato);
     } else if (s.jogo_ligado) {
       dot.className = "dot on";
       // O nome do jogo é um nome próprio: igual em todas as línguas.
@@ -212,6 +219,11 @@
       $("jogo").textContent = t("estado.espera");
       $("ajuda").textContent = t("estado.ajuda");
     }
+    var falta = s.sem_ouvido
+      ? t("aviso.ouvido." + s.sem_ouvido.id, { falta: s.sem_ouvido.falta, mb: s.sem_ouvido.mb }) : "";
+    // O "%" não passa sozinho para a linha de baixo.
+    $("sem-ouvido").textContent = falta.replace(" %", "\u00a0%");
+    $("sem-ouvido").hidden = !falta;
     $("volta").textContent = s.volta == null ? "—" : String(s.volta);
     $("alvo").textContent = fmt(s.alvo_ms);
     $("ideal").textContent = fmt(s.ideal_ms);
@@ -223,7 +235,7 @@
       el.hidden = !s.microfone || !!el.dataset.tVazio || !el.textContent;
     });
     microfoneOk = !!s.microfone;
-    ouvido(s.ouvido, s.jogo_ligado);
+    ouvido(s.ouvido, s.jogo_ligado || (s.formato && !s.formato.calado));
     $("abrir-ecra").disabled = !s.ecra_url;
     if (!touched) {
       $("velocidade").value = s.voz_velocidade;

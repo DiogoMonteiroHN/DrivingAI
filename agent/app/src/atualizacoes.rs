@@ -139,7 +139,7 @@ impl Atualizacoes {
 
     /// Há telemetria a chegar (sessão de jogo ativa): nada de avisos nem instalações.
     fn a_jogar(&self) -> bool {
-        self.agent.status().jogo_ligado
+        self.agent.a_jogar()
     }
 
     /// A regra (`drivingai_update::decide`) para o que está guardado agora.

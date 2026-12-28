@@ -131,11 +131,20 @@ mod tests {
         let modelo = textos("Parakeet");
         for t in [
             "NVIDIA Corporation",
+            // As duas mudanças: a de quem o pôs em GGUF e a nossa.
             "Foi alterado",
+            "handy-computer",
+            "alterado por nós, LapsMate",
+            "modified by us, LapsMate",
             "Attribution 4.0 International",
         ] {
             assert!(modelo.contains(t), "{t}");
         }
+        // A lista é a mesma em todas as línguas: o campo da versão identifica o ficheiro, sem frases.
+        let p = l.pacotes.iter().find(|p| p.nome.starts_with("Parakeet"));
+        let tipo = p.unwrap().versao.strip_prefix("GGUF ").unwrap();
+        let ficheiro = format!("-{tipo}.gguf");
+        assert!(drivingai_stt::model::MODEL.file_name.ends_with(&ficheiro));
         let motor = textos("transcribe-cpp-sys");
         for t in [
             "The transcribe.cpp authors",

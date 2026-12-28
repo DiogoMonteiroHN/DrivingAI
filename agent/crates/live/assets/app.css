@@ -22,6 +22,8 @@ canvas{display:block;width:100%}
 main{flex:1}
 footer{border-bottom:0;border-top:1px solid var(--ln);background:var(--sf);padding:12px 20px;gap:16px;align-items:center;margin-top:auto}
 #radio{font-size:18px;flex:1}
+/* Numa linha só dele, por cima do rádio. */
+#aviso{flex:1 0 100%;margin:0;font-size:18px;color:var(--ye)}
 .state{font-size:12px;color:var(--t3)}
 .map{flex:3 1 520px;min-width:0}
 .map canvas{height:420px}

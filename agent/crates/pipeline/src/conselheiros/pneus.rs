@@ -83,8 +83,8 @@ impl Pneus {
         p.em_corrida()
             && p.prefs.detail != Detail::Minimal
             && !p.prefs.is_muted(Topic::Fuel)
-            // Na volta em que ele disse que para já não se poupa nada numa curva.
-            && !p.conselheiros.pedidos.para_em(volta)
+            // Na volta em que ele para já não se poupa nada numa curva.
+            && !p.para_nesta_volta()
             && p.conselheiros.ordens.fuel
             && p.car_health.fuel_state() == Some(FuelState::Short)
             && p.faltam(volta).is_some_and(|n| n >= LEVANTAR_MIN_VOLTAS)

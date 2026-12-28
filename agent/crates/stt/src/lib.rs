@@ -11,7 +11,7 @@
 //!   cloud.
 //! - **Processo à parte** ([`helper`]): a biblioteca nativa corre fora da app. Se ela
 //!   falhar, o engenheiro continua.
-//! - **Modelo** ([`model`]): 485 MB, descarregados uma vez (HTTPS) e conferidos por SHA-256 antes
+//! - **Modelo** ([`model`]): 415 MB, descarregados uma vez (HTTPS) e conferidos por SHA-256 antes
 //!   de serem usados; um ficheiro diferente nunca é carregado.
 //! - **Processador** ([`cpu`]): se não tiver as instruções de que a biblioteca precisa, nem se
 //!   chama.

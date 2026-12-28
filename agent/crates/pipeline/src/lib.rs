@@ -22,7 +22,6 @@ use drivingai_engineer::spotter::{
 };
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
-use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LapFacts, LiveCoach,
     Message, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -164,6 +163,8 @@ pub struct Pipeline {
     acabou: bool,
     /// O piloto já acabou a corrida (ou abandonou).
     terminou: bool,
+    /// Está a ver outro carro.
+    a_assistir: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -321,6 +322,8 @@ pub struct Pipeline {
     /// Deteta as ultrapassagens e a chegada à meta (para os clips), e as que estão por ler.
     momentos: momentos::Momentos,
     momentos_prontos: Vec<MomentoCorrida>,
+    /// Ainda não há quem perceba o que o piloto diz ([`Self::set_listener`]).
+    sem_ouvinte: bool,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -788,6 +791,7 @@ impl Pipeline {
             desfeitas: Vec::new(),
             acabou: false,
             terminou: false,
+            a_assistir: false,
             session_corners: Vec::new(),
             curvas_decididas: false,
             sem_medidas: Vec::new(),
@@ -843,6 +847,7 @@ impl Pipeline {
             conselheiros: Default::default(),
             momentos: Default::default(),
             momentos_prontos: Vec::new(),
+            sem_ouvinte: false,
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -1616,6 +1621,7 @@ impl Pipeline {
             .map_or(f32::NAN, |s| s.distance_m);
         let speaking = self.speaking(now_ms);
         if !speaking && self.speaking_until_ms != 0 {
+            self.ouviu_ate_ao_fim();
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;
             self.speaking_topic = None;
@@ -1627,6 +1633,7 @@ impl Pipeline {
             m.window.is_none() && m.before_m.is_some_and(|b| too_late_for(b, d, len))
         });
         self.calar_na_volta_da_paragem();
+        self.arruma_quem_rebentou();
         let mut out = Vec::new();
         let racing = self.em_corrida();
         // Nas boxes ou parado (um pião) o tempo da referência não diz nada: não há travagem à espera.
@@ -1709,7 +1716,9 @@ impl Pipeline {
                         || m.key.starts_with(CORNER_KEY) && m.topic == Topic::Throttle
                 });
             }
-            if !m.is_repeat() {
+            if m.is_repeat() {
+                self.ouviu_outra_vez(m);
+            } else {
                 self.conselheiros_ouvida(m, now_ms);
             }
             self.medir_invasao(m, ate_travar_ms);
@@ -2067,8 +2076,9 @@ impl Pipeline {
             distancia_mudou: self.distancia_mudou,
             azul: self.car_status().is_some_and(|c| c.vehicle_fia_flags == 2),
             amarela: self.spotter.track_is_yellow(),
-            janela_aberta: self.corrida.window_is_open(),
-            janela_acaba: self.corrida.window_ends_this_lap(),
+            // (Com a corrida parada já se mandou toda a gente às boxes.)
+            janela_aberta: self.corrida.window_is_open() && !self.corrida_parada(),
+            janela_acaba: self.corrida.window_ends_this_lap() && !self.corrida_parada(),
         }
     }
 
@@ -2341,13 +2351,15 @@ impl Pipeline {
     /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
     /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora, e a uma pergunta
     /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. "Não percebi,
-    /// podes repetir?" não conta: quem a ouve e diz "repete" quer a de antes. `false`: não há nada para repetir.
+    /// podes repetir?" não conta: quem a ouve e diz "repete" quer a de antes (ver [`Self::nao_se_repete`]). `false`:
+    /// não há nada para repetir.
     fn repeat_last(&mut self, now_ms: u64) -> bool {
-        let Some(last) = self.said.iter().rfind(|s| s.text != NOT_UNDERSTOOD) else {
+        let ha = |s: &&Said| !Self::nao_se_repete(&s.key, &s.text);
+        let Some(last) = self.said.iter().rfind(ha) else {
             // Sessão nova ou tudo desfeito por um flashback.
             return false;
         };
-        if let Some(q) = Self::pergunta_da_chave(&last.key) {
+        if let Some(q) = self.pergunta_da_chave(&last.key) {
             self.pergunta(q, now_ms);
             return true;
         }
@@ -2432,7 +2444,10 @@ impl Pipeline {
     /// desse não se aceitava. Um aviso crítico acaba de ser dito, e a voz da conversa só pára quando ele falar.
     fn carregou(&mut self, now_ms: u64) {
         let frase = self.arbiter.current_priority();
-        if self.speaking(now_ms) && frase.is_some_and(|p| p != Priority::Critical) {
+        if !self.speaking(now_ms) {
+            // Já tinha acabado, e o jogo é que não enviou nada desde então.
+            self.ouviu_ate_ao_fim();
+        } else if frase.is_some_and(|p| p != Priority::Critical) {
             (self.calar, self.calada) = (true, true);
             // Não acaba por si antes de se saber o que ele quer.
             self.speaking_until_ms = self.speaking_until_ms.max(now_ms + ATE_SE_SABER_MS);
@@ -2497,7 +2512,11 @@ impl Pipeline {
                 if calada {
                     self.cortou(now_ms);
                 }
-                if self.said.iter().all(|s| s.text == NOT_UNDERSTOOD) {
+                if self
+                    .said
+                    .iter()
+                    .all(|s| Self::nao_se_repete(&s.key, &s.text))
+                {
                     // Nada para repetir: o toque nem se anuncia.
                     return;
                 }
@@ -3187,6 +3206,7 @@ impl Pipeline {
     /// em corrida e depois da partida (semáforos apagados; ou com a app aberta a meio da
     /// corrida, da volta 2 em diante). Nunca na volta de formação.
     fn follow_race_plan(&mut self, s: &drivingai_telemetry_f1::PacketSession, now_ms: u64) {
+        self.a_assistir = s.is_spectating;
         if SessionKind::from_f1(s.session_type) != SessionKind::Race {
             return;
         }
@@ -3197,20 +3217,40 @@ impl Pipeline {
         if !(self.arrancou || self.corrida.lap >= 2) {
             return;
         }
-        for text in self.seguir_plano.update(&self.corrida) {
+        let corrida = self.corrida_com_trocas();
+        for text in self.seguir_plano.update(&corrida) {
             // Uma chave por frase (o árbitro troca mensagens com a mesma chave).
             use drivingai_engineer::race_follow as rf;
             // A F2 e os clássicos não têm intermédios.
             if text == rf::RAIN_INTERS && !self.f1_tyres() {
                 continue;
             }
-            // Já se lhe lembrou a paragem nesta volta, e era dizer o mesmo; ou ele disse que fica em pista.
-            let fica = self.conselheiros.pedidos.fica_em(self.corrida.lap);
-            if text == rf::WINDOW_LAST && (fica || self.ouviu_nesta_volta(pedidos::BOX)) {
-                continue;
-            }
-            // Já disse em que volta quer parar: não precisa de saber que pode. Se mudar de ideias, diz-se.
-            if text == rf::WINDOW_OPEN && self.conselheiros.pedidos.pediu_paragem() {
+            let c = &self.conselheiros;
+            let calada = match text {
+                // Já se lhe lembrou a paragem nesta volta, e era dizer o mesmo; ou ele disse que fica em pista,
+                // ou que para mais à frente.
+                rf::WINDOW_LAST => {
+                    self.ouviu_nesta_volta(pedidos::BOX) || c.pedidos.recusa_a_ultima(&corrida)
+                }
+                // Já disse em que volta quer parar, ou vai ouvir "Box nesta volta.": não precisa de saber que
+                // pode.
+                rf::WINDOW_OPEN => {
+                    let ordem = c.boxes.em_vez_da_janela(self, &c.pedidos);
+                    if ordem {
+                        let (volta, m) = (corrida.lap, self.distancia_volta);
+                        self.conselheiros.boxes.cala_a_janela(volta, m);
+                    } else if c.boxes.janela_calada() && c.pedidos.fica_em(&corrida) {
+                        // Ia ouvir a ordem, e disse que fica em pista: é como se já lho tivessem dito.
+                        continue;
+                    }
+                    ordem || self.conselheiros.pedidos.pediu_paragem()
+                }
+                _ => false,
+            };
+            // Se mudar de ideias, diz-se. Com a corrida parada já se mandou toda a gente às boxes, e quem
+            // abandonou já não para.
+            let janela = [rf::WINDOW_OPEN, rf::WINDOW_LAST].contains(&text);
+            if calada || janela && (self.corrida_parada() || self.fora_da_corrida()) {
                 self.seguir_plano.unheard(text);
                 continue;
             }
@@ -3355,6 +3395,7 @@ impl Pipeline {
         self.sem_tempo = None;
         self.acabou = false;
         self.terminou = false;
+        self.a_assistir = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;
@@ -3873,7 +3914,7 @@ impl Pipeline {
             radio: self.radio.clone(),
             pos: self.pos,
             map_version: self.map_version,
-            listening: self.ptt.talking(),
+            listening: self.ptt.talking() && !self.sem_ouvinte,
             mode: self.prefs.mode.label().to_string(),
             team: self
                 .arbiter
