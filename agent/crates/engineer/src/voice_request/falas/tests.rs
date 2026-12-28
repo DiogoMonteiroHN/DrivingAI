@@ -674,7 +674,10 @@ fn what_is_not_for_the_pits_changes_nothing() {
             let r = interpret(f, *l);
             let conversa = matches!(
                 r,
-                VoiceRequest::Free(_) | VoiceRequest::Unknown | VoiceRequest::Complaint { .. }
+                VoiceRequest::Free(_)
+                    | VoiceRequest::UnsureStop
+                    | VoiceRequest::Unknown
+                    | VoiceRequest::Complaint { .. }
             );
             assert!(conversa, "{l:?} {f}: {r:?}");
         }

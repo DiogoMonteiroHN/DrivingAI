@@ -352,8 +352,9 @@ impl Microphone {
         }
     }
 
-    /// Botão largado depois de falar: ouve mais [`TAIL`] e entrega a pergunta.
-    pub fn release(&mut self, code: &str) {
+    /// Botão largado depois de falar: ouve mais [`TAIL`] e entrega a pergunta. Devolve a hora com que a
+    /// entrega.
+    pub fn release(&mut self, code: &str) -> Instant {
         self.shared.held.store(0, Ordering::SeqCst);
         let at = Instant::now();
         // (Com folga: quem decide é a thread.)
@@ -362,6 +363,7 @@ impl Microphone {
             at,
             code: code.to_string(),
         });
+        at
     }
 
     /// Toque curto ou botão preso: fecha o microfone já e esquece o som.

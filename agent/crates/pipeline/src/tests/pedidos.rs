@@ -717,6 +717,79 @@ fn when_nothing_is_heard_he_is_asked_to_repeat() {
     assert_eq!(pedida(&e), Some(3));
 }
 
+/// Falou numa curva, não se percebeu, e repetiu antes da reta: na reta só ouve a resposta ao que se percebeu.
+/// Com as duas, ficava sem saber se o "box" tinha valido.
+#[test]
+fn once_understood_he_is_not_asked_to_repeat() {
+    for primeiro in ["", "blá blá blá"] {
+        for (diz, ouve) in [
+            ("Box!", PARAGEM_NO_JOGO),
+            ("Como estão os pneus?", PNEUS_BEM),
+        ] {
+            let mut e = Ensaio::corrida();
+            (e.cena.desgaste, e.cena.janela) = (38.0, (6, 9));
+            e.voltas(1..=2, &TRACK);
+            e.troco(3, &TRACK, 0.0..560.0, |_, _| ());
+            e.falas.clear();
+            if primeiro.is_empty() {
+                e.p.on_driver_not_heard(e.now);
+            } else {
+                assert_eq!(pede(&mut e, primeiro), NOT_UNDERSTOOD);
+            }
+            e.troco(3, &TRACK, 560.0..620.0, |_, _| ());
+            assert!(e.falas.is_empty(), "ainda na curva: {:?}", e.falas);
+            assert_eq!(pede(&mut e, diz), ouve);
+            acaba(&mut e, 3, 620.0);
+            assert_eq!(e.quando(NOT_UNDERSTOOD), NUNCA, "{diz}: {:?}", e.falas);
+            assert_eq!(e.quando(ouve), [3], "{diz}: {:?}", e.falas);
+        }
+    }
+}
+
+/// Falou de parar e não se sabe se para: não se pede nada, e o ecrã diz-lhe com que palavras se percebe. O que
+/// ele disse não se escreve.
+#[test]
+fn an_unsure_stop_tells_him_what_to_say() {
+    for (lingua, frases, ecra) in [
+        (
+            Lingua::PtPt,
+            ["Então vou às boxes.", "Só vou às boxes com chuva."],
+            "Não percebi se paras. Diz «box» ou «fico em pista».",
+        ),
+        (
+            Lingua::PtBr,
+            ["Só vou pro box com chuva.", "Só vou parar com chuva."],
+            "Não entendi se você para. Diga \"box\" ou \"fico na pista\".",
+        ),
+        (
+            Lingua::EsEs,
+            ["Paro si llueve.", "Solo voy a boxes con lluvia."],
+            "No he entendido si paras. Di «box» o «me quedo en pista».",
+        ),
+        (
+            Lingua::EnGb,
+            ["I will box this lap.", "I'm in box."],
+            "Not sure if you are stopping. Say \"box\" or \"stay out\".",
+        ),
+    ] {
+        for t in frases {
+            let mut e = em(3, 400.0, (10, 13));
+            e.p.set_language(lingua, Arc::new(|t| Some(t.into())));
+            assert_eq!(pede(&mut e, t), NOT_UNDERSTOOD, "{t}");
+            assert_eq!(e.p.ultima_resposta(), Some(ecra), "{t}");
+            assert_eq!(pedida(&e), None, "{t}");
+        }
+        // As palavras que se sugerem percebem-se.
+        let mut e = em(3, 400.0, (10, 13));
+        e.p.set_language(lingua, Arc::new(|t| Some(t.into())));
+        let sugere: Vec<&str> = ecra.split(['«', '»', '"']).skip(1).step_by(2).collect();
+        assert_eq!(pede(&mut e, sugere[0]), PARAGEM_NO_JOGO, "{lingua:?}");
+        assert_eq!(pedida(&e), Some(3), "{lingua:?}");
+        assert_eq!(pede(&mut e, sugere[1]), FICA_FORA, "{lingua:?}");
+        assert_eq!(pedida(&e), None, "{lingua:?}");
+    }
+}
+
 /// "Vou parar" depois de "box" é insistir: fica a volta que ele já tinha pedido.
 #[test]
 fn insisting_with_other_words_keeps_the_lap_he_asked_for() {

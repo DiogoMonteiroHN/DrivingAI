@@ -22,6 +22,7 @@ use drivingai_engineer::spotter::{
 };
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
+use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LapFacts, LiveCoach,
     Message, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -1488,6 +1489,12 @@ impl Pipeline {
         if let Some(ev) = self.ptt.tick(now_ms) {
             self.on_talk(ev, now_ms);
         }
+        // Calou-se a voz, e o botão desapareceu antes de se saber o que ele queria (o volante desligou-se): o
+        // aviso que se estava a dizer volta a dizer-se.
+        if self.calada && !self.ptt.pressed() {
+            self.calada = false;
+            self.cortou(now_ms);
+        }
         // Fim da sessão dito pelo jogo: resumo já (com as voltas ainda todas aqui).
         if let Packet::Event(e) = packet
             && matches!(e.event, Event::SessionEnded)
@@ -2333,10 +2340,10 @@ impl Pipeline {
 
     /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
     /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora, e a uma pergunta
-    /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. `false`: não há
-    /// nada para repetir.
+    /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. "Não percebi,
+    /// podes repetir?" não conta: quem a ouve e diz "repete" quer a de antes. `false`: não há nada para repetir.
     fn repeat_last(&mut self, now_ms: u64) -> bool {
-        let Some(last) = self.said.last() else {
+        let Some(last) = self.said.iter().rfind(|s| s.text != NOT_UNDERSTOOD) else {
             // Sessão nova ou tudo desfeito por um flashback.
             return false;
         };
@@ -2490,7 +2497,7 @@ impl Pipeline {
                 if calada {
                     self.cortou(now_ms);
                 }
-                if self.said.is_empty() {
+                if self.said.iter().all(|s| s.text == NOT_UNDERSTOOD) {
                     // Nada para repetir: o toque nem se anuncia.
                     return;
                 }
@@ -3431,6 +3438,7 @@ impl Pipeline {
         self.pos = None;
         self.map_lap = None;
         self.ptt.reset();
+        (self.calar, self.calada) = (false, false);
         self.talk_events.clear();
         self.hub.publish_map(&TrackMap::default());
         self.map_version = self.map_version.wrapping_add(1);

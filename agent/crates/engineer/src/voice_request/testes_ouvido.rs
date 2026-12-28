@@ -7,7 +7,7 @@ use super::formas::{FORMAS, MAIS, SEM_PONTO};
 use super::{Question, VoiceRequest, interpret};
 use crate::Lingua::{self, EnGb, EsEs, PtBr, PtPt};
 use Question::{BestLap, GapAhead, GapBehind, LastLap, Race, Tyres, TyresLast};
-use VoiceRequest::{Ask, BoxNextLap, BoxNow, StayOut, WantsStop};
+use VoiceRequest::{Ask, BoxNextLap, BoxNow, NotThisLap, StayOut, UnsureStop, WantsStop};
 
 const LINGUAS: [Lingua; 4] = [PtPt, PtBr, EsEs, EnGb];
 
@@ -31,6 +31,7 @@ fn ordem(r: &VoiceRequest) -> bool {
         | Ask(_)
         | VoiceRequest::AskOtherCar
         | VoiceRequest::Complaint { .. }
+        | VoiceRequest::UnsureStop
         | VoiceRequest::Unknown => false,
     }
 }
@@ -214,6 +215,192 @@ fn a_refusal_never_becomes_a_box() {
     }
 }
 
+/// "No need to box this lap" combinava uma paragem para esta volta. Com um "no" colado ao pedido nunca se combina:
+/// se não é uma recusa conhecida, pede-se para repetir.
+#[test]
+fn no_need_to_box_is_a_refusal() {
+    let recusas: [(VoiceRequest, &[&str]); 2] = [
+        (
+            StayOut,
+            &[
+                "No need to box.",
+                "No need to pit.",
+                "No reason to stop.",
+                "There's no need to box.",
+                "No pit stop.",
+            ],
+        ),
+        (
+            NotThisLap,
+            &[
+                "No need to box this lap.",
+                "No need to box now.",
+                "No reason to pit this lap.",
+                "No pit stop this lap.",
+                "No stop this lap.",
+            ],
+        ),
+    ];
+    for (quer, frases) in recusas {
+        for t in frases {
+            assert_eq!(interpret(t, EnGb), quer, "{t}");
+            let t = format!("Tyres are good, {}", t.to_lowercase());
+            assert_eq!(interpret(&t, EnGb), quer, "{t}");
+        }
+    }
+    percebe(&[
+        (
+            EnGb,
+            UnsureStop,
+            &["No going to box.", "No I want to box.", "No need box."],
+        ),
+        (
+            EnGb,
+            BoxNow,
+            &["No, box!", "No, box this lap.", "No. Pit this lap."],
+        ),
+        (EnGb, WantsStop, &["No, I want to box.", "I need to box."]),
+        (EnGb, StayOut, &["No staying out.", "No, stay out."]),
+    ]);
+}
+
+/// "Vou às boxes, não tenho aderência." respondia "Fica fora." e apagava a paragem combinada: o "não" é do motivo.
+/// Sem uma pausa que os separe, também pode ser "vou às boxes não, …", e pede-se para repetir.
+#[test]
+fn a_reason_that_starts_with_no_does_not_cancel_the_stop() {
+    let pedidos: [(Lingua, VoiceRequest, &str, &[&str]); 9] = [
+        (
+            PtPt,
+            WantsStop,
+            "Vou às boxes",
+            &["não tenho aderência", "não há aderência", "não tenho pneus"],
+        ),
+        (
+            PtPt,
+            BoxNow,
+            "Box",
+            &["não há aderência", "não tenho pneus"],
+        ),
+        (
+            PtPt,
+            BoxNextLap,
+            "Paro na próxima",
+            &["não tenho aderência"],
+        ),
+        (
+            PtBr,
+            WantsStop,
+            "Vou pro box",
+            &["não tenho mais pneu", "não tem aderência"],
+        ),
+        (PtBr, BoxNow, "Box", &["não tem aderência"]),
+        (
+            EsEs,
+            WantsStop,
+            "Voy a boxes",
+            &["no hay agarre", "no tengo agarre"],
+        ),
+        (EsEs, BoxNow, "Box", &["no hay agarre"]),
+        (EnGb, BoxNow, "Box this lap", &["no grip", "no grip left"]),
+        (EnGb, BoxNow, "I'm coming in", &["no grip left", "no grip"]),
+    ];
+    for (l, quer, pedido, motivos) in pedidos {
+        for m in motivos {
+            for pausa in [", ", ". ", "! "] {
+                let t = format!("{pedido}{pausa}{m}.");
+                assert_eq!(interpret(&t, l), quer, "{l:?} {t}");
+            }
+            let t = format!("{pedido} {m}.");
+            let r = interpret(&t, l);
+            assert!(r == quer || r == UnsureStop, "{l:?} {t}: {r:?}");
+        }
+    }
+    // O "não" que é mesmo do pedido.
+    percebe(&[
+        (
+            PtPt,
+            StayOut,
+            &["Vou às boxes, não.", "Não vou às boxes, não há chuva."],
+        ),
+        (PtPt, StayOut, &["Fico em pista, não há chuva."]),
+        (PtBr, StayOut, &["Vou pro box não.", "Não vou pro box não."]),
+        (EnGb, StayOut, &["Box, no, the tyres are good."]),
+        (
+            PtPt,
+            NotThisLap,
+            &["Nesta volta não.", "Nesta volta não, engenheiro."],
+        ),
+    ]);
+}
+
+/// "Só paro com chuva" é uma condição, como "só paro se chover".
+#[test]
+fn only_with_rain_is_a_condition() {
+    percebe(&[
+        (
+            PtPt,
+            UnsureStop,
+            &[
+                "Só vou às boxes com chuva.",
+                "Só vou parar com os pneus gastos.",
+                "Só paro na próxima com chuva.",
+                "Só vou parar na chuva.",
+                "Vou parar só com chuva.",
+            ],
+        ),
+        (
+            PtBr,
+            UnsureStop,
+            &["Só vou pro box com chuva.", "Só vou parar com chuva."],
+        ),
+        (
+            EsEs,
+            UnsureStop,
+            &[
+                "Solo voy a boxes con lluvia.",
+                "Sólo voy a parar con lluvia.",
+                "Voy a parar solo con lluvia.",
+            ],
+        ),
+        (
+            EnGb,
+            UnsureStop,
+            &[
+                "Only box in the rain.",
+                "I'll only pit in the rain.",
+                "I'm only pitting in the rain.",
+                "I'll box only with damage.",
+            ],
+        ),
+        // Sem condição, é um pedido.
+        (PtPt, BoxNextLap, &["Só paro na próxima."]),
+        (PtPt, WantsStop, &["Só vou às boxes porque está a chover."]),
+        (PtPt, WantsStop, &["Vou às boxes com danos."]),
+        (EsEs, WantsStop, &["Voy a boxes con daños."]),
+        (EnGb, BoxNow, &["Box this lap with damage."]),
+    ]);
+}
+
+/// Não se sabe se para: diz-se isso ([`crate::answers::unsure_stop`]), e não que não se percebeu nada. Nem
+/// "Entendido.", como a uma queixa dos pneus.
+#[test]
+fn a_doubt_about_the_stop_is_known_as_one() {
+    percebe(&[
+        (
+            EnGb,
+            UnsureStop,
+            &["I will box.", "I will pit this lap.", "I'm in box."],
+        ),
+        (
+            PtPt,
+            UnsureStop,
+            &["Então vou às boxes.", "Box não tem os pneus."],
+        ),
+        (EsEs, UnsureStop, &["Voy a boxes si llueve."]),
+        (EnGb, VoiceRequest::Unknown, &["Blah blah."]),
+    ]);
+}
+
 /// "Só vou parar se chover" não é "vou parar", bem ou mal escrito ("parar de chover").
 #[test]
 fn a_stop_with_a_condition_is_not_a_stop() {
@@ -223,6 +410,7 @@ fn a_stop_with_a_condition_is_not_a_stop() {
             &[
                 "Só vou parar se chover.",
                 "Vou parar se chover.",
+                "Só paro com chuva.",
                 "Só vou parar se os pneus estão mortos.",
                 "Vou parar se tenho danos.",
                 "Vou parar se na próxima volta chover.",

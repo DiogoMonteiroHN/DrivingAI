@@ -15,7 +15,7 @@ use crate::speech::corrida::{
     PNEUS_NAO_AGUENTAM, SEM_VOLTA_VALIDA, VER_PAINEL, com_numero, ultima_volta,
 };
 use crate::stint::{FINE_SLACK_PCT, READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
-use crate::voice_request::{Question, best_lap_call};
+use crate::voice_request::{NOT_UNDERSTOOD, Question, best_lap_call};
 
 /// Bateria baixa: até isto (%), com a conta do ecrã ao vivo.
 pub const BATTERY_LOW_PCT: f32 = 15.0;
@@ -272,6 +272,21 @@ pub fn nothing_to_repeat(recorded: &Recorded, lingua: Lingua) -> Answer {
         "There is nothing to repeat now.",
     ];
     Answer::new(None, escolhe(lingua, t).into(), recorded)
+}
+
+/// Falou de parar, e não se sabe se para: ouve que não se percebeu, e o ecrã diz-lhe que palavras se percebem
+/// (quem diz "I will box" repetia-o sempre com as mesmas).
+pub fn unsure_stop(lingua: Lingua) -> Answer {
+    let t = [
+        "Não percebi se paras. Diz «box» ou «fico em pista».",
+        "Não entendi se você para. Diga \"box\" ou \"fico na pista\".",
+        "No he entendido si paras. Di «box» o «me quedo en pista».",
+        "Not sure if you are stopping. Say \"box\" or \"stay out\".",
+    ];
+    Answer {
+        say: NOT_UNDERSTOOD.into(),
+        screen: escolhe(lingua, t).into(),
+    }
 }
 
 /// Uma frase das que respondem a esta pergunta. `None`: só se responde no painel.

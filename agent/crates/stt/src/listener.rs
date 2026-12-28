@@ -11,7 +11,7 @@
 //! - [`Listener::hush`]: o engenheiro vai falar → esse instante acaba já.
 //! - [`Listener::cancel`]: toque curto ("repete") ou botão preso → fecha o microfone e o som perde-se sem
 //!   ser ouvido.
-//! - [`Listener::try_heard`]: o resultado, quando estiver pronto (nunca bloqueia).
+//! - [`Listener::try_heard`]: o resultado, quando estiver pronto, ou que já não chega a tempo (nunca bloqueia).
 //!
 //! Nada disto espera pelo microfone nem pelo reconhecimento: quem chama pode ser a thread
 //! da telemetria. O som de cada pergunta só existe na memória até ser reconhecido.
@@ -21,6 +21,7 @@
 //! de memória e 480 MB do ficheiro, que o sistema pode recuperar. Por isso fica carregado durante a
 //! corrida e só aí.
 
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
@@ -59,12 +60,23 @@ pub enum What {
     Text(String),
     /// Não houve fala (silêncio, ruído, curto demais).
     Nothing,
-    /// Só se soube o que ele disse passado [`TOO_LATE`]: já não serve.
+    /// Não se soube o que ele disse antes de [`TOO_LATE`]: já não serve.
     Late,
-    /// O microfone não abriu (mensagem para o registo).
+    /// O microfone não abriu, ou não respondeu até lá (mensagem para o registo).
     NoMic(String),
     /// O reconhecimento falhou (mensagem para o registo).
     Failed(String),
+}
+
+/// Sem gravação.
+impl From<What> for Heard {
+    fn from(what: What) -> Self {
+        Self {
+            what,
+            cut: false,
+            note: None,
+        }
+    }
 }
 
 enum Job {
@@ -159,11 +171,7 @@ impl Transcriber for Remote {
     }
 }
 
-fn work(
-    mut t: Box<dyn Transcriber + Send>,
-    jobs: mpsc::Receiver<Job>,
-    out: mpsc::Sender<(Instant, Heard)>,
-) {
+fn work(mut t: Box<dyn Transcriber + Send>, jobs: mpsc::Receiver<Job>, out: mpsc::Sender<Reply>) {
     let mut keep = false;
     loop {
         let job = match jobs.recv_timeout(IDLE_UNLOAD) {
@@ -198,11 +206,11 @@ fn work(
                 let speech = onset::speech_at_start(&samples);
                 let (cut, note) = (speech || audio.stopped, Some(audio.note(speech)));
                 drop(audio);
-                let what = if released.elapsed() >= TOO_LATE {
+                let what = if samples.is_empty() {
+                    What::Nothing
+                } else if released.elapsed() >= TOO_LATE {
                     // Ficou à espera de outras (o PC engasgou-se): nem se tenta.
                     What::Late
-                } else if samples.is_empty() {
-                    What::Nothing
                 } else {
                     match t.transcribe(&samples, &code) {
                         Ok(text) if text.trim().is_empty() => What::Nothing,
@@ -216,7 +224,7 @@ fn work(
                 if !keep {
                     t.unload();
                 }
-                if out.send((released, heard)).is_err() {
+                if out.send((released, Some(heard))).is_err() {
                     return;
                 }
             }
@@ -240,11 +248,21 @@ fn submit(
         .map_err(|_| "reconhecimento de voz ocupado: a pergunta perdeu-se".to_string())
 }
 
+/// Quando é que ele largou o botão, e o que se ouviu. `None`: o microfone já entregou o som, falta reconhecê-lo.
+type Reply = (Instant, Option<Heard>);
+
+/// Uma pergunta por responder.
+struct Asked {
+    released: Instant,
+    /// O microfone já entregou o som.
+    recorded: bool,
+}
+
 /// Microfone e reconhecimento.
 pub struct Listener {
     jobs: mpsc::SyncSender<Job>,
-    /// O que se ouviu em cada pergunta, e quando é que ele largou o botão.
-    heard: mpsc::Receiver<(Instant, Heard)>,
+    heard: mpsc::Receiver<Reply>,
+    asked: RefCell<Vec<Asked>>,
     mic: Microphone,
     /// O botão está carregado.
     held: bool,
@@ -297,16 +315,15 @@ impl Listener {
         let (to, back) = (jobs.clone(), out.clone());
         let mic = mic(Arc::new(
             move |audio: Result<Audio, MicError>, code, released| {
-                let sent = audio
-                    .map_err(|e| What::NoMic(e.to_string()))
-                    .and_then(|a| submit(&to, a, code, released).map_err(What::Failed));
-                if let Err(what) = sent {
-                    let heard = Heard {
-                        what,
-                        cut: false,
-                        note: None,
-                    };
-                    let _ = back.send((released, heard));
+                let heard = match audio {
+                    Err(e) => Some(What::NoMic(e.to_string())),
+                    Ok(a) => {
+                        let _ = back.send((released, None));
+                        submit(&to, a, code, released).err().map(What::Failed)
+                    }
+                };
+                if let Some(what) = heard {
+                    let _ = back.send((released, Some(what.into())));
                 }
             },
         ));
@@ -317,6 +334,7 @@ impl Listener {
         Self {
             jobs,
             heard,
+            asked: RefCell::default(),
             mic,
             held: false,
             code: code.to_string(),
@@ -376,8 +394,13 @@ impl Listener {
     /// resultado (ou o que falhou) chega por [`Self::try_heard`]. Sem gravação aberta não faz nada.
     pub fn release(&mut self) {
         if std::mem::take(&mut self.held) {
-            self.mic.release(&self.code);
+            let released = self.mic.release(&self.code);
+            self.asks(released, false);
         }
+    }
+
+    fn asks(&self, released: Instant, recorded: bool) {
+        self.asked.borrow_mut().push(Asked { released, recorded });
     }
 
     /// Manda reconhecer um som já gravado. Com a fila cheia, perde-se.
@@ -386,7 +409,9 @@ impl Listener {
     }
 
     fn submit_from(&self, audio: Audio, released: Instant) -> Result<(), String> {
-        submit(&self.jobs, audio, self.code.clone(), released)
+        submit(&self.jobs, audio, self.code.clone(), released)?;
+        self.asks(released, true);
+        Ok(())
     }
 
     /// Toque curto ou botão preso: fecha o microfone e esquece o som.
@@ -401,14 +426,35 @@ impl Listener {
         self.mic.hush();
     }
 
-    /// O que se ouviu na última pergunta, se já estiver pronto. O que chegar tarde demais ([`TOO_LATE`])
-    /// perde-se: nunca se faz agora o que ele pediu noutra altura.
+    /// O que se ouviu numa pergunta, se já estiver pronto. O que chegar tarde demais ([`TOO_LATE`]) perde-se:
+    /// nunca se faz agora o que ele pediu noutra altura. E não se espera por isso: com o microfone preso a
+    /// abrir, ou o modelo ainda a carregar, diz-se nessa altura que não se ouviu. Cada pergunta tem uma resposta
+    /// só.
     pub fn try_heard(&self) -> Option<Heard> {
-        let (released, mut heard) = self.heard.try_recv().ok()?;
-        if matches!(heard.what, What::Text(_)) && released.elapsed() >= TOO_LATE {
-            heard.what = What::Late;
+        let mut asked = self.asked.borrow_mut();
+        for (released, heard) in self.heard.try_iter() {
+            let Some(i) = asked.iter().position(|a| a.released == released) else {
+                // Já se disse que não se ouviu.
+                continue;
+            };
+            let Some(mut heard) = heard else {
+                asked[i].recorded = true;
+                continue;
+            };
+            asked.remove(i);
+            if matches!(heard.what, What::Text(_)) && released.elapsed() >= TOO_LATE {
+                heard.what = What::Late;
+            }
+            return Some(heard);
         }
-        Some(heard)
+        let lost = |a: &Asked| a.released.elapsed() >= TOO_LATE;
+        let i = asked.iter().position(lost)?;
+        let what = if asked.remove(i).recorded {
+            What::Late
+        } else {
+            What::NoMic("o microfone não respondeu a tempo".into())
+        };
+        Some(what.into())
     }
 }
 
@@ -704,6 +750,91 @@ mod tests {
         assert_eq!(l.try_heard(), None);
         let log = log.lock().unwrap();
         assert_eq!((log.prepared, log.langs.len()), (1, 0));
+    }
+
+    /// O microfone preso a abrir (um controlador avariado, uns auscultadores que não respondem): cada pergunta
+    /// tem resposta a tempo, e uma só, que diz que foi ele. O que chegar depois já não interessa.
+    #[test]
+    fn a_microphone_stuck_opening_still_gets_an_answer() {
+        let card = FakeCard::new(crate::SAMPLE_RATE);
+        card.lock().slow = TOO_LATE + Duration::from_secs(1);
+        let (mut l, log) = listener(&card);
+        let mut asked = Vec::new();
+        for _ in 0..2 {
+            l.press();
+            std::thread::sleep(Duration::from_millis(400));
+            l.release();
+            asked.push(Instant::now());
+        }
+        assert_eq!(l.try_heard(), None);
+        for t in asked {
+            let h = loop {
+                assert!(t.elapsed() < TOO_LATE + Duration::from_millis(500));
+                if let Some(h) = l.try_heard() {
+                    break h;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            assert!(matches!(h.what, What::NoMic(_)), "{h:?}");
+        }
+        // Já abriu, para as duas.
+        std::thread::sleep(Duration::from_millis(2_500));
+        assert_eq!(l.try_heard(), None);
+        assert!(log.lock().unwrap().langs.is_empty());
+        card.lock().slow = Duration::ZERO;
+        l.press();
+        card.wait_for((1, 1));
+        card.sound(&[0.1; 16_000]);
+        l.release();
+        assert_eq!(wait(&l), What::Text("modo corrida".into()));
+    }
+
+    /// O som chegou, e o reconhecimento é que não responde: também não se espera por ele.
+    #[test]
+    fn a_recognizer_that_hangs_is_late() {
+        struct Hangs;
+        impl Transcriber for Hangs {
+            fn transcribe(&mut self, _: &[f32], _: &str) -> Result<String, String> {
+                std::thread::sleep(TOO_LATE + Duration::from_secs(1));
+                Ok("box".into())
+            }
+        }
+        let card = FakeCard::new(crate::SAMPLE_RATE);
+        let mut l = Listener::with_mic(Box::new(Hangs), "pt-PT", |d| {
+            Microphone::with(Arc::new(card.clone()), d)
+        });
+        l.press();
+        card.wait_for((1, 1));
+        card.sound(&[0.1; 16_000]);
+        l.release();
+        let t = Instant::now();
+        while t.elapsed() < TOO_LATE - Duration::from_millis(200) {
+            assert_eq!(l.try_heard(), None);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(wait(&l), What::Late);
+        assert!(t.elapsed() < TOO_LATE + Duration::from_millis(500));
+        std::thread::sleep(Duration::from_millis(1_500));
+        assert_eq!(l.try_heard(), None);
+    }
+
+    /// Não chegou som nenhum: por muito que o microfone tenha demorado, foi ele, e não o reconhecimento.
+    #[test]
+    fn late_without_a_sound_is_the_microphones_fault() {
+        let (jobs, jobs_rx) = mpsc::channel();
+        let (out, heard) = mpsc::channel();
+        let log = Arc::new(Mutex::new(Log::default()));
+        std::thread::spawn(move || work(Box::new(Fake(log)), jobs_rx, out));
+        for (samples, what) in [(0, What::Nothing), (16_000, What::Late)] {
+            let job = Job::Transcribe {
+                audio: audio(samples),
+                code: "pt-PT".into(),
+                released: Instant::now().checked_sub(TOO_LATE).unwrap(),
+            };
+            jobs.send(job).unwrap();
+            let (_, h) = heard.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!(h.unwrap().what, what, "{samples}");
+        }
     }
 
     #[test]

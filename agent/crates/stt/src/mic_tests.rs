@@ -8,7 +8,7 @@ pub(crate) struct Card {
     /// O microfone padrão de agora (0: não há nenhum).
     pub device: u32,
     /// Quanto demora a abrir.
-    slow: Duration,
+    pub slow: Duration,
     /// O que ainda falta falhar: ao abrir, ao ligar, e ao ligar mas só a seguir (como no Windows).
     fail_open: u32,
     fail_play: u32,

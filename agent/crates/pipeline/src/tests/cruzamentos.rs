@@ -27,6 +27,7 @@
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;
 use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
+use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 
 pub(super) const CINCO: &str = "Penalização de cinco segundos.";
 const DEZ: &str = "Penalização de dez segundos.";
@@ -798,6 +799,107 @@ fn repeat_after_a_cut_is_heard_once() {
     b.p.on_wheel_button(false, b.pc_ms);
     b.ate(s + 20.0);
     assert_eq!(b.vezes(CINCO).0, 2, "{:?}", b.falas);
+}
+
+/// Carregou no botão a meio de um aviso, a voz calou-se, e o volante desligou-se (ou ele mudou o botão nas
+/// definições) antes de se saber se era um toque: o aviso volta a dizer-se, e uma vez só.
+#[test]
+fn a_hushed_warning_is_not_lost_with_the_button() {
+    for some in [
+        (|p| p.set_talk_source(TalkSource::UdpAction)) as fn(&mut Pipeline),
+        |p| assert!(p.set_talk_action(3)),
+    ] {
+        let mut b = Luta::nova();
+        b.corrida = true;
+        b.ate(60.0);
+        b.conta = (0, 5, 0);
+        let s = b.ate_dizer(CINCO);
+        b.ate(s + 0.5);
+        b.p.on_wheel_button(true, b.pc_ms);
+        assert!(b.p.take_hush());
+        b.ate(s + 0.6);
+        some(&mut b.p);
+        let outra = b.ate_dizer(CINCO) - s;
+        assert!(outra < 3.5, "{outra}");
+        b.ate(s + 30.0);
+        assert_eq!(b.vezes(CINCO).0, 2, "{:?}", b.falas);
+    }
+    // Numa sessão nova não sobra nada para calar.
+    let mut b = com_janela();
+    b.safety_car = 1;
+    b.ate_dizer("Safety Car: boa altura para parar.");
+    b.p.on_wheel_button(true, b.pc_ms);
+    b.p.new_session();
+    assert!(!b.p.take_hush() && !b.p.calada);
+}
+
+/// As duas maneiras de não se perceber: não veio fala, ou veio e não diz nada que se conheça.
+const NAO_PERCEBE: [fn(&mut Luta); 2] = [
+    |b| {
+        b.p.on_driver_not_heard(b.pc_ms);
+    },
+    |b| {
+        b.p.on_driver_said("blá blá blá", b.pc_ms);
+    },
+];
+
+/// "Não percebi, podes repetir?" não diz nada da corrida: um aviso do diretor de corrida sai por cima dela, ou
+/// logo a seguir, como se ela não se tivesse dito. Ela diz-se depois: ele tem de saber que não foi ouvido.
+#[test]
+fn asking_him_to_repeat_never_delays_a_warning() {
+    for falha in NAO_PERCEBE {
+        for depois in [0.1, 1.1, 2.1, 3.5] {
+            let mut b = Luta::nova();
+            b.corrida = true;
+            b.ate(60.0);
+            falha(&mut b);
+            b.ate(60.0 + depois);
+            assert_eq!(b.vezes(NOT_UNDERSTOOD).0, 1, "{:?}", b.falas);
+            b.conta = (0, 5, 0);
+            let espera = b.ate_dizer(CINCO) - (60.0 + depois);
+            assert!(espera < 0.1, "{depois}: {espera} {:?}", b.falas);
+            b.ate(80.0);
+            assert_eq!(b.vezes(NOT_UNDERSTOOD).1, 1, "{depois}: {:?}", b.falas);
+            assert_eq!(b.vezes(CINCO), (1, 1), "{depois}: {:?}", b.falas);
+        }
+    }
+}
+
+/// Ouviu "Não percebi, podes repetir?" e disse "repete" (ou deu um toque): quer o aviso de antes, e não essa.
+#[test]
+fn repeat_after_not_being_understood_is_the_warning_before_it() {
+    for falha in NAO_PERCEBE {
+        for toque in [false, true] {
+            let mut b = Luta::nova();
+            b.corrida = true;
+            b.ate(60.0);
+            b.conta = (0, 5, 0);
+            let s = b.ate_dizer(CINCO);
+            b.ate(s + 6.0);
+            falha(&mut b);
+            b.ate(s + 14.0);
+            if toque {
+                b.p.on_wheel_button(true, b.pc_ms);
+                b.ate(s + 14.1);
+                b.p.on_wheel_button(false, b.pc_ms);
+            } else {
+                assert_eq!(b.p.on_driver_said("Repete.", b.pc_ms), None);
+            }
+            b.ate(s + 30.0);
+            let ouviu = (b.vezes(CINCO).0, b.vezes(NOT_UNDERSTOOD).0);
+            assert_eq!(ouviu, (2, 1), "{toque}: {:?}", b.falas);
+        }
+    }
+    // Só ouviu essa: não há nada para repetir.
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.ate(60.0);
+    b.p.on_driver_not_heard(b.pc_ms);
+    b.ate(68.0);
+    let diz = b.p.on_driver_said("Repete.", b.pc_ms);
+    assert_ne!(diz.as_deref(), Some(NOT_UNDERSTOOD));
+    b.ate(80.0);
+    assert_eq!(b.vezes(NOT_UNDERSTOOD).0, 1, "{:?}", b.falas);
 }
 
 /// O que esperava quando o piloto entrou nas boxes: as distâncias e "poupa os pneus" já não

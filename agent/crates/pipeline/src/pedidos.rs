@@ -524,7 +524,7 @@ impl Pipeline {
             {
                 VoiceRequest::Free(heard.trim().to_string())
             }
-            r if cut && r.decides_stop() => VoiceRequest::Unknown,
+            r if cut && r.decides_stop() => VoiceRequest::UnsureStop,
             r => r,
         };
         self.arbiter.driver_heard();
@@ -533,7 +533,10 @@ impl Pipeline {
             return Some(self.entrega(Assunto::Paragem, a, now_ms));
         }
         let a = match pede {
-            VoiceRequest::Repeat if self.repeat_last(now_ms) => return None,
+            VoiceRequest::Repeat if self.repeat_last(now_ms) => {
+                self.ja_se_percebeu();
+                return None;
+            }
             VoiceRequest::Repeat => answers::nothing_to_repeat(&self.gravadas, self.lingua),
             VoiceRequest::Ask(q) => return Some(self.pergunta(q, now_ms)),
             VoiceRequest::AskOtherCar => answers::other_car(&self.gravadas, self.lingua),
@@ -543,9 +546,15 @@ impl Pipeline {
             }
             VoiceRequest::Command(c) => so(self.apply_spoken(c)),
             VoiceRequest::Free(t) => so(self.apply_spoken(&t)),
+            VoiceRequest::UnsureStop => answers::unsure_stop(self.lingua),
             _ => so(NOT_UNDERSTOOD),
         };
         Some(self.entrega(Assunto::Outro, a, now_ms))
+    }
+
+    /// Ele repetiu, e já se percebeu: um "Não percebi, podes repetir?" por ouvir já não se diz.
+    fn ja_se_percebeu(&mut self) {
+        self.arbiter.forget(|m| m.text == NOT_UNDERSTOOD);
     }
 
     /// O piloto falou, e não se percebeu nada (ou o reconhecimento falhou, ou chegou tarde demais): o que ele
@@ -635,6 +644,10 @@ impl Pipeline {
     }
 
     fn entrega(&mut self, assunto: Assunto, a: Answer, now_ms: u64) -> String {
+        let percebeu = a.say != NOT_UNDERSTOOD;
+        if percebeu {
+            self.ja_se_percebeu();
+        }
         let msg = Message::new(
             chave(assunto),
             Topic::Safety,
@@ -643,7 +656,9 @@ impl Pipeline {
             now_ms,
             REPEAT_TTL_MS,
         )
-        .by(Specialist::Engineer);
+        .by(Specialist::Engineer)
+        // Não diz nada da corrida: uma penalização não espera por ela.
+        .yielding(!percebeu);
         self.responde(msg);
         // Escrita, vê-se já: a voz pode ter de esperar por uma reta.
         if !a.screen.is_empty() {

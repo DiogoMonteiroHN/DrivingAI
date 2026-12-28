@@ -113,6 +113,8 @@ pub enum VoiceRequest {
     Command(&'static str),
     /// Texto em português para `apply_command` (pedidos mais livres).
     Free(String),
+    /// Falou de parar nas boxes, e não se sabe se para ("I will box" também é como se ouve "I won't box").
+    UnsureStop,
     /// Não se percebeu.
     Unknown,
 }
@@ -136,6 +138,7 @@ impl VoiceRequest {
             | Self::Complaint { .. }
             | Self::Command(_)
             | Self::Free(_)
+            | Self::UnsureStop
             | Self::Unknown => false,
         }
     }
@@ -464,6 +467,7 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
     certo(&heard, lingua)
         .or_else(|| mal_ouvido(&heard, lingua, marcada))
         .unwrap_or_else(|| match lingua {
+            _ if duvida_se_para(&heard, lingua) => VoiceRequest::UnsureStop,
             // O `apply_command` também não o percebe: diz-se que não se percebeu.
             Lingua::PtPt | Lingua::PtBr => VoiceRequest::Free(heard.trim().to_string()),
             Lingua::EsEs | Lingua::EnGb => VoiceRequest::Unknown,
@@ -569,6 +573,7 @@ fn e_da_corrida(r: &VoiceRequest) -> bool {
         | VoiceRequest::Complaint { .. }
         | VoiceRequest::Command(_)
         | VoiceRequest::Free(_)
+        | VoiceRequest::UnsureStop
         | VoiceRequest::Unknown => false,
     }
 }
@@ -657,8 +662,25 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
     if let Some(t) = request {
         return Some(VoiceRequest::Free(t));
     }
-    let (topic, corner) = complaint(heard, lingua)?;
+    // "Box não tem pneus": respondia-se "Entendido.", e ele ficava a pensar que era à paragem.
+    let (topic, corner) = complaint(heard, lingua).filter(|_| !duvida_se_para(heard, lingua))?;
     Some(VoiceRequest::Complaint { topic, corner })
+}
+
+/// Falou de parar nas boxes, e não se sabe se para.
+fn duvida_se_para(heard: &str, lingua: Lingua) -> bool {
+    da_paragem(&com_pausas(heard, lingua), lingua) == Some(Paragem::Duvida)
+}
+
+fn da_paragem(palavras: &[(String, bool)], lingua: Lingua) -> Option<Paragem> {
+    let palavras: Vec<Palavra> = palavras
+        .iter()
+        .map(|(w, pausa)| Palavra {
+            w: w.as_str(),
+            pausa: *pausa,
+        })
+        .collect();
+    falas::paragem(&palavras, lingua)
 }
 
 /// A frase sem o que se diz de outro carro: em cada bocado entre pausas, até onde se começa a falar dele. E se
@@ -708,32 +730,22 @@ fn com_pausas(heard: &str, lingua: Lingua) -> Vec<(String, bool)> {
 /// Um pedido de paragem ou uma pergunta sobre a corrida.
 fn race_request(heard: &str, lingua: Lingua, question: bool) -> Option<VoiceRequest> {
     let palavras = com_pausas(heard, lingua);
-    let pausas: Vec<Palavra> = palavras
-        .iter()
-        .map(|(w, pausa)| Palavra {
-            w: w.as_str(),
-            pausa: *pausa,
-        })
-        .collect();
-    match falas::paragem(&pausas, lingua) {
+    match da_paragem(&palavras, lingua) {
         // "Cancela?": não se sabe o que quer saber.
         Some(Paragem::Cancela) if question => {}
+        // Ainda pode ser outra coisa ([`interpret`]).
+        None | Some(Paragem::Duvida) => {}
         // "Vamos às boxes?", "box?": quer saber, não pede.
         Some(_) if question => return Some(VoiceRequest::Ask(Question::PitWindow)),
-        Some(p) => {
-            return Some(match p {
-                Paragem::Ja => VoiceRequest::BoxNow,
-                Paragem::NaSeguinte => VoiceRequest::BoxNextLap,
-                Paragem::Numa(l) => VoiceRequest::BoxOn(l),
-                Paragem::Quer => VoiceRequest::WantsStop,
-                Paragem::Fica => VoiceRequest::StayOut,
-                Paragem::FicaNesta => VoiceRequest::NotThisLap,
-                Paragem::Cancela => VoiceRequest::Cancel,
-            });
-        }
-        None => {}
+        Some(Paragem::Ja) => return Some(VoiceRequest::BoxNow),
+        Some(Paragem::NaSeguinte) => return Some(VoiceRequest::BoxNextLap),
+        Some(Paragem::Numa(l)) => return Some(VoiceRequest::BoxOn(l)),
+        Some(Paragem::Quer) => return Some(VoiceRequest::WantsStop),
+        Some(Paragem::Fica) => return Some(VoiceRequest::StayOut),
+        Some(Paragem::FicaNesta) => return Some(VoiceRequest::NotThisLap),
+        Some(Paragem::Cancela) => return Some(VoiceRequest::Cancel),
     }
-    let words: Vec<&str> = pausas.iter().map(|p| p.w).collect();
+    let words: Vec<&str> = palavras.iter().map(|p| p.0.as_str()).collect();
     match falas::pergunta(&words, lingua, question)? {
         Pergunta::Sobre(Question::LastLap) if pergunta_se_e(heard, lingua) => None,
         Pergunta::Sobre(q) => Some(VoiceRequest::Ask(q)),

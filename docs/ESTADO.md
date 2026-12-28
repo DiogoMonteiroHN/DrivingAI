@@ -32,11 +32,28 @@
 
     A meta de 70 % em pt-PT não se atingiu. A única voz de Portugal que havia para testar é fraca.
   - **Trocas.** A primeira medida (nenhuma ordem falsa em 2466 gravações de pedidos e 402 de conversa) só tinha 4 vozes inglesas, e enganava: com 20, "I won't box" ouvia-se "I will box" e ficava uma paragem combinada. Corrigido a 27/12:
-    - **Um "não" que não se ouviu.** Em 400 gravações inglesas novas de quem não quer parar, com frases que não serviram para afinar, 38 davam ordem de parar; passaram a 3 e, acertadas essas também, a 0. O inglês "I will box", dito assim, passa a pedir para repetir; "I'll box" percebe-se.
+    - **Um "não" que não se ouviu.** Em 400 gravações inglesas novas de quem não quer parar, com frases que não serviram para afinar, 38 davam ordem de parar; passaram a 3 e, acertadas essas também, a 0. (Essas frases não tinham "no need to box": ver mais abaixo.)
     - **"Vou parar se chover"** e **o que ele diz de outro carro** ("o da frente está em modo atacar") já não são ordens.
-    - **O preço:** nas mesmas gravações novas, 4 em 160 pedidos ingleses certos passaram a pedir para repetir. Em português e espanhol, nenhum.
+    - **O preço:** nas mesmas gravações novas, 4 em 160 pedidos ingleses certos passaram a pedir para repetir. Em português e espanhol, nenhum. **Mas quem usa estas palavras tem sempre de repetir**, porque se ouvem como o contrário. Nesse caso o ecrã diz-lhe: «Não percebi se paras. Diz «box» ou «fico em pista».»
+
+      | Percebidas, com vozes sintéticas | Antes desta correção | Agora |
+      |---|---|---|
+      | "I will box." | 22 em 24 | 0 |
+      | "I will pit this lap." | 9 em 24 | 0 |
+      | "I'm in, box." | 21 em 24 | 2 em 24 |
+      | "I'll box." | 18 em 24 | 18 em 24 |
+      | "Não, vou às boxes." (pt-PT) | 4 em 10 | 0 |
+    - **O que a segunda revisão encontrou** (já era assim antes deste ramo): "no need to box" e "só vou às boxes com chuva" davam ordem de parar, e "vou às boxes, não tenho aderência" respondia "Fica fora." e apagava a paragem combinada. Medido em 802 gravações novas com vozes sintéticas, nas 4 línguas, com 48 frases que não serviram para afinar:
+
+      | | Dá ordem de parar | Fica em pista | Nem uma nem outra: quase sempre pede para repetir |
+      |---|---|---|---|
+      | Não quer parar, ou só para com uma condição (382) | 179 → 0 | 0 → 105 | 203 → 277 |
+      | Quer parar, e diz porquê ou começa por "não" (420) | 106 → 220 | 161 → 4 | 153 → 196 |
+
+      Nas 4 que ainda saem ao contrário, o reconhecimento comeu uma vírgula ou mudou-a de sítio ("No, box this lap." ouvido "No box this lap."). O preço: "No, I'm boxing." passou de 22 para 15 em 24. Nas 26 662 gravações mais antigas não mudou nenhum pedido.
+    - **Ainda falha:** com uma vírgula que ele não disse, "No pit stop this lap." ouve-se "No, pit stop this lap." e dá ordem (1 em 24).
     - Das 20 642 gravações mais antigas, 18 ainda trocam "não paro" por uma paragem. Em todas falta o início do som (abaixo, o que se fez para isso).
-  - **Tempo e memória, em Linux e com prioridade normal:** 0,67 s por pedido, e 9 em cada 10 abaixo de 0,75 s. Era 0,37 s com duas threads; passou a uma para tirar menos ao jogo, com o texto igual em 210 gravações. Com a máquina toda ocupada, 1,7 s, e no pior caso 2,4 s. O que demorar mais de 4 s deita-se fora e pede-se para repetir. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" mostra-os numa linha à parte.
+  - **Tempo e memória, em Linux e com prioridade normal:** 0,67 s por pedido, e 9 em cada 10 abaixo de 0,75 s. Era 0,37 s com duas threads; passou a uma para tirar menos ao jogo, com o texto igual em 210 gravações. Com a máquina toda ocupada, 1,7 s, e no pior caso 2,4 s. O que demorar mais de 4 s deita-se fora e pede-se para repetir nesse instante, também com o microfone preso a abrir; à terceira, a janela diz o que ver. "Não percebi, podes repetir?" não atrasa um aviso, não se diz se ele entretanto repetiu e já se percebeu, e não é o que "repete" repete. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" mostra-os numa linha à parte.
   - **Passa do limite de 100 MB do `PLANO.md`. Por decidir pelo Diogo:** se se aceita, e com que limite.
   - **A descarga** começa sozinha e pode parar-se na janela; a escolha fica guardada. **Por decidir pelo Diogo:** se deve perguntar primeiro. Ao desinstalar a app, o modelo sai do PC. **Antes de publicar a 0.2.5:** a linha da Política de Privacidade que diz que o ficheiro vem da Hugging Face, que recebe o IP (ramo `passo/privacidade-hugging-face`, à espera do sim do Diogo).
   - **O maior risco: o início da frase cortado.** Se ele fala antes de o microfone abrir, perde-se o "não": "Não vou às boxes" passa a "Vou às boxes", e fica uma paragem combinada. Ele ouve "A paragem pede-se no jogo." em vez de "Fica fora.".

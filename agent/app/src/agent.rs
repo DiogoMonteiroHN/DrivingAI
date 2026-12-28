@@ -809,8 +809,14 @@ impl Agent {
             // O botão deixou de contar sem evento (sessão nova, botão trocado): fecha.
             l.cancel();
         }
+        self.ler_respostas(s, now_ms);
+    }
+
+    /// Entrega ao engenheiro o que já se percebeu. Também sem pacotes do jogo (menus, a experimentar o botão):
+    /// passados 4 s o pedido já não valia ([`drivingai_stt::listener::TOO_LATE`]).
+    fn ler_respostas(&self, s: &mut Inner, now_ms: u64) {
         Self::manter_ouvido(s);
-        let Some(l) = s.ouvido.as_mut() else {
+        let Some(l) = s.ouvido.as_ref() else {
             return;
         };
         let heard: Vec<Heard> = std::iter::from_fn(|| l.try_heard()).collect();
@@ -951,7 +957,7 @@ impl Agent {
                         connected = false;
                         self.log.info("telemetria", "o jogo deixou de enviar dados");
                     }
-                    Self::manter_ouvido(&mut s);
+                    self.ler_respostas(&mut s, now_ms);
                     // Jogo parado (fim da sessão, menus, jogo fechado): ver `paragem`.
                     let fase = s.pipe.session_phase();
                     match paragem.ver(s.last_packet, Instant::now(), fase) {
@@ -1884,6 +1890,41 @@ mod tests {
             nota_categoria(Formula(8), 3),
             "sessão: m_formula 8 (F1 World), carro formula-8, pista:3"
         );
+    }
+
+    /// Sem o jogo a enviar nada (menus, a experimentar o botão), um pedido faz-se na mesma, sem ele ter de voltar
+    /// a carregar no botão.
+    #[test]
+    fn sem_jogo_um_pedido_por_voz_tambem_se_faz() {
+        struct Percebe;
+        impl drivingai_stt::listener::Transcriber for Percebe {
+            fn transcribe(&mut self, _: &[f32], _: &str) -> Result<String, String> {
+                Ok("modo atacar".into())
+            }
+        }
+        let log = Arc::new(Log::default());
+        let conta = crate::conta::Conta::new(log.clone());
+        let a = Agent::start(log, None, "pt-PT", None, conta);
+        let l = drivingai_stt::Listener::with(Box::new(Percebe), "pt-PT");
+        let audio = drivingai_stt::Audio {
+            mono: vec![0.1; 16_000],
+            rate: drivingai_stt::SAMPLE_RATE,
+            ..Default::default()
+        };
+        l.submit(audio).unwrap();
+        a.lock().ouvido = Some(l);
+        let t = Instant::now();
+        while a.lock().pipe.prefs_mut().mode != DrivingMode::Attack {
+            let s = a.lock();
+            assert!(
+                t.elapsed() < PORTA_OCUPADA + Duration::from_secs(4),
+                "{:?}",
+                s.udp_error
+            );
+            drop(s);
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(a.ouvido().vista().surdo, None);
     }
 
     /// Quem fala e não é percebido ouve "Não percebi, podes repetir?", e o registo não leva o que ele disse.
