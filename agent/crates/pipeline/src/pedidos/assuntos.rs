@@ -431,6 +431,8 @@ impl Pipeline {
         let c = self.corrida_com_trocas();
         self.em_corrida()
             && (self.arrancou || c.lap >= 2)
+            && !self.corrida_parada()
+            && !self.fora_da_corrida()
             && RaceFollow::new().update(&c).contains(&SC_PIT)
     }
 

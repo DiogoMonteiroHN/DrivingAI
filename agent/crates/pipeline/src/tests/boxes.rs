@@ -709,9 +709,11 @@ fn an_answer_never_promises_a_call_that_will_not_come() {
             ecra.ends_with("voltas 8 a 11. Disseste que ficas em pista."),
             "{ecra}"
         );
-        for janela in [(6, 9), (7, 9)] {
+        // (Com o Safety Car também: nem "boa altura para parar".)
+        for (janela, sc) in [((6, 9), 0), ((7, 9), 0), ((6, 9), 1)] {
             let mut e = corrida(janela, 5.0);
             ate(&mut e, 1, 6, 200.0);
+            e.cena.sc = sc;
             e.cena.ja = vec![vermelha()];
             e.troco(6, &TRACK, 200.0..1_500.0, |_, _| ());
             assert_eq!(pede(&mut e, t), VER_PAINEL, "{t} {janela:?}");
