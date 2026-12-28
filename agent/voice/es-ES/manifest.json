@@ -1,6 +1,6 @@
 {
  "lingua": "es-ES",
- "custo_total_usd": 2.89398,
+ "custo_total_usd": 2.89814,
  "frases": {
   "brake.current.100": {
    "texto": "estás frenando en el cartel de cien.",
@@ -8505,56 +8505,56 @@
    "request_id": "83a569a5-0ccd-4bf0-9916-460d20caddee"
   },
   "pass.early": {
-   "texto": "Frenaste pronto.",
+   "texto": "Has frenado pronto.",
    "tipo": "fim",
-   "hash": "afc85caad1be2cb3",
+   "hash": "4692535e3978d07b",
    "ficheiro": "pass.early.ogg",
-   "duracao_s": 1.02,
-   "modelo": "gemini-3-1-flash-tts",
-   "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-28",
-   "custo_usd": 0.00092,
-   "request_id": "01f12c61-6ce6-4554-b84a-290e51993d90"
-  },
-  "pass.late": {
-   "texto": "Frenaste tarde.",
-   "tipo": "fim",
-   "hash": "a221a633edf9ea08",
-   "ficheiro": "pass.late.ogg",
-   "duracao_s": 1.05,
-   "modelo": "gemini-3-1-flash-tts",
-   "voz": "Charon",
-   "modo": "lote",
-   "data": "2026-12-28",
-   "custo_usd": 0.00086,
-   "request_id": "01f12c61-6ce6-4554-b84a-290e51993d90"
-  },
-  "pass.slow": {
-   "texto": "Pasaste despacio.",
-   "tipo": "fim",
-   "hash": "a03b0e7b59977e24",
-   "ficheiro": "pass.slow.ogg",
    "duracao_s": 1.144,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-28",
-   "custo_usd": 0.00098,
-   "request_id": "01f12c61-6ce6-4554-b84a-290e51993d90"
+   "custo_usd": 0.00103,
+   "request_id": "f85843c8-fc73-4e3b-ace3-5b74a3007125"
   },
-  "pass.throttle": {
-   "texto": "Aceleraste tarde.",
+  "pass.late": {
+   "texto": "Has frenado tarde.",
    "tipo": "fim",
-   "hash": "1b6640875129830a",
-   "ficheiro": "pass.throttle.ogg",
-   "duracao_s": 1.124,
+   "hash": "63a1741d8b0f60d7",
+   "ficheiro": "pass.late.ogg",
+   "duracao_s": 1.134,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
    "modo": "lote",
    "data": "2026-12-28",
-   "custo_usd": 0.00098,
-   "request_id": "01f12c61-6ce6-4554-b84a-290e51993d90"
+   "custo_usd": 0.00097,
+   "request_id": "f85843c8-fc73-4e3b-ace3-5b74a3007125"
+  },
+  "pass.slow": {
+   "texto": "Has pasado despacio.",
+   "tipo": "fim",
+   "hash": "c96165a5159cf85c",
+   "ficheiro": "pass.slow.ogg",
+   "duracao_s": 1.23,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00108,
+   "request_id": "f85843c8-fc73-4e3b-ace3-5b74a3007125"
+  },
+  "pass.throttle": {
+   "texto": "Has acelerado tarde.",
+   "tipo": "fim",
+   "hash": "e449f32a29441f9b",
+   "ficheiro": "pass.throttle.ogg",
+   "duracao_s": 1.131,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00108,
+   "request_id": "f85843c8-fc73-4e3b-ace3-5b74a3007125"
   },
   "penalty.10s": {
    "texto": "Sanción de diez segundos.",

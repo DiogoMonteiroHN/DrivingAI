@@ -139,7 +139,7 @@ const LINGUAS: [(Lingua, &str); 4] = [
     (Lingua::EnGb, "en-GB"),
 ];
 
-/// Os quatro fins de "Curva 8: mais três décimas. Travaste tarde.": a frase só sai com todos gravados.
+/// Os quatro fins de "Curva 8: mais três décimas. Travaste tarde.": sem o fim de uma causa, a frase dela não sai.
 const CAUSAS: [&str; 4] = ["pass.late", "pass.early", "pass.slow", "pass.throttle"];
 
 /// As gravações de uma língua, com o tempo que cada frase demora, como na app.

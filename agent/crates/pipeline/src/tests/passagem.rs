@@ -327,6 +327,25 @@ fn it_never_delays_a_warning() {
     assert_eq!(cortadas, 8 + 2);
 }
 
+/// À espera da vez, e ele passa ao modo Qualificação: já não valem as regras de corrida, e não se diz.
+#[test]
+fn it_is_dropped_when_he_switches_to_qualifying_mode() {
+    let com = |quali: bool| {
+        let mut e = quatro(&TRACK);
+        e.troco(5, &cedo(), 0.0..800.0, |_, _| ());
+        ocupa(&mut e, 5);
+        e.troco(5, &cedo(), 800.0..1_000.0, |_, _| ());
+        assert!(a_espera(&e), "{:?}", e.falas);
+        if quali {
+            e.p.set_driving_mode(Some(DrivingMode::Qualifying));
+        }
+        e.troco(5, &cedo(), 1_000.0..LEN + 1.0, |_, _| ());
+        passagens(&e).len()
+    };
+    assert_eq!(com(false), 1);
+    assert_eq!(com(true), 0);
+}
+
 /// Cortada a meio, e a volta foi anulada antes de se poder dizer outra vez: não se repete, nem conta como
 /// dita.
 #[test]
@@ -381,8 +400,7 @@ fn a_topic_the_driver_muted_stays_quiet() {
     assert_eq!(com(&devagar(), Topic::Braking), 1);
 }
 
-/// Com a voz de hoje, sem os quatro fins gravados, não se diz nada, nem se dá a frase por dita no painel da
-/// equipa.
+/// Sem o fim gravado não se diz nada, nem se dá a frase por dita no painel da equipa.
 #[test]
 fn without_the_audio_nothing_is_said_or_shown() {
     let com = |fala: bool| {

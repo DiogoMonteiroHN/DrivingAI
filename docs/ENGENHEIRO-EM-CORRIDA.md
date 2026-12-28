@@ -30,7 +30,7 @@ Nada foi mudado no repositório e nenhum teste do projeto foi corrido para este 
 9. **Falam já:** prioridades, pedidos por voz, Overtake, modo esquecido, pneus e combustível com contas certas.
    **Ficam em sombra** (mede, guarda no PC, não fala): levantar para recarregar, bateria baixa ou cheia, "modo de energia máximo", asa ativa, bloqueio, patinagem,
    subviragem, repartição, diferencial e asa. "Ficou sem bateria numa reta" também, até a análise das voltas guardadas o confirmar (secção 7).
-10. **A paragem nunca parece pedida.** A resposta certa é "Entendido. A paragem pede-se no jogo.", por gravar. Nunca se responde só "Entendido.".
+10. **A paragem nunca parece pedida.** A resposta certa é "Entendido. A paragem pede-se no jogo.". Nunca se responde só "Entendido.".
 
 ---
 
@@ -251,7 +251,7 @@ O primeiro ato do P0a é conferir `Message`, `DrivingState` e `poll` no `main` e
 | Uma curva custa-lhe tempo de forma repetida **e é a que mais custa** | "Onde perdeste mais tempo foi na curva oito." `summary.lost_most` + `corner.end.8` | Logo a seguir à meta, uma vez por prioridade | Não é a de maior perda; não há onde dizer o que fazer lá; é a primeira curva depois da meta; "só o essencial"; carro perto; amarela, Safety Car, boxes; 2 últimas voltas |
 | O que fazer lá | "A seguir, curva oito, acelera a fundo quinze metros mais cedo." `corner.next.8` + `throttle.earlier.15` | Na reta antes, a acabar 1,5 s antes da travagem | Se a frase não couber ou com carro ao lado |
 | O mesmo, noutros erros | `corner.next.8` + `brake.earlier.15` ("trava quinze metros mais cedo"), + `gear.do.3` ("faz a curva em terceira"), + `brake.later.15` | Igual | "Mais tarde" tem regras próprias, em baixo |
-| Passa devagar a meio da curva | "A seguir, curva oito, leva mais velocidade." `corner.next.8` + **por gravar** | Igual | Enquanto não houver áudio, este erro não faz prioridade |
+| Passa devagar a meio da curva | "A seguir, curva oito, leva mais velocidade." `corner.next.8` + `speed.more` | Igual | Sem áudio, este erro não fazia prioridade |
 | A reta antes da curva é curta | "Curva oito, trava quinze metros mais cedo." `corner.8` + `brake.earlier.15` | Na reta mais próxima antes dela onde caiba, com **três curvas pelo meio no máximo** e números oficiais | Se não couber em lado nenhum, nem se anuncia: a vez é da curva seguinte |
 | Não melhorou, ou só um bocado | Só mais uma vez, com os metros que ainda faltam | Na volta seguinte | Depois disso larga a curva, calado |
 | Fez o que se pediu e está igual à melhor passagem dele | "Curva oito, muito bem, igual à referência." `corner.8` + `corner.good` | À saída dessa curva | Nunca diz que piorou. Ainda com o erro que se lhe pediu para corrigir, também não elogia |
@@ -479,7 +479,7 @@ onde iam os outros carros, por isso a contagem em tempo não se mediu lá. Só u
 
 **Porquê.** As prioridades só falam de erros que se repetem. Quem conduz de forma irregular quase não repete nenhum de uma volta para a outra, e ficava sem ajuda.
 
-**O que o piloto ouve**, à saída da curva: "Curva oito: mais três décimas. Travaste tarde." É um facto do que aconteceu. Não pede metros nem manda fazer nada (marca **nada**). Dura cerca de 3 s [calc].
+**O que o piloto ouve**, à saída da curva: "Curva oito: mais três décimas. Travaste tarde." É um facto do que aconteceu. Não pede metros nem manda fazer nada (marca **nada**). Dura cerca de 3,4 s, e 4,1 a 4,4 s em pt-BR [calc].
 
 **Sem uma causa clara**, e só a partir de três décimas [nosso], diz-se só o tempo: "Curva oito: mais quatro décimas." O piloto fica a saber que aquela lhe custou, sem se lhe inventar um porquê. Usa áudio que já existe, por isso já se pode ouvir. **É raro:** em 200 corridas inventadas não saiu nenhuma vez, porque lá cada erro tem uma causa só [sim]. Numa corrida a sério os erros misturam-se, e só lá se vê quanto ajuda.
 **Com uma causa clara e o fim por gravar** cala-se: a frase não sai, nem metade. As quatro causas estão gravadas nas 4 línguas desde 28/12/2026.
@@ -1352,7 +1352,7 @@ O teste conta as frases **ouvidas** por especialista (`team_summary`) e por volt
 
 Na cena cheia há dois números porque se corre em duas línguas, com frases de durações diferentes. "Só o essencial" fica em 14 e "mais detalhe" em 22. O Overtake abre em 4 voltas e ouve-se 3 vezes: a que falta é a da volta de saída das boxes. O modo esquecido ouve-se uma vez.
 
-**O que uma curva acabou de custar** conta-se aqui com o tempo dos quatro fins gravados a 28/12/2026. Sem eles não se ouvia nenhuma: a cena dos erros soltos ficava em 8 frases, como a limpa. Quando falta
+**O que uma curva acabou de custar** mediu-se com um tempo a fingir de 0,95 s para os quatro fins; desde 28/12/2026 o teste usa as gravações, e os intervalos mantêm-se. Sem eles não se ouvia nenhuma: a cena dos erros soltos ficava em 8 frases, como a limpa. Quando falta
 combustível ouve-se quase só até à ordem: depois de "levanta o pé antes das travagens", travar cedo é o que se lhe pediu, e as três curvas onde levanta ficam de fora até ao fim. Em "só o essencial" nunca se diz.
 
 **Pedidos do piloto (P2), em todas as cenas de 22 voltas:** 3 perguntas, "box" na volta da paragem e um lembrete: 5 respostas, nem mais nem menos. As respostas são do Engenheiro e não entram nas colunas; o
@@ -1445,17 +1445,17 @@ como "não se sabe". Nos três primeiros nunca se diz "trava mais tarde", porque
 | 3 | "Os pneus estão bem." (**gravada e ligada**) | P2 e P4 |
 | 4 | "Bateria a meio." (**gravada e ligada**) | P2 |
 | 5 | "Asa da frente mais um." e "Asa da frente menos um." | Conselho da asa, mais tarde |
-| 6 | Os quatro fins de "Curva N: mais X décimas.", na tabela em baixo (**gravados, 28/12**) | P1: o que uma curva acabou de custar, com a causa. Só funciona com os quatro |
+| 6 | Os quatro fins de "Curva N: mais X décimas.", na tabela em baixo (**gravados, 28/12**) | P1: o que uma curva acabou de custar, com a causa. Cada um serve a sua causa |
 | 7 | As sete frases da segunda tabela em baixo | P2 e P4: uma resposta em vez do painel, e não repetir o mesmo a quem já está a poupar. Cada uma funciona sozinha |
 
 **As da ordem 1 a 6 já estão gravadas nas 4 línguas** (estão nos manifestos; as duas da asa ainda não se usam). **Faltam as da ordem 7:** 7 frases curtas em 4 línguas, 28 gravações. A 28/12 o Diogo só mandou gravar os quatro fins.
 
 | Id (`tipo: fim`) | pt-PT | pt-BR | en-GB | es-ES |
 |---|---|---|---|---|
-| `pass.late` | Travaste tarde. | Você freou tarde. | You braked late. | Frenaste tarde. |
-| `pass.early` | Travaste cedo. | Você freou cedo. | You braked early. | Frenaste pronto. |
-| `pass.slow` | Passaste devagar. | Você passou devagar. | You were slow mid-corner. | Pasaste despacio. |
-| `pass.throttle` | Aceleraste tarde. | Você acelerou tarde. | You were late on the throttle. | Aceleraste tarde. |
+| `pass.late` | Travaste tarde. | Você freou tarde. | You braked late. | Has frenado tarde. |
+| `pass.early` | Travaste cedo. | Você freou cedo. | You braked early. | Has frenado pronto. |
+| `pass.slow` | Passaste devagar. | Você passou devagar. | You were slow mid-corner. | Has pasado despacio. |
+| `pass.throttle` | Aceleraste tarde. | Você acelerou tarde. | You were late on the throttle. | Has acelerado tarde. |
 
 | Id (`tipo: fim`) | pt-PT | pt-BR | en-GB | es-ES |
 |---|---|---|---|---|
