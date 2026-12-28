@@ -1,6 +1,6 @@
 [package]
 name = "drivingai-stt"
-description = "Ouvir o piloto (passo 8, parte 2): microfone só com o botão carregado e reconhecimento de fala local (Whisper), sem áudio para a cloud nem para o disco."
+description = "Ouvir o piloto (passo 8, parte 2): microfone que só ouve com o botão carregado (e mais 200 ms) e reconhecimento de fala local (Parakeet), sem áudio para a cloud nem para o disco."
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true
@@ -12,8 +12,9 @@ publish = false
 workspace = true
 
 [dependencies]
-# Só CPU (sem GPU: o orçamento do agente é 0 % de GPU).
-whisper-rs = { version = "0.16", default-features = false }
+# Só CPU (sem GPU: o orçamento do agente é 0 % de GPU). As instruções do processador com que se
+# compila estão em `agent/.cargo/config.toml`.
+transcribe-cpp = { version = "0.6", default-features = false }
 # A mesma versão que o rodio já traz (saída de som): não compila outra.
 cpal = "0.18"
 ring = "0.17"
@@ -23,3 +24,4 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 [dev-dependencies]
 drivingai-audio = { path = "../audio" }
 drivingai-engineer = { path = "../engineer" }
+serde_json = "1"

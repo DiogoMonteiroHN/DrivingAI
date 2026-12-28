@@ -10,6 +10,7 @@
 use super::super::{StopLap, normalize};
 use crate::Lingua;
 use crate::para_voz::{extenso, feminino};
+use std::sync::LazyLock;
 
 /// O que o piloto disse sobre parar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,16 @@ pub(crate) enum Paragem {
     FicaNesta,
     /// "Cancela": só quer dizer alguma coisa se houver um pedido.
     Cancela,
+    /// Falou de parar, e não se sabe se para: tanto pode ser uma coisa como a contrária, ou só se acontecer mais
+    /// alguma coisa.
+    Duvida,
+}
+
+impl Paragem {
+    /// Não para: nesta volta, ou de todo.
+    fn recusa(self) -> bool {
+        matches!(self, Self::Fica | Self::FicaNesta | Self::Cancela)
+    }
 }
 
 /// As palavras de parar nas boxes numa língua (sem acentos, minúsculas).
@@ -64,16 +75,40 @@ pub(crate) struct DeParar {
     pub(super) enche: Lista,
     /// Negam o que vem a seguir: "não vou parar".
     pub(super) nega: Lista,
-    /// "Won't" junta a negação e o "vou".
+    /// Destes, os que já juntam a negação e o "vou": "won't", "no need to".
     pub(super) nega_o_que: Lista,
     /// "Not boxing" nega; "não box" tanto pode ser isso como "não, box!".
     pub(super) nega_caixa: bool,
     /// "Já não" é o mesmo que "não", e não "nesta volta não".
     pub(super) ja_nao: &'static str,
+    /// "Nem vou parar" ouve-se "e vou parar", e em Portugal "já não vou parar" ouve-se "então vou parar": um
+    /// pedido que começa assim tanto pode ser um como o outro.
+    pub(super) talvez_nao: Lista,
+    /// O mesmo em qualquer sítio, logo antes do pedido: "nã vou parar" ouve-se "na vou parar".
+    pub(super) talvez_nao_antes: Lista,
+    /// "I won't box" ouve-se "I will box", "I want box" e "I'm in box". Quem quer parar diz "I'll box" ou "I want to
+    /// box".
+    pub(super) talvez_wont: Lista,
+    /// Frases que começam assim: "don't box" ouve-se "the box", "I'm not boxing" ouve-se "and a boxing", "I don't
+    /// want to pit" ouve-se "and I want to pit", "I'll box" (que não é já) ouve-se "a box", e "boxing now" ouve-se
+    /// "boxing no".
+    pub(super) talvez_nao_caixa: Lista,
+    /// "Si" também é "sí": depois do pedido, com mais alguma coisa a seguir, é uma condição.
+    pub(super) condicao: Lista,
+    /// Logo a seguir ao pedido, isto não é um motivo: "vou parar de chover" e "vou às boxes chover" eram
+    /// "vou parar se chover".
+    pub(super) nao_motivo: Lista,
+    /// O mesmo, até depois de uma pausa: "vou parar na próxima. Chover." era "se chover".
+    pub(super) nunca_motivo: Lista,
     /// O "não" que vale sozinho: "não, fico em pista", "nesta não".
     pub(super) nao_solto: Lista,
-    /// Destes, os que nunca negam o que vem a seguir: "no, staying out".
+    /// Destes, os que não negam ficar em pista: "no staying out" é "no, staying out". Antes de um pedido para
+    /// parar, e sem uma pausa, não se sabe: "no pit stop", "no, pit stop".
     pub(super) interjeicao: Lista,
+    /// "**Só** paro na próxima com chuva" é uma condição…
+    pub(super) so: Lista,
+    /// … se o motivo vier ligado por uma destas.
+    pub(super) so_com: Lista,
     pub(super) nesta: Lista,
     /// "Já", "agora": é nesta volta, mas também se diz por dizer.
     pub(super) agora: Lista,
@@ -94,9 +129,43 @@ pub(crate) struct DeParar {
     pub(super) porque: Lista,
     /// … e o que se diz deles.
     pub(super) porque_liga: Lista,
+    /// Depois de um "não" que é do motivo: "box, não **há** aderência", "box, no **grip**".
+    pub(super) nao_ha: Lista,
+    /// Porque é que já não é preciso parar, à letra: "nao chove", "os pneus aguentam".
+    pub(super) fica_porque: Lista,
+    /// O que se diz antes ou depois disso sem mudar nada: "afinal não chove", "já não chove, por favor".
+    pub(super) neutras: Lista,
+    /// "Já não chove **e** os pneus aguentam."
+    pub(super) tambem: Lista,
 }
 
 type Lista = &'static [&'static str];
+
+/// Os números das voltas por extenso, em português, espanhol e inglês. Fazem-se uma vez: são centenas.
+static NUMEROS: [LazyLock<Vec<(u8, String)>>; 3] = [
+    // Quem fala com a voz de um lado do Atlântico pode dizer os números do outro.
+    LazyLock::new(|| por_extenso(&[Lingua::PtPt, Lingua::PtBr])),
+    LazyLock::new(|| por_extenso(&[Lingua::EsEs])),
+    LazyLock::new(|| por_extenso(&[Lingua::EnGb])),
+];
+
+fn por_extenso(linguas: &[Lingua]) -> Vec<(u8, String)> {
+    let mut out = Vec::new();
+    for n in 1..=MAX_VOLTA {
+        for l in linguas {
+            for t in [extenso(n.into(), *l), feminino(n.into(), *l)] {
+                out.push((n, normalize(&t)));
+            }
+        }
+    }
+    out
+}
+
+impl DeParar {
+    pub(super) fn enche_o_pedido(&self, w: &str) -> bool {
+        self.a_volta.contains(&w)
+    }
+}
 
 /// Uma palavra da frase.
 #[derive(Debug, Clone, Copy)]
@@ -139,7 +208,7 @@ struct Peca {
     volta: Option<Volta>,
     /// Havia uma pausa entre a peça anterior e esta.
     pausa: bool,
-    /// Um "não" que nunca nega o que vem a seguir.
+    /// Ver [`DeParar::interjeicao`].
     interjeicao: bool,
 }
 
@@ -152,11 +221,42 @@ struct Frase<'a> {
     lingua: Lingua,
 }
 
+/// O número escrito em `i`, em algarismos ou por extenso.
+pub(super) fn numero(palavras: &[Palavra], i: usize, f: &DeParar, lingua: Lingua) -> Option<u8> {
+    let w = palavras;
+    Frase { f, w, lingua }.numero(i).map(|(n, _)| n)
+}
+
 /// O piloto quer parar nas boxes, ou já não quer?
 pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Option<Paragem> {
-    let mut w = palavras.to_vec();
-    // "Box, box, box!"
-    w.dedup_by(|b, a| a.w == b.w);
+    let ouvida = Frase {
+        f,
+        w: palavras,
+        lingua,
+    };
+    let mut w: Vec<Palavra> = Vec::new();
+    let mut talvez_dois = false;
+    for (i, p) in palavras.iter().enumerate() {
+        // "Box, box, box!" e "vou, vou às boxes" são um pedido só…
+        if w.last().is_some_and(|a| a.w == p.w) {
+            let segue = p.pausa && ouvida.segue(i + 1);
+            // … em "no need to box, box next lap" são dois ("I won't box, box now" é quem hesita)…
+            let outra_volta = |(v, _)| v > Volta::Nesta;
+            let outro = [f.caixa, f.com_volta].iter().any(|l| l.contains(&p.w))
+                && ouvida.volta(i + 1).is_some_and(outra_volta);
+            // … e em "nesta volta não, não está a chover" o segundo "não" é do motivo.
+            let fica = f.nao_solto.contains(&p.w) && ouvida.motivo_de_ficar(i);
+            // Em "box, já não… não chove" a pausa está antes do "já".
+            let ja = w.iter().rev().nth(1).filter(|a| a.w == f.ja_nao);
+            let colado = !w.last().into_iter().chain(ja).any(|a| a.pausa);
+            // "Box, não, não chove": tanto pode ser "não, porque não chove" como "box, porque não chove".
+            talvez_dois |= fica && !colado;
+            if !(segue && (outro || fica && colado)) {
+                continue;
+            }
+        }
+        w.push(*p);
+    }
     if w.len() > MAX_PALAVRAS {
         return None;
     }
@@ -167,25 +267,96 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
             w.remove(i - 1);
         }
     }
-    let le = |w: &[Palavra]| decide(&Frase { f, w, lingua }.pecas()?);
+    let toda = Frase { f, w: &w, lingua };
+    if toda.talvez_nao() || toda.com_condicao() {
+        return Some(Paragem::Duvida);
+    }
+    if toda.cancela_porque() {
+        return Some(Paragem::Cancela);
+    }
+    let le = |w: &[Palavra]| decide(&Frase { f, w, lingua }.pecas()?.0);
     let dos_pneus = |w: &[Palavra]| w.iter().any(|p| f.porque.contains(&p.w));
     let porque = |w: &[Palavra]| {
         dos_pneus(w)
             && w.iter()
                 .all(|p| f.porque.contains(&p.w) || f.porque_liga.contains(&p.w))
             // "Os pneus estão bem, não vou…": a negação é do que vem a seguir.
-            && !w.last().is_some_and(nega)
+            && !w.last().is_some_and(|p| nega(p) || f.nao_solto.contains(&p.w))
+    };
+    let depois = |k: usize| porque(&w[..k]).then(|| le(&w[k..])).flatten();
+    // O pedido até `k`, e o resto é o motivo.
+    let antes = |k: usize| {
+        let ha_motivo = k < w.len();
+        if ha_motivo && !porque(&w[k..]) {
+            return None;
+        }
+        let w = &w[..k];
+        let (pecas, fim) = Frase { f, w, lingua }.pecas()?;
+        let pede = decide(&pecas)?;
+        let nao = fim - 1;
+        if toda.segue(fim) && f.nao_solto.contains(&toda.w[nao].w) {
+            // Em "vou às boxes, não tenho aderência" o "não" é do motivo: procura-se um pedido mais curto. Sem a
+            // pausa tanto pode ser isso como "vou às boxes não, tenho aderência".
+            // "Cancela, a box, já não chove": cancela e pede na mesma frase, com um motivo para ficar. Não se sabe.
+            let cancela = (0..nao).any(|i| toda.uma(i, f.cancela).is_some());
+            let do_motivo = w[nao].pausa
+                && toda.uma(fim, f.nao_ha).is_some()
+                && !talvez_dois
+                && !(cancela && toda.nao_de_ficar(nao));
+            return match le(&w[..nao]) {
+                Some(sem) if sem == pede => Some(pede),
+                // "Mais uma volta, já não chove": com o "não" ou sem ele, não para. Em "mais uma volta não aguentam
+                // os pneus" não se sabe.
+                Some(sem) if sem.recusa() && pede.recusa() && toda.nao_de_ficar(nao) => Some(sem),
+                None if !ha_motivo => Some(pede),
+                _ => (!do_motivo).then_some(Paragem::Duvida),
+            };
+        }
+        let colado = toda.segue(fim) && toda.uma(fim, f.nao_motivo).is_some();
+        if ha_motivo && (colado || toda.uma(fim, f.nunca_motivo).is_some()) {
+            return None;
+        }
+        let so_se = ha_motivo && toda.so_se(fim);
+        Some(if so_se { Paragem::Duvida } else { pede })
     };
     // O pedido mais comprido primeiro, para não lhe cortar um "não".
     let meio = 1..w.len();
-    let depois = |k: usize| porque(&w[..k]).then(|| le(&w[k..])).flatten();
-    let antes = |k: usize| porque(&w[k..]).then(|| le(&w[..k])).flatten();
-    le(&w)
+    antes(w.len())
         .or_else(|| meio.clone().find_map(depois))
-        .or_else(|| meio.clone().rev().find_map(antes))
+        .or_else(|| meio.rev().find_map(antes))
         // "Esquece os pneus" não é sobre a paragem.
         .filter(|p| *p != Paragem::Cancela || !dos_pneus(&w))
 }
+
+/// O que se diz logo a seguir a uma palavra, sem pausa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Segue {
+    Nada,
+    /// Só a volta: "nesta volta", "na próxima".
+    Volta,
+    Mais,
+}
+
+/// O que vem no princípio de `w`, até à primeira pausa.
+pub(super) fn a_seguir(w: &[Palavra], f: &DeParar, lingua: Lingua) -> Segue {
+    let fim = w.iter().position(|p| p.pausa).unwrap_or(w.len());
+    let w = &w[..fim];
+    match (Frase { f, w, lingua }).volta(0) {
+        _ if w.is_empty() => Segue::Nada,
+        Some((_, k)) if w[k..].iter().all(|p| f.enche_o_pedido(p.w)) => Segue::Volta,
+        _ => Segue::Mais,
+    }
+}
+
+/// Nomes, e não quem diz que vai parar: "então, paragem na próxima", "I want new tyres".
+const NOMES: Lista = &[
+    "paragem",
+    "parada",
+    "pit stop",
+    "tyres",
+    "new tyres",
+    "fresh tyres",
+];
 
 impl Frase<'_> {
     /// As palavras a partir de `i` são estas, sem pausas pelo meio? Quantas são.
@@ -206,6 +377,94 @@ impl Frase<'_> {
         frases.iter().filter_map(|f| self.bate(i, f)).max()
     }
 
+    /// Um pedido que tanto pode ser um "não" mal ouvido, medido em gravações de teste. Na dúvida não se combina
+    /// uma paragem ao contrário: pede-se para repetir. "Então, box" vale.
+    fn talvez_nao(&self) -> bool {
+        let f = self.f;
+        let verbo = |i: usize| self.uma(i, NOMES).is_none();
+        let quer = |i: usize| verbo(i) && self.quer(i).is_some();
+        let comeca = |i: usize, l: Lista| self.w.get(i).is_some_and(|p| l.contains(&p.w));
+        // "Então vou pro box" diz-se no Brasil, e lá "já não vou parar" é "não vou mais parar".
+        let entao = self.lingua == Lingua::PtPt && comeca(0, &["entao"]);
+        // "Nã vou parar" também se escreve "não, vou parar".
+        let nao = self.lingua == Lingua::PtPt && comeca(0, &["nao"]) && !self.segue(1);
+        let inicio = entao || nao || comeca(0, f.talvez_nao);
+        let antes = |i: usize| comeca(i, f.talvez_nao_antes) && quer(i + 1);
+        let wont = |i: usize| {
+            let j = i + self.uma(i, f.talvez_wont)?;
+            self.uma(j, f.o_que).filter(|_| self.segue(j) && verbo(j))
+        };
+        inicio && quer(1 + usize::from(comeca(1, &["eu"])))
+            || self.uma(0, f.talvez_nao_caixa).is_some()
+            || (0..self.w.len()).any(|i| antes(i) || wont(i).is_some())
+    }
+
+    /// "Voy a parar si llueve": só para se chover, e isso não se sabe combinar.
+    fn com_condicao(&self) -> bool {
+        let pede = |i: usize| self.quer(i).is_some() || self.uma(i, self.f.caixa).is_some();
+        let se = |i: usize| self.f.condicao.contains(&self.w[i].w);
+        (1..self.w.len()).any(|i| {
+            se(i)
+                && a_seguir(&self.w[i + 1..], self.f, self.lingua) == Segue::Mais
+                && (0..i).any(pede)
+        })
+    }
+
+    /// "Só vou parar **com** chuva", com o pedido a acabar em `fim`: sem chuva não para. (Em "pitting in the rain"
+    /// o "in" ficou no pedido.) "Só mais uma volta com chuva" não é uma condição.
+    fn so_se(&self, fim: usize) -> bool {
+        let f = self.f;
+        let so = |i: usize| f.so.contains(&self.w[i].w) && self.uma(i + 1, f.mais_uma).is_none();
+        let motivo = |p: &Palavra| f.porque.contains(&p.w);
+        let k = fim + self.w[fim..].iter().take_while(|p| !motivo(p)).count();
+        let ha = |de: usize, l: Lista| self.w[de..k].iter().any(|p| l.contains(&p.w));
+        (0..k).any(so) && (ha(fim - 1, f.so_com) || k == fim && self.segue(k))
+    }
+
+    /// "Cancela, já não chove": cancela, e o resto é um motivo para ficar em pista. "Esquece os macios, está a chover"
+    /// e "esquece, tenho um furo" não são isto.
+    fn cancela_porque(&self) -> bool {
+        let f = self.f;
+        // "Ok, então cancela, …", "não, cancela, …". Em "não cancela, …" é o contrário.
+        let salta = |(i, p): &(usize, &Palavra)| {
+            f.neutras.contains(&p.w) || f.nao_solto.contains(&p.w) && !self.segue(i + 1)
+        };
+        let i = self.w.iter().enumerate().take_while(salta).count();
+        self.uma(i, f.cancela)
+            .is_some_and(|k| self.motivo_de_ficar(i + k))
+    }
+
+    /// O "não" em `nao` vem depois de uma pausa, e é de um motivo para ficar: "…, afinal não chove".
+    fn nao_de_ficar(&self, nao: usize) -> bool {
+        let neutra = |j: &usize| *j > 0 && self.f.neutras.contains(&self.w[j - 1].w);
+        let mut i = nao;
+        while self.segue(i) && neutra(&i) {
+            i -= 1;
+        }
+        !self.segue(i) && self.motivo_de_ficar(i)
+    }
+
+    /// De `i` até ao fim só se diz porque é que já não é preciso parar, à letra ([`DeParar::fica_porque`]). Pelas
+    /// palavras soltas não se sabe: "com esta chuva não aguentam" é para parar.
+    fn motivo_de_ficar(&self, i: usize) -> bool {
+        let f = self.f;
+        let neutra = |p: &&Palavra| f.neutras.contains(&p.w);
+        let mut ha = false;
+        let bocados = self.w.get(i..).unwrap_or_default();
+        bocados
+            .split(|p| f.tambem.contains(&p.w))
+            .flat_map(|b| b.chunk_by(|_, b| !b.pausa))
+            .all(|b| {
+                let de = b.iter().take_while(neutra).count();
+                let ate = b.len() - b[de..].iter().rev().take_while(neutra).count();
+                let b = b[de..ate].iter().map(|p| p.w);
+                let motivo = f.fica_porque.iter().any(|m| b.clone().eq(m.split(' ')));
+                ha |= motivo;
+                motivo || b.len() == 0
+            })
+            && ha
+    }
+
     /// Continua a frase em `i`, sem uma pausa?
     fn segue(&self, i: usize) -> bool {
         self.w.get(i).is_some_and(|p| !p.pausa)
@@ -217,19 +476,15 @@ impl Frase<'_> {
         if let Ok(n) = p.w.parse::<u8>() {
             return (1..=MAX_VOLTA).contains(&n).then_some((n, 1));
         }
-        // Quem fala com a voz de um lado do Atlântico pode dizer os números do outro.
-        let linguas = match self.lingua {
-            Lingua::PtPt | Lingua::PtBr => [Lingua::PtPt, Lingua::PtBr],
-            l => [l, l],
+        let numeros = match self.lingua {
+            Lingua::PtPt | Lingua::PtBr => &NUMEROS[0],
+            Lingua::EsEs => &NUMEROS[1],
+            Lingua::EnGb => &NUMEROS[2],
         };
-        (1..=MAX_VOLTA)
-            .flat_map(|n| {
-                linguas
-                    .into_iter()
-                    .flat_map(move |l| [extenso(n.into(), l), feminino(n.into(), l)])
-                    .map(move |t| (n, normalize(&t)))
-            })
-            .filter_map(|(n, t)| Some((n, self.bate(i, &t)?)))
+        numeros
+            .iter()
+            .filter(|(_, t)| t.starts_with(p.w))
+            .filter_map(|(n, t)| Some((*n, self.bate(i, t)?)))
             .max_by_key(|x| x.1)
     }
 
@@ -318,7 +573,7 @@ impl Frase<'_> {
         let verbo = |l: &Lido| f.nega_caixa || l.0 != Some(Verbo::Caixa);
         let quer = self.quer(j).filter(verbo).map(|(_, v, k)| (v, k));
         let so = |l: Lista, vale: bool| self.uma(j, l).filter(|_| vale).map(|k| (None, k));
-        let junta = f.nega_o_que.contains(&self.w[i].w);
+        let junta = self.uma(i, f.nega_o_que) == Some(a);
         let (volta, k) = [
             quer,
             so(f.so_negado, true),
@@ -362,9 +617,9 @@ impl Frase<'_> {
             .max_by_key(|x| x.2)
     }
 
-    /// A frase toda em peças; `None` se há nela mais alguma coisa.
-    fn pecas(&self) -> Option<Vec<Peca>> {
-        let mut out = Vec::new();
+    /// A frase toda em peças, e onde acaba a última; `None` se há nela mais alguma coisa.
+    fn pecas(&self) -> Option<(Vec<Peca>, usize)> {
+        let (mut out, mut fim) = (Vec::new(), 0);
         let (mut i, mut pausa) = (0, false);
         while let Some(p) = self.w.get(i) {
             pausa |= p.pausa;
@@ -385,12 +640,13 @@ impl Frase<'_> {
                         pausa = false;
                     }
                     i += k;
+                    fim = i;
                 }
                 None if self.f.a_volta.contains(&p.w) => i += 1,
                 None => return None,
             }
         }
-        Some(out)
+        Some((out, fim))
     }
 }
 
@@ -472,15 +728,24 @@ fn decide(pecas: &[Peca]) -> Option<Paragem> {
             Nao if p.volta.is_none() => {
                 let antes = i.checked_sub(1).map(|k| pecas[k]);
                 let depois = pecas.get(i + 1).filter(|b| !b.pausa);
-                if depois.is_some() && !p.interjeicao {
-                    // "Não fico em pista": não se sabe se havia uma vírgula.
-                    return None;
+                let para =
+                    |b: &Peca| matches!(b.verbo, Some(Quer | Caixa | ComVolta | SoComVoltaDita));
+                if depois.is_some_and(|b| !p.interjeicao || para(b)) {
+                    // "Não fico em pista", "no going to box": não se sabe se havia uma vírgula.
+                    return Some(Paragem::Duvida);
                 }
                 // "Não vou parar não."
                 if antes.is_some_and(|a| a.verbo == Some(Fica) && !p.pausa) {
                     continue;
                 }
-                (pedido, fica) = (None, Some(Paragem::Fica));
+                // "Mais uma volta não": não quer ficar mais uma, ou não para? No Brasil, "cancela não" é "não
+                // cancela".
+                let desdiz = antes.is_some_and(|a| matches!(a.verbo, Some(MaisUma | Cancela)));
+                fica = Some(match desdiz && !p.pausa {
+                    true => Paragem::Duvida,
+                    false => Paragem::Fica,
+                });
+                pedido = None;
             }
             Nao | Fica | Cancela | MaisUma => {
                 let v = match verbo {
@@ -498,6 +763,10 @@ fn decide(pecas: &[Peca]) -> Option<Paragem> {
                 });
             }
             Quer | Caixa | ComVolta | SoComVoltaDita => {
+                // "Cancel the pit", "deixa estar a box": é a paragem que ele cancela, ou é um pedido novo?
+                if !p.pausa && i > 0 && pecas[i - 1].verbo == Some(Cancela) {
+                    return Some(Paragem::Duvida);
+                }
                 let q = pedido.get_or_insert(Pedido {
                     chega: false,
                     ja: false,

@@ -1,6 +1,6 @@
 # Estado do projeto — para continuar noutra conta/sessão
 
-> Atualizado no fim de cada passo. Última atualização: **27/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
+> Atualizado no fim de cada passo. Última atualização: **28/12/2026** (conta nova: código nesta sessão; vídeo e vozes em sessões próprias).
 > Regra do Diogo: **tudo fica no GitHub**. O projeto é desenvolvido em **duas contas Claude alternadas** (quando uma acaba os tokens, continua-se na outra) — ver `docs/COMO-TRABALHAMOS.md`, regra 0.
 
 ## Onde está tudo
@@ -10,16 +10,109 @@
 
 ## App 0.2.5 (por publicar): engenheiro em corrida
 
-**Ainda não publicar:** a base (#493), as prioridades (#497) e os pedidos por voz, os pneus e o combustível (#499) já estão no `main`. A versão sai também com a bateria e a frase sobre a passagem que custou tempo, juntas no ramo `passo/corrida-passagem`, e com o reconhecimento de voz novo. **Antes de publicar falta gravar 4 fins de frase nas 4 línguas** (secção 12 do desenho): sem eles essa última frase não se ouve. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
+**O código está pronto no `main`:** a base (#493), as prioridades (#497), os pedidos por voz, os pneus e o combustível (#499), a bateria e a passagem que custou tempo (#500), o reconhecimento de voz no próprio PC (#501), a chamada às boxes, as perguntas com resposta e o modelo de voz leve (#508). **Antes de a oferecer a todos falta:** a linha da Política de Privacidade sobre a descarga no site (#502, texto aprovado pelo Diogo a 28/12), publicar em ensaio, e o Diogo experimentar essa versão (secção 1.10). A memória ficou resolvida: cerca de 110 MB em vez de 410. As outras 7 frases curtas e as 8 novas propostas ficam por gravar e não impedem a versão: sem elas ouve "Tens os detalhes no painel." ou, no combustível, a ordem de poupar repetida. Desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md).
 
 - **Base (P0, #493).** Só em corrida, em todos os modos menos o de Qualificação. Uma frase que não é urgente espera por um sítio onde acabe antes da próxima travagem; 3 por volta no nível normal; segurança, regras e respostas não contam nem esperam; o que ninguém ouviu volta a poder dizer-se.
   - **Limites:** os números são nossos, por confirmar em corrida. Em "só o essencial" há menos conselhos de curva do que na 0.2.4. As medições em sombra (2 MB por sessão, 20 MB ao todo, só no PC) ainda não têm botão para as apagar.
-  - **Uma correção urgente à 0.2.4** sai de um ramo feito a partir da etiqueta `app-v0.2.4`, não do `main`, até a 0.2.5 sair.
+  - **Uma correção urgente à 0.2.4, ou desfazer a 0.2.5:** ver "Se uma versão falhar", na secção 1.10. O `release-app` só publica do `main`.
+- **Chamar às boxes (#508).** Só no F1 25, em corrida. Duas voltas antes da volta ideal do jogo diz "Paramos na volta doze." e, nessa volta, "Box nesta volta.". Se o piloto não parar e os pneus já estiverem gastos, volta a dizê-lo de duas em duas voltas, no máximo três vezes. "Fico em pista" cala-o; quem escolhe outra volta é lembrado nessa; "vou às boxes" como resposta conta para essa volta. A paragem continua a pedir-se no jogo.
+  - **Por ver no jogo:** o que a janela de paragem passa a ser depois da primeira paragem (sombra `paragem.janela_depois`; se o jogo não der uma janela nova, na segunda não se diz nada) e se a troca de pneus com bandeira vermelha conta como paragem (`paragem.pneus_sem_paragem`).
+  - **Limite:** duas voltas antes ainda se pode ouvir "Os pneus estão bem." a seguir a "Paramos na volta doze.": não se contradizem, mas pode soar estranho.
+- **Um erro num conselho não cala o engenheiro (#508).** Se uma das seis partes (prioridades, bateria, pneus, aderência, boxes, pedidos por voz) rebentar, desliga-se só essa até à sessão seguinte; o carro ao lado, as bandeiras e as outras continuam. Com os pedidos por voz desligados, "fico em pista" ainda vale e o ecrã diz o que se passa.
+  - **Limite:** não cobre o que é comum a todas (o árbitro, as contas da volta). O registo guarda o texto do erro do programa.
 - **Prioridades (P1, #497).** Só fala de uma curva quando o mesmo erro se repete e custa tempo. Medido em corridas simuladas: 49 em cada 100 ouvem o que fazer (eram 37 antes da afinação), e 9 em cada 100 corridas sem erros repetidos ouvem um conselho a mais (o limite que se queria era 8).
   - **Limite importante:** a quem não repete os erros quase não diz nada. Por isso a 0.2.5 leva também os pedidos por voz, os pneus e o combustível, a bateria, e uma frase sobre a passagem que acabou de custar tempo.
   - **Por ver no jogo:** Safety Car, flashbacks, ar sujo atrás de outro carro, e as corridas curtas, onde quase não há voltas para comparar.
 - **Perguntas por voz (P2).** Sem dado, ouve "Tens os detalhes no painel." e o ecrã diz porquê. A app nunca pede a paragem no jogo: só lembra.
-  - **Limites:** nunca se experimentou com microfone e jogo a correr. As falas dos testes foram escritas por nós. Sem resposta própria ainda: "aguento com estes pneus até ao fim?", "como está o carro?", "que pneus ponho?". Depois de "fico em pista" não se ouve "Última volta da janela" até ele voltar a pedir a paragem.
+  - **Limites:** nunca se experimentou com microfone e jogo a correr. As falas dos testes foram escritas por nós. Depois de "fico em pista" não se ouve "Última volta da janela" até ele voltar a pedir a paragem.
+- **Perguntas com resposta (#508).** Mais 26 assuntos, nas 4 línguas: danos, chuva, penalizações, limites de pista, travões, asa, Overtake, Safety Car, setores, paragens dos outros, "como estamos?" e outros. Fala quando já há uma frase gravada que diga mesmo isso; senão ouve "Tens os detalhes no painel." e o valor aparece no ecrã. Sem o dado, o ecrã diz que o jogo não o dá: nunca afirma "sem danos" ou "sem chuva" sem saber.
+  - **Medido em 102 perguntas nossas em pt-PT, escritas (sem reconhecimento de voz):** antes, 21 com voz, 15 no painel, 64 "Não percebi" e 2 com a resposta de outra pergunta; agora 33 com voz, 69 no painel e nenhuma por perceber. Em 35 764 comparações, nenhuma ordem mudou.
+  - **Limites:** conta com cerca de 1 em cada 5 maneiras novas de perguntar ainda sem resposta certa, até haver frases de pilotos. Continuam a dar "Não percebi": "Vou parar com o Safety Car.", "Vou às boxes, o motor está mau." e "Paro na próxima volta, vai chover.". As palavras em pt-BR, es-ES e en-GB estão por rever por nativos.
+  - **Modos ouvidos com outra palavra (28/12).** O modelo leve ouviu "Modo Atacado." em vez de "Modo atacar." no Windows, com ruído. Em Linux, em 888 ordens de modo gravadas por nós, com e sem ruído inventado, falharam 4, todas em pt-PT e "poupar pneus"; nenhuma virou outra ordem. "Modo atacado" e "modo culpar pneus" passam a contar, só como frase inteira.
+  - **Por corrigir depois da 0.2.5** (já era assim): "Desliga o modo atacar" liga-o, e "Modo atacar?!" também, porque o "?" só conta se for o último sinal.
+  - **Por ver no jogo:** se o lugar previsto à saída das boxes acerta e quando vem a 0; se a chuva começa no minuto da previsão; se as voltas de quem desistiu continuam a chegar; se as temperaturas dos travões fazem sentido.
+  - **Por decidir pelo Diogo:** gravar 8 frases para se ouvirem mais respostas (secção 12 do desenho), num só pedido com as 7 que já faltavam.
+- **Ouvir e perceber o piloto (#501, #508).** O reconhecimento passou do Whisper para o Parakeet: 415 MB, descarregados uma vez do GitHub (release `modelo-voz-1`), em segundo plano. Continua tudo no PC, agora num processo à parte que só fica carregado durante a corrida. O que ele escreve mal ("fox" por "box") lê-se com uma lista fechada, e uma pergunta também pela mais parecida. Uma ordem nunca sai de uma parecença.
+  - **Medido a 27/12, do som até ao pedido.** Em Linux e com vozes sintéticas: não são pilotos. "Antes" é o reconhecimento da 0.2.4 com o intérprete que já estava no ramo; a 0.2.4 que está publicada ainda nem conhece quase nenhum destes pedidos.
+
+    | Antes → agora | pt-PT | pt-BR | es-ES | en-GB |
+    |---|---|---|---|---|
+    | Letras erradas, 293 frases gravadas da app | 24,5 → 1,2 % | 11,4 → 1,0 % | 10,3 → 0,7 % | 8,4 → 1,4 % |
+    | As mesmas, com ruído de motor forte (inventado) | 38,2 → 3,6 % | 20,1 → 1,1 % | 22,2 → 0,8 % | 13,6 → 2,3 % |
+    | Pedidos percebidos, 264 frases que não serviram para afinar | 6 → 50 % | 29 → 61 % | 57 → 90 % | 65 → 86 % |
+    | As mesmas, com ruído forte | 8 → 41 % | 22 → 47 % | 35 → 88 % | 59 → 82 % |
+
+    A meta de 70 % em pt-PT não se atingiu. A única voz de Portugal que havia para testar é fraca.
+  - **Trocas.** A primeira medida (nenhuma ordem falsa em 2466 gravações de pedidos e 402 de conversa) só tinha 4 vozes inglesas, e enganava: com 20, "I won't box" ouvia-se "I will box" e ficava uma paragem combinada. Corrigido a 27/12:
+    - **Um "não" que não se ouviu.** Em 400 gravações inglesas novas de quem não quer parar, com frases que não serviram para afinar, 38 davam ordem de parar; passaram a 3 e, acertadas essas também, a 0. (Essas frases não tinham "no need to box": ver mais abaixo.)
+    - **"Vou parar se chover"** e **o que ele diz de outro carro** ("o da frente está em modo atacar") já não são ordens.
+    - **O preço:** nas mesmas gravações novas, 4 em 160 pedidos ingleses certos passaram a pedir para repetir. Em português e espanhol, nenhum. **Mas quem usa estas palavras tem sempre de repetir**, porque se ouvem como o contrário. Nesse caso o ecrã diz-lhe: «Não percebi se paras. Diz «box» ou «fico em pista».»
+
+      | Percebidas, com vozes sintéticas | Antes desta correção | Agora |
+      |---|---|---|
+      | "I will box." | 22 em 24 | 0 |
+      | "I will pit this lap." | 9 em 24 | 0 |
+      | "I'm in, box." | 21 em 24 | 2 em 24 |
+      | "I'll box." | 18 em 24 | 18 em 24 |
+      | "Não, vou às boxes." (pt-PT) | 4 em 10 | 0 |
+    - **O que a segunda revisão encontrou** (já era assim antes deste ramo): "no need to box" e "só vou às boxes com chuva" davam ordem de parar, e "vou às boxes, não tenho aderência" respondia "Fica fora." e apagava a paragem combinada. Medido em 802 gravações novas com vozes sintéticas, nas 4 línguas, com 48 frases que não serviram para afinar:
+
+      | | Dá ordem de parar | Fica em pista | Nem uma nem outra: quase sempre pede para repetir |
+      |---|---|---|---|
+      | Não quer parar, ou só para com uma condição (382) | 179 → 0 | 0 → 105 | 203 → 277 |
+      | Quer parar, e diz porquê ou começa por "não" (420) | 106 → 220 | 161 → 4 | 153 → 196 |
+
+      Nas 4 que ainda saem ao contrário, o reconhecimento comeu uma vírgula ou mudou-a de sítio ("No, box this lap." ouvido "No box this lap."). O preço: "No, I'm boxing." passou de 22 para 15 em 24. Nas 26 662 gravações mais antigas não mudou nenhum pedido.
+    - **Recusar dizendo porquê.** "Cancela, já não chove" e "nesta volta não, não está a chover" cancelam ou adiam. Os motivos são uma lista fechada, dita à letra (não chove, não tenho danos, os pneus aguentam, e variantes): com outro motivo, pede-se para repetir e a paragem fica. "Esquece os macios, está a chover" e "não cancela, não tá chovendo" não cancelam nada. Sem a pausa escrita, "nesta volta não não está a chover" também pede para repetir. Verificado só com texto; as 9568 frases distintas dos ensaios de voz dão a mesma resposta que antes.
+    - **Ainda falha:** com uma vírgula que ele não disse, "No pit stop this lap." ouve-se "No, pit stop this lap." e dá ordem (1 em 24). E há condições ditas de outra maneira que ainda dão ordem: "com chuva é que vou parar", "sem chuva vou parar", "a gente vai parar com chuva" e "I'll box just in the rain".
+    - Das 20 642 gravações mais antigas, 18 ainda trocam "não paro" por uma paragem. Em todas falta o início do som (abaixo, o que se fez para isso).
+  - **Tempo e memória, em Linux e com prioridade normal:** 0,67 s por pedido, e 9 em cada 10 abaixo de 0,75 s. Era 0,37 s com duas threads; passou a uma para tirar menos ao jogo, com o texto igual em 210 gravações. Com a máquina toda ocupada, 1,7 s, e no pior caso 2,4 s. O que demorar mais de 4 s deita-se fora e pede-se para repetir nesse instante, também com o microfone preso a abrir; à terceira, a janela diz o que ver. "Não percebi, podes repetir?" não atrasa um aviso, não se diz se ele entretanto repetiu e já se percebeu, e não é o que "repete" repete. Memória própria: 108 MB (era 396), e 510 MB ao todo com o ficheiro, que o sistema pode recuperar (eram 866). O tempo por frase e os erros ficaram iguais aos do modelo maior. A janela "LapsMate agora" mostra-a numa linha à parte.
+  - **Enquanto ainda não ouve (#508).** Quem carrega no botão antes de o modelo estar pronto ouve "Tens os detalhes no painel.", uma vez por sessão, e o ecrã ao vivo e a janela dizem porquê ("Ainda não te ouço: falta descarregar 60 %."). Com o jogo ligado a descarga é lenta e leva uns 14 minutos.
+  - **A descarga** começa sozinha e pode parar-se na janela; a escolha fica guardada. **Por decidir pelo Diogo:** se deve perguntar primeiro. Quem tinha o modelo antigo descarrega este, e o antigo apaga-se. Ao desinstalar a app, o modelo sai do PC. **Antes de oferecer a 0.2.5 a todos:** a linha da Política de Privacidade que diz que o ficheiro vem do GitHub, que recebe o IP, e que até à 0.2.4 vem do Hugging Face (#502, texto aprovado pelo Diogo a 28/12).
+  - **O maior risco: o início da frase cortado.** Se ele fala antes de o microfone abrir, perde-se o "não": "Não vou às boxes" passa a "Vou às boxes", e fica uma paragem combinada. Ele ouve "A paragem pede-se no jogo." em vez de "Fica fora.".
+
+    | O que se tirou à frase (237 frases) | pt-PT | pt-BR | es-ES | en-GB | Ordens trocadas |
+    |---|---|---|---|---|---|
+    | Nada | 60 % | 75 % | 94 % | 94 % | 0 |
+    | 100 ms no início | 31 % | 60 % | 77 % | 75 % | 7 |
+    | 200 ms no início | 27 % | 42 % | 58 % | 56 % | 10 |
+    | 300 ms no início | 25 % | 33 % | 52 % | 27 % | 9 |
+    | 100 ms no fim | 58 % | 69 % | 90 % | 83 % | 0 |
+    | 200 ms no fim | 41 % | 65 % | 79 % | 71 % | 0 |
+    | 300 ms no fim | 25 % | 46 % | 56 % | 52 % | 1 |
+    | Voz muito mais baixa (menos 20 dB) | 56 % | 73 % | 94 % | 94 % | 0 |
+
+    Com o ruído mais forte do que a voz, não percebe nada e pede para repetir.
+  - **Feito para o início cortado.** Medido com vozes sintéticas, em Linux.
+    1. **Medir.** Cada pergunta deixa uma linha no registo que vai em "Reportar problema": quantos ms entre o botão e o primeiro som, a taxa do microfone, a duração, e se já se falava no início. Nunca o que ele disse nem o nome do microfone. O registo só guarda os últimos 10 minutos: o relatório manda-se logo a seguir.
+    2. **Preparar.** Com o jogo a enviar dados (corrida, treino ou qualificação) e até 1 minuto depois, e com um botão do volante ligado (ou depois de ele já ter falado uma vez), o microfone fica preparado, parado: não ouve nada até ao botão. Cada pergunta usa uma captura nova, vazia, para não apanhar som antigo. Sem o conseguir preparar, abre com o botão, como antes. Só fica preparado um microfone que o Windows diga que está ligado por USB ou à placa de som do PC, a 44,1 kHz ou mais. Os outros (Bluetooth, virtuais, ou que não se saiba) abrem-se com o botão, porque abrir uns auscultadores Bluetooth põe o som do jogo em qualidade de chamada.
+    3. **Fim da frase.** Ouve mais 200 ms depois de largar o botão, ou até o engenheiro começar a falar. Um toque ou o botão preso deitam o som fora logo. A resposta sai 0,2 s mais tarde.
+    4. **Proteger as ordens.** Se já se falava nos primeiros 50 ms, ou se o som parou a meio, o que decide a paragem não se aceita, e ele ouve "Não percebi, podes repetir?". Perguntas e modos aceitam-se na mesma. Um estalo do botão ou uma respiração, com silêncio a seguir, não contam como fala.
+    5. **Calar o engenheiro logo.** Se ele estiver a falar, cala-se no instante em que o piloto carrega no botão (antes, 350 ms depois), menos num aviso de perigo. Pelas colunas, essa voz parecia a do piloto. Um toque ("repete") a meio de uma frase também a corta, e ela diz-se outra vez do princípio (um aviso, 2,5 s depois).
+
+    | O que se tirou ao início | Paragens trocadas em 237 frases de vários pedidos: apanha | Em 292 frases "não vou parar" e parecidas: apanha |
+    |---|---|---|
+    | 100 ms | 7 de 7 | 39 de 39 |
+    | 200 ms | 9 de 10 | 65 de 67 |
+    | 300 ms | 9 de 9 | 50 de 52 |
+
+    Com um motor ao fundo, nas mesmas 292: 33 de 36, 56 de 62 e 37 de 43. Sem corte não recusou nenhuma decisão certa: 0 em 263 (sem ruído, com motor baixo e com motor alto) e 0 em 436 das frases novas. O preço: quem já está a falar no instante em que o som começa tem de repetir a ordem em 8 ou 9 de cada 10 vezes, mesmo que não falte nada. Com algum ruído de fundo, quem começa 50 ms depois não teve de repetir nenhuma (240 ordens); com um microfone que corta o ruído todo, só a partir dos 70 ms (aos 50 ms, 226 em 240).
+
+    Com um estalo de 5 ou 15 ms, ou uma respiração de 200 ms, 10 dB abaixo da voz e com silêncio antes da frase: em 240 ordens recusava entre 162 e 240; agora, 1 no máximo.
+
+    Com colunas e o engenheiro a dizer "Safety Car: boa altura para parar." 10 dB abaixo da voz do piloto (180 ordens ditas por cima, com o reconhecimento a sério):
+
+    | A voz do engenheiro cala-se | Ele começa aos 300 ms: percebidas, e dessas recusadas | Aos 600 ms |
+    |---|---|---|
+    | 380 ms depois do botão (como era; o resto já é o de agora) | 120, 35 | 117, 117 |
+    | 80 ms depois (agora; os 80 ms são suposição nossa) | 127, 0 | 132, 1 |
+
+    Ainda tem de repetir: quem começa a falar antes dos 250 ms, 1 em cada 4 ou 5; com o engenheiro tão alto no microfone como o piloto, 1 em cada 8 ou mais; e quem fala por cima de um aviso de perigo, que não se cala.
+    - **A proteção do ponto 4 não vê tudo.** Se o microfone começar por dar mais de 60 ms de zeros, desliga-se sem aviso (com 100 ms cortados apanha 39 em 39 até aos 60 ms de zeros, e 0 a partir dos 70). Um bocado de som perdido a meio escreve-se no registo ("falhas de som"), mas não conta como corte. Em nenhum dos dois casos fica pior do que antes.
+    - **Limites:** um pedido que não é da paragem ainda pode sair trocado ("Não fales nas curvas" sem o princípio liga a fala nas curvas): ouve-se a resposta, e pede-se outra vez. Mesmo sem corte, 1 das 292 saiu ao contrário: com a voz fraca de Portugal, "Já não vou às boxes" ouviu-se "Dano vou às botes", e ficou uma paragem combinada. Respirar e falar logo a seguir, sem uma pausa de 100 ms, ainda conta como fala no início. Com a "UDP Action" do F1 25 em vez do botão do volante, a primeira pergunta depois de abrir a app ainda abre o microfone na hora.
+  - **Falta ver no PC, com um microfone e um piloto a sério:** a linha do registo com o microfone USB e com os auscultadores Bluetooth (o primeiro som em quantos ms, e se diz "já preparado" no USB e "aberto na hora" no Bluetooth); se diz "já se falava no início" quando ele ainda não falava (o estalo do botão, uma respiração, o engenheiro nas colunas); se diz "os primeiros X ms a zeros" com X acima de 60 (nesse microfone a proteção das ordens não funciona); quantas "falhas de som" aparecem com o jogo a correr (se forem raras, passam a contar como corte; se vierem em todas as perguntas, não podem); se o Windows mostra o ícone do microfone em uso só por estar preparado, ou seja, enquanto o jogo envia dados e até 1 minuto depois; se o som do jogo fica igual com auscultadores Bluetooth; desligar o microfone, ou mudar o padrão, a meio; se percebe a voz do Diogo; se apanha a voz do engenheiro pelas colunas ("Box, box" e "Modo corrida" são iguais às do piloto); o efeito nos fps. **No Windows só correm os testes automáticos, sem microfone nem jogo.** Faltam lá: o microfone, a descarga pela app, a prioridade do processo à parte com um jogo a ocupar o processador, o desinstalador e o antivírus.
+- **"Jogo ligado" só quando é verdade (#508).** Fica verde quando a app percebe o que o jogo envia. Com o formato UDP errado, a janela fica vermelha e diz qual é e onde se muda; com o F1 23 ou o F1 24, diz que não lê esse jogo.
+  - **Por confirmar:** os nomes desse menu em pt-BR e es-ES (tradução nossa). **Limite:** o aviso fica na janela, mesmo com o jogo fechado, até haver pacotes bons ou a app reabrir.
 - **Pneus e combustível (P4).** Em corridas simuladas em que falta combustível e o piloto obedece, 28 em 160 ainda acabam sem ele (na 0.2.4 eram 138); nenhuma delas depois de ouvir que já chegava.
   - **Limites:** os números (45 % e 60 % de desgaste, 0,2 voltas de folga) são nossos. A temperatura dos pneus à saída das boxes, a janela de paragem e o combustível no fim da corrida estão por ver no jogo. No iRacing, ACC e LMU só fala do que o jogo publica.
   - **Por decidir:** com um carro a menos de 1 s, mesmo só atrás, as prioridades não dão conselhos de curva (secção 16 do desenho).
@@ -27,7 +120,7 @@
   - **Por ver no jogo:** quando é que o jogo dá e tira o Overtake, e se a frase chega a tempo de o usar; se 5 % de carga é mesmo "vazia"; se a potência a zero a fundo quer dizer sem bateria; e se se percebe que "modo de energia médio" é o do botão. "Ficaste sem bateria nesta reta" continua em silêncio até as voltas guardadas o confirmarem.
   - **Limite:** onde não há números oficiais da curva diz só "Overtake disponível.".
 - **O que uma curva acabou de custar.** Para quem não repete os erros: um facto à saída da curva, não um pedido. Em corridas simuladas, piloto irregular com erros soltos: 2 frases em 22 voltas, em 88 de cada 100 corridas, com a causa errada em cerca de 1 em cada 100 frases (no pior tipo de corrida medido, 4).
-  - **Falta gravar:** "Travaste tarde.", "Travaste cedo.", "Passaste devagar." e "Aceleraste tarde.", nas 4 línguas, e alguém ouvir as junções. Até lá a app cala-se.
+  - **Gravado a 28/12:** "Travaste tarde.", "Travaste cedo.", "Passaste devagar." e "Aceleraste tarde.", nas 4 línguas. O Whisper percebeu as 32 junções que se montaram ("Curva oito, mais três décimas. Travaste tarde."). **Falta uma pessoa ouvi-las**, e em Espanha um nativo.
   - **Limites:** quando falta combustível ouve-se pouco, porque travar cedo é o que se lhe pediu. Nos outros jogos não sai, porque não dizem como está o carro. Quem trava mais de 50 m antes do costume não ouve nada.
   - **Por ver no jogo:** se a causa que se diz é a que o piloto sente, se a frase chega a tempo ou já noutra curva, e se se percebe que não é uma ordem.
 - **Tudo junto.** Numa corrida simulada de 22 voltas com muita coisa a acontecer ouvem-se 21 ou 22 frases, sem contar segurança e respostas; numa corrida limpa, 8. Onde duas partes queriam dizer coisas opostas ou ao mesmo tempo, há uma regra e um teste (secção 11 do desenho).
@@ -768,7 +861,29 @@ Antes de abrir, tratar também do que a última revisão achou (tudo de gravidad
 
 ## 1.10 Atualizações da app (Conta A, 21/12; decisões do Claude, o Diogo pode mudar)
 - **Como funciona:** a app usa o atualizador do Tauri (`tauri-plugin-updater`) e lê `https://github.com/DiogoMonteiroHN/DrivingAI/releases/latest/download/latest.json` (o repositório é público). Verifica 2 min depois de abrir e depois a cada 6 h. A regra é a de `agent/crates/update`: **nunca atualiza sozinha** e **nunca durante o jogo**. Quando há versão nova, o cartão "Atualizações" da janela mostra o que mudou e [Atualizar agora] [Mais tarde]. O aviso de uma correção de segurança volta 1 h depois do "Mais tarde"; o de uma versão normal, 24 h depois. "Atualizar agora" descarrega o instalador, **verifica a assinatura** com a chave pública do `agent/app/tauri.conf.json` e corre-o em modo passivo; antes de fechar, guarda as voltas e as preferências. A app reinicia na versão nova com as definições, preferências e voltas que tinha. Se falhar, fica na versão que tinha e diz "A atualização falhou". Só versões finais (`1.2.3`): sem pré-versões. A assinatura tem de trazer a versão (`requireSignedVersion`), o que impede que alguém sirva uma versão antiga e assinada como se fosse nova.
-- **Publicar uma versão:** subir `version` em `agent/app/tauri.conf.json` e `agent/app/Cargo.toml` (PR normal). Depois, no GitHub: Actions → **release-app** → Run workflow, no `main`, com "O que mudou" (aparece no aviso da app) e, se for o caso, "Correção de segurança". O workflow compila o instalador sem a chave, pede a aprovação do Diogo para o assinar num job à parte (o único que vê a chave) e cria o release `app-v<versão>` com o instalador, a assinatura (`.sig`) e o `latest.json` (`scripts/latest_json.py`). O CI dos PRs (`windows.yml`) continua a gerar o instalador de teste sem a chave e sem assinatura.
+- **Publicar uma versão:** subir `version` em `agent/app/tauri.conf.json` e `agent/app/Cargo.toml` (PR normal). Depois, no GitHub: Actions → **release-app** → Run workflow, no `main`, com "O que mudou" (aparece no aviso da app) e, se for o caso, "Correção de segurança". O workflow corre os testes do Windows nesse commit e, ao mesmo tempo, compila o instalador sem a chave; só com os testes verdes pede a aprovação do Diogo para o assinar num job à parte (o único que vê a chave). Cria o release `app-v<versão>` com o instalador, a assinatura (`.sig`) e o `latest.json` (`scripts/latest_json.py`), **em ensaio** (pré-lançamento): as apps instaladas e o site não o veem. Entre o Run e o release aparecer, não juntar PRs que mexam em `.github/workflows/`: o GitHub recusa criá-lo (403), já depois da aprovação; se acontecer, corre-se outra vez com a mesma versão. O CI dos PRs (`windows.yml`) continua a gerar o instalador de teste sem a chave e sem assinatura.
+- **Ensaio de uma versão (a partir da 0.2.5; pedido do Diogo, 28/12/2026).** O resumo do `release-app` traz o endereço do instalador. O Diogo instala-o por cima da versão que tem e vê, por esta ordem:
+  1. a app abre, a versão está certa, e a conta, as preferências e o botão do volante são os que tinha;
+  2. o ficheiro da voz descarrega até ao fim, e a janela diz que já o ouve;
+  3. com o jogo aberto, segura o botão e faz três perguntas ("Como estão os pneus?", "Vai chover?", "Quando paramos?"): ouve resposta;
+  4. cinco voltas de corrida: ouve o engenheiro, o jogo não perde imagens, e no Gestor de Tarefas vê a memória do LapsMate;
+  5. fecha pelo ícone ao pé do relógio, em "Sair", e volta a abrir: as voltas chegam ao site.
+
+  O instalador é o do endereço do resumo, e não o dos Artifacts. Só depois do sim do Diogo se oferece a todos: Actions → **release-app-para-todos** → Run workflow, no `main`, com a versão. As apps encontram-na nas 6 horas seguintes.
+  **Se falhar no ensaio,** ninguém a recebeu: corrige-se no `main`, sobe-se a versão (o `release-app` não repete um número) e ensaia-se outra vez. O PC do ensaio instala a nova à mão, da mesma maneira. A que falhou fica na lista de releases sem se oferecer.
+  **O que o ensaio não vê:** o aviso de atualização e o "Atualizar agora", porque se instala à mão. A assinatura confere-se antes, como as apps a conferem (`scripts/verificar_assinatura.py`).
+- **Se uma versão falhar depois de oferecida a todos:**
+  1. **Parar já:** Actions → **release-app-para-todos**, com a versão anterior e "voltar atrás". Quem ainda não atualizou deixa de a poder instalar, mesmo que a app já a tenha encontrado: a descarga falha e fica com a versão que tem. O site volta a dar a anterior (até 10 minutos). Se o workflow falhar com 403, faz-se à mão: Releases → a versão anterior → Edit → "Set as the latest release". Quem já atualizou fica com ela: a app nunca aceita uma versão mais antiga.
+  2. **Para quem já atualizou, publicar uma mais nova.** Se o erro for simples, corrige-se no `main`. Se não, a versão nova é o código da anterior com um número acima. Por exemplo, voltar da 0.2.5 ao código da 0.2.4, publicado como 0.2.6, num ramo a partir do `main`:
+
+     ```
+     git rm -rq agent
+     git checkout app-v0.2.4 -- agent .github/workflows/windows.yml
+     ```
+
+     Depois, no `windows.yml`: juntar outra vez o `workflow_call:` (sem ele o `release-app` não corre) e o grupo com o nome de quem chama, e subir os dois tempos limite para 45 minutos (sem cache, os 30 da 0.2.4 quase não chegavam). Correr `python3 scripts/voz/frases_web.py`, para o site ter as frases dessa versão. Subir a versão para a 0.2.6 nos dois ficheiros, PR, e publicar como sempre, também em ensaio. O código que se tirou volta mais tarde com um revert desse PR. Vistos só os passos do git, a 28/12/2026: a pasta fica igual à da 0.2.4. Publicar assim nunca se fez.
+  3. Uma correção urgente à versão de todos, com o `main` já à frente, faz-se da mesma maneira, com a correção por cima.
+- **Ficheiro da voz.** A partir da 0.2.5, a app descarrega o reconhecimento de voz do release `modelo-voz-1` deste repositório (415 MB), feito pelo workflow `modelo-voz` (`scripts/voz/modelo_leve.py`). É o Parakeet TDT 0.6b v3 da NVIDIA (CC BY 4.0) com 48 tabelas regravadas, para gastar cerca de 110 MB de memória em vez de 410. **Não apagar esse release:** as apps instaladas descarregam-no de lá. Um ficheiro novo leva outra etiqueta (`modelo-voz-2`).
 - **Versão 0.2.0 (22/12, pedida pelo Diogo):** versão subida; é a primeira a publicar. O instalador de teste sai do CI do PR (artefacto `lapsmate-instalador`, sem assinatura, guardado 14 dias). O release só se faz depois de a chave pública estar no `tauri.conf.json`: uma app instalada sem ela nunca recebe atualizações.
 - **0.2.0 publicada (22/12, pelo Diogo, workflow `release-app`):** release `app-v0.2.0` com o instalador, a assinatura e o `latest.json`. Conferido pela coordenadora com o que está público: `latest.json` responde, o instalador descarrega e a assinatura é válida com a chave pública da app (id 7F6A5B77A5B721D2). O instalador de teste do #440 não tem a chave: instalar a 0.2.0 publicada por cima. **Atualização testada no PC do Diogo (22/12):** com a 0.2.0 instalada, publicou a 0.2.1; a app encontrou-a, mostrou o aviso com as notas e atualizou-se com "Atualizar agora"; ele confirmou que ficou tudo certo (versão, definições e conta). O ramo predefinido do repositório passou a ser o `main` (sem isso o GitHub não mostra o workflow).
 - **Como se gerou o par de chaves (uma vez, no PC dele; a privada NUNCA no repositório):**

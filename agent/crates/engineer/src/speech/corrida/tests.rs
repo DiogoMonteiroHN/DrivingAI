@@ -24,8 +24,12 @@ fn textos(tabela: &[Frase]) -> Vec<String> {
     let mut out = Vec::new();
     for f in tabela {
         if f.0.contains("{}") {
-            let ate = if f.0.contains("volta {}") { 60 } else { 30 };
-            out.extend((1..=ate).map(|n| com_numero(f.0, n)));
+            let numeros = match f.0 {
+                TEMPERATURA_DA_PISTA => 10..=60,
+                t if t.contains("volta {}") => 1..=60,
+                _ => 1..=30,
+            };
+            out.extend(numeros.map(|n| com_numero(f.0, n)));
         } else {
             out.push(f.0.to_string());
         }
@@ -69,6 +73,12 @@ fn every_combination_has_its_pieces_and_its_mark() {
             ],
             Conduzir,
         ),
+        (
+            "Overtake indisponível.",
+            &["energy.overtake_unavailable"],
+            Nada,
+        ),
+        ("Pista a 34 graus.", &["track.temp.34"], Nada),
         (
             "Volta ao modo de energia médio.",
             &["energy.medium"],
@@ -400,15 +410,18 @@ fn almost_the_same_text_has_no_pieces() {
     }
 }
 
-/// A curva e as décimas já têm áudio nas 4 línguas. As quatro causas estão no catálogo de cada uma, e
-/// enquanto faltar o áudio de uma a frase dela não se diz. Só o tempo já se pode dizer.
+/// A curva, as décimas e as quatro causas têm áudio nas 4 línguas. Se faltar o de uma causa, a frase dela não
+/// se diz. Só o tempo pode dizer-se sempre.
 #[test]
 fn without_the_reason_recorded_only_the_time_can_be_said() {
     for lingua in LINGUAS {
         let m = manifesto(lingua);
         let mut ids: BTreeSet<String> = m["frases"].as_object().unwrap().keys().cloned().collect();
-        let gravados = (1..=30).map(|n| format!("corner.{n}"));
-        for id in gravados.chain((1..=9).map(|n| format!("delta.plus.{n}"))) {
+        let gravados = (1..=30)
+            .map(|n| format!("corner.{n}"))
+            .chain((1..=9).map(|n| format!("delta.plus.{n}")))
+            .chain(CAUSAS.map(|(_, id)| id.to_string()));
+        for id in gravados {
             assert!(ids.contains(&id), "{id} em {lingua}");
         }
         let catalogo = pasta("catalog").join(format!("{lingua}.yaml"));

@@ -282,7 +282,8 @@ fn the_same_gap_is_said_once_even_to_who_asked() {
     assert!(foge[1].0 >= 9 && !foge[1].1, "{foge:?}");
 }
 
-/// Já pediu para parar: não precisa de ouvir que a janela abriu. Se afinal não para, diz-se.
+/// Já pediu para parar, ou vai ouvir "Box nesta volta." na volta ideal: não precisa de ouvir que a janela abriu.
+/// Se disse que não para, diz-se. (Mudou de propósito: quem não tinha dito nada também a ouvia.)
 #[test]
 fn who_already_asked_to_stop_is_not_told_the_window_is_open() {
     let com = |diz: &[(u8, f32, &'static str)]| {
@@ -291,11 +292,15 @@ fn who_already_asked_to_stop_is_not_told_the_window_is_open() {
         quando(&c.corre().1, WINDOW_OPEN)
     };
     let pede = (5, 3_600.0, "Box na próxima volta.");
-    assert_eq!(com(&[]), [6]);
+    assert!(com(&[]).is_empty());
+    assert_eq!(com(&[(5, 3_600.0, "Não vou parar.")]), [6]);
     assert!(com(&[pede]).iter().all(|v| *v > 7));
     assert_eq!(com(&[pede, (6, 1_500.0, "Afinal não.")]), [6]);
     // A frase já esperava pela vez quando ele pediu.
-    let mut c = Conversa::nova(1.0, 1.0).diz(&[(6, 200.0, "Vou parar na volta oito.")]);
+    let mut c = Conversa::nova(1.0, 1.0).diz(&[
+        (5, 3_600.0, "Não vou parar."),
+        (6, 200.0, "Vou parar na volta oito."),
+    ]);
     (c.janela, c.ocupada, c.paragens) = ((6, 10), Some((6, 600.0)), &[8]);
     let mut esperou = false;
     let (_, ditas) = c.corre_e(|p, _, _, _| esperou |= p.arbiter.waiting(PLANO_JANELA));

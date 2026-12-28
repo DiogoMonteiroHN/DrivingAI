@@ -33,6 +33,27 @@ def secao(texto, titulo):
     return texto[i : j if j > 0 else len(texto)]
 
 
+def avisos(doc):
+    """Os textos da secção "Avisos", iguais na janela e no ecrã ao vivo: {língua: {chave: texto}}."""
+    t = {l: {} for l in LINGUAS}
+    for linha in secao(doc, "## Avisos").splitlines():
+        m = re.match(r"^\|\s*`(aviso\.[a-zA-Z.]+)`\s*\|", linha)
+        if not m:
+            continue
+        c = celulas(linha)
+        if len(c) != 5:
+            sys.exit(f"linha com {len(c)} colunas: {linha}")
+        if any(set(re.findall(r"{(\w+)}", v)) != set(re.findall(r"{(\w+)}", c[1])) for v in c[2:]):
+            sys.exit(f"marcadores diferentes: {linha}")
+        for l, v in zip(LINGUAS, c[1:]):
+            if not limpo(v):
+                sys.exit(f"aviso sem texto em {l}: {m.group(1)}")
+            t[l][m.group(1)] = limpo(v)
+    if not t["pt-PT"]:
+        sys.exit("sem avisos")
+    return t
+
+
 def limpo(t):
     if t.startswith("⚠️"):
         return ""
@@ -52,6 +73,9 @@ def main():
             sys.exit(f"linha com {len(c)} colunas: {linha}")
         for l, v in zip(LINGUAS, c[1:]):
             textos[l][m.group(1)] = limpo(v)
+    comuns = avisos(doc)
+    for l in LINGUAS:
+        textos[l].update(comuns[l])
     # Modos: pares de linhas (nome, ajuda).
     modo = None
     for linha in secao(doc, "## Modos de condução").splitlines():
@@ -84,6 +108,9 @@ def main():
         if m:
             espaco = " " if "começa por um espaço" in c[0] else ""
             pedacos[m.group(1)] = [espaco + limpo(v) for v in c[1:]]
+    # A verificação do PC diz o mesmo de um jogo noutro formato, ou de um que a app não lê.
+    for k in ["aviso.formato", "aviso.jogoAntigo"]:
+        pc.append([comuns[l][k] for l in LINGUAS])
     # Estados da verificação ("verde / amarelo / …", na tabela das mensagens do código).
     for linha in secao(doc, "## Mensagens do código da app").splitlines():
         c = celulas(linha)
@@ -143,9 +170,9 @@ def main():
 
 
 def ao_vivo(doc):
-    """Textos do ecrã ao vivo (secção "Ecrã ao vivo") e os nomes dos modos (a etiqueta em
-    PT-PT que o agente manda → a língua do ecrã)."""
-    t = {l: {} for l in LINGUAS}
+    """Textos do ecrã ao vivo (secção "Ecrã ao vivo"), os avisos e os nomes dos modos (a etiqueta
+    em PT-PT que o agente manda → a língua do ecrã)."""
+    t = avisos(doc)
     for linha in secao(doc, "## Ecrã ao vivo").splitlines():
         m = re.match(r"^\|\s*`aoVivo\.([a-zA-Z.]+)`\s*\|", linha)
         if not m:

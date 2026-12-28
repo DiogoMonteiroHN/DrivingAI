@@ -42,6 +42,31 @@ pub enum Aviso {
     Conselho(String),
 }
 
+/// "Chuva dentro de 5 minutos.", com o minuto gravado mais próximo por baixo (nunca prometer chuva mais tarde).
+/// `None`: é daqui a mais tempo do que se pode dizer.
+pub fn chuva_dentro_de(minutos: u8) -> Option<String> {
+    let longe = *MINUTOS_GRAVADOS.last()?;
+    let gravados = MINUTOS_GRAVADOS.iter().rev();
+    let n = gravados.copied().find(|&n| n <= minutos.max(1))?;
+    (minutos <= longe).then(|| match n {
+        1 => "Chuva dentro de 1 minuto.".into(),
+        n => format!("Chuva dentro de {n} minutos."),
+    })
+}
+
+/// Com este tempo (código do jogo) está a chover?
+pub fn chove(tempo: u8) -> bool {
+    tempo >= CHUVA
+}
+
+/// E está a chover com força ("Chuva forte.")?
+pub fn chove_muito(tempo: u8) -> bool {
+    tempo >= CHUVA_FORTE
+}
+
+/// "Chuva forte.", quando começa e a quem pergunta.
+pub const CHUVA_FORTE_TEXTO: &str = "Chuva forte.";
+
 #[derive(Debug, Default)]
 pub struct Condicoes {
     tempo: Option<u8>,
@@ -118,13 +143,13 @@ impl Condicoes {
         {
             if antes < CHUVA && tempo >= CHUVA {
                 out.push(Aviso::Importante(if tempo >= CHUVA_FORTE {
-                    "Chuva forte.".into()
+                    CHUVA_FORTE_TEXTO.into()
                 } else {
                     "Começa a chover.".into()
                 }));
                 out.push(Aviso::Conselho("Com esta chuva, trava mais cedo.".into()));
             } else if antes < CHUVA_FORTE && tempo >= CHUVA_FORTE {
-                out.push(Aviso::Importante("Chuva forte.".into()));
+                out.push(Aviso::Importante(CHUVA_FORTE_TEXTO.into()));
                 out.push(Aviso::Conselho("Evita as zebras e a linha pintada.".into()));
             } else if antes >= CHUVA && tempo < CHUVA && !chuva_prevista {
                 // Só se não vier mais chuva (senão diz-se a previsão).
@@ -152,16 +177,9 @@ impl Condicoes {
             match primeira {
                 None => self.chuva_avisada = false,
                 Some(m) if !self.chuva_avisada => {
-                    // O minuto gravado mais próximo por baixo (nunca prometer chuva mais tarde).
-                    if let Some(&n) = MINUTOS_GRAVADOS.iter().rev().find(|&&n| n <= m.max(1))
-                        && m <= 30
-                    {
+                    if let Some(t) = chuva_dentro_de(m) {
                         self.chuva_avisada = true;
-                        out.push(Aviso::Importante(if n == 1 {
-                            "Chuva dentro de 1 minuto.".into()
-                        } else {
-                            format!("Chuva dentro de {n} minutos.")
-                        }));
+                        out.push(Aviso::Importante(t));
                     }
                 }
                 Some(_) => {}

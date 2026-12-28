@@ -20,7 +20,7 @@ use drivingai_engineer::{
 };
 use drivingai_telemetry_f1::{Event, Packet};
 
-use super::Conselheiro;
+use super::{Conselheiro, Quem};
 use crate::pedidos::e_resposta;
 use crate::{Pipeline, curvas_da_sessao, forma_do_carro};
 
@@ -424,10 +424,11 @@ impl Conselheiro for Prioridades {
     }
 
     fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
-        let devagar = p.pista_neutra() || p.corrida.in_pits;
+        // Se passou ao modo Qualificação, já nem espera pelo sítio onde acabe antes da travagem.
+        let pode = p.em_corrida() && !p.pista_neutra() && !p.corrida.in_pits;
         match chave {
-            ANNOUNCE_KEY | SLIP_KEY => Some(!devagar && !p.spotter.track_is_yellow()),
-            CONFIRM_KEY => Some(!devagar),
+            ANNOUNCE_KEY | SLIP_KEY => Some(pode && !p.spotter.track_is_yellow()),
+            CONFIRM_KEY => Some(pode),
             _ => None,
         }
     }
@@ -468,13 +469,6 @@ impl Pipeline {
         (total > 0).then(|| total.saturating_sub(n.saturating_sub(1)))
     }
 
-    /// Já se disse que é nesta volta que se para (a última da janela, ou a que o piloto pediu)?
-    pub(super) fn para_nesta_volta(&self) -> bool {
-        let (c, pedidos) = (&self.corrida, &self.conselheiros.pedidos);
-        c.pit_stops == 0 && c.window_ends_this_lap() && !pedidos.fica_em(c.lap)
-            || pedidos.para_em(c.lap)
-    }
-
     /// Há um carro logo à frente, logo atrás ou ao lado.
     fn carro_perto(&self) -> bool {
         self.carros_perto(self.logo_atras).next().is_some()
@@ -510,8 +504,11 @@ impl Pipeline {
     pub(crate) fn boa_volta(&mut self, texto: &'static str, n: u8) -> String {
         let perto = self.carro_perto();
         let prioridades = &self.conselheiros.prioridades;
-        let falta = prioridades.regras.braking_left(n);
-        let falta = falta.filter(|_| prioridades.pode_pedir(self));
+        let falta = self.conselheiros.rede.le(Quem::Prioridades, || {
+            let falta = prioridades.regras.braking_left(n);
+            falta.filter(|_| prioridades.pode_pedir(self))
+        });
+        let falta = falta.flatten();
         let mas = falta.map(|n| com_numero(BOA_VOLTA_MAS, n));
         match mas.filter(|t| self.gravadas.can_say(t)) {
             Some(t)

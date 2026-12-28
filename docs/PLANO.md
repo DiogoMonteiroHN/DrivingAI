@@ -43,6 +43,10 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 
 **Orçamento do agente (bloqueia releases):** CPU médio < 1%, RAM < 100 MB, GPU 0%, sem overlay por defeito.
 
+- **O processo que percebe os pedidos por voz mede-se à parte (aceite pelo Diogo a 28/12/2026).** Gasta cerca de 110 MB de memória própria; antes eram cerca de 410 MB. Passa por pouco os 100 MB, que são o limite do agente. A isto juntam-se os 415 MB do ficheiro do modelo, que fica mapeado e que o sistema pode recuperar se precisar. Só corre durante a corrida e só para quem fala com o engenheiro. A janela mostra-o numa linha à parte.
+  - Desceu porque o modelo passou a ser um ficheiro nosso: 48 tabelas em Q8_0 em vez de F16 (`agent/crates/stt/src/model.rs`). O que se percebe e o tempo por frase ficaram iguais.
+  - **Falta confirmar no Windows:** os números são de Linux. Ao perceber uma fala muito longa (20 s) sobe por momentos até perto de 190 MB.
+
 ## 4. O engenheiro
 
 ### 4.1 Tempo real (local)
@@ -64,10 +68,12 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - A uma pergunta (combustível, distâncias, última e melhor volta, paragem, pneus, bateria) responde-se sempre com voz e com o que há no momento em que se ouve. Sem dado, "Tens os detalhes no painel." e o painel diz porquê.
   - A resposta e o que o engenheiro diz por si são a mesma verdade, e não se ouve duas vezes seguidas: o que ele ia dizer e o piloto acabou de ouvir por perguntar já não se diz.
   - "Box" ou "vou parar": a paragem pede-a o piloto no jogo, e o engenheiro diz-lho. Lembra-o com "Box nesta volta." entre 60 e 85 % da volta certa, no máximo em duas voltas.
+  - **O engenheiro também o chama por si** (F1 25), com a janela que o jogo dá: "Paramos na volta doze." duas voltas antes, "Box nesta volta." na volta ideal e, a quem não parou e já tem os pneus gastos, outra vez de duas em duas voltas, no máximo três. "Fico em pista" ou outra volta calam-no. ⚠️ Por confirmar no jogo a janela da segunda paragem, e se a troca de pneus com a bandeira vermelha conta como uma.
+  - Se uma parte do engenheiro falhar por um erro interno, cala-se só essa até à sessão seguinte. Os avisos de segurança continuam.
   - Se o piloto se queixa de um conselho que está aberto, larga-se esse conselho e responde-se "Entendido.".
   - Um conselho de condução não se diz com um carro ao lado. "Levanta o pé" também não, com um carro a menos de um segundo atrás ou se o jogo não diz onde andam os outros.
   - **Frases por volta, todos os temas juntos:** 1 em "só o essencial", 3 no normal, 5 em "mais detalhe". Os conselhos de curva são no máximo 1, 2 e 3 delas.
-  - Não contam, e nunca se calam por isto: segurança, regras, penalizações, chuva, asa partida, respostas ao piloto e "Janela de paragem aberta" (uma vez por corrida).
+  - Não contam, e nunca se calam por isto: segurança, regras, penalizações, chuva, asa partida, respostas ao piloto, "Paramos na volta doze." (uma vez por janela), "Janela de paragem aberta." (uma vez por corrida) e "Volta de saída, aquece os pneus." (uma por paragem).
   - Entre conselhos, pneus e combustível saem antes das dicas de curva.
   - A última vaga da volta é de um conselho: distâncias, elogios e leituras não a gastam, nem calam um conselho do mesmo tema.
   - O que não se chegou a ouvir não conta como dito: volta a dizer-se, se ainda for verdade.
@@ -93,7 +99,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - "Boa volta! Mas ainda há tempo na travagem da curva N." segue as regras dos conselhos: quando já não se pode pedir, diz-se só "Boa volta!".
   - Nas duas últimas voltas não se fala de curvas. Um flashback desfaz o que veio depois dele.
   - **O que uma curva acabou de custar**, mesmo que não se repita: "Curva 8: mais três décimas. Travaste tarde.", à saída dela. É um facto, não um pedido. Só com 200 ms ou mais perdidos para a melhor passagem dele (e menos de 1 s), já sem o que se perde em todas, e com uma causa clara: travou tarde, travou cedo, passou devagar ou acelerou tarde. Sem causa clara diz-se só o tempo, e só a partir de três décimas. O tempo conta-se contra o meio das duas melhores e arredonda-se para baixo.
-  - Essa frase sai no máximo uma vez por volta e oito por corrida, a mesma curva só passadas cinco voltas, e cede a tudo o resto. As últimas curvas da volta esperam pela meta, porque antes dela ainda se pode ir às boxes. Cala-se quando ele pode ter abrandado por obrigação: com um carro perto, com um carro parado ou lento mais à frente, e na volta em que o Safety Car recolhe. Só no F1 25: os outros jogos não dizem como está o carro. **Falta gravar os quatro fins de frase: até lá só se ouve quando não há causa clara.**
+  - Essa frase sai no máximo uma vez por volta e oito por corrida, a mesma curva só passadas cinco voltas, e cede a tudo o resto. As últimas curvas da volta esperam pela meta, porque antes dela ainda se pode ir às boxes. Cala-se quando ele pode ter abrandado por obrigação: com um carro perto, com um carro parado ou lento mais à frente, e na volta em que o Safety Car recolhe. Só no F1 25: os outros jogos não dizem como está o carro. Os quatro fins de frase estão gravados nas 4 línguas desde 28/12/2026.
   - Na curva onde se mandou levantar o pé não se dá outra ordem nessa volta nem na seguinte.
   - "Diz-me à saída da curva", em corrida, vale só para a corrida.
 - **Pneus e combustível, em corrida** (só o que o jogo publica; o que não se mediu não se diz):

@@ -1,6 +1,6 @@
 {
  "lingua": "pt-PT",
- "custo_total_usd": 3.00702,
+ "custo_total_usd": 3.01069,
  "frases": {
   "brake.current.100": {
    "texto": "estás a travar na placa dos cem.",
@@ -8503,6 +8503,58 @@
    "data": "2026-12-19",
    "custo_usd": 0.00155,
    "request_id": "62eced80-638c-46ce-b050-37f5e1d790b8"
+  },
+  "pass.early": {
+   "texto": "Travaste cedo.",
+   "tipo": "fim",
+   "hash": "fd6ac44107c1eb55",
+   "ficheiro": "pass.early.ogg",
+   "duracao_s": 0.958,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00082,
+   "request_id": "f9081bd7-3f53-4beb-9685-75e6fab1fd18"
+  },
+  "pass.late": {
+   "texto": "Travaste tarde.",
+   "tipo": "fim",
+   "hash": "2cc079d589d18a22",
+   "ficheiro": "pass.late.ogg",
+   "duracao_s": 0.944,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00088,
+   "request_id": "f9081bd7-3f53-4beb-9685-75e6fab1fd18"
+  },
+  "pass.slow": {
+   "texto": "Passaste devagar.",
+   "tipo": "fim",
+   "hash": "3ee05fbf6e84fda0",
+   "ficheiro": "pass.slow.ogg",
+   "duracao_s": 0.951,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00099,
+   "request_id": "f9081bd7-3f53-4beb-9685-75e6fab1fd18"
+  },
+  "pass.throttle": {
+   "texto": "Aceleraste tarde.",
+   "tipo": "fim",
+   "hash": "27ad4470c6f59cbe",
+   "ficheiro": "pass.throttle.ogg",
+   "duracao_s": 1.018,
+   "modelo": "gemini-3-1-flash-tts",
+   "voz": "Charon",
+   "modo": "lote",
+   "data": "2026-12-28",
+   "custo_usd": 0.00099,
+   "request_id": "f9081bd7-3f53-4beb-9685-75e6fab1fd18"
   },
   "penalty.10s": {
    "texto": "Penalização de dez segundos.",

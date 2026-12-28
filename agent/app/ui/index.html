@@ -15,6 +15,8 @@
 <section class="card" id="estado">
   <div class="row"><span class="dot" id="dot"></span><strong id="jogo" data-t="estado.espera">À espera do jogo…</strong></div>
   <p class="muted" id="ajuda" data-t="estado.ajuda">Abre o F1 25 e liga a telemetria UDP (127.0.0.1, porta 20777, formato 2026).</p>
+  <!-- Enquanto o engenheiro ainda não ouve o piloto, e porquê: o mesmo que no ecrã ao vivo. -->
+  <p class="aviso" id="sem-ouvido" hidden></p>
   <div class="grid">
     <div><span class="lbl" data-t="estado.volta">Volta</span><span class="n" id="volta">—</span></div>
     <div><span class="lbl" data-t="estado.alvo">Alvo</span><span class="n" id="alvo">—</span></div>
@@ -104,6 +106,11 @@
 
 <section class="card">
   <h2 data-t="botao.titulo">Botão do volante para falar</h2>
+  <!-- Enquanto o engenheiro ainda não ouve os pedidos por voz: a descarga ou o que falhou. -->
+  <p class="muted" id="ouvido" hidden></p>
+  <p class="aviso" id="ouvido-erro" role="status"></p>
+  <button type="button" id="ouvido-parar" data-t="ouvido.parar" hidden>Parar a descarga</button>
+  <button type="button" id="ouvido-baixar" data-t="ouvido.baixar" hidden>Descarregar</button>
   <ol>
     <li data-t="volante.comoEscolher">Carrega em "Escolher botão", aqui em baixo.</li>
     <li data-t="volante.comoCarregar">No volante (ou comando), carrega e larga o botão que queres usar. Tens 10 segundos. Escolhe um que não uses no jogo.</li>
@@ -152,6 +159,8 @@
 <section class="card">
   <h2 data-t="pc.titulo">Verificação do PC</h2>
   <p class="muted" id="desempenho"></p>
+  <!-- O processo que percebe os pedidos por voz, enquanto está em memória. -->
+  <p class="muted" id="voz-memoria" hidden></p>
   <button type="button" id="verificar" data-t="pc.verificar">Verificar agora</button>
   <ul id="checks"></ul>
 </section>

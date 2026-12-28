@@ -12,12 +12,15 @@ on:
     branches: [main]
     paths: ["agent/Cargo.lock", "agent/app/Cargo.lock", "agent/rust-toolchain.toml", "agent/.cargo/config.toml", ".github/workflows/windows.yml"]
   workflow_dispatch:
+  # O release-app corre estes testes no commit que vai publicar.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  # Com o nome de quem chama: um push ao `main` não cancela os testes de uma versão a publicar.
+  group: windows-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,23 +41,50 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             agent/target
-          # À frente, o que obriga a compilar tudo outra vez (o whisper não dá conta de uma mudança
-          # na config do cargo). Uma dependência nova só muda o fim: aproveita a cache anterior.
+          # À frente, o que obriga a compilar tudo outra vez (o transcribe.cpp não dá conta de uma
+          # mudança na config do cargo). Uma dependência nova só muda o fim: aproveita a cache anterior.
           key: win-agent-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-${{ hashFiles('agent/Cargo.lock') }}
           restore-keys: win-agent-${{ hashFiles('agent/rust-toolchain.toml', 'agent/.cargo/config.toml') }}-
       - name: Toolchain (de rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      # Modelo do Whisper (31 MB, fora do git) para o teste do reconhecimento de voz com os
-      # pedaços gravados (`crates/stt/tests/reconhecer.rs`); o teste confere o SHA-256.
+      # Modelo do reconhecimento de voz (415 MB, fora do git) para os testes que ouvem os pedidos
+      # gravados (`crates/stt/tests`). Tem cache própria, com a soma SHA-256 na chave: só muda
+      # quando muda o modelo, e não vai em cada cache da compilação. Fica fora de `agent/target`
+      # por isso. Um teste confirma que o endereço e a soma são os da app (`model.rs`).
+      # Guarda-se logo depois de conferido (e não no fim do trabalho, só se tudo passar): um teste
+      # vermelho não obriga a descarregar os 415 MB outra vez.
+      - uses: actions/cache/restore@v4
+        id: stt-modelo
+        with:
+          path: stt-modelo
+          key: stt-modelo-20e09a817a8bbffdb24acf75595a7634227e8860ff5b4716df139c72940de3ea
       - name: Modelo do reconhecimento de voz
+        if: steps.stt-modelo.outputs.cache-hit != 'true'
+        working-directory: .
         run: |
-          New-Item -ItemType Directory -Force target/stt-modelo | Out-Null
-          if (-not (Test-Path target/stt-modelo/ggml-tiny-q5_1.bin)) {
-            Invoke-WebRequest -Uri https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin -OutFile target/stt-modelo/ggml-tiny-q5_1.bin
+          $f = 'stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf'
+          New-Item -ItemType Directory -Force stt-modelo | Out-Null
+          # Está num release nosso (`modelo-voz-1`), que não é o da app. O GitHub reencaminha para o
+          # armazenamento dele; se falhar ou pedir para esperar, tenta outra vez.
+          curl.exe --fail --location --silent --show-error --proto '=https' --proto-redir '=https' `
+            --retry 3 --retry-delay 120 --output $f `
+            https://github.com/DiogoMonteiroHN/DrivingAI/releases/download/modelo-voz-1/parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf
+          if ($LASTEXITCODE) { throw 'não consegui descarregar o modelo do reconhecimento de voz' }
+          if ((Get-FileHash $f -Algorithm SHA256).Hash -ne '20e09a817a8bbffdb24acf75595a7634227e8860ff5b4716df139c72940de3ea') {
+            throw 'o modelo do reconhecimento de voz não é o esperado'
           }
+      - uses: actions/cache/save@v4
+        if: steps.stt-modelo.outputs.cache-hit != 'true'
+        with:
+          path: stt-modelo
+          key: ${{ steps.stt-modelo.outputs.cache-primary-key }}
       - run: cargo test --workspace
+        env:
+          DRIVINGAI_STT_MODEL: ${{ github.workspace }}/stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf
+          # Sem o modelo, os testes falham em vez de passarem sem ouvir nada.
+          DRIVINGAI_STT_OBRIGATORIO: "1"
       # Orçamento do agente (PLANO: CPU médio < 1 %; bloqueia releases): uma sessão
       # simulada passa pelo agente inteiro e o custo é projetado para o ritmo do jogo.
       - name: Orçamento de CPU
@@ -149,6 +179,12 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
+      # Sem os endereços da cloud, como nos PCs de quem programa: um teste nunca fala com a produção.
+      - name: Testes da app
+        run: |
+          Remove-Item Env:LAPSMATE_SUPABASE_URL, Env:LAPSMATE_SUPABASE_ANON_KEY, Env:LAPSMATE_SITE_URL
+          cargo test
+          if ($LASTEXITCODE) { exit 1 }
       # O tauri-cli demora ~10 min a compilar: guarda-se o executável (por versão).
       - uses: actions/cache@v4
         id: tauri-cli
@@ -173,7 +209,9 @@ jobs:
           python ../../scripts/verificar-voz-instalador.py target/release $exe[0].FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
-        # Instalador de TESTE: ainda sem assinatura de código (passo 10, parte 2).
+        # Instalador de TESTE: ainda sem assinatura de código (passo 10, parte 2). Chamado pelo
+        # release-app não se guarda: ficavam dois instaladores da mesma versão na mesma página.
+        if: github.workflow == 'windows'
         with:
           name: lapsmate-instalador
           path: agent/app/target/release/bundle/nsis/*.exe

@@ -8,7 +8,7 @@
 
 use super::radio::dura;
 use super::*;
-use crate::conselheiros::{CHEGA, LEVANTAR, SAIDA};
+use crate::conselheiros::{CHEGA, LEVANTAR, PLANO_VOLTA, SAIDA};
 use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMPERATURA};
 use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs, Vicio};
 use drivingai_engineer::arbiter::REPLY_WAIT_MS;
@@ -30,6 +30,9 @@ use drivingai_voice::Library;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::RangeInclusive;
 use std::path::Path;
+
+mod estragada;
+mod paragens;
 
 /// Soma de controlo (FNV-1a) de todos os datagramas de uma corrida, e quantos foram.
 fn soma(o: Opcoes) -> (usize, u64) {
@@ -139,28 +142,26 @@ const LINGUAS: [(Lingua, &str); 4] = [
     (Lingua::EnGb, "en-GB"),
 ];
 
-/// O que ainda não tem áudio e estas corridas já dizem, com um tempo a fingir (ms, e a pausa a seguir). Um
-/// pedaço que já esteja gravado fica com o tempo dele.
-const POR_GRAVAR: [(&str, (u32, u32)); 4] = [
-    ("pass.late", (950, 300)),
-    ("pass.early", (950, 300)),
-    ("pass.slow", (950, 300)),
-    ("pass.throttle", (950, 300)),
-];
+/// Os quatro fins de "Curva 8: mais três décimas. Travaste tarde.": sem o fim de uma causa, a frase dela não sai.
+const CAUSAS: [&str; 4] = ["pass.late", "pass.early", "pass.slow", "pass.throttle"];
 
-/// As gravações de uma língua, com o tempo que cada frase demora, como na app, e o que falta gravar.
+/// As gravações de uma língua, com o tempo que cada frase demora, como na app.
 fn voz(id: &str) -> Recorded {
-    voz_com(id, &POR_GRAVAR)
+    voz_sem(id, &[])
 }
 
-fn voz_com(id: &str, mais: &[(&str, (u32, u32))]) -> Recorded {
+/// O mesmo, como se os pedaços `faltam` ainda não estivessem gravados.
+fn voz_sem(id: &str, faltam: &[&str]) -> Recorded {
     let pasta = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../voice");
     let lib = Library::load(&pasta.join(id)).unwrap();
     let ms = |d: Duration| d.as_millis() as u32;
-    let mais = mais.iter().map(|&(i, t)| (i.to_string(), t));
-    let ha = lib.durations();
-    let ha = ha.map(|(i, dura, pausa)| (i.into(), (ms(dura), ms(pausa))));
-    let pedacos: HashMap<String, (u32, u32)> = mais.chain(ha).collect();
+    let mut pedacos: HashMap<String, (u32, u32)> = lib
+        .durations()
+        .map(|(i, dura, pausa)| (i.into(), (ms(dura), ms(pausa))))
+        .collect();
+    for i in faltam {
+        assert!(pedacos.remove(*i).is_some(), "{id}: falta gravar {i}");
+    }
     let pedacos = Arc::new(pedacos);
     let tem = pedacos.clone();
     Recorded::new(move |t| {
@@ -206,12 +207,12 @@ impl Dita {
         self.m.is_repeat()
     }
 
-    /// Conta para as frases da volta. "Janela de paragem aberta." diz-se uma vez por corrida, "Volta de
-    /// saída" uma vez por paragem, e não contam.
+    /// Conta para as frases da volta. "Janela de paragem aberta." diz-se uma vez por corrida, "Paramos na volta
+    /// N." e "Volta de saída" uma vez por paragem, e não contam.
     fn gasta_a_volta(&self) -> bool {
         self.pode_esperar()
             && !self.outra_vez()
-            && ![PLANO_JANELA, SAIDA].contains(&self.m.key.as_str())
+            && ![PLANO_JANELA, PLANO_VOLTA, SAIDA].contains(&self.m.key.as_str())
     }
 }
 
@@ -365,6 +366,8 @@ struct Cena {
     diz: Vec<(u8, f64, Fala)>,
     /// Começa a chover nesta volta (0: não chove).
     chove: u8,
+    /// O jogo muda a janela de paragem no princípio destas voltas.
+    janelas: Vec<(u8, (u8, u8))>,
 }
 
 /// O que se passou em pista, igual para todos os ouvintes.
@@ -387,6 +390,9 @@ impl Cena {
             k += 1;
             let now = (sim.t * 1_000.0) as u64;
             let (volta, d) = sim.onde(0);
+            if let Some(&(_, j)) = self.janelas.iter().rfind(|(v, _)| *v <= volta) {
+                sim.o.janela = j;
+            }
             let mut frame = Vec::with_capacity(9);
             if !luzes && sim.t >= 5.0 {
                 luzes = true;
@@ -583,7 +589,10 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
     //    cima da travagem e mesmo que seja só um conselho ("Com esta chuva, trava mais cedo.").
     for d in &o.ditas {
         let esperou = d.de_ms - d.m.created_ms >= REPLY_WAIT_MS;
-        if d.pode_esperar() || d.m.is_reply() && !esperou {
+        // A ordem de parar, por iniciativa do engenheiro, espera até 10 s por um sítio onde caiba.
+        let ordem = d.m.key == crate::pedidos::BOX && !d.m.is_reply();
+        let ordem = ordem && d.de_ms - d.m.created_ms < 10_000;
+        if d.pode_esperar() || ordem || d.m.is_reply() && !esperou {
             let a_tocar = |t: &&u64| d.de_ms < **t && **t < d.ate_ms;
             let mau = pista.travagens.iter().find(a_tocar);
             assert!(mau.is_none(), "{} a travar aos {mau:?}\n{guiao}", d.m.text);
@@ -603,7 +612,7 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
         let mut iguais = ditas.filter(|d| d.m.text == l.would_say);
         assert!(iguais.next().is_none(), "{l:?}\n{guiao}");
     }
-    // 5. Tudo o que se disse está gravado, nas quatro línguas (ou espera por isso: [`POR_GRAVAR`]).
+    // 5. Tudo o que se disse está gravado, nas quatro línguas.
     for (_, id) in LINGUAS {
         let v = voz(id);
         for d in &o.ditas {
@@ -743,6 +752,7 @@ fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouv
             (17, 330.0, Q_MELHOR),
         ],
         chove,
+        janelas: Vec::new(),
     };
     let pista = cena.corre(&mut ouvintes);
     let sem = ouvintes.pop().unwrap();
@@ -773,8 +783,9 @@ fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouv
     (ouvintes, pista)
 }
 
-/// O lembrete sai uma vez, na volta certa e uns segundos depois do pedido; do pedido até às boxes não há
-/// conselhos de ritmo nem de pneus, nem onde levantar o pé. Depois delas, "Volta de saída".
+/// O engenheiro chama-o na volta ideal, e o piloto só para na seguinte. O lembrete do que ele pediu sai uma vez,
+/// na volta certa e uns segundos depois do pedido. Na volta ideal, e do pedido até às boxes, não há conselhos de
+/// ritmo nem de pneus, nem onde levantar o pé. Depois delas, "Volta de saída".
 fn na_volta_da_paragem(o: &Ouvinte) {
     let guiao = o.guiao();
     let dita = |t: &str| {
@@ -785,7 +796,16 @@ fn na_volta_da_paragem(o: &Ouvinte) {
         assert!(d.next().is_none(), "{t} duas vezes\n{guiao}");
         uma
     };
-    let (pedido, lembrete) = (dita(PARAGEM_NO_JOGO), dita(BOX_NESTA_VOLTA));
+    let pedido = dita(PARAGEM_NO_JOGO);
+    let box_: Vec<&Dita> = o
+        .ditas
+        .iter()
+        .filter(|d| d.m.text == BOX_NESTA_VOLTA)
+        .collect();
+    let [ordem, lembrete] = box_[..] else {
+        panic!("{} vezes\n{guiao}", box_.len());
+    };
+    assert_eq!((ordem.volta, ordem.m.is_reply()), (PARA - 1, false));
     assert_eq!((pedido.volta, lembrete.volta), (PARA, PARA), "{guiao}");
     assert!(
         lembrete.m.created_ms >= pedido.m.created_ms + 20_000,
@@ -801,7 +821,8 @@ fn na_volta_da_paragem(o: &Ouvinte) {
     ];
     let mau = o.ditas.iter().find(|d| {
         let conselho = d.m.key.starts_with(CORNER_KEY) || calados.contains(&d.m.key.as_str());
-        conselho && d.volta == PARA && d.paragens == 0 && d.de_ms > pedido.m.created_ms
+        let na_volta = d.volta == PARA && d.paragens == 0 && d.de_ms > pedido.m.created_ms;
+        conselho && (na_volta || d.volta == PARA - 1)
     });
     assert!(mau.is_none(), "{}\n{guiao}", mau.unwrap().m.text);
     let saida = o.ditas.iter().filter(|d| d.m.key == SAIDA);
@@ -988,6 +1009,7 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
 #[test]
 fn the_short_tests_give_these_phrases_their_real_time() {
     for (_, id) in LINGUAS {
+        let voz = voz(id);
         for curva in 1..=3 {
             for decimas in [
                 "uma décima",
@@ -995,9 +1017,17 @@ fn the_short_tests_give_these_phrases_their_real_time() {
                 "três décimas",
                 "quatro décimas",
             ] {
-                let t = format!("Curva {curva}: mais {decimas}. Travaste tarde.");
-                let ms = u64::from(voz(id).ms(&t));
-                assert!(ms > 2_000 && ms <= dura(&t), "{id} {t} {ms}");
+                for causa in [
+                    "",
+                    " Travaste tarde.",
+                    " Travaste cedo.",
+                    " Passaste devagar.",
+                    " Aceleraste tarde.",
+                ] {
+                    let t = format!("Curva {curva}: mais {decimas}.{causa}");
+                    let ms = u64::from(voz.ms(&t));
+                    assert!(ms > 1_000 && ms <= dura(&t), "{id} {t} {ms}");
+                }
             }
         }
     }
@@ -1054,8 +1084,8 @@ fn a_race_where_loose_mistakes_meet_the_battery_and_the_fuel() {
 }
 
 /// Um piloto que quase não repete os erros: um em cada volta, cada vez noutra curva. As prioridades não têm
-/// nada para dizer; ouve o que cada um lhe custou, a seguir à curva. Quem ainda não tem os quatro pedaços
-/// gravados não ouve nada disso, nem metade, e o resto é igual.
+/// nada para dizer; ouve o que cada um lhe custou, a seguir à curva. A quem faltassem os quatro pedaços
+/// gravados não ouvia nada disso, nem metade, e o resto é igual.
 #[test]
 fn a_race_with_mistakes_that_never_come_back() {
     let o = Opcoes {
@@ -1063,7 +1093,7 @@ fn a_race_with_mistakes_that_never_come_back() {
         ..corrida()
     };
     let mut por_gravar = Ouvinte::novo("por gravar", 0, Detail::Normal);
-    por_gravar.p.set_recorded(voz_com("pt-PT", &[]));
+    por_gravar.p.set_recorded(voz_sem("pt-PT", &CAUSAS));
     let (o, _) = corre(
         o,
         vec![
@@ -1090,8 +1120,7 @@ fn a_race_with_mistakes_that_never_come_back() {
     assert!((4..=8).contains(&passagens(normal)), "{}", normal.guiao());
     assert!((4..=8).contains(&passagens(detalhe)), "{}", detalhe.guiao());
     assert_eq!(passagens(essencial), 0);
-    // (Quando os quatro estiverem gravados, este também as diz.)
-    assert!([0, passagens(normal)].contains(&passagens(por_gravar)));
+    assert_eq!(passagens(por_gravar), 0, "{}", por_gravar.guiao());
 }
 
 /// O Safety Car sai a meio da volta 9 e recolhe a meio da 11, com a paragem por fazer: ainda há uma volta
@@ -1242,6 +1271,7 @@ fn a_short_race_in_each_game() {
             (11, 330.0, Q_BATERIA),
         ],
         chove: 0,
+        janelas: Vec::new(),
     };
     let pista = cena.corre(&mut ouvintes);
     for par in ouvintes.chunks_exact_mut(2) {

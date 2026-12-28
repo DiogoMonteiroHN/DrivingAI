@@ -7,7 +7,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 
 ## Latência e recursos
 - Os avisos durante a volta são decididos LOCALMENTE por regras (sem LLM): objetivo < 100 ms do evento à voz.
-- Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais.
+- Orçamento do agente: < 1% CPU médio, < 100 MB RAM, 0% GPU. Nada de modelos de linguagem locais. O reconhecimento de voz corre num processo à parte e mede-se à parte: cerca de 110 MB, mais o ficheiro do modelo (415 MB, que o sistema pode recuperar). O Diogo aceitou-o a 28/12/2026; falta confirmar no Windows (`docs/PLANO.md`).
 - TTS local (Piper; Kokoro como opção) ou frases pré-geradas em cache. STT só enquanto o botão de push-to-talk está carregado.
 
 ## Preferências de voz
@@ -18,6 +18,7 @@ description: Regras do engenheiro de corrida em tempo real — avisos de voz loc
 ## Preferências do piloto (com memória)
 - `DriverPrefs` (crate `engineer`): momento (à saída da curva / antes da curva na volta seguinte), detalhe (1, 2 ou 4 conselhos de curva por volta), temas silenciados, velocidade e volume da voz. Guardado no perfil.
 - Pedidos por voz simples entendidos localmente (`apply_command`); pedidos livres vão para a IA na cloud, que devolve a mesma alteração.
+- **Uma pergunta que se percebe tem sempre resposta** (`voice_request/assuntos.rs` reconhece, `answers/assuntos.rs` responde, `pipeline/src/pedidos/assuntos.rs` junta o que o jogo disse). Fala-se só com uma frase inteira já gravada que diga mesmo isso, com os mesmos limites do aviso; senão, "Tens os detalhes no painel." e o valor escrito. Um facto que o jogo não deu fica `None`: nunca "sem danos" nem "sem chuva" por falta de dado, e nunca um conselho. O que é de outro carro ("quem", um nome, "o da frente") nunca se responde com o que é do piloto. Entre pergunta e ordem, fica a ordem; com as duas na mesma frase, pede-se para repetir (`voice_request/juntas.rs`).
 - Segurança e limites de pista nunca se silenciam (`Topic::mandatory`).
 - **Só se cala um tema com uma negação e um verbo de falar** ("não me fales dos pneus", "chega de avisos de travagem"), nas 4 línguas (`prefs/temas.rs`). "Os pneus não têm aderência" é uma queixa: nunca cala nada nem muda o que está guardado. Também não calam "não quero que os avisos dos pneus parem", "nunca te disse para não falares", "não me avises tão tarde" nem "não me fales na travagem". Na dúvida, "Não percebi, podes repetir?"; nunca "Entendido." sem ter feito alguma coisa. Os temas calados veem-se na janela da app, com um botão para os voltar a ligar.
 - Aprender sozinho = propor ao piloto, nunca mudar às escondidas.

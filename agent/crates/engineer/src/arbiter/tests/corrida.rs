@@ -62,6 +62,36 @@ fn a_phrase_only_starts_if_it_ends_before_the_braking() {
     assert_eq!(said(d).as_deref(), Some("comprida"));
 }
 
+/// "Box nesta volta.", por iniciativa do engenheiro: espera um pouco por um sítio onde caiba, e depois sai como
+/// as outras frases importantes. Fora de corrida não espera.
+#[test]
+fn an_order_that_is_not_safety_waits_a_little_for_a_place_where_it_fits() {
+    let p = DriverPrefs::default();
+    let ordem = |ms| {
+        let mut m = dura("ordem", 1_000, Priority::High, 0).when_it_fits(ms);
+        m.expires_ms = 90_000;
+        m
+    };
+    let quando = |ms, s: DrivingState, falta| {
+        let mut a = arbitro();
+        a.push(ordem(ms), &p);
+        a.poll_at(s, &faltam(falta), &p).is_some()
+    };
+    assert!(!quando(10_000, em_corrida(9_999), 1_300));
+    assert!(quando(10_000, em_corrida(10), 1_301), "cabe");
+    assert!(quando(10_000, em_corrida(10_000), 1_300), "já esperou");
+    assert!(quando(10_000, st(10), 1_300), "treino");
+    assert!(quando(0, em_corrida(10), 1_300), "as outras importantes");
+    let na_curva = DrivingState {
+        in_corner: true,
+        ..em_corrida(20_000)
+    };
+    assert!(
+        !quando(10_000, na_curva, 1_300),
+        "nem então dentro de uma curva"
+    );
+}
+
 #[test]
 fn it_leaves_more_room_when_the_car_gets_there_sooner() {
     let p = DriverPrefs::default();
@@ -848,6 +878,33 @@ fn safety_and_rules_do_not_wait_for_a_phrase_that_can() {
 }
 
 /// O conselho cortado diz-se outra vez do princípio, uma vez só, e passa atrás do que chegou primeiro.
+#[test]
+fn a_reply_that_yields_does_not_delay_a_warning() {
+    let p = DriverPrefs::default();
+    let speaking = |now, on| DrivingState {
+        speaking: on,
+        ..em_corrida(now)
+    };
+    let regra = |now| msg("limites", Topic::TrackLimits, Priority::High, now);
+    for (cede, logo) in [(true, true), (false, false)] {
+        // A meio dela, e no intervalo a seguir.
+        for acabou in [false, true] {
+            let mut a = Arbiter::new();
+            let r = msg("resposta", Topic::Safety, Priority::High, 0);
+            a.push(r.yielding(cede).reply(), &p);
+            assert!(a.poll(em_corrida(0), &p).is_some());
+            if acabou {
+                a.finished_speaking(900);
+            }
+            a.push(regra(1_000), &p);
+            let diz = a.poll(speaking(1_000, !acabou), &p);
+            assert_eq!(diz.is_some(), logo, "{cede} {acabou}");
+            // A que se cortou volta: quem a pediu ainda não a ouviu.
+            assert_eq!(a.waiting("resposta"), logo && !acabou, "{cede} {acabou}");
+        }
+    }
+}
+
 #[test]
 fn advice_cut_by_a_penalty_is_said_again_once() {
     let p = DriverPrefs::default();

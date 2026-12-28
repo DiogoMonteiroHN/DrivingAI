@@ -14,14 +14,19 @@ use drivingai_audio::{Speaker, Voice};
 use drivingai_diag::Log;
 use drivingai_engineer::speech::Recorded;
 use drivingai_engineer::{Decision, DriverPrefs, DrivingMode, PttEvent, Topic, speech};
-use drivingai_live::{LiveConfig, LiveHub, LiveServer};
+use drivingai_live::{
+    Aviso as AvisoNoEcra, FormatoErrado, LiveConfig, LiveHub, LiveServer, SemOuvido,
+};
 use drivingai_pipeline::{CarroNaJanela, Game, Pipeline, Source};
+use drivingai_stt::{Heard, What};
 use drivingai_telemetry_acc::AccSource;
-use drivingai_telemetry_f1::DEFAULT_UDP_PORT;
+use drivingai_telemetry_f1::{DEFAULT_UDP_PORT, parse};
 use drivingai_telemetry_iracing::{IracingSource, SourceState};
 use drivingai_telemetry_lmu::LmuSource;
 use drivingai_voice::{Library, Speech};
 
+use crate::formato::{Errado, Formato};
+use crate::ouvido::Porque;
 use crate::paragem::{Fazer, Paragem};
 use crate::volante::{Aviso, BotaoVolante, Estado, Falha, Volante};
 
@@ -113,6 +118,8 @@ const PORTA_OCUPADA: Duration = Duration::from_secs(6);
 pub struct Agent {
     inner: Mutex<Inner>,
     log: Arc<Log>,
+    /// A porta onde se ouve o F1 25.
+    porta: u16,
     speaker: Speaker,
     /// A língua da voz.
     lingua: drivingai_engineer::Lingua,
@@ -129,14 +136,27 @@ pub struct Agent {
     sombra: Mutex<Option<std::sync::mpsc::SyncSender<crate::sombra::Lote>>>,
     /// Botão do volante lido diretamente (todos os jogos).
     volante: std::sync::OnceLock<Volante>,
+    /// Como está o ouvido do engenheiro, para a janela.
+    ouvido: crate::ouvido::Ouvido,
 }
 
 /// Intervalo entre leituras do próprio processo.
 const PERF_EVERY: Duration = Duration::from_secs(5);
 
+/// De quanto em quanto tempo se vê se mudou o que o ecrã ao vivo avisa (a percentagem da descarga).
+const AVISAR: Duration = Duration::from_millis(500);
+
 struct Inner {
     pipe: Pipeline,
+    /// O último pacote que se percebeu: só esses contam como jogo ligado.
     last_packet: Option<Instant>,
+    /// O último datagrama, percebido ou não: há um jogo a correr neste PC.
+    last_data: Option<Instant>,
+    /// Em que formato é que o F1 está a enviar.
+    formato: Formato,
+    /// O ecrã ao vivo, para os avisos, e quando se viu pela última vez se mudaram.
+    hub: Arc<LiveHub>,
+    avisado: Instant,
     started: Instant,
     udp_error: Option<String>,
     live_url: Option<String>,
@@ -158,8 +178,48 @@ struct Inner {
     /// O que o engenheiro aprendeu com o uso (passo 3.7) e o que está no disco.
     usage_saved: String,
     /// Microfone e reconhecimento de fala local (passo 8, parte 2), quando o modelo estiver
-    /// pronto. O microfone só abre com o botão carregado.
+    /// pronto. O microfone só ouve com o botão carregado e mais 200 ms; com o jogo a enviar dados fica
+    /// preparado, parado.
     ouvido: Option<drivingai_stt::Listener>,
+    /// Quando é que o modelo do reconhecimento fica carregado.
+    corrida: crate::ouvido::Corrida,
+    /// Falou sem haver quem o ouvisse, nesta sessão ([`Pipeline::generation`]): o ecrã ao vivo diz porquê.
+    falou_sem_ouvido: Option<u32>,
+}
+
+/// O piloto falou: faz o que ele pediu, ou pede-lhe para repetir. Nunca fica calado, porque ele tem de saber
+/// quando o pedido dele não valeu. Devolve a linha para o registo, que nunca leva o que ele disse.
+fn atende(
+    pipe: &mut Pipeline,
+    ouvido: &crate::ouvido::Ouvido,
+    h: Heard,
+    now_ms: u64,
+) -> Result<String, String> {
+    use crate::ouvido::Falha;
+    let (falha, nota) = match h.what {
+        What::Text(t) => {
+            ouvido.ouviu();
+            let resposta = if h.cut {
+                pipe.on_driver_said_cut(&t, now_ms)
+            } else {
+                pipe.on_driver_said(&t, now_ms)
+            };
+            return Ok(match resposta {
+                Some(r) => format!("pedido por voz → {r}"),
+                None => "pedido por voz → repete a última frase".into(),
+            });
+        }
+        What::Nothing => (Falha::Microfone, "do microfone não veio fala".into()),
+        What::NoMic(e) => (Falha::Microfone, e),
+        What::Late => (
+            Falha::Reconhecimento,
+            "o que o piloto disse só se percebeu tarde demais: não se fez".into(),
+        ),
+        What::Failed(e) => (Falha::Reconhecimento, e),
+    };
+    ouvido.nao_ouviu(falha);
+    let r = pipe.on_driver_not_heard(now_ms);
+    Err(format!("{nota} → {r}"))
 }
 
 /// De quanto em quanto tempo se vê se as preferências mudaram (pedidos por voz incluídos).
@@ -183,7 +243,10 @@ fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
 /// O que a janela mostra.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct Status {
+    /// Chegam pacotes que a app percebe.
     pub jogo_ligado: bool,
+    /// O que o jogo de F1 envia (ou estava a enviar, antes da pausa) e a app não lê.
+    pub formato: Option<Errado>,
     /// Que jogo está a enviar (nome próprio, igual em todas as línguas).
     pub jogo: Option<&'static str>,
     /// Porta da telemetria ocupada ou outro problema a ouvir o jogo.
@@ -197,6 +260,10 @@ pub struct Status {
     pub volante: &'static str,
     /// O reconhecimento de voz está pronto (a janela mostra os exemplos de pedidos).
     pub microfone: bool,
+    /// Como está o que é preciso para perceber os pedidos por voz (descarga, o que falhou).
+    pub ouvido: crate::ouvido::Vista,
+    /// Porque é que o engenheiro ainda não ouve o piloto, enquanto não ouve.
+    pub sem_ouvido: Option<Porque>,
     pub ecra_url: Option<String>,
     pub voz_velocidade: u8,
     pub voz_volume: u8,
@@ -204,6 +271,8 @@ pub struct Status {
     pub voz_estado: String,
     /// Quanto o LapsMate gasta ("CPU 0,3 % · 48 MB") e se está dentro do orçamento.
     pub desempenho: Option<String>,
+    /// Memória do processo que percebe os pedidos por voz (MB), enquanto existe. Não entra no orçamento.
+    pub voz_mb: Option<u32>,
     pub dentro_orcamento: bool,
     /// Modo de condução escolhido (id, ou "auto": segue a sessão do jogo), o que está em
     /// vigor agora e a lista para escolher.
@@ -401,6 +470,9 @@ impl Agent {
         if let Some(erro) = s.pipe.take_extras_error() {
             self.log.warn("extras", erro);
         }
+        for erro in s.pipe.take_advisor_errors() {
+            self.log.error("engenheiro", erro);
+        }
         // Os clips só leem um resumo de cada volta (a volta segue inteira para a fila).
         if !fechadas.is_empty()
             && let Some(c) = self
@@ -520,9 +592,15 @@ impl Agent {
         jogo.then(|| s.pipe.snapshot().lap)
     }
 
-    /// Há quanto tempo chegou o último pacote do jogo (`None`: nenhum desde que a app abriu).
+    /// Há quanto tempo chegou alguma coisa do jogo, mesmo num formato que não se lê (`None`: nada desde que a
+    /// app abriu). É o que conta para não estorvar quem está a jogar.
     pub fn telemetry_age(&self) -> Option<Duration> {
-        self.lock().last_packet.map(|t| t.elapsed())
+        self.lock().last_data.map(|t| t.elapsed())
+    }
+
+    /// Há um jogo a enviar dados agora: nada de atualizações.
+    pub fn a_jogar(&self) -> bool {
+        self.telemetry_age().is_some_and(|t| t <= GAME_TIMEOUT)
     }
 
     /// Liga a saída das voltas fechadas (guardar e enviar para a cloud).
@@ -532,6 +610,17 @@ impl Agent {
 
     /// Arranca o ecrã ao vivo e a thread que ouve o jogo.
     pub fn start(
+        log: Arc<Log>,
+        voice_dir: Option<PathBuf>,
+        lang: &str,
+        prefs_file: Option<PathBuf>,
+        conta: Arc<crate::conta::Conta>,
+    ) -> Arc<Self> {
+        Self::start_na_porta(DEFAULT_UDP_PORT, log, voice_dir, lang, prefs_file, conta)
+    }
+
+    fn start_na_porta(
+        porta: u16,
         log: Arc<Log>,
         voice_dir: Option<PathBuf>,
         lang: &str,
@@ -600,13 +689,19 @@ impl Agent {
         let agent = Arc::new(Self {
             inner: Mutex::new(Inner {
                 pipe: {
-                    let mut p = Pipeline::new(hub, prefs, drivingai_live::DEFAULT_LIVE_HZ);
+                    let mut p = Pipeline::new(hub.clone(), prefs, drivingai_live::DEFAULT_LIVE_HZ);
                     p.set_language(lingua, traduzir);
                     p.set_recorded(gravadas);
                     p.set_usage(drivingai_engineer::learn::UsageLog::from_text(&usage_saved));
+                    // Até o modelo estar pronto (ver `ouvido`).
+                    p.set_listener(false);
                     p
                 },
                 last_packet: None,
+                last_data: None,
+                formato: Formato::default(),
+                hub,
+                avisado: Instant::now(),
                 started: Instant::now(),
                 udp_error: None,
                 live_url: live.as_ref().map(|s| s.url("127.0.0.1")),
@@ -621,9 +716,13 @@ impl Agent {
                 prefs_error: None,
                 usage_saved,
                 ouvido: None,
+                corrida: crate::ouvido::Corrida::default(),
+                falou_sem_ouvido: None,
             }),
+            ouvido: crate::ouvido::Ouvido::default(),
             usage_io: Mutex::new(false),
             log,
+            porta,
             speaker,
             lingua,
             perf: Mutex::new(None),
@@ -658,7 +757,7 @@ impl Agent {
                 .warn("desempenho", format!("a medição não arrancou: {e}"));
         }
         // O modelo do reconhecimento de voz: conferido (ou descarregado uma vez) numa thread
-        // à parte; até estar pronto, o botão só serve para calar o engenheiro e repetir.
+        // à parte (ver `ouvido`).
         let models = agent
             .lock()
             .prefs_file
@@ -668,8 +767,21 @@ impl Agent {
             let a = agent.clone();
             let spawned = thread::Builder::new()
                 .name("modelo de voz".into())
-                .spawn(move || a.prepare_listener(&dir));
+                .spawn(move || {
+                    let l = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        crate::ouvido::preparar(&a, &dir, a.lingua.code())
+                    }));
+                    match l {
+                        Ok(l) => a.ha_ouvido(l),
+                        Err(_) => {
+                            a.log
+                                .warn("microfone", "o ouvido parou por um erro interno");
+                            a.ouvido.avariou();
+                        }
+                    }
+                });
             if let Err(e) = spawned {
+                agent.ouvido.avariou();
                 agent.log.warn(
                     "microfone",
                     format!("o reconhecimento de voz não arrancou: {e}"),
@@ -693,48 +805,120 @@ impl Agent {
         agent
     }
 
-    /// Confere (ou descarrega) o modelo do Whisper e liga o ouvinte.
-    fn prepare_listener(&self, dir: &std::path::Path) {
-        let m = drivingai_stt::MODEL;
-        match drivingai_stt::model::ensure(dir, &m) {
-            Ok(path) => {
-                let l = drivingai_stt::Listener::new(path, m, self.lingua.code());
-                self.lock().ouvido = Some(l);
-                self.log.info(
-                    "microfone",
-                    "reconhecimento de voz pronto (no PC, sem cloud)",
-                );
-            }
-            Err(e) => self.log.warn(
-                "microfone",
-                format!("{e}; os pedidos por voz ficam desligados até a app voltar a abrir"),
-            ),
+    /// Como está o ouvido do engenheiro (o modelo dos pedidos por voz).
+    pub fn ouvido(&self) -> &crate::ouvido::Ouvido {
+        &self.ouvido
+    }
+
+    pub fn registo(&self) -> &Log {
+        &self.log
+    }
+
+    /// O ouvido ficou pronto (`None`: neste PC não funciona).
+    fn ha_ouvido(&self, l: Option<drivingai_stt::Listener>) {
+        let mut s = self.lock();
+        s.pipe.set_listener(l.is_some());
+        s.ouvido = l;
+        self.avisar(&mut s);
+    }
+
+    /// Porque é que ainda não há quem ouça o piloto.
+    fn porque(&self, s: &Inner) -> Option<Porque> {
+        let vista = || self.ouvido.vista().porque();
+        s.ouvido.is_none().then(vista).flatten()
+    }
+
+    /// Diz ao ecrã ao vivo o que há para avisar: porque é que não se ouve o piloto, se ele falou nesta sessão, e
+    /// o jogo no formato errado. Só segue o que mudou.
+    fn avisar(&self, s: &mut Inner) {
+        s.avisado = Instant::now();
+        let falou = s.falou_sem_ouvido == Some(s.pipe.generation());
+        let porque = self.porque(s).filter(|_| falou);
+        s.hub.publish_aviso(AvisoNoEcra {
+            sem_ouvido: porque.map(|p| SemOuvido {
+                id: p.id,
+                falta: p.falta,
+                mb: p.mb,
+            }),
+            formato: s.formato.errado(s.avisado).map(|e| FormatoErrado {
+                id: e.id,
+                curto: e.curto,
+                formato: e.formato,
+                jogo: e.jogo,
+            }),
+        });
+    }
+
+    /// Falou sem haver quem o ouça. O ecrã ao vivo passa a dizer porquê logo que ele começa, e depois de largar o
+    /// botão a voz manda-o lá ver ([`Pipeline::on_driver_with_no_listener`]): as duas coisas ou nenhuma.
+    fn falou_para_ninguem(&self, s: &mut Inner, events: &[PttEvent], now_ms: u64) {
+        let acabou = events.iter().any(|e| matches!(e, PttEvent::TalkEnd { .. }));
+        if !acabou && !events.contains(&PttEvent::TalkStart) {
+            return;
+        }
+        s.corrida.falou = true;
+        let porque = self.porque(s);
+        // Quase pronto, o porquê saía do ecrã antes de ele o ler.
+        if s.live_url.is_some() && porque.is_some_and(|p| !p.quase()) {
+            s.falou_sem_ouvido = Some(s.pipe.generation());
+            self.avisar(s);
+        }
+        if acabou {
+            let ecra_diz = s.falou_sem_ouvido == Some(s.pipe.generation())
+                && porque.is_some_and(|p| !p.quase());
+            s.pipe.on_driver_with_no_listener(ecra_diz, now_ms);
+            let id = porque.map_or("pronto", |p| p.id);
+            self.log
+                .warn("microfone", format!("falou, e ainda não o ouço: {id}"));
         }
     }
 
-    /// O microfone segue o botão: abre logo ao carregar, fecha ao largar (e manda
+    /// O modelo do reconhecimento fica carregado, e o microfone preparado (sem ouvir), enquanto o jogo envia
+    /// dados; depois largam-se (ver [`crate::ouvido::Corrida`]). Barato: chama-se a cada pacote.
+    fn manter_ouvido(s: &mut Inner) {
+        let Some(l) = s.ouvido.as_mut() else { return };
+        let ultimo = s.last_packet.map(|t| t.elapsed());
+        let botao = s.volante == Estado::Ligado;
+        l.keep_ready(s.corrida.usa_a_voz(ultimo, botao));
+        l.keep_loaded(
+            s.corrida
+                .carregar(ultimo, botao, drivingai_syscheck::memoria_livre),
+        );
+    }
+
+    /// Diz uma frase. Se ainda se ouvia o fim de uma pergunta, acaba antes: o microfone não apanha a voz
+    /// do engenheiro.
+    fn dizer(&self, s: &mut Inner, said: Speech) {
+        if let Some(l) = s.ouvido.as_mut() {
+            l.hush();
+        }
+        self.speaker.say(said);
+    }
+
+    /// O microfone segue o botão: começa a ouvir ao carregar, acaba logo depois de largar (e manda
     /// reconhecer) ou quando o botão fica preso. O que se ouviu vai para o engenheiro.
     /// Nada aqui espera pelo microfone nem pelo reconhecimento (corre na thread da
     /// telemetria).
     fn sync_listener(&self, s: &mut Inner, events: &[PttEvent], now_ms: u64) {
         let Some(l) = s.ouvido.as_mut() else {
-            // Sem reconhecimento, ninguém vai dizer o que ele disse: o que ele cortou não espera por isso.
-            if events.iter().any(|e| matches!(e, PttEvent::TalkEnd { .. })) {
-                s.pipe.on_driver_not_heard();
-            }
+            self.falou_para_ninguem(s, events, now_ms);
             return;
         };
         for ev in events {
             match ev {
                 PttEvent::TalkEnd { .. } => {
-                    if let Err(e) = l.release() {
-                        s.pipe.on_driver_not_heard();
-                        self.log.warn("microfone", e);
+                    l.release();
+                    // Com o engenheiro a falar, o fim da pergunta trazia a voz dele.
+                    if s.pipe.speaking(now_ms) {
+                        l.hush();
                     }
                 }
                 PttEvent::Repeat | PttEvent::Stuck => l.cancel(),
                 // Já não é um toque: o modelo carrega enquanto o piloto fala.
-                PttEvent::TalkStart => l.prepare(),
+                PttEvent::TalkStart => {
+                    s.corrida.falou = true;
+                    l.prepare();
+                }
             }
         }
         if s.pipe.talk_pressed() {
@@ -743,32 +927,28 @@ impl Agent {
             // O botão deixou de contar sem evento (sessão nova, botão trocado): fecha.
             l.cancel();
         }
-        let mut heard = Vec::new();
-        while let Some(h) = l.try_heard() {
-            heard.push(h);
-        }
+        self.ler_respostas(s, now_ms);
+    }
+
+    /// Entrega ao engenheiro o que já se percebeu. Também sem pacotes do jogo (menus, a experimentar o botão):
+    /// passados 4 s o pedido já não valia ([`drivingai_stt::listener::TOO_LATE`]).
+    fn ler_respostas(&self, s: &mut Inner, now_ms: u64) {
+        Self::manter_ouvido(s);
+        let Some(l) = s.ouvido.as_ref() else {
+            return;
+        };
+        let heard: Vec<Heard> = std::iter::from_fn(|| l.try_heard()).collect();
         for h in heard {
-            match h {
-                drivingai_stt::Heard::Text(t) => {
-                    // O que o piloto disse não vai para o registo (só a resposta).
-                    match s.pipe.on_driver_said(&t, now_ms) {
-                        Some(r) => {
-                            // A resposta escrita vê-se já: a voz espera por uma reta.
-                            if let Some(t) = s.pipe.ultima_resposta() {
-                                s.last_radio = t.to_string();
-                            }
-                            self.log.info("microfone", format!("pedido por voz → {r}"));
-                        }
-                        None => self
-                            .log
-                            .info("microfone", "pedido por voz → repete a última frase"),
-                    }
-                }
-                drivingai_stt::Heard::Nothing => s.pipe.on_driver_not_heard(),
-                drivingai_stt::Heard::Failed(e) => {
-                    s.pipe.on_driver_not_heard();
-                    self.log.warn("microfone", e);
-                }
+            if let Some(n) = &h.note {
+                self.log.info("microfone", n.clone());
+            }
+            match atende(&mut s.pipe, &self.ouvido, h, now_ms) {
+                Ok(feito) => self.log.info("microfone", feito),
+                Err(falha) => self.log.warn("microfone", falha),
+            }
+            // A resposta escrita vê-se já: a voz espera por uma reta.
+            if let Some(t) = s.pipe.ultima_resposta() {
+                s.last_radio = t.to_string();
             }
         }
     }
@@ -788,7 +968,9 @@ impl Agent {
         let mut avisado = false;
         loop {
             thread::sleep(PERF_EVERY);
-            let st = mon.sample();
+            // (O engenheiro só espera por esta leitura, não pela medição.)
+            let voz = self.lock().ouvido.as_ref().and_then(|l| l.process());
+            let st = mon.sample(voz);
             // Com média de pelo menos 1 minuto: um arranque não conta como fora do orçamento.
             // Avisa ao passar do orçamento e outra vez se voltar a passar depois de recuperar.
             let fora = st.samples >= 12 && !st.within_budget();
@@ -817,11 +999,12 @@ impl Agent {
     }
 
     fn run(&self) {
-        let socket = match abrir_porta(DEFAULT_UDP_PORT, PORTA_OCUPADA) {
+        let porta = self.porta;
+        let socket = match abrir_porta(porta, PORTA_OCUPADA) {
             Ok(s) => s,
             Err(e) => {
                 let msg = format!(
-                    "a porta {DEFAULT_UDP_PORT} está ocupada por outra app ({e}); fecha-a e \
+                    "a porta {porta} está ocupada por outra app ({e}); fecha-a e \
                      reabre o LapsMate"
                 );
                 self.log.error("telemetria", msg.clone());
@@ -830,10 +1013,8 @@ impl Agent {
             }
         };
         let _ = socket.set_read_timeout(Some(UDP_WAIT));
-        self.log.info(
-            "telemetria",
-            format!("à espera do jogo na porta {DEFAULT_UDP_PORT}"),
-        );
+        self.log
+            .info("telemetria", format!("à espera do jogo na porta {porta}"));
         // Buffer grande: no Windows um datagrama maior do que o buffer dá erro.
         let mut buf = vec![0u8; 64 * 1024];
         let mut connected = false;
@@ -858,24 +1039,42 @@ impl Agent {
             }
             let mut s = self.lock();
             let now_ms = s.started.elapsed().as_millis() as u64;
+            if s.avisado.elapsed() >= AVISAR {
+                self.avisar(&mut s);
+            }
             match got {
                 Ok((n, _)) => {
-                    if !connected {
-                        connected = true;
-                        self.log.info("telemetria", "jogo ligado");
-                    }
-                    s.last_packet = Some(Instant::now());
-                    let n = n.min(drivingai_recording::MAX_DATAGRAM);
+                    let agora = Instant::now();
+                    s.last_data = Some(agora);
+                    let dados = &buf[..n.min(drivingai_recording::MAX_DATAGRAM)];
                     if shm.live() {
                         // O iRacing ou o ACC estão a enviar: um datagrama na porta do F1 é de
                         // outra app.
                         continue;
                     }
+                    if let Some(w) = s.formato.chegou(dados, agora) {
+                        let jogo = w.old_game.map_or("jogo".into(), |ano| format!("F1 {ano}"));
+                        self.log.warn(
+                            "telemetria",
+                            format!("o {jogo} envia no formato {}, e só leio o 2026", w.format),
+                        );
+                    }
+                    let Ok(pacote) = parse(dados) else {
+                        // Não se percebeu: não é o jogo ligado, nem impede o que se faz sem ele.
+                        s.pipe.on_datagram(dados, now_ms);
+                        self.sem_pacote(s, now_ms, &mut connected, &mut paragem);
+                        continue;
+                    };
+                    s.last_packet = Some(agora);
+                    if !connected {
+                        connected = true;
+                        self.log.info("telemetria", "jogo ligado");
+                    }
                     if s.pipe.source().game != Game::F1_25 {
                         s.pipe.set_source(Source::default());
                         self.log.info("telemetria", "jogo: F1 25");
                     }
-                    let decs = s.pipe.on_datagram(&buf[..n], now_ms);
+                    let decs = s.pipe.on_packet(&pacote, now_ms);
                     self.after_packet(&mut s, decs, now_ms);
                 }
                 Err(e) => {
@@ -889,38 +1088,50 @@ impl Agent {
                         thread::sleep(Duration::from_millis(50));
                         continue;
                     }
-                    if connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
-                        connected = false;
-                        self.log.info("telemetria", "o jogo deixou de enviar dados");
-                    }
-                    // Jogo parado (fim da sessão, menus, jogo fechado): ver `paragem`.
-                    let fase = s.pipe.session_phase();
-                    match paragem.ver(s.last_packet, Instant::now(), fase) {
-                        None => {}
-                        Some(Fazer::Voltas) => {
-                            drop(s);
-                            self.flush_laps(false);
-                        }
-                        // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até
-                        // agora", uma vez (numa só mensagem). Se o jogo voltar a meio, a
-                        // primeira mensagem nova corta-o: é o que se quer.
-                        Some(Fazer::Resumo) => {
-                            let resumo = s.pipe.session_summary(false);
-                            // Escrito na língua da voz (ver `tradutor`).
-                            if !resumo.is_empty() {
-                                let texto = resumo.join(" ");
-                                let said = self.plan_conversation(&mut s, &texto);
-                                self.speaker.say(said);
-                                self.log.info("engenheiro", "resumo do fim da sessão");
-                                s.last_radio = texto;
-                            }
-                        }
-                        Some(Fazer::Fechar) => {
-                            drop(s);
-                            self.close_session();
-                        }
-                    }
+                    self.sem_pacote(s, now_ms, &mut connected, &mut paragem);
                 }
+            }
+        }
+    }
+
+    /// Mais uma volta do ciclo sem um pacote que se perceba: nada chegou, ou chegou noutro formato.
+    fn sem_pacote(
+        &self,
+        mut s: MutexGuard<'_, Inner>,
+        now_ms: u64,
+        connected: &mut bool,
+        paragem: &mut Paragem,
+    ) {
+        if *connected && s.last_packet.is_some_and(|t| t.elapsed() > GAME_TIMEOUT) {
+            *connected = false;
+            self.log.info("telemetria", "o jogo deixou de enviar dados");
+        }
+        self.ler_respostas(&mut s, now_ms);
+        // Jogo parado (fim da sessão, menus, jogo fechado): ver `paragem`.
+        let fase = s.pipe.session_phase();
+        match paragem.ver(s.last_packet, Instant::now(), fase) {
+            None => {}
+            Some(Fazer::Voltas) => {
+                drop(s);
+                self.flush_laps(false);
+            }
+            // O jogo parou de enviar (fim da sessão ou pausa longa): "resumo até agora", uma vez
+            // (numa só mensagem). Se o jogo voltar a meio, a primeira mensagem nova corta-o: é o
+            // que se quer.
+            Some(Fazer::Resumo) => {
+                let resumo = s.pipe.session_summary(false);
+                // Escrito na língua da voz (ver `tradutor`).
+                if !resumo.is_empty() {
+                    let texto = resumo.join(" ");
+                    let said = self.plan_conversation(&mut s, &texto);
+                    self.dizer(&mut s, said);
+                    self.log.info("engenheiro", "resumo do fim da sessão");
+                    s.last_radio = texto;
+                }
+            }
+            Some(Fazer::Fechar) => {
+                drop(s);
+                self.close_session();
             }
         }
     }
@@ -933,6 +1144,10 @@ impl Agent {
             self.log.info("telemetria", nota_categoria(f, pista));
         }
         self.registar_tempos(s);
+        // Ele carregou no botão a meio de uma frase: cala-se antes de o microfone começar a ouvir.
+        if s.pipe.take_hush() {
+            self.speaker.stop();
+        }
         // A partida começou com o plano de corrida ainda a falar: cala-o antes
         // de dizer o que vem a seguir (um aviso da partida não se corta).
         if s.pipe.take_cut_conversation() {
@@ -952,7 +1167,7 @@ impl Agent {
                 dur += GENERATED_MARGIN;
             }
             s.pipe.set_speech_duration(now_ms, dur);
-            self.speaker.say(said);
+            self.dizer(s, said);
             s.last_radio = s.pipe.escrito(&m).unwrap_or(m.text);
         }
         // Fim da sessão dito pelo jogo: o resumo (uma só mensagem, porque cada
@@ -963,7 +1178,7 @@ impl Agent {
             let texto = resumo.join(" ");
             let said = self.plan_conversation(s, &texto);
             s.pipe.set_speech_duration(now_ms, said.duration());
-            self.speaker.say(said);
+            self.dizer(s, said);
             self.log.info("engenheiro", "resumo do fim da sessão");
             s.last_radio = texto;
         }
@@ -972,7 +1187,7 @@ impl Agent {
             let said = self.plan_conversation(s, &texto);
             s.pipe
                 .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-            self.speaker.say(said);
+            self.dizer(s, said);
             s.last_radio = texto;
         }
         // Plano de corrida antes da partida (não é tempo real: voz da conversa).
@@ -985,7 +1200,7 @@ impl Agent {
             let said = self.plan_conversation(s, &texto);
             s.pipe
                 .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-            self.speaker.say(said);
+            self.dizer(s, said);
             self.log.info("engenheiro", "plano de corrida");
             s.last_radio = texto;
         }
@@ -1085,7 +1300,9 @@ impl Agent {
         if *s.pipe.source() != source {
             s.pipe.set_source(source);
         }
+        s.formato.esquece();
         s.last_packet = Some(Instant::now());
+        s.last_data = s.last_packet;
         let now_ms = s.started.elapsed().as_millis() as u64;
         for p in packets {
             let decs = s.pipe.on_packet(p, now_ms);
@@ -1098,11 +1315,15 @@ impl Agent {
         let mut s = self.lock();
         let snap = s.pipe.snapshot();
         let prefs = s.pipe.prefs_mut().clone();
-        let jogo_ligado = s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
+        let formato = s.formato.errado(Instant::now());
+        // Um pacote percebido no meio de quase todos por perceber não é o jogo ligado.
+        let jogo_ligado =
+            formato.is_none() && s.last_packet.is_some_and(|t| t.elapsed() <= GAME_TIMEOUT);
         let agora = jogo_ligado.then(|| s.pipe.carro_na_janela());
         let (pneus, combustivel) = carro(agora.unwrap_or_default());
         Status {
             jogo_ligado,
+            formato,
             jogo: jogo_ligado.then(|| s.pipe.source().game.label()),
             erro_telemetria: s.udp_error.clone(),
             volta: jogo_ligado.then_some(snap.lap),
@@ -1114,6 +1335,8 @@ impl Agent {
             a_ouvir: snap.listening,
             volante: s.volante.id(),
             microfone: s.ouvido.is_some(),
+            ouvido: self.ouvido.vista(),
+            sem_ouvido: self.porque(&s),
             ecra_url: s.live_url.clone(),
             voz_velocidade: prefs.voice_rate_pct,
             voz_volume: prefs.voice_volume_pct,
@@ -1128,6 +1351,7 @@ impl Agent {
                 nota
             },
             desempenho: perf.map(|p| p.label()),
+            voz_mb: perf.and_then(|p| p.voice_mb).map(|mb| mb.round() as u32),
             dentro_orcamento: perf.is_none_or(|p| p.samples < 12 || p.within_budget()),
             modo: if s.pipe.mode_is_auto() {
                 "auto"
@@ -1265,7 +1489,7 @@ impl Agent {
             return false;
         }
         s.pipe.set_conversation_duration(now_ms, said.duration());
-        self.speaker.say(said);
+        self.dizer(&mut s, said);
         s.last_radio = s.pipe.na_lingua(text).unwrap_or_else(|| text.to_string());
         true
     }
@@ -1287,7 +1511,7 @@ impl Agent {
         let said = self.plan_conversation(&mut s, text);
         s.pipe
             .set_conversation_duration(now_ms, said.duration() + GENERATED_MARGIN);
-        self.speaker.say(said);
+        self.dizer(&mut s, said);
         s.last_radio = text.to_string();
         true
     }
@@ -1525,7 +1749,7 @@ impl Agent {
     /// Pontos da verificação do PC sobre a voz: (título, estado, detalhe, o que fazer).
     /// Se já chegou algum pacote do jogo desde que a app abriu (passou a firewall).
     pub fn game_heard(&self) -> bool {
-        self.lock().last_packet.is_some()
+        self.lock().last_data.is_some()
     }
 
     pub fn voice_checks(&self) -> Vec<(&'static str, &'static str, String, String)> {
@@ -1819,6 +2043,251 @@ mod tests {
             nota_categoria(Formula(8), 3),
             "sessão: m_formula 8 (F1 World), carro formula-8, pista:3"
         );
+    }
+
+    /// Sem o jogo a enviar nada (menus, a experimentar o botão), um pedido faz-se na mesma, sem ele ter de voltar
+    /// a carregar no botão.
+    #[test]
+    fn sem_jogo_um_pedido_por_voz_tambem_se_faz() {
+        struct Percebe;
+        impl drivingai_stt::listener::Transcriber for Percebe {
+            fn transcribe(&mut self, _: &[f32], _: &str) -> Result<String, String> {
+                Ok("modo atacar".into())
+            }
+        }
+        let log = Arc::new(Log::default());
+        let conta = crate::conta::Conta::new(log.clone());
+        let a = Agent::start(log, None, "pt-PT", None, conta);
+        let l = drivingai_stt::Listener::with(Box::new(Percebe), "pt-PT");
+        let audio = drivingai_stt::Audio {
+            mono: vec![0.1; 16_000],
+            rate: drivingai_stt::SAMPLE_RATE,
+            ..Default::default()
+        };
+        l.submit(audio).unwrap();
+        a.lock().ouvido = Some(l);
+        let t = Instant::now();
+        while a.lock().pipe.prefs_mut().mode != DrivingMode::Attack {
+            let s = a.lock();
+            assert!(
+                t.elapsed() < PORTA_OCUPADA + Duration::from_secs(4),
+                "{:?}",
+                s.udp_error
+            );
+            drop(s);
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(a.ouvido().vista().surdo, None);
+    }
+
+    /// A app a correr numa porta livre, sem voz nem modelo, com o registo dela.
+    fn a_correr_na_porta() -> (Arc<Agent>, u16, Arc<Log>) {
+        let livre = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let porta = livre.local_addr().unwrap().port();
+        drop(livre);
+        let log = Arc::new(Log::default());
+        let conta = crate::conta::Conta::new(log.clone());
+        let a = Agent::start_na_porta(porta, log.clone(), None, "pt-PT", None, conta);
+        (a, porta, log)
+    }
+
+    /// Espera que isto se cumpra.
+    fn espera(o_que: &str, pronto: impl Fn() -> bool) {
+        let t = Instant::now();
+        while !pronto() {
+            assert!(t.elapsed() < Duration::from_secs(20), "{o_que}");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// O jogo a enviar em 2025: nem a janela nem o ecrã ao vivo dizem que está ligado, e dizem o formato que
+    /// chega. Em pausa, enquanto ele o muda, continuam a dizer o que fazer. Em 2026, verde logo.
+    #[test]
+    fn o_jogo_so_esta_ligado_com_pacotes_que_se_percebem() {
+        // Um evento de botões (nenhum carregado), com o cabeçalho deste formato. Sintético.
+        let evento = |formato: u16| {
+            let mut b = formato.to_le_bytes().to_vec();
+            b.extend([25, 1, 0, 1, 3]);
+            b.resize(27, 0);
+            b.extend([0, 255]);
+            b.extend(b"BUTN");
+            b.resize(45, 0);
+            b
+        };
+        assert!(parse(&evento(2026)).is_ok() && parse(&evento(2025)).is_err());
+        let (a, porta, log) = a_correr_na_porta();
+        let jogo = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let manda = |formato: u16| {
+            let _ = jogo.send_to(&evento(formato), ("127.0.0.1", porta));
+        };
+        let ecra = || a.lock().hub.aviso_json().1.to_string();
+        let aviso = |id: &str| {
+            format!(
+                r#"{{"formato":{{"id":"{id}","curto":"formatoCurto","formato":2025,"jogo":0}}}}"#
+            )
+        };
+        let formato = || a.status().formato.map(|e| (e.id, e.formato));
+        espera("não viu o formato 2025", || {
+            manda(2025);
+            assert!(!a.status().jogo_ligado);
+            formato() == Some(("formato", 2025))
+        });
+        // Um de 2026 perdido no meio não o faz ligado.
+        manda(2026);
+        for _ in 0..20 {
+            manda(2025);
+            let s = a.status();
+            assert!(!s.jogo_ligado && s.jogo.is_none() && s.volta.is_none());
+            thread::sleep(Duration::from_millis(5));
+        }
+        espera("o ecrã ao vivo não o disse", || {
+            manda(2025);
+            ecra() == aviso("formato")
+        });
+        // Mas há alguém a jogar: nada de atualizações, e a descarga vai devagar.
+        assert!(a.a_jogar() && a.game_heard());
+        // Pausa: o jogo cala-se, e a janela e o ecrã continuam a dizer onde se muda.
+        espera("a pausa apagou o que fazer", || {
+            let e = a.status().formato.expect("o que fazer desapareceu");
+            assert_eq!(e.formato, 2025);
+            e.calado && ecra() == aviso("formatoCalado")
+        });
+        assert!(!a.status().jogo_ligado);
+        // Muda nas definições do jogo.
+        espera("não ficou verde", || {
+            manda(2026);
+            let s = a.status();
+            s.jogo_ligado && s.formato.is_none() && s.jogo == Some("F1 25")
+        });
+        espera("o aviso ficou no ecrã", || {
+            manda(2026);
+            ecra() == "{}"
+        });
+        // Outra vez em 2025, e a seguir abre outro jogo: já não é do F1 que se fala.
+        espera("não viu o formato 2025 outra vez", || {
+            manda(2025);
+            formato() == Some(("formato", 2025))
+        });
+        let evento = parse(&evento(2026)).unwrap();
+        a.feed(Game::IRacing, &[evento], None, None);
+        let s = a.status();
+        assert!(s.jogo_ligado && s.formato.is_none() && s.jogo == Some("iRacing"));
+        let linhas: Vec<_> = log.snapshot().into_iter().map(|e| e.text).collect();
+        let formato = linhas.iter().filter(|t| t.contains("formato 2025"));
+        assert_eq!(formato.count(), 2, "{linhas:?}");
+    }
+
+    /// Fala enquanto o modelo desce: o ecrã ao vivo diz porquê e quanto falta, e a voz manda-o lá ver. As duas
+    /// coisas ou nenhuma.
+    #[test]
+    fn quem_fala_antes_de_haver_ouvido_fica_a_saber_porque() {
+        use crate::ouvido::Ouvido;
+        let (a, _, log) = a_correr_na_porta();
+        let ecra = || a.lock().hub.aviso_json().1.to_string();
+        let falta = |n: u64| format!(r#"{{"ouvido":{{"id":"descarregar","falta":{n},"mb":0}}}}"#);
+        let fala = |eventos: &[PttEvent]| {
+            let mut s = a.lock();
+            let now_ms = s.started.elapsed().as_millis() as u64;
+            a.sync_listener(&mut s, eventos, now_ms);
+        };
+        // A frase já está na fila? (Já lá estando, não se põe outra.)
+        let manda_ver = || {
+            let mut s = a.lock();
+            let now_ms = s.started.elapsed().as_millis() as u64;
+            !s.pipe.on_driver_with_no_listener(true, now_ms)
+        };
+        let larga = PttEvent::TalkEnd { held_ms: 900 };
+        // A conferir o que já cá está: daqui a nada já não havia porquê no ecrã.
+        fala(&[PttEvent::TalkStart]);
+        fala(&[larga]);
+        assert_eq!(ecra(), "{}");
+        assert_eq!(a.status().sem_ouvido.unwrap().id, "conferir");
+        // A descarregar. Sem ele falar, só a janela o diz.
+        a.ouvido.desceu(40);
+        assert_eq!(a.status().sem_ouvido.unwrap().falta, 60);
+        thread::sleep(AVISAR * 2);
+        assert_eq!(ecra(), "{}");
+        // Um toque é "repete", e não é falar.
+        fala(&[PttEvent::Repeat]);
+        assert_eq!(ecra(), "{}");
+        fala(&[PttEvent::TalkStart]);
+        assert_eq!(ecra(), falta(60));
+        fala(&[larga]);
+        assert!(manda_ver());
+        // A percentagem anda com a descarga, mesmo sem pacotes do jogo.
+        a.ouvido.desceu(55);
+        espera("a percentagem não andou", || ecra() == falta(45));
+        // Já o ouve: o aviso sai, e a frase que ainda não se disse também.
+        struct Percebe;
+        impl drivingai_stt::listener::Transcriber for Percebe {
+            fn transcribe(&mut self, _: &[f32], _: &str) -> Result<String, String> {
+                Ok(String::new())
+            }
+        }
+        let l = drivingai_stt::Listener::with(Box::new(Percebe), "pt-PT");
+        a.ha_ouvido(Some(l));
+        assert_eq!(ecra(), "{}");
+        let s = a.status();
+        assert!(s.microfone && s.sem_ouvido.is_none());
+        assert!(!manda_ver(), "a frase ficou na fila");
+        // O registo diz porquê, sem repetir a percentagem nem nada do que ele disse.
+        let linhas: Vec<_> = log.snapshot().into_iter().map(|e| e.text).collect();
+        let deu = |id: &str| {
+            linhas
+                .iter()
+                .any(|t| t.ends_with(&format!("não o ouço: {id}")))
+        };
+        assert!(deu("conferir") && deu("descarregar"), "{linhas:?}");
+        // Sem ouvido nenhum, também há uma razão.
+        let o = Ouvido::default();
+        o.avariou();
+        assert_eq!(o.vista().porque().unwrap().id, "avaria");
+    }
+
+    /// Quem fala e não é percebido ouve "Não percebi, podes repetir?", e o registo não leva o que ele disse.
+    #[test]
+    fn quem_fala_tem_sempre_uma_resposta() {
+        let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
+        let o = crate::ouvido::Ouvido::default();
+        let ouve = |what: What, cut: bool| Heard {
+            what,
+            cut,
+            note: None,
+        };
+        for (h, surdo) in [
+            (What::Nothing, None),
+            (What::Late, None),
+            (What::Failed("avariou".into()), Some("reconhecimento")),
+            (What::NoMic("não abriu".into()), Some("microfone")),
+        ] {
+            let r = atende(&mut p, &o, ouve(h.clone(), false), 1_000);
+            assert!(
+                r.is_err_and(|n| n.ends_with("→ Não percebi, podes repetir?")),
+                "{h:?}"
+            );
+            assert_eq!(o.vista().surdo, surdo, "{h:?}");
+        }
+        let diz = |t: &str| What::Text(t.into());
+        let r = atende(&mut p, &o, ouve(diz("Modo corrida."), false), 2_000);
+        assert_eq!(r, Ok("pedido por voz → Modo corrida.".into()));
+        assert_eq!(o.vista().surdo, None);
+        let r = atende(&mut p, &o, ouve(diz("o segredo dele"), false), 3_000);
+        assert!(r.is_ok_and(|n| !n.contains("segredo")));
+        // A uma ordem de paragem pode faltar o "não" do princípio: não se aceita.
+        let pede = |cut, ms| {
+            atende(
+                &mut Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25),
+                &o,
+                ouve(diz("Vou às boxes."), cut),
+                ms,
+            )
+            .unwrap()
+        };
+        assert!(pede(true, 4_000).ends_with("→ Não percebi, podes repetir?"));
+        assert!(!pede(false, 5_000).ends_with("→ Não percebi, podes repetir?"));
+        // O que ele cortou para falar espera pela resposta tanto tempo como ela vale.
+        let vale = drivingai_stt::listener::TOO_LATE.as_millis();
+        assert_eq!(vale, u128::from(drivingai_engineer::arbiter::HEAR_OUT_MS));
     }
 
     #[test]

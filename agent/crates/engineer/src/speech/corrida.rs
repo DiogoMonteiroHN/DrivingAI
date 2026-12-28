@@ -34,6 +34,8 @@ pub const ISSO_MESMO: &str = "Isso mesmo.";
 pub const BOA_VOLTA_MAS: &str = "Boa volta! Mas ainda há tempo na travagem da curva {}.";
 pub const OVERTAKE: &str = "Overtake disponível.";
 pub const OVERTAKE_A_SAIDA: &str = "Overtake disponível. Usa-o à saída da curva {}.";
+pub const OVERTAKE_FECHADO: &str = "Overtake indisponível.";
+pub const TEMPERATURA_DA_PISTA: &str = "Pista a {} graus.";
 pub const MODO_MEDIO: &str = "Volta ao modo de energia médio.";
 pub const GUARDA_ENERGIA: &str = "Guarda energia na reta para a saída da curva {}.";
 pub const MODO_MAXIMO: &str = "Modo de energia máximo a partir da curva {}.";
@@ -86,6 +88,12 @@ const FRASES: &[Frase] = &[
         ],
         Manda::Conduzir,
     ),
+    Frase(
+        OVERTAKE_FECHADO,
+        &["energy.overtake_unavailable"],
+        Manda::Nada,
+    ),
+    Frase(TEMPERATURA_DA_PISTA, &["track.temp.{}"], Manda::Nada),
     Frase(MODO_MEDIO, &["energy.medium"], Manda::Conduzir),
     Frase(
         GUARDA_ENERGIA,
@@ -164,9 +172,9 @@ pub const EM_PRIMEIRO: &str = "Vais em primeiro.";
 pub const MAIS_DE_METADE: &str = "Ainda tens mais de metade da bateria.";
 pub const MENOS_DE_METADE: &str = "Tens menos de metade da bateria.";
 
-/// Escritas antes de haver áudio. O das cinco primeiras já está gravado nas 4 línguas, e cada uma passa
-/// para [`FRASES`] no passo que a disser. Os quatro fins de [`passagem`] e o que vem a seguir ainda estão por
-/// gravar. Sem o pedaço na biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
+/// Escritas antes de haver áudio. O das duas da asa, que ainda ninguém diz, e o dos quatro fins de
+/// [`passagem`] já está gravado nas 4 línguas; o que vem a seguir ainda está por gravar. Sem o pedaço na
+/// biblioteca, [`super::Recorded`] diz que não e ninguém as ouve.
 const POR_GRAVAR: &[Frase] = &[
     Frase(ASA_MAIS_UM, &["wing.front_more"], Manda::Nada),
     Frase(ASA_MENOS_UM, &["wing.front_less"], Manda::Nada),
@@ -355,7 +363,9 @@ fn marca_do_pedaco(id: &str) -> Option<Manda> {
         "rain.brake_earlier" | "rain.avoid_kerbs" | "rain.starting" | "rain.heavy"
         | "rain.drying" | "rain.in" | "limits.count" | "damage.front_wing" => Manda::Nada,
         "corner" | "corner.next" | "corner.end" | "gap.start" | "gap.ahead" | "gap.behind"
-        | "fuel.laps" | "tyres.worn" | "summary.best_lap" | "praise.good_lap" => Manda::Nada,
+        | "fuel.laps" | "track.temp" | "tyres.worn" | "summary.best_lap" | "praise.good_lap" => {
+            Manda::Nada
+        }
         // O que uma curva custou é um facto: não pede nada.
         "delta.plus" | "pass.late" | "pass.early" | "pass.slow" | "pass.throttle" => Manda::Nada,
         f if [

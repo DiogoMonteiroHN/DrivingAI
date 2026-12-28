@@ -1,5 +1,6 @@
-//! Painel "Pneus e condições" no servidor: ficheiros da página, evento à parte e textos.
+//! Painel "Pneus e condições" e avisos no servidor: ficheiros da página, eventos à parte e textos.
 use super::*;
+use crate::aviso::{FormatoErrado, SemOuvido};
 use crate::painel::{Combustivel, Painel};
 use std::io::{BufRead, BufReader};
 
@@ -18,7 +19,7 @@ fn start(lan: bool) -> (LiveServer, Arc<LiveHub>) {
     (s, hub)
 }
 
-/// Os eventos seguintes do fluxo: (é do painel?, JSON).
+/// Os eventos seguintes do fluxo: (nome, JSON); os do costume não têm nome.
 struct Fluxo(BufReader<TcpStream>);
 
 impl Fluxo {
@@ -34,29 +35,32 @@ impl Fluxo {
         Self(BufReader::new(c))
     }
 
-    fn seguinte(&mut self) -> (bool, String) {
-        let mut painel = false;
+    fn seguinte(&mut self) -> (String, String) {
+        let mut evento = String::new();
         loop {
             let mut l = String::new();
             assert!(self.0.read_line(&mut l).unwrap() > 0, "fluxo fechado");
-            match l.trim_end() {
-                "event: painel" => painel = true,
-                l => {
-                    if let Some(d) = l.strip_prefix("data: ") {
-                        return (painel, d.to_owned());
-                    }
-                }
+            let l = l.trim_end();
+            if let Some(e) = l.strip_prefix("event: ") {
+                evento = e.to_owned();
+            } else if let Some(d) = l.strip_prefix("data: ") {
+                return (evento, d.to_owned());
             }
         }
     }
 
-    fn painel(&mut self) -> String {
+    fn so(&mut self, evento: &str) -> String {
         for _ in 0..200 {
-            if let (true, j) = self.seguinte() {
+            let (e, j) = self.seguinte();
+            if e == evento {
                 return j;
             }
         }
-        panic!("o painel não veio");
+        panic!("não veio: {evento}");
+    }
+
+    fn painel(&mut self) -> String {
+        self.so("painel")
     }
 }
 
@@ -89,8 +93,8 @@ fn painel_vai_a_parte_e_so_quando_muda() {
     }
     let mut normais = 0;
     while normais < 5 {
-        let (painel, json) = f.seguinte();
-        assert!(!painel, "painel repetido: {json}");
+        let (evento, json) = f.seguinte();
+        assert_ne!(evento, "painel", "repetido: {json}");
         assert!(!json.contains("\"comb\""), "{json}");
         normais += 1;
     }
@@ -98,6 +102,76 @@ fn painel_vai_a_parte_e_so_quando_muda() {
     hub.publish_painel(&com_combustivel(-4));
     assert_eq!(f.painel(), r#"{"comb":{"voltas":-0.4}}"#);
     assert_eq!(Fluxo::abrir(&s).painel(), r#"{"comb":{"voltas":-0.4}}"#);
+}
+
+/// Os avisos chegam sem pacotes do jogo, uma vez por mudança, e quem se liga depois recebe o de agora.
+#[test]
+fn os_avisos_vao_a_parte_e_so_quando_mudam() {
+    let (s, hub) = start(false);
+    let mut f = Fluxo::abrir(&s);
+    assert_eq!(f.so("aviso"), "{}");
+    let falta = |falta| Aviso {
+        sem_ouvido: Some(SemOuvido {
+            id: "descarregar",
+            falta,
+            mb: 0,
+        }),
+        formato: None,
+    };
+    hub.publish_aviso(falta(60));
+    let sessenta = r#"{"ouvido":{"id":"descarregar","falta":60,"mb":0}}"#;
+    assert_eq!(f.so("aviso"), sessenta);
+    assert_eq!(Fluxo::abrir(&s).so("aviso"), sessenta);
+    // O mesmo não se repete; a percentagem anda com a descarga.
+    hub.publish_aviso(falta(60));
+    hub.publish_aviso(falta(59));
+    assert!(f.so("aviso").contains("\"falta\":59"));
+    hub.publish_aviso(Aviso {
+        sem_ouvido: None,
+        formato: Some(FormatoErrado {
+            id: "jogoAntigo",
+            curto: "jogoAntigoCurto",
+            formato: 2024,
+            jogo: 24,
+        }),
+    });
+    assert_eq!(
+        f.so("aviso"),
+        r#"{"formato":{"id":"jogoAntigo","curto":"jogoAntigoCurto","formato":2024,"jogo":24}}"#
+    );
+    hub.publish_aviso(Aviso::default());
+    assert_eq!(f.so("aviso"), "{}");
+}
+
+/// A página escreve o aviso por cima do rádio. Com o jogo no formato errado, não diz que está ligado.
+#[test]
+fn a_pagina_escreve_os_avisos() {
+    let onde = |t: &str| INDEX_HTML.find(t).unwrap_or_else(|| panic!("falta {t}"));
+    assert!(onde("<footer>") < onde("id=\"aviso\"") && onde("id=\"aviso\"") < onde("id=\"radio\""));
+    for uso in [
+        "addEventListener(\"aviso\"",
+        "\"aviso.ouvido.\" + a.ouvido.id",
+        "a.ouvido.falta",
+        "a.ouvido.mb",
+        "\"aviso.\" + a.formato.id",
+        "a.formato.formato",
+        "a.formato.jogo",
+        "formatoErrado ? T(\"aviso.\" + formatoErrado",
+    ] {
+        assert!(APP_JS.contains(uso), "{uso}");
+    }
+    assert!(!APP_JS.contains("innerHTML"));
+    for k in [
+        "formato",
+        "formatoCalado",
+        "formatoCurto",
+        "jogoAntigo",
+        "jogoAntigoCurto",
+        "ouvido.descarregar",
+    ] {
+        let n = TEXTOS_JS.matches(&format!("\"aviso.{k}\": \"")).count();
+        assert_eq!(n, 4, "aviso.{k}");
+    }
 }
 
 #[test]

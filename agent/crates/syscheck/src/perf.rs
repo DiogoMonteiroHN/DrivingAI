@@ -9,6 +9,12 @@
 //! Mede **só o processo do LapsMate**: a janela (WebView2) corre noutros processos
 //! (`msedgewebview2.exe`) e não entra nesta conta. A memória é o conjunto de trabalho
 //! (inclui páginas partilhadas).
+//!
+//! O reconhecimento de voz também é outro processo (ver `drivingai_stt::helper`) e não entra no
+//! orçamento, mas a memória dele lê-se à parte e a janela mostra-a. Durante a corrida, para quem fala
+//! com o engenheiro, são cerca de 110 MB, mais os 415 MB do ficheiro do modelo, que o sistema pode
+//! recuperar. O limite de 100 MB é o do agente; este processo passa-o por pouco e foi aceite pelo Diogo a
+//! 28/12/2026 (ver `docs/PLANO.md`). Medido em Linux, falta confirmar no Windows.
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
@@ -27,6 +33,8 @@ pub struct PerfStats {
     /// Memória agora (MB).
     pub ram_mb: f32,
     pub samples: usize,
+    /// Memória agora do processo que reconhece a voz (MB), se existir. Fora do orçamento.
+    pub voice_mb: Option<f32>,
 }
 
 impl PerfStats {
@@ -63,7 +71,12 @@ pub fn summarize(cpu: &[f32], ram_mb: f32) -> PerfStats {
             0.0
         },
         samples: n,
+        voice_mb: None,
     }
+}
+
+fn mb(bytes: u64) -> f32 {
+    bytes as f32 / 1024.0 / 1024.0
 }
 
 pub struct SelfMonitor {
@@ -100,8 +113,9 @@ impl SelfMonitor {
         Some(m)
     }
 
-    /// Lê o processo agora (chamar a cada poucos segundos) e devolve o resumo.
-    pub fn sample(&mut self) -> PerfStats {
+    /// Lê o processo agora (chamar a cada poucos segundos) e devolve o resumo. `voice`: o número do
+    /// processo do reconhecimento de voz, se houver.
+    pub fn sample(&mut self, voice: Option<u32>) -> PerfStats {
         // Leituras muito juntas repetiriam o valor anterior (o sysinfo não recalcula).
         if self
             .last
@@ -110,7 +124,21 @@ impl SelfMonitor {
             self.refresh();
             self.last = Some(std::time::Instant::now());
         }
-        self.stats()
+        PerfStats {
+            voice_mb: voice.and_then(|id| self.child_mb(Pid::from_u32(id))),
+            ..self.stats()
+        }
+    }
+
+    /// Memória (MB) de um processo que esta app arrancou. `None` se já acabou, ou se o número já é de outro.
+    fn child_mb(&mut self, pid: Pid) -> Option<f32> {
+        self.sys.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[pid]),
+            true,
+            ProcessRefreshKind::nothing().with_memory(),
+        );
+        let p = self.sys.process(pid)?;
+        (p.parent() == Some(self.pid)).then(|| mb(p.memory()))
     }
 
     fn refresh(&mut self) {
@@ -124,7 +152,7 @@ impl SelfMonitor {
                 self.cpu.pop_front();
             }
             self.cpu.push_back(p.cpu_usage() / self.cores);
-            self.ram_mb = p.memory() as f32 / 1024.0 / 1024.0;
+            self.ram_mb = mb(p.memory());
         }
     }
 

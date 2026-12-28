@@ -38,8 +38,8 @@
   }
  },
  "ultima_parcial": {
-  "ids": "pit.ask_in_game,speed.more,tyres.ok,energy.battery_half,wing.front_more,wing.front_less",
-  "verificados": 6,
+  "ids": "pass.late,pass.early,pass.slow,pass.throttle",
+  "verificados": 4,
   "modelo_whisper": "large-v3"
  },
  "aprovados_ao_ouvido": {

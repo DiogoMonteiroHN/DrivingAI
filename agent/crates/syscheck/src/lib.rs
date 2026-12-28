@@ -362,6 +362,13 @@ pub fn pc_basico(dir: &Path) -> (Option<usize>, Option<f64>, Option<f64>) {
     (nucleos, ram, disco)
 }
 
+/// Memória livre agora, em bytes (`None` se não se conseguir ler).
+pub fn memoria_livre() -> Option<u64> {
+    let mut sys = sysinfo::System::new().ok()?;
+    sys.refresh_memory();
+    Some(sys.available_memory()).filter(|b| *b > 0)
+}
+
 /// Caminho absoluto sem o prefixo `\\?\` do Windows (que o `canonicalize` põe e que os
 /// pontos de montagem `C:\` não têm).
 pub fn absolute_plain(dir: &Path) -> std::path::PathBuf {
@@ -423,7 +430,10 @@ pub struct Heard {
     pub good: u32,
     /// Pacotes de F1 noutro formato (o jogo está configurado para 2024, 2025…).
     pub other_f1: u32,
-    pub other_format: Option<u16>,
+    /// O formato da maioria desses, e o ano do jogo que os manda (os dois do cabeçalho).
+    pub other: Option<(u16, u8)>,
+    /// Quantos a mais do que os outros (a conta dos votos da maioria).
+    votes: u32,
     /// Não deu para ouvir a porta (ocupada entre as duas verificações).
     pub bind_failed: bool,
 }
@@ -431,6 +441,73 @@ pub struct Heard {
 /// Formatos UDP dos jogos de F1 da Codemasters/EA que fazem sentido.
 fn plausible_f1_format(f: u16) -> bool {
     (2018..=2030).contains(&f)
+}
+
+impl Heard {
+    /// Conta um datagrama que chegou à porta (só lê o cabeçalho).
+    pub fn count(&mut self, datagram: &[u8]) {
+        self.datagrams = self.datagrams.saturating_add(1);
+        match parse_header(datagram) {
+            Ok(h) if h.packet_format == PACKET_FORMAT_2026 => {
+                self.good = self.good.saturating_add(1);
+            }
+            Ok(h) if plausible_f1_format(h.packet_format) && h.packet_id <= 16 => {
+                self.other_f1 = self.other_f1.saturating_add(1);
+                let this = Some((h.packet_format, h.game_year));
+                if self.other == this {
+                    self.votes = self.votes.saturating_add(1);
+                } else if self.votes == 0 {
+                    (self.other, self.votes) = (this, 1);
+                } else {
+                    self.votes -= 1;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// O jogo está a enviar noutro formato, e qual: é o que chega em quase tudo. Um ou outro pacote
+    /// perdido, de um lado ou do outro, não muda nada.
+    pub fn wrong_format(&self) -> Option<WrongFormat> {
+        let most = self.other_f1.saturating_mul(2) >= self.datagrams;
+        let almost_no_good = self.good.saturating_mul(9) <= self.other_f1;
+        let (format, year) = self.other.filter(|_| most && almost_no_good)?;
+        Some(WrongFormat {
+            format,
+            old_game: OLD_GAMES.contains(&year).then_some(year),
+        })
+    }
+}
+
+/// Os jogos de F1 anteriores ao F1 25 que dizem o ano no cabeçalho. Fora daqui (0 nos eventos de botão
+/// antes da corrida, ou os cabeçalhos mais antigos, que não o têm) não se sabe, e não se acusa o jogo.
+const OLD_GAMES: std::ops::Range<u8> = 23..25;
+
+/// O que chega à porta e o LapsMate não lê.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WrongFormat {
+    pub format: u16,
+    /// Vem de um jogo anterior ao F1 25 (24: F1 24). Esse não tem o formato 2026, nem o Season Pack.
+    pub old_game: Option<u8>,
+}
+
+impl WrongFormat {
+    /// O que dizer a quem tem o jogo assim (PT-PT; as outras línguas estão em
+    /// `docs/localizacao/textos-app.md`, `aviso.formato` e `aviso.jogoAntigo`). Os nomes do menu são os de
+    /// `docs/GRAVAR-SESSAO.md`; por confirmar no jogo em cada língua.
+    pub fn text(&self) -> String {
+        match self.old_game {
+            Some(year) => format!(
+                "O LapsMate não lê o F1 {year}. Dos jogos de F1, só lê o F1 25, com o 2026 Season \
+                 Pack e o formato UDP em 2026."
+            ),
+            None => format!(
+                "O F1 25 está a enviar no formato {}. Muda para 2026 em Definições > Definições de \
+                 telemetria > Formato UDP. Se 2026 não aparecer, falta o 2026 Season Pack.",
+                self.format
+            ),
+        }
+    }
 }
 
 /// Escuta a porta durante `wait` (ou até chegarem pacotes bons suficientes).
@@ -445,15 +522,7 @@ pub fn listen_for_game(port: u16, wait: Duration) -> Heard {
     let start = Instant::now();
     while start.elapsed() < wait && h.good < 20 {
         if let Ok((n, _)) = sock.recv_from(&mut buf) {
-            h.datagrams = h.datagrams.saturating_add(1);
-            match parse_header(&buf[..n]) {
-                Ok(hd) if hd.packet_format == PACKET_FORMAT_2026 => h.good += 1,
-                Ok(hd) if plausible_f1_format(hd.packet_format) && hd.packet_id <= 16 => {
-                    h.other_f1 += 1;
-                    h.other_format = Some(hd.packet_format);
-                }
-                _ => {}
-            }
+            h.count(&buf[..n]);
         }
     }
     h
@@ -471,6 +540,16 @@ pub fn game_check(h: Heard, port: u16) -> Check {
             .fix("Outra app ficou com a porta. Fecha-a e volta a verificar.")
             .disables("engenheiro ao vivo");
     }
+    if let Some(w) = h.wrong_format() {
+        return Check::new(
+            "game",
+            title,
+            Status::Fail,
+            format!("o jogo envia no formato {}", w.format),
+        )
+        .fix(w.text())
+        .disables("engenheiro ao vivo");
+    }
     if h.good > 0 {
         return Check::new(
             "game",
@@ -478,19 +557,6 @@ pub fn game_check(h: Heard, port: u16) -> Check {
             Status::Ok,
             format!("{} pacotes no formato 2026", h.good),
         );
-    }
-    // Só é "formato errado" se a maioria dos pacotes for de F1 noutro formato.
-    if let Some(f) = h.other_format
-        && h.other_f1 * 2 >= h.datagrams
-    {
-        return Check::new(
-            "game",
-            title,
-            Status::Fail,
-            format!("o jogo envia no formato {f}"),
-        )
-        .fix(format!("Muda o formato UDP para 2026. {steps}"))
-        .disables("engenheiro ao vivo");
     }
     if h.datagrams > 0 {
         return Check::new(

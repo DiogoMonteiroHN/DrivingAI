@@ -7,6 +7,7 @@ use drivingai_engineer::energy::LOW_RULE;
 use drivingai_engineer::praise::GOOD_LAP;
 use drivingai_engineer::priorities::PASSES_RULE;
 use drivingai_engineer::race_follow::{WINDOW_LAST, WINDOW_OPEN};
+use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_TYRES};
 use drivingai_engineer::tyres::HOT;
 use drivingai_engineer::{Detail, Orders, ShadowLine};
@@ -252,15 +253,14 @@ fn what_nobody_heard_is_said_again_by_whoever_made_it() {
     };
     assert_eq!(quentes(CORRIDA), 0);
     assert!(quentes(TREINO) >= 1);
-    // Janela de paragem: enquanto ela não estiver na última volta.
-    let janela = |latest: u8| {
-        let cena = Cena {
-            janela: (2, latest),
-            ..Cena::nova(CORRIDA, 5)
-        };
-        cena.sem_se_ouvir(WINDOW_OPEN, |_, _, _| ()).0
+    // A volta em que se para: logo, ou na volta antes dela. (Mudou de propósito: "Janela de paragem aberta." só
+    // se diz a quem não vai ouvir a ordem de parar, ver `who_already_asked_to_stop_is_not_told_the_window_is_open`.)
+    let cena = Cena {
+        janela: (4, 9),
+        ..Cena::nova(CORRIDA, 5)
     };
-    assert_eq!(janela(9).len(), 1);
+    let (ouvidas, _) = cena.sem_se_ouvir("Paramos na volta 4.", |_, _, _| ());
+    assert_eq!(ouvidas.len(), 1, "{ouvidas:?}");
     // Leitura do combustível: na volta seguinte, com os números dessa altura.
     let cena = Cena {
         folga: 0.6,
@@ -333,11 +333,12 @@ fn stop_this_lap_is_never_said_on_another_lap() {
 }
 
 /// "Janela de paragem aberta." que ainda espera na última volta da janela já não se diz: vinha depois
-/// de "para nesta volta".
+/// de "para nesta volta". (Em modo de qualificação: em corrida ouve-se a ordem na volta ideal, em vez dela.)
 #[test]
 fn the_window_is_never_open_after_the_last_call_to_stop() {
     let cena = Cena {
         janela: (2, 3),
+        modo: Some(DrivingMode::Qualifying),
         ..Cena::nova(CORRIDA, 4)
     };
     // O jogo só dá a janela já perto do fim da volta 2, com a voz ocupada até à meta.
@@ -360,6 +361,7 @@ fn the_window_is_never_open_after_the_last_call_to_stop() {
     for janela in [(2, 2), (13, VOLTAS)] {
         let cena = Cena {
             janela,
+            modo: Some(DrivingMode::Qualifying),
             ..Cena::nova(CORRIDA, VOLTAS.into())
         };
         let (_, ouvidas) = cena.corre(|_, _, _, _| ());
@@ -370,10 +372,10 @@ fn the_window_is_never_open_after_the_last_call_to_stop() {
     }
 }
 
-/// A janela de paragem diz-se uma vez por corrida: ouve-se na volta em que abre, mesmo que nessa volta
-/// também falte combustível.
+/// A ordem de parar ouve-se na volta dela, mesmo que nessa volta também falte combustível. (Mudou de propósito:
+/// na volta ideal dizia-se "Janela de paragem aberta.".)
 #[test]
-fn the_window_and_the_fuel_are_both_said_on_the_same_lap() {
+fn the_order_to_stop_and_the_fuel_are_both_said_on_the_same_lap() {
     let poupa = HealthCall::SaveFuel.text();
     let cena = Cena {
         folga: -3.0,
@@ -381,9 +383,9 @@ fn the_window_and_the_fuel_are_both_said_on_the_same_lap() {
         ..Cena::nova(CORRIDA, 5)
     };
     let (_, ouvidas) = cena.corre(|_, _, _, _| ());
-    let mut v = quais(&ouvidas, &[WINDOW_OPEN, poupa]);
+    let mut v = quais(&ouvidas, &[WINDOW_OPEN, BOX_NESTA_VOLTA, poupa]);
     v.sort_unstable();
-    assert_eq!(v, [(4, WINDOW_OPEN), (4, poupa)], "{ouvidas:?}");
+    assert_eq!(v, [(4, BOX_NESTA_VOLTA), (4, poupa)], "{ouvidas:?}");
 }
 
 /// Em "só o essencial" há uma frase por volta: a que falta é a do combustível, não o conselho da
@@ -467,7 +469,8 @@ fn what_is_handed_in_again_is_not_a_new_observation() {
     assert_eq!((pneus.observed, pneus.said), (1, 1));
 }
 
-/// A mesma corrida com as regras de voz de corrida e sem elas: só mudam as dicas de curva.
+/// A mesma corrida com as regras de voz de corrida e sem elas: só mudam as dicas de curva, o combustível e a
+/// chamada às boxes. (Mudou de propósito: na volta ideal ouvia-se "Janela de paragem aberta." das duas maneiras.)
 #[test]
 fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     let mut curvas = TRACK;
@@ -509,7 +512,6 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     let resto = vec![
         (1, HealthCall::TyresWorn.text().to_string()),
         (4, HealthCall::SaveFuel.text().into()),
-        (4, WINDOW_OPEN.into()),
         (5, penalizacao.into()),
         (6, WINDOW_LAST.into()),
     ];
@@ -528,6 +530,7 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     assert_eq!(
         por_ordem(antes),
         com(&[
+            (4, WINDOW_OPEN),
             (5, "Tens combustível para mais oito voltas."),
             (7, HealthCall::SaveFuel.text()),
         ])
@@ -535,10 +538,12 @@ fn a_whole_race_changes_only_what_the_race_rules_ask_for() {
     assert_eq!(
         por_ordem(agora),
         com(&[
+            (2, "Paramos na volta 4."),
+            (4, BOX_NESTA_VOLTA),
             (5, "Levanta o pé antes da curva 1."),
-            (6, "Levanta o pé antes da curva 2."),
+            // Na 6 (a última da janela) e na 8 é para parar: não se levanta o pé numa curva.
             (7, "Assim não chegas ao fim. Poupa mais combustível."),
-            (8, "Levanta o pé antes da curva 3."),
+            (8, BOX_NESTA_VOLTA),
         ])
     );
 }
@@ -561,7 +566,8 @@ fn praise_nobody_heard_does_not_hold_back_the_next_one() {
     assert_eq!(ouvidas, [6], "pela volta 5, que foi melhor ainda");
 }
 
-/// O flashback tira da fila o que ainda não se ouviu: em corrida, também isso se volta a dizer.
+/// O flashback tira da fila o que ainda não se ouviu: em corrida, também isso se volta a dizer. (Quem disse que
+/// fica em pista é que ainda ouve que a janela abriu.)
 #[test]
 fn a_flashback_gives_the_window_call_back() {
     let depois = |modo: Option<DrivingMode>| {
@@ -569,6 +575,9 @@ fn a_flashback_gives_the_window_call_back() {
         let sessao = race_session(VOLTAS, 3, 9);
         p.on_datagram(&sessao, 0);
         p.set_driving_mode(modo);
+        p.on_datagram(&lap_data(2, 500.0, 8_000, 0), 500);
+        p.on_driver_said("Fico em pista.", 510);
+        p.arbiter.withdraw(|_| true);
         p.speaking_until_ms = 600_000;
         p.on_datagram(&lap_data(3, 500.0, 8_000, 60_000), 1_000);
         p.on_datagram(&sessao, 1_020);
@@ -576,7 +585,10 @@ fn a_flashback_gives_the_window_call_back() {
         p.undo_until(3, 100.0, f32::NEG_INFINITY, 2_000);
         assert!(!p.arbiter.waiting(PLANO_JANELA));
         // Com o flashback a voz ficou livre.
-        !p.on_datagram(&sessao, 3_000).is_empty()
+        let ditas = p.on_datagram(&sessao, 3_000);
+        ditas
+            .iter()
+            .any(|(Decision::Say(m) | Decision::Interrupt(m))| m.text == WINDOW_OPEN)
     };
     assert!(depois(None));
     assert!(!depois(Some(DrivingMode::Qualifying)), "como sempre");
