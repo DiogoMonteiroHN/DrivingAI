@@ -291,7 +291,12 @@ pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Opti
         if toda.segue(fim) && f.nao_solto.contains(&toda.w[nao].w) {
             // Em "vou às boxes, não tenho aderência" o "não" é do motivo: procura-se um pedido mais curto. Sem a
             // pausa tanto pode ser isso como "vou às boxes não, tenho aderência".
-            let do_motivo = w[nao].pausa && !talvez_dois && toda.uma(fim, f.nao_ha).is_some();
+            // "Cancela, a box, já não chove": cancela e pede na mesma frase, com um motivo para ficar. Não se sabe.
+            let cancela = (0..nao).any(|i| toda.uma(i, f.cancela).is_some());
+            let do_motivo = w[nao].pausa
+                && toda.uma(fim, f.nao_ha).is_some()
+                && !talvez_dois
+                && !(cancela && toda.nao_de_ficar(nao));
             return match le(&w[..nao]) {
                 Some(sem) if sem == pede => Some(pede),
                 // "Mais uma volta, já não chove": com o "não" ou sem ele, não para. Em "mais uma volta não aguentam
@@ -727,12 +732,12 @@ fn decide(pecas: &[Peca]) -> Option<Paragem> {
                 if antes.is_some_and(|a| a.verbo == Some(Fica) && !p.pausa) {
                     continue;
                 }
-                // "Mais uma volta não": não quer ficar mais uma, ou não para?
-                let mais_uma = antes.is_some_and(|a| a.verbo == Some(MaisUma)) && !p.pausa;
-                fica = Some(if mais_uma {
-                    Paragem::Duvida
-                } else {
-                    Paragem::Fica
+                // "Mais uma volta não": não quer ficar mais uma, ou não para? No Brasil, "cancela não" é "não
+                // cancela".
+                let desdiz = antes.is_some_and(|a| matches!(a.verbo, Some(MaisUma | Cancela)));
+                fica = Some(match desdiz && !p.pausa {
+                    true => Paragem::Duvida,
+                    false => Paragem::Fica,
                 });
                 pedido = None;
             }
@@ -752,6 +757,10 @@ fn decide(pecas: &[Peca]) -> Option<Paragem> {
                 });
             }
             Quer | Caixa | ComVolta | SoComVoltaDita => {
+                // "Cancel the pit", "deixa estar a box": é a paragem que ele cancela, ou é um pedido novo?
+                if !p.pausa && i > 0 && pecas[i - 1].verbo == Some(Cancela) {
+                    return Some(Paragem::Duvida);
+                }
                 let q = pedido.get_or_insert(Pedido {
                     chega: false,
                     ja: false,

@@ -516,6 +516,46 @@ fn forgetting_the_tyres_or_a_reason_to_stop_does_not_cancel_the_stop() {
     }
 }
 
+/// Cancelar a paragem por outras palavras marcava uma. E no Brasil o "não" também vem depois: "cancela não".
+#[test]
+fn cancelling_in_other_words_is_a_doubt_and_never_an_order() {
+    percebe(&[
+        (
+            PtPt,
+            UnsureStop,
+            &[
+                "Deixa estar a box.",
+                "Deixa estar a box, já não chove.",
+                "Cancela, a box, já não chove.",
+                "Cancela já a paragem, já não chove.",
+            ],
+        ),
+        (
+            PtBr,
+            UnsureStop,
+            &[
+                "Deixa pra lá o box, não tá chovendo.",
+                "Cancela não.",
+                "Cancela não, não tá chovendo.",
+                "Esquece não, não tá chovendo.",
+            ],
+        ),
+        (EsEs, UnsureStop, &["Cancela ya la parada, no llueve."]),
+        (
+            EnGb,
+            UnsureStop,
+            &[
+                "Cancel the pit.",
+                "Cancel the pit, no rain.",
+                "Never mind the box, no rain.",
+            ],
+        ),
+        // Com uma pausa é um pedido novo.
+        (EnGb, BoxNow, &["Cancel that, box now."]),
+        (PtPt, WantsStop, &["Esquece, vou às boxes."]),
+    ]);
+}
+
 /// Quem hesita repete uma palavra, e o reconhecimento põe-lhe uma vírgula.
 #[test]
 fn a_repeated_word_does_not_change_the_request() {
