@@ -888,11 +888,22 @@ ouvido. Se entretanto ele repetiu e já se percebeu, sai da fila.
 - **O que decide a paragem não se aceita** (box, vou parar, na volta 12, fico em pista, nesta volta não, cancela; `VoiceRequest::decides_stop`). Ouve "Não percebi, podes repetir?", e o que já estava combinado fica como estava.
 - **O resto faz-se na mesma:** perguntas, "repete", queixas e preferências.
 
-O sinal vem com o texto (`Heard::cut`) e entra por `Pipeline::on_driver_said_cut`. Sem quem o ouça (o modelo ainda a descarregar), o botão só cala e repete: `on_driver_with_no_listener` não lhe pede para repetir.
+O sinal vem com o texto (`Heard::cut`) e entra por `Pipeline::on_driver_said_cut`.
 
 Para a voz do engenheiro, nas colunas, não parecer a do piloto, a frase que se está a dizer cala-se no instante em que ele carrega no botão (`Pipeline::take_hush`), sem esperar os 350 ms de um toque. Um aviso crítico acaba de ser dito. Se afinal
 era um toque, a frase diz-se outra vez do princípio.
 
+### Ainda não há quem o ouça
+O modelo da voz pode estar a descarregar (415 MB; com o jogo ligado vai a 0,5 MB/s e leva uns 14 minutos), a descarga pode ter parado ou falhado, ou o PC pode não servir. Até 28/12/2026 quem falava ouvia silêncio, por regra. **A regra mudou:** calado, ele fica sem saber se o "box" dele valeu.
+- Da **primeira vez em cada sessão** que fala, ouve "Tens os detalhes no painel." (`summary.see_panel`). Só conta se a ouvir até ao fim: se ele insistir no botão a meio, a voz cala-se e a frase diz-se da próxima vez que ele falar. Depois disso já sabe, e o botão só cala e repete.
+- O **ecrã ao vivo** escreve o porquê por cima do rádio, logo que ele começa a falar e até haver quem o ouça (ou começar outra sessão): "Ainda não te ouço: falta descarregar 60 %.", ou a razão certa (descarga parada, internet, servidor, disco cheio, ficheiro estragado, processador). A percentagem anda com a descarga. A janela da app diz o mesmo no cimo, enquanto durar, mesmo que ele não fale.
+- **As duas coisas ou nenhuma.** Sem o porquê no ecrã (o ecrã ao vivo não arrancou, ou só falta 1 ou 2 segundos para o modelo estar pronto), a frase não se diz. Se o modelo ficar pronto antes de ela sair, também não.
+- Cede como "Não percebi, podes repetir?": um aviso de segurança ou de regras corta-a e não espera por ela. "Repete" depois dela é a frase de antes.
+- **Nunca "podes repetir?"**, porque também não se ouvia, e nunca "🎙 A ouvir-te…" no ecrã (`Pipeline::set_listener`).
+
+Código: `on_driver_with_no_listener` (pipeline), `Vista::porque` (`app/src/ouvido.rs`), `falou_para_ninguem` e `avisar` (`app/src/agent.rs`), evento `aviso` do ecrã ao vivo (`live/src/aviso.rs`), textos `aviso.*` em `docs/localizacao/textos-app.md`.
+
+### Uma frase que não é dele
 As frases do próprio engenheiro, apanhadas das colunas, não são pedidos (`voice_request/eco.rs`). "Box, box" e "Modo corrida" são iguais às do piloto e não se distinguem pelo texto. Às vezes, numa
 palavra só, o reconhecimento escreve noutro alfabeto ("Бокс" por "box"): o texto chega como veio, e a lista sabe lê-lo.
 
@@ -928,13 +939,13 @@ Uma distância a 0 quer dizer "não se sabe" (é o que chega nos outros jogos), 
 `pipeline/src/pedidos.rs` (novo): recebe `on_driver_said` e guarda a intenção (a volta em que vale) e as últimas 16 mudanças dela, com o sítio de cada uma, para um flashback as desfazer. É o último dos seis conselheiros: o que ele pediu vale mais do que o que os outros iam dizer. Em `lib.rs` ficam as
 ligações. As respostas usam `Message::reply()`, cada pergunta com a sua chave (`voice_reply.fuel`…), e as da paragem com a delas (`voice_reply.box`).
 `Pipeline::escrito(&Message)` dá o texto do ecrã de uma frase; `ultima_resposta()` dá-o logo que ele pergunta; `paragem()` dá os factos de antes de parar.
-`stt`: o modelo é o Parakeet (`model.rs`), num processo à parte (`helper.rs`), carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
+`stt`: o modelo é o Parakeet (`model.rs`), num ficheiro nosso de 415 MB (release `modelo-voz-1`), num processo à parte (`helper.rs`) de cerca de 110 MB de memória, carregado durante a corrida. Não leva lista de palavras a favorecer: com ela percebia-se menos em es e en e havia mais trocas.
 O microfone (`mic.rs`) tem uma thread própria, com a mesma regra do modelo: com o jogo a enviar dados (também em treinos e na qualificação) e até 1 minuto depois, e com o botão ligado (ou depois de ele já ter falado), fica preparado, **parado**; o botão só o liga. Cada pergunta tem a sua captura, que nasce vazia, e
 fecha-se 200 ms depois de largar o botão, ou logo que o engenheiro vá falar. Só fica preparado o que se sabe ligado por USB ou à placa do PC: uns auscultadores Bluetooth, ou um microfone que não se saiba como está ligado, nunca ficam abertos fora do botão. Sem conseguir preparar, abre-se com o botão, como antes.
 O que se perceber mais de 4 s depois de ele largar o botão deita-se fora (`listener.rs`, `TOO_LATE`), e um pedido sem resposta não se tenta outra vez. Não se espera por ela: passados os 4 s, `try_heard` diz que não se ouviu, e de
 quem é a culpa (do microfone, se ainda não tinha entregado som nenhum; senão, do reconhecimento). As respostas leem-se também sem pacotes do jogo. Sempre que não se percebe nada, `on_driver_not_heard` responde
 "Não percebi, podes repetir?"; à terceira vez seguida, a janela diz o que ver.
-App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
+App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a escolha fica guardada. `Status.sem_ouvido` diz porque é que ainda não há quem o ouça, e `Status.formato` que o jogo envia um formato que a app não lê, ou é um F1 anterior ao F1 25 (aí `jogo_ligado` é falso; fica assim com o jogo em pausa, até chegarem pacotes que se percebem). `Status.calados: Vec<Tema>`, comando `ligar_tema(id)`, `Status.paragem` com os factos de cima (cartão "Antes de parares", escondido quando não há nada).
 
 ### Ficheiros
 `engineer/{voice_request,voice_request/{falas,falas/paragem,falas/palavras,formas,trocas,parecido,eco},answers,stint}.rs`, `pipeline/src/pedidos.rs`, `pipeline/src/{lib,conselheiros,especialistas}.rs` (as ligações), `stt/src/{model,helper,recognizer,mic,listener,onset}.rs`, `app/src/{main,agent,ouvido}.rs`,
@@ -952,6 +963,7 @@ App: `ouvido_descarregar(bool)` pára ou continua a descarga do modelo, e a esco
 - Quem erra cada volta numa curva diferente não ouve conselhos, e ouve onde perdeu mais quando pergunta. Um aviso cortado pelo botão volta a dizer-se; um conselho não.
 - Uma frase que pode vir cortada nunca muda a paragem combinada, e as perguntas têm resposta na mesma.
 - "Não percebi, podes repetir?" e um aviso ao mesmo tempo: o aviso sai como se ela não existisse, e ela diz-se depois. Com o microfone preso a abrir, ouve-se aos 4 s, uma vez por pergunta.
+- Sem quem o ouça: "Tens os detalhes no painel." uma vez inteira por sessão (cortada pelo botão, volta quando ele falar outra vez), só com o porquê no ecrã, sem atrasar um aviso, e nunca "podes repetir?".
 - Se o volante se desligar logo a seguir a calar um aviso, o aviso volta a dizer-se.
 - O microfone, com um falso: não guarda nada antes do botão nem depois do fim, larga tudo no fim da corrida, abre-se na hora se o que estava preparado falhar, e nunca ficam dois ligados.
 - A voz cala-se ao carregar no botão, menos num aviso crítico; depois de um toque a mesma frase diz-se do princípio, uma vez.

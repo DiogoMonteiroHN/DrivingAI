@@ -17,7 +17,7 @@ const LINGUAS: [(&str, Lingua); 4] = [
     ("en-GB", Lingua::EnGb),
 ];
 
-/// O modelo, um só para todos os testes (são mais de 400 MB de memória).
+/// O modelo, um só para todos os testes (são 110 MB de memória, mais o ficheiro).
 fn recognizer() -> Option<&'static Recognizer> {
     static R: OnceLock<Option<Recognizer>> = OnceLock::new();
     R.get_or_init(|| model_path().map(|p| Recognizer::load(&p, &MODEL).expect("o modelo carrega")))

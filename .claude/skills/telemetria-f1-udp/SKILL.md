@@ -15,6 +15,10 @@ description: Ler e interpretar a telemetria UDP dos jogos EA SPORTS F1 (F1 24, F
 
 ## Regras do agente
 - Escutar em `127.0.0.1:20777` (configurável). O jogo escolhe o formato UDP (ex.: 2025) no menu de telemetria: ler `packetFormat` e `gameYear` do cabeçalho e recusar formatos desconhecidos com um aviso claro.
+  - "Jogo ligado" (verde) só com pacotes que a app percebe. Se quase tudo o que chega vem noutro formato, a janela fica vermelha e, com o ecrã ao vivo, diz qual é e como mudar (`agent/app/src/formato.rs`; a deteção e o texto são os da verificação do PC, `Heard::wrong_format` e `WrongFormat::text` em `agent/crates/syscheck`). Um pacote solto não muda nada.
+  - Com o jogo calado (pausa, menus) as instruções ficam: é aí que o piloto muda o formato. Só saem com pacotes que se percebem, ou com outro jogo ligado.
+  - Um F1 23 ou F1 24 (`gameYear` da maioria dos pacotes) não tem o formato 2026: diz-se que o LapsMate não lê esse jogo, e não que mude o formato. Com o ano a 0 ou desconhecido, fala-se do formato. Por confirmar com pacotes a sério de um F1 24.
+  - Para não estorvar quem joga (descarga do modelo, clips, atualizações), conta qualquer pacote que chegue, mesmo num formato que não se lê.
 - Frequência: o jogo envia até 60 Hz. O parser não pode alocar memória por pacote; reutilizar buffers.
 - Pacotes essenciais: Motion, Session, Lap Data, Event, Car Setups, Car Telemetry, Car Status, Car Damage, Session History, Tyre Sets.
 - Eventos (`Event`): tratar `BUTN` (botões) — `uint32 buttonStatus` com bit flags, incluindo "UDP Action 1–12" = `0x00100000` … `0x80000000` (cada uma o dobro da anterior; confirmado na especificação oficial). O botão para falar escolhe-se na app e lê-se do volante, como nos outros jogos (skill `telemetria-iracing-acc`, "Botões do volante"); a UDP Action, associada pelo piloto nos controlos do jogo, é a alternativa: só conta sem botão escolhido ou com esse volante desligado (`TalkSource` no pipeline).

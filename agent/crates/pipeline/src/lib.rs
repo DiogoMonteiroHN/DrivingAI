@@ -22,7 +22,6 @@ use drivingai_engineer::spotter::{
 };
 use drivingai_engineer::steward::{Counters, Quando, Steward, StewardCall};
 use drivingai_engineer::tyres::TyreWatch;
-use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 use drivingai_engineer::{
     Arbiter, Condition, Decision, DriverPrefs, DrivingMode, DrivingState, LapFacts, LiveCoach,
     Message, Priority, PttEvent, PushToTalk, Specialist, Topic, in_corner,
@@ -321,6 +320,8 @@ pub struct Pipeline {
     /// Deteta as ultrapassagens e a chegada à meta (para os clips), e as que estão por ler.
     momentos: momentos::Momentos,
     momentos_prontos: Vec<MomentoCorrida>,
+    /// Ainda não há quem perceba o que o piloto diz ([`Self::set_listener`]).
+    sem_ouvinte: bool,
 }
 
 /// Abaixo disto (km/h) o carro está parado (briefings, plano de corrida).
@@ -843,6 +844,7 @@ impl Pipeline {
             conselheiros: Default::default(),
             momentos: Default::default(),
             momentos_prontos: Vec::new(),
+            sem_ouvinte: false,
             talk_events: std::collections::VecDeque::new(),
         }
     }
@@ -1616,6 +1618,7 @@ impl Pipeline {
             .map_or(f32::NAN, |s| s.distance_m);
         let speaking = self.speaking(now_ms);
         if !speaking && self.speaking_until_ms != 0 {
+            self.ouviu_ate_ao_fim();
             self.arbiter.finished_speaking(self.speaking_until_ms);
             self.speaking_until_ms = 0;
             self.speaking_topic = None;
@@ -2343,9 +2346,11 @@ impl Pipeline {
     /// "Repete" (toque no botão ou pedido por voz): a última mensagem outra vez. Se já não é
     /// verdade, não se repete: sobre os carros ao lado, diz-se o que há agora, e a uma pergunta
     /// responde-se outra vez. A que ele próprio cortou e já ia voltar sai agora, e uma vez só. "Não percebi,
-    /// podes repetir?" não conta: quem a ouve e diz "repete" quer a de antes. `false`: não há nada para repetir.
+    /// podes repetir?" não conta: quem a ouve e diz "repete" quer a de antes (ver [`Self::nao_se_repete`]). `false`:
+    /// não há nada para repetir.
     fn repeat_last(&mut self, now_ms: u64) -> bool {
-        let Some(last) = self.said.iter().rfind(|s| s.text != NOT_UNDERSTOOD) else {
+        let ha = |s: &&Said| !Self::nao_se_repete(&s.key, &s.text);
+        let Some(last) = self.said.iter().rfind(ha) else {
             // Sessão nova ou tudo desfeito por um flashback.
             return false;
         };
@@ -2434,7 +2439,10 @@ impl Pipeline {
     /// desse não se aceitava. Um aviso crítico acaba de ser dito, e a voz da conversa só pára quando ele falar.
     fn carregou(&mut self, now_ms: u64) {
         let frase = self.arbiter.current_priority();
-        if self.speaking(now_ms) && frase.is_some_and(|p| p != Priority::Critical) {
+        if !self.speaking(now_ms) {
+            // Já tinha acabado, e o jogo é que não enviou nada desde então.
+            self.ouviu_ate_ao_fim();
+        } else if frase.is_some_and(|p| p != Priority::Critical) {
             (self.calar, self.calada) = (true, true);
             // Não acaba por si antes de se saber o que ele quer.
             self.speaking_until_ms = self.speaking_until_ms.max(now_ms + ATE_SE_SABER_MS);
@@ -2499,7 +2507,11 @@ impl Pipeline {
                 if calada {
                     self.cortou(now_ms);
                 }
-                if self.said.iter().all(|s| s.text == NOT_UNDERSTOOD) {
+                if self
+                    .said
+                    .iter()
+                    .all(|s| Self::nao_se_repete(&s.key, &s.text))
+                {
                     // Nada para repetir: o toque nem se anuncia.
                     return;
                 }
@@ -3894,7 +3906,7 @@ impl Pipeline {
             radio: self.radio.clone(),
             pos: self.pos,
             map_version: self.map_version,
-            listening: self.ptt.talking(),
+            listening: self.ptt.talking() && !self.sem_ouvinte,
             mode: self.prefs.mode.label().to_string(),
             team: self
                 .arbiter

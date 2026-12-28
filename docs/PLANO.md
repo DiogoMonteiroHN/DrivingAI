@@ -43,7 +43,9 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
 
 **Orçamento do agente (bloqueia releases):** CPU médio < 1%, RAM < 100 MB, GPU 0%, sem overlay por defeito.
 
-- **Por decidir (27/12/2026):** o processo à parte que percebe os pedidos por voz não cabe neste limite. São 410 MB, mais 480 MB do ficheiro do modelo, só durante a corrida e só para quem fala com o engenheiro. A janela mostra-o numa linha à parte. Falta o Diogo dizer se aceita, e com que limite.
+- **O processo que percebe os pedidos por voz mede-se à parte (aceite pelo Diogo a 28/12/2026).** Gasta cerca de 110 MB de memória própria; antes eram cerca de 410 MB. Passa por pouco os 100 MB, que são o limite do agente. A isto juntam-se os 415 MB do ficheiro do modelo, que fica mapeado e que o sistema pode recuperar se precisar. Só corre durante a corrida e só para quem fala com o engenheiro. A janela mostra-o numa linha à parte.
+  - Desceu porque o modelo passou a ser um ficheiro nosso: 48 tabelas em Q8_0 em vez de F16 (`agent/crates/stt/src/model.rs`). O que se percebe e o tempo por frase ficaram iguais.
+  - **Falta confirmar no Windows:** os números são de Linux. Ao perceber uma fala muito longa (20 s) sobe por momentos até perto de 190 MB.
 
 ## 4. O engenheiro
 

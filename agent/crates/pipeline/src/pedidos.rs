@@ -36,6 +36,8 @@ use crate::{
 /// Princípio da chave de uma resposta. Cada assunto tem a sua ([`chave`]): a dois pedidos seguidos
 /// responde-se aos dois.
 pub(crate) const RESPOSTA: &str = "voice_reply";
+/// Chave do que se diz a quem fala sem haver quem o ouça.
+const SEM_OUVINTE: &str = "voice_reply.no_listener";
 /// Chave de "Box nesta volta.": o lembrete da paragem que ele pediu ou, sem pedido, a ordem do engenheiro.
 pub(crate) const BOX: &str = "pedido.box";
 
@@ -139,6 +141,8 @@ pub(crate) struct Pedidos {
     compostos: Vec<(u8, u8)>,
     /// O jogo deu uma janela de paragem nesta corrida: conta com uma paragem.
     houve_janela: bool,
+    /// Já ouviu até ao fim, nesta sessão, que o ecrã diz porque é que ninguém o ouve.
+    sabe_que_nao_ouvem: bool,
 }
 
 /// O que se vê na janela antes de parar: só o que o jogo diz, sem conselho (F1 25, em corrida).
@@ -688,9 +692,47 @@ impl Pipeline {
     }
 
     /// O piloto falou, e não há quem o ouça (o modelo da voz ainda a descarregar, ou o PC não serve): o que ele
-    /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia; a janela diz porquê.
-    pub fn on_driver_with_no_listener(&mut self) {
+    /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia. Se o ecrã lhe diz
+    /// porquê (`ecra_diz`), ouve "Tens os detalhes no painel.", uma vez inteira por sessão: calado, ele não sabia
+    /// se o pedido valeu. Sem isso no ecrã, a frase mandava-o ver o que lá não está. Devolve se a pôs na fila.
+    pub fn on_driver_with_no_listener(&mut self, ecra_diz: bool, now_ms: u64) -> bool {
         self.arbiter.driver_heard();
+        let vem = self.arbiter.waiting(SEM_OUVINTE) || self.arbiter.saying(SEM_OUVINTE);
+        if vem || self.conselheiros.pedidos.sabe_que_nao_ouvem || !ecra_diz {
+            return false;
+        }
+        let msg = Message::new(
+            SEM_OUVINTE,
+            Topic::Safety,
+            Priority::High,
+            VER_PAINEL,
+            now_ms,
+            REPEAT_TTL_MS,
+        );
+        // Não diz nada da corrida: um aviso de segurança ou uma penalização não esperam por ela.
+        self.responde(msg.by(Specialist::Engineer).yielding(true));
+        true
+    }
+
+    /// A frase que se estava a dizer acabou, sem ninguém a cortar. O "Tens os detalhes no painel." só conta aqui:
+    /// cortado, ele ficava a ouvir "Tens os…" e mais nada na sessão toda.
+    pub(crate) fn ouviu_ate_ao_fim(&mut self) {
+        self.conselheiros.pedidos.sabe_que_nao_ouvem |= self.arbiter.saying(SEM_OUVINTE);
+    }
+
+    /// Há (ou deixou de haver) quem ouça o piloto: sem ninguém, o ecrã não diz que o está a ouvir. Passando a
+    /// haver, o "Tens os detalhes no painel." que ainda não se disse já não serve.
+    pub fn set_listener(&mut self, ha: bool) {
+        self.sem_ouvinte = !ha;
+        if ha {
+            self.arbiter.forget(|m| m.key == SEM_OUVINTE);
+        }
+    }
+
+    /// O que não se repete a quem pede "repete": "Não percebi, podes repetir?" e "Tens os detalhes no painel."
+    /// dito a quem ninguém ouvia. Ele quer a frase de antes.
+    pub(crate) fn nao_se_repete(chave: &str, texto: &str) -> bool {
+        texto == NOT_UNDERSTOOD || chave == SEM_OUVINTE
     }
 
     /// O que ele acabou de decidir sobre a paragem tira já da fila o que lhe ia mandar o contrário.

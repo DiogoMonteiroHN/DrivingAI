@@ -12,8 +12,9 @@
 //!
 //! O reconhecimento de voz também é outro processo (ver `drivingai_stt::helper`) e não entra no
 //! orçamento, mas a memória dele lê-se à parte e a janela mostra-a. Durante a corrida, para quem fala
-//! com o engenheiro, são 420 MB mais os 480 MB do ficheiro do modelo: muito acima do limite de 100 MB do
-//! PLANO, e está por decidir se se aceita (ver `docs/PLANO.md`).
+//! com o engenheiro, são cerca de 110 MB, mais os 415 MB do ficheiro do modelo, que o sistema pode
+//! recuperar. O limite de 100 MB é o do agente; este processo passa-o por pouco e foi aceite pelo Diogo a
+//! 28/12/2026 (ver `docs/PLANO.md`). Medido em Linux, falta confirmar no Windows.
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 

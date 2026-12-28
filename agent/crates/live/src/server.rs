@@ -7,7 +7,8 @@
 //! - Pedidos grandes, lentos ou estranhos são recusados; número de ecrãs e de ligações
 //!   limitado; pedidos vindos de outros sites recusados; tentativas de código limitadas.
 //! - Os dados vão por Server-Sent Events a 20–30 atualizações por segundo; os pneus e as
-//!   condições vão no evento `painel`, só quando mudam (ver [`crate::painel`]).
+//!   condições vão no evento `painel`, e os avisos no evento `aviso`, só quando mudam (ver
+//!   [`crate::painel`] e [`crate::aviso`]).
 
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -17,6 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::aviso::{Avisado, Aviso};
 use crate::painel::{Painel, Publicado};
 use crate::snapshot::LiveSnapshot;
 
@@ -96,6 +98,7 @@ pub struct LiveHub {
     latest: Mutex<(u64, Arc<str>)>,
     map: Mutex<Arc<str>>,
     painel: Mutex<Publicado>,
+    aviso: Mutex<Avisado>,
 }
 
 impl LiveHub {
@@ -104,6 +107,7 @@ impl LiveHub {
             latest: Mutex::new((0, Arc::from("{}"))),
             map: Mutex::new(Arc::from("{\"pts\":[],\"corners\":[]}")),
             painel: Mutex::new(Publicado::default()),
+            aviso: Mutex::new(Avisado::default()),
         })
     }
 
@@ -143,6 +147,22 @@ impl LiveHub {
         self.painel
             .lock()
             .map(|m| m.ler(Instant::now()))
+            .unwrap_or((0, Arc::from("{}")))
+    }
+
+    /// Diz ao ecrã o que há para avisar (nada: apaga o que lá estava). Pode repetir-se: só segue
+    /// quando muda.
+    pub fn publish_aviso(&self, a: Aviso) {
+        if let Ok(mut m) = self.aviso.lock() {
+            m.publicar(a);
+        }
+    }
+
+    /// (versão, JSON) do aviso que os ecrãs recebem agora.
+    pub fn aviso_json(&self) -> (u64, Arc<str>) {
+        self.aviso
+            .lock()
+            .map(|m| m.ler())
             .unwrap_or((0, Arc::from("{}")))
     }
 
@@ -580,6 +600,7 @@ fn stream_events(s: &mut TcpStream, ctx: &Ctx) -> io::Result<()> {
     s.write_all(head.as_bytes())?;
     let mut last_version = u64::MAX;
     let mut last_painel = u64::MAX;
+    let mut last_aviso = u64::MAX;
     let mut last_beat = Instant::now();
     let mut msg = Vec::with_capacity(4096);
     while !ctx.stop.load(Ordering::SeqCst) {
@@ -599,12 +620,17 @@ fn stream_events(s: &mut TcpStream, ctx: &Ctx) -> io::Result<()> {
             s.flush()?;
             last_beat = Instant::now();
         }
-        // Pneus e condições: uma vez ao ligar e depois só quando mudam.
-        let (v, json) = ctx.hub.painel_json();
-        if v != last_painel {
-            last_painel = v;
+        // Pneus e condições, e os avisos: uma vez ao ligar e depois só quando mudam.
+        for (evento, (v, json), last) in [
+            ("painel", ctx.hub.painel_json(), &mut last_painel),
+            ("aviso", ctx.hub.aviso_json(), &mut last_aviso),
+        ] {
+            if v == *last {
+                continue;
+            }
+            *last = v;
             msg.clear();
-            msg.extend_from_slice(b"event: painel\ndata: ");
+            msg.extend_from_slice(format!("event: {evento}\ndata: ").as_bytes());
             msg.extend_from_slice(json.as_bytes());
             msg.extend_from_slice(b"\n\n");
             s.write_all(&msg)?;
