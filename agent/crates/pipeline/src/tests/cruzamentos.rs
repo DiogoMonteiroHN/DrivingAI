@@ -26,7 +26,7 @@
 
 use super::radio::{com_safety_car, dura, vermelha};
 use super::*;
-use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
+use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, VER_PAINEL};
 use drivingai_engineer::voice_request::NOT_UNDERSTOOD;
 
 pub(super) const CINCO: &str = "Penalização de cinco segundos.";
@@ -737,7 +737,8 @@ fn a_cut_warning_still_comes_back_when_he_said_something_else() {
         b.p.on_driver_not_heard(b.pc_ms);
     });
     let sem_ouvinte = volta(&|b| {
-        b.p.on_driver_with_no_listener();
+        // Com e sem a frase do painel: o que ele cortou volta logo na mesma.
+        b.p.on_driver_with_no_listener(true, b.pc_ms);
         assert_eq!(b.p.ultima_resposta(), None);
     });
     let sem_saber = volta(&|_| ());
@@ -863,6 +864,111 @@ fn asking_him_to_repeat_never_delays_a_warning() {
             assert_eq!(b.vezes(CINCO), (1, 1), "{depois}: {:?}", b.falas);
         }
     }
+}
+
+/// Fala sem haver quem o ouça (o modelo ainda a descarregar), e o ecrã diz porquê: ouve "Tens os detalhes no
+/// painel.", uma vez por sessão, e nunca "podes repetir?". Também fora da corrida.
+#[test]
+fn without_a_listener_he_is_sent_to_the_screen_once_a_session() {
+    for corrida in [true, false] {
+        let mut b = Luta::nova();
+        b.corrida = corrida;
+        b.p.set_listener(false);
+        b.ate(60.0);
+        // Carrega no botão e fala; ninguém o ouve, e o ecrã não diz o contrário.
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(61.0);
+        assert!(b.p.ptt.talking() && !b.p.snapshot().listening);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(61.1);
+        assert!(b.p.on_driver_with_no_listener(true, b.pc_ms));
+        // Insiste antes de a ouvir: não fica lá duas vezes.
+        assert!(!b.p.on_driver_with_no_listener(true, b.pc_ms));
+        b.ate(80.0);
+        assert_eq!(b.vezes(VER_PAINEL).0, 1, "{corrida}: {:?}", b.falas);
+        // Já sabe: não se repete a cada vez que ele fala.
+        assert!(!b.p.on_driver_with_no_listener(true, b.pc_ms));
+        b.ate(100.0);
+        assert_eq!(b.vezes(VER_PAINEL).0, 1, "{corrida}: {:?}", b.falas);
+        assert_eq!(b.vezes(NOT_UNDERSTOOD).0, 0, "{:?}", b.falas);
+        // Outra sessão: diz-se outra vez.
+        b.p.on_datagram(&with_uid(session(0, 30), 77), b.pc_ms);
+        assert!(b.p.on_driver_with_no_listener(true, b.pc_ms));
+    }
+}
+
+/// A frase e o porquê no ecrã vão juntos, ou não vai nenhum. Passando a haver quem o ouça antes de ela sair, já
+/// não se diz: o ecrã deixou de ter o porquê.
+#[test]
+fn he_is_never_sent_to_a_screen_that_says_nothing() {
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.p.set_listener(false);
+    b.ate(60.0);
+    assert!(!b.p.on_driver_with_no_listener(false, b.pc_ms));
+    b.ate(80.0);
+    assert_eq!(b.vezes(VER_PAINEL).0, 0, "{:?}", b.falas);
+    // Com o engenheiro a falar, a frase espera, e entretanto a descarga acaba.
+    b.p.set_conversation_duration(b.pc_ms, Duration::from_secs(5));
+    assert!(b.p.on_driver_with_no_listener(true, b.pc_ms));
+    b.ate(82.0);
+    b.p.set_listener(true);
+    b.ate(100.0);
+    assert_eq!(b.vezes(VER_PAINEL).0, 0, "{:?}", b.falas);
+    b.p.on_wheel_button(true, b.pc_ms);
+    b.ate(101.0);
+    assert!(b.p.snapshot().listening);
+}
+
+/// "Tens os detalhes no painel." não diz nada da corrida: um aviso do diretor de corrida sai por cima dela, ou
+/// logo a seguir. Ela diz-se depois.
+#[test]
+fn sending_him_to_the_screen_never_delays_a_warning() {
+    for depois in [0.1, 0.6, 1.1, 2.1] {
+        let mut b = Luta::nova();
+        b.corrida = true;
+        b.ate(60.0);
+        b.p.on_driver_with_no_listener(true, b.pc_ms);
+        b.ate(60.0 + depois);
+        assert_eq!(b.vezes(VER_PAINEL).0, 1, "{:?}", b.falas);
+        b.conta = (0, 5, 0);
+        let espera = b.ate_dizer(CINCO) - (60.0 + depois);
+        assert!(espera < 0.1, "{depois}: {espera} {:?}", b.falas);
+        b.ate(80.0);
+        assert_eq!(b.vezes(CINCO), (1, 1), "{depois}: {:?}", b.falas);
+        assert!(b.vezes(VER_PAINEL).1 <= 1, "{depois}: {:?}", b.falas);
+    }
+}
+
+/// Um toque no botão depois dela repete o aviso de antes, e não "Tens os detalhes no painel."; só com ela, não há
+/// nada para repetir.
+#[test]
+fn repeat_after_being_sent_to_the_screen_is_the_warning_before_it() {
+    let toque = |b: &mut Luta| {
+        let s = b.relogio();
+        b.p.on_wheel_button(true, b.pc_ms);
+        b.ate(s + 0.1);
+        b.p.on_wheel_button(false, b.pc_ms);
+        b.ate(s + 15.0);
+    };
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.ate(60.0);
+    b.p.on_driver_with_no_listener(true, b.pc_ms);
+    b.ate(68.0);
+    toque(&mut b);
+    assert_eq!(b.vezes(VER_PAINEL).0, 1, "{:?}", b.falas);
+    let mut b = Luta::nova();
+    b.corrida = true;
+    b.ate(60.0);
+    b.conta = (0, 5, 0);
+    let s = b.ate_dizer(CINCO);
+    b.ate(s + 6.0);
+    b.p.on_driver_with_no_listener(true, b.pc_ms);
+    b.ate(s + 14.0);
+    toque(&mut b);
+    let ouviu = (b.vezes(CINCO).0, b.vezes(VER_PAINEL).0);
+    assert_eq!(ouviu, (2, 1), "{:?}", b.falas);
 }
 
 /// Ouviu "Não percebi, podes repetir?" e disse "repete" (ou deu um toque): quer o aviso de antes, e não essa.

@@ -64,20 +64,56 @@ fn a_busy_telemetry_port_is_red_and_says_what_to_do() {
     assert_eq!(udp_port_check(port).status, Status::Fail);
 }
 
+/// Um datagrama com o cabeçalho dos jogos de F1, neste formato.
+fn header(format: u16) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend(format.to_le_bytes());
+    b.extend([25, 1, 20, 1, 2]);
+    b.extend(42u64.to_le_bytes());
+    b.extend(0f32.to_le_bytes());
+    b.extend(0u32.to_le_bytes());
+    b.extend(0u32.to_le_bytes());
+    b.extend([0u8, 255]);
+    b.resize(100, 0);
+    b
+}
+
+/// Conta a maioria: nem um pacote de outro formato no meio dos bons, nem um bom no meio dos outros, muda o que
+/// se diz. O formato dito é o que chega, e não o do último pacote.
+#[test]
+fn the_wrong_format_is_what_almost_everything_says() {
+    let heard = |parts: &[(u16, u32)]| {
+        let mut h = Heard::default();
+        for &(format, n) in parts {
+            (0..n).for_each(|_| h.count(&header(format)));
+        }
+        h
+    };
+    assert_eq!(heard(&[]).wrong_format(), None);
+    assert_eq!(heard(&[(2026, 30)]).wrong_format(), None);
+    assert_eq!(heard(&[(2026, 30), (2025, 1)]).wrong_format(), None);
+    assert_eq!(heard(&[(2025, 30)]).wrong_format(), Some(2025));
+    assert_eq!(heard(&[(2024, 30)]).wrong_format(), Some(2024));
+    assert_eq!(heard(&[(2025, 30), (2026, 1)]).wrong_format(), Some(2025));
+    assert_eq!(heard(&[(2025, 30), (2024, 1)]).wrong_format(), Some(2025));
+    assert_eq!(heard(&[(2024, 1), (2025, 30)]).wrong_format(), Some(2025));
+    // Metade serve: o engenheiro trabalha com ela.
+    assert_eq!(heard(&[(2025, 20), (2026, 20)]).wrong_format(), None);
+    // Outra app, com pacotes que não são de F1.
+    let mut noise = heard(&[(2025, 2)]);
+    (0..30).for_each(|_| noise.count(b"outra coisa qualquer, com mais de vinte e nove bytes"));
+    assert_eq!((noise.datagrams, noise.wrong_format()), (32, None));
+    // A verificação do PC diz o mesmo.
+    let c = game_check(heard(&[(2025, 30), (2026, 1)]), 20777);
+    assert_eq!((c.status, c.fix), (Status::Fail, wrong_format_text(2025)));
+    assert_eq!(
+        game_check(heard(&[(2026, 30), (2025, 1)]), 20777).status,
+        Status::Ok
+    );
+}
+
 #[test]
 fn hears_the_game_and_spots_the_wrong_format() {
-    fn header(format: u16) -> Vec<u8> {
-        let mut b = Vec::new();
-        b.extend(format.to_le_bytes());
-        b.extend([25, 1, 20, 1, 2]);
-        b.extend(42u64.to_le_bytes());
-        b.extend(0f32.to_le_bytes());
-        b.extend(0u32.to_le_bytes());
-        b.extend(0u32.to_le_bytes());
-        b.extend([0u8, 255]);
-        b.resize(100, 0);
-        b
-    }
     for (format, want) in [(2026u16, Status::Ok), (2025, Status::Fail)] {
         let port = UdpSocket::bind("127.0.0.1:0")
             .unwrap()

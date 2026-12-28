@@ -4,7 +4,8 @@
 //! (415 MB, uma vez) e só depois liga o microfone ao engenheiro. Uma descarga que falhe tenta-se
 //! outra vez, com esperas cada vez maiores, sem ser preciso reabrir a app. O piloto pode mandá-la parar e
 //! continuar na janela, e a escolha fica guardada. Até estar pronto, o botão do volante só serve para calar o
-//! engenheiro e repetir.
+//! engenheiro e repetir; a quem fala, o engenheiro diz para ver o painel, e o ecrã diz porque é que ainda não o
+//! ouve ([`Vista::porque`]).
 //!
 //! Quem reconhece a voz é outro processo: este mesmo programa, arrancado com [`ARG`] (ver
 //! `drivingai_stt::helper`).
@@ -66,13 +67,15 @@ enum Estado {
     Parada,
     /// O processador não tem as instruções de que o reconhecimento precisa.
     SemProcessador,
+    /// Algo falhou nesta app, e só reabrindo é que se tenta outra vez.
+    Avaria,
     Pronto,
 }
 
 /// O que a janela mostra. Os textos estão em `docs/localizacao/textos-app.md` (`ouvido.*`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Vista {
-    /// `conferir`, `descarregar`, `falhou`, `parada`, `processador` ou `pronto`.
+    /// `conferir`, `descarregar`, `falhou`, `parada`, `processador`, `avaria` ou `pronto`.
     pub id: &'static str,
     /// Quanto já desceu, de 0 a 100.
     pub pct: u64,
@@ -86,6 +89,42 @@ pub struct Vista {
     pub minutos: Option<u64>,
     /// Ele falou várias vezes seguidas e não se percebeu nada: `microfone` ou `reconhecimento`.
     pub surdo: Option<&'static str>,
+}
+
+/// Porque é que o engenheiro ainda não ouve o piloto, numa frase: a mesma no cimo da janela e no ecrã ao vivo
+/// (`aviso.ouvido.*` em `docs/localizacao/textos-app.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Porque {
+    /// `conferir`, `descarregar`, `parada`, `processador`, `avaria`, ou o que correu mal ([`Vista::erro`]).
+    pub id: &'static str,
+    /// Quanto falta descarregar (%). Só chega a 0 quando já cá está tudo.
+    pub falta: u64,
+    /// Espaço que é preciso ter livre (MB).
+    pub mb: u64,
+}
+
+impl Porque {
+    /// Só falta conferir o que já cá está: dura 1 ou 2 segundos.
+    pub fn quase(&self) -> bool {
+        self.id == "conferir"
+    }
+}
+
+impl Vista {
+    /// `None`: já o ouve.
+    pub fn porque(&self) -> Option<Porque> {
+        let id = match self.id {
+            "pronto" => return None,
+            "falhou" => self.erro.unwrap_or("servidor"),
+            "descarregar" if self.pct >= 100 => "conferir",
+            id => id,
+        };
+        Some(Porque {
+            id,
+            falta: 100 - self.pct.min(100),
+            mb: self.precisa_mb.unwrap_or(0),
+        })
+    }
 }
 
 /// O estado, partilhado entre a thread que prepara o modelo e a janela.
@@ -107,6 +146,17 @@ fn tranca<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 impl Ouvido {
     fn passa_a(&self, e: Estado) {
         *tranca(&self.estado) = e;
+    }
+
+    /// Já desceu esta percentagem do modelo.
+    #[cfg(test)]
+    pub fn desceu(&self, pct: u64) {
+        self.passa_a(Estado::ADescarregar((MODEL.bytes * pct).div_ceil(100)));
+    }
+
+    /// A thread que prepara o ouvido não arrancou, ou foi abaixo.
+    pub fn avariou(&self) {
+        self.passa_a(Estado::Avaria);
     }
 
     pub fn vista(&self) -> Vista {
@@ -205,6 +255,7 @@ fn ver(e: &Estado, agora: Instant, parada: bool) -> Vista {
             v.minutos = Some(falta.div_ceil(60).max(1));
         }
         Estado::SemProcessador => v.id = "processador",
+        Estado::Avaria => v.id = "avaria",
         Estado::Pronto => v.id = "pronto",
     }
     v
@@ -282,7 +333,10 @@ pub fn preparar(agent: &Agent, pasta: &Path, lingua: &str) -> Option<Listener> {
     }
     // O outro processo é este programa. Sem se saber onde está, não há quem ouça.
     let exe = std::env::current_exe()
-        .map_err(|e| log.warn("microfone", format!("não sei onde está a app: {e}")))
+        .map_err(|e| {
+            log.warn("microfone", format!("não sei onde está a app: {e}"));
+            estado.avariou();
+        })
         .ok()?;
     estado.lembra(pasta);
     let modelo = model::installed(pasta, &MODEL).unwrap_or_else(|| descarregar(agent, pasta));
@@ -417,6 +471,7 @@ mod tests {
         };
         assert_eq!(falhou(espaco, 300), ("espaco", Some(615), 5));
         assert_eq!(v(Estado::SemProcessador).id, "processador");
+        assert_eq!(v(Estado::Avaria).id, "avaria");
         assert_eq!(v(Estado::Pronto).id, "pronto");
         // Mandou parar: vê-se logo, e só enquanto há alguma coisa para descarregar.
         let p = |e| ver(&e, agora, true).id;
@@ -426,6 +481,43 @@ mod tests {
         assert_eq!(p(Estado::Parada), "parada");
         assert_eq!(p(Estado::AConferir), "conferir");
         assert_eq!(p(Estado::Pronto), "pronto");
+    }
+
+    /// O que se diz a quem fala sem ser ouvido: a razão certa, e a percentagem que falta mesmo.
+    #[test]
+    fn diz_porque_e_que_ainda_nao_o_ouve() {
+        let agora = Instant::now();
+        let p = |e| ver(&e, agora, false).porque().map(|p| (p.id, p.falta));
+        assert_eq!(p(Estado::Pronto), None);
+        assert_eq!(p(Estado::AConferir).unwrap().0, "conferir");
+        // Anda com a descarga, e nunca diz que falta 0 % antes de acabar.
+        let desceu = |b| p(Estado::ADescarregar(b)).unwrap();
+        assert_eq!(desceu(0), ("descarregar", 100));
+        assert_eq!(desceu(MODEL.bytes * 2 / 5 + 1), ("descarregar", 60));
+        assert_eq!(desceu(MODEL.bytes / 2), ("descarregar", 50));
+        assert_eq!(desceu(MODEL.bytes - 1), ("descarregar", 1));
+        // Já cá está tudo: só falta conferir.
+        assert_eq!(desceu(MODEL.bytes).0, "conferir");
+        for (erro, id) in [
+            (DownloadError::Network(String::new()), "ligacao"),
+            (DownloadError::Busy, "servidor"),
+            (DownloadError::Server(String::new()), "servidor"),
+            (DownloadError::NoSpace { needed: 1 }, "espaco"),
+            (DownloadError::Disk(String::new()), "disco"),
+            (DownloadError::Wrong { resumed: false }, "ficheiro"),
+        ] {
+            assert_eq!(p(Estado::Falhou { erro, ate: agora }).unwrap().0, id);
+        }
+        let erro = DownloadError::NoSpace {
+            needed: 614_646_232,
+        };
+        let espaco = ver(&Estado::Falhou { erro, ate: agora }, agora, false).porque();
+        assert_eq!(espaco.unwrap().mb, 615);
+        assert_eq!(p(Estado::Parada).unwrap().0, "parada");
+        let parou = ver(&Estado::ADescarregar(1), agora, true).porque();
+        assert_eq!(parou.unwrap().id, "parada");
+        assert_eq!(p(Estado::SemProcessador).unwrap().0, "processador");
+        assert_eq!(p(Estado::Avaria).unwrap().0, "avaria");
     }
 
     #[test]
@@ -504,6 +596,7 @@ mod tests {
             "descarregar",
             "devagar",
             "processador",
+            "avaria",
             "tentar",
             "parada",
             "parar",
@@ -525,6 +618,26 @@ mod tests {
                 }
             }
         }
+        // O porquê, no cimo da janela e no ecrã ao vivo.
+        let vivo = include_str!("../../crates/live/assets/textos.js");
+        let outros = ["conferir", "descarregar", "parada", "processador", "avaria"];
+        let erros = erros.iter().map(|e| e.trim_start_matches("erro."));
+        for id in outros.into_iter().chain(erros) {
+            for t in [textos, vivo] {
+                let linhas = t.lines();
+                let frases: Vec<_> = linhas
+                    .filter(|l| l.contains(&format!("\"aviso.ouvido.{id}\": \"")))
+                    .collect();
+                assert_eq!(frases.len(), 4, "{id}");
+                let numero = match id {
+                    "descarregar" => "{falta}",
+                    "espaco" => "{mb}",
+                    _ => "",
+                };
+                assert!(frases.iter().all(|l| l.contains(numero)), "{id}");
+            }
+        }
+        assert!(js.contains("\"aviso.ouvido.\" + s.sem_ouvido.id"));
         assert!(js.contains("\"ouvido.erro.\" + o.erro"));
         assert!(js.contains("\"ouvido.surdo.\" + o.surdo"));
     }

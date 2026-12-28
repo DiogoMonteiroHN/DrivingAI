@@ -14,7 +14,7 @@ use drivingai_engineer::answers::{self, Answer, Facts, Stop};
 use drivingai_engineer::arbiter::CORNER_KEY;
 use drivingai_engineer::car_health::FuelState;
 use drivingai_engineer::priorities::{ANNOUNCE_KEY, SLIP_KEY};
-use drivingai_engineer::speech::corrida::BOX_NESTA_VOLTA;
+use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, VER_PAINEL};
 use drivingai_engineer::stint::{REAR_TYRES, SAVE_MIN_LAPS};
 use drivingai_engineer::voice_request::{self, NOT_UNDERSTOOD, Question, StopLap, VoiceRequest};
 use drivingai_engineer::{Gap, Message, PrefChange, Priority, Specialist, Stint, StintCall, Topic};
@@ -30,6 +30,8 @@ use crate::{
 /// Princípio da chave de uma resposta. Cada assunto tem a sua ([`chave`]): a dois pedidos seguidos
 /// responde-se aos dois.
 pub(crate) const RESPOSTA: &str = "voice_reply";
+/// Chave do que se diz a quem fala sem haver quem o ouça.
+const SEM_OUVINTE: &str = "voice_reply.no_listener";
 /// Chave do lembrete "Box nesta volta.".
 pub(crate) const BOX: &str = "pedido.box";
 
@@ -131,6 +133,8 @@ pub(crate) struct Pedidos {
     compostos: Vec<(u8, u8)>,
     /// O jogo deu uma janela de paragem nesta corrida: conta com uma paragem.
     houve_janela: bool,
+    /// Já ouviu, nesta sessão, que o ecrã diz porque é que ninguém o ouve.
+    sabe_que_nao_ouvem: bool,
 }
 
 /// O que se vê na janela antes de parar: só o que o jogo diz, sem conselho (F1 25, em corrida).
@@ -469,6 +473,10 @@ impl Conselheiro for Pedidos {
         }
     }
 
+    fn ouvida(&mut self, _: &mut Pipeline, m: &Message, _: u64) {
+        self.sabe_que_nao_ouvem |= m.key == SEM_OUVINTE;
+    }
+
     /// O lembrete só serve até à parte da volta em que já não dá para entrar nas boxes. Ele e "Última volta
     /// da janela: para nesta volta." dizem o mesmo: ouve-se um dos dois.
     fn ainda_serve(&self, p: &Pipeline, chave: &str) -> Option<bool> {
@@ -566,9 +574,41 @@ impl Pipeline {
     }
 
     /// O piloto falou, e não há quem o ouça (o modelo da voz ainda a descarregar, ou o PC não serve): o que ele
-    /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia; a janela diz porquê.
-    pub fn on_driver_with_no_listener(&mut self) {
+    /// cortou não espera por isso. Não se lhe pede para repetir, porque também não se ouvia. Se o ecrã lhe diz
+    /// porquê (`ecra_diz`), ouve "Tens os detalhes no painel.", uma vez por sessão: calado, ele não sabia se o
+    /// pedido valeu. Sem isso no ecrã, a frase mandava-o ver o que lá não está. Devolve se a pôs na fila.
+    pub fn on_driver_with_no_listener(&mut self, ecra_diz: bool, now_ms: u64) -> bool {
         self.arbiter.driver_heard();
+        let ja = self.conselheiros.pedidos.sabe_que_nao_ouvem || self.arbiter.waiting(SEM_OUVINTE);
+        if ja || !ecra_diz {
+            return false;
+        }
+        let msg = Message::new(
+            SEM_OUVINTE,
+            Topic::Safety,
+            Priority::High,
+            VER_PAINEL,
+            now_ms,
+            REPEAT_TTL_MS,
+        );
+        // Não diz nada da corrida: um aviso de segurança ou uma penalização não esperam por ela.
+        self.responde(msg.by(Specialist::Engineer).yielding(true));
+        true
+    }
+
+    /// Há (ou deixou de haver) quem ouça o piloto: sem ninguém, o ecrã não diz que o está a ouvir. Passando a
+    /// haver, o "Tens os detalhes no painel." que ainda não se disse já não serve.
+    pub fn set_listener(&mut self, ha: bool) {
+        self.sem_ouvinte = !ha;
+        if ha {
+            self.arbiter.forget(|m| m.key == SEM_OUVINTE);
+        }
+    }
+
+    /// O que não se repete a quem pede "repete": "Não percebi, podes repetir?" e "Tens os detalhes no painel."
+    /// dito a quem ninguém ouvia. Ele quer a frase de antes.
+    pub(crate) fn nao_se_repete(chave: &str, texto: &str) -> bool {
+        texto == NOT_UNDERSTOOD || chave == SEM_OUVINTE
     }
 
     /// Ele disse o que quer da paragem: o que se lhe estava a dizer sobre ela, e ele cortou para responder, não

@@ -258,16 +258,41 @@
   document.addEventListener("visibilitychange", schedule);
   window.addEventListener("resize", function () { track = null; schedule(); });
 
+  // ---- Avisos (evento "aviso", só quando mudam): porque é que o engenheiro ainda não ouve o
+  // piloto, e o jogo a enviar num formato que o LapsMate não lê. O agente manda o id e os números.
+  var ligado = false, formatoErrado = false;
+  function mostraLigado() {
+    if (!ligado) return;
+    text("state", formatoErrado ? T("aviso.formatoCurto", "Jogo no formato errado") : T("ligado", "ligado ao agente"));
+  }
+  function avisos(json) {
+    var a = {}, frases = [];
+    try { a = JSON.parse(json) || {}; } catch (err) { /* ignora dados estragados */ }
+    if (a.formato) frases.push(T("aviso.formato", "").replace("{formato}", String(a.formato)));
+    if (a.ouvido) {
+      frases.push(T("aviso.ouvido." + a.ouvido.id, "")
+        .replace("{falta}", String(a.ouvido.falta)).replace("{mb}", String(a.ouvido.mb)));
+    }
+    // O "%" não passa sozinho para a linha de baixo.
+    text("aviso", frases.join(" ").replace(" %", "\u00a0%"));
+    $("aviso").hidden = !frases.length;
+    formatoErrado = !!a.formato;
+    mostraLigado();
+  }
+
   // ---- Ligação ao agente ---------------------------------------------------
   var es = null, waitMs = 2000;
   function connect() {
     es = new EventSource("events" + location.search);
-    es.onopen = function () { waitMs = 2000; text("state", T("ligado", "ligado ao agente")); };
+    es.onopen = function () { waitMs = 2000; ligado = true; mostraLigado(); };
     // Pneus e condições (painel.js): vêm à parte, só quando mudam.
     var painel = window.LM_PAINEL || function () {};
     es.addEventListener("painel", function (e) { painel(e.data); });
+    es.addEventListener("aviso", function (e) { avisos(e.data); });
     es.onerror = function () {
+      ligado = false;
       painel("{}"); // sem agente, nada de valores velhos
+      avisos("{}");
       if (es.readyState === EventSource.CLOSED) {
         // O browser desiste sozinho quando o agente recusa (ecrãs a mais, código, agente
         // fechado): tenta de novo, cada vez mais devagar.
