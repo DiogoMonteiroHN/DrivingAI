@@ -51,7 +51,7 @@
       | Quer parar, e diz porquê ou começa por "não" (420) | 106 → 220 | 161 → 4 | 153 → 196 |
 
       Nas 4 que ainda saem ao contrário, o reconhecimento comeu uma vírgula ou mudou-a de sítio ("No, box this lap." ouvido "No box this lap."). O preço: "No, I'm boxing." passou de 22 para 15 em 24. Nas 26 662 gravações mais antigas não mudou nenhum pedido.
-    - **Ainda falha:** com uma vírgula que ele não disse, "No pit stop this lap." ouve-se "No, pit stop this lap." e dá ordem (1 em 24).
+    - **Ainda falha:** com uma vírgula que ele não disse, "No pit stop this lap." ouve-se "No, pit stop this lap." e dá ordem (1 em 24). E há condições ditas de outra maneira que ainda dão ordem: "com chuva é que vou parar", "sem chuva vou parar", "a gente vai parar com chuva" e "I'll box just in the rain".
     - Das 20 642 gravações mais antigas, 18 ainda trocam "não paro" por uma paragem. Em todas falta o início do som (abaixo, o que se fez para isso).
   - **Tempo e memória, em Linux e com prioridade normal:** 0,67 s por pedido, e 9 em cada 10 abaixo de 0,75 s. Era 0,37 s com duas threads; passou a uma para tirar menos ao jogo, com o texto igual em 210 gravações. Com a máquina toda ocupada, 1,7 s, e no pior caso 2,4 s. O que demorar mais de 4 s deita-se fora e pede-se para repetir nesse instante, também com o microfone preso a abrir; à terceira, a janela diz o que ver. "Não percebi, podes repetir?" não atrasa um aviso, não se diz se ele entretanto repetiu e já se percebeu, e não é o que "repete" repete. São cerca de 410 MB, mais 480 MB do ficheiro, que o sistema pode recuperar (antes, 110 MB ao todo). A janela "LapsMate agora" mostra-os numa linha à parte.
   - **Passa do limite de 100 MB do `PLANO.md`. Por decidir pelo Diogo:** se se aceita, e com que limite.

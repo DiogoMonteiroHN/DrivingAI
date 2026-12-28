@@ -175,6 +175,12 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
+      # Sem os endereços da cloud, como nos PCs de quem programa: um teste nunca fala com a produção.
+      - name: Testes da app
+        run: |
+          Remove-Item Env:LAPSMATE_SUPABASE_URL, Env:LAPSMATE_SUPABASE_ANON_KEY, Env:LAPSMATE_SITE_URL
+          cargo test
+          if ($LASTEXITCODE) { exit 1 }
       # O tauri-cli demora ~10 min a compilar: guarda-se o executável (por versão).
       - uses: actions/cache@v4
         id: tauri-cli
