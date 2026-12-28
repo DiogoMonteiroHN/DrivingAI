@@ -241,6 +241,23 @@ fn under_a_safety_car_the_window_is_only_on_the_screen() {
             a.screen.starts_with(diz) && a.screen.contains("12"),
             "{a:?}"
         );
+        // A ordem de parar nesta volta, do engenheiro ou a que ele pediu, não é a janela: ouve-se. Já tarde, não.
+        for (box_now, asked_stop) in [(true, None), (false, Some(5))] {
+            for late_in_lap in [false, true] {
+                let ordem = Facts {
+                    box_now,
+                    asked_stop,
+                    late_in_lap,
+                    ..f(sc)
+                };
+                let quer = if late_in_lap {
+                    VER_PAINEL
+                } else {
+                    BOX_NESTA_VOLTA
+                };
+                assert_eq!(responde(Subject::StopNow, &ordem, l).say, quer);
+            }
+        }
     }
 }
 

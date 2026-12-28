@@ -73,7 +73,7 @@ O código é **open source**; a versão alojada (cloud + IA) é **paga por subsc
   - Se o piloto se queixa de um conselho que está aberto, larga-se esse conselho e responde-se "Entendido.".
   - Um conselho de condução não se diz com um carro ao lado. "Levanta o pé" também não, com um carro a menos de um segundo atrás ou se o jogo não diz onde andam os outros.
   - **Frases por volta, todos os temas juntos:** 1 em "só o essencial", 3 no normal, 5 em "mais detalhe". Os conselhos de curva são no máximo 1, 2 e 3 delas.
-  - Não contam, e nunca se calam por isto: segurança, regras, penalizações, chuva, asa partida, respostas ao piloto e "Janela de paragem aberta" (uma vez por corrida).
+  - Não contam, e nunca se calam por isto: segurança, regras, penalizações, chuva, asa partida, respostas ao piloto, "Paramos na volta doze." (uma vez por janela), "Janela de paragem aberta." (uma vez por corrida) e "Volta de saída, aquece os pneus." (uma por paragem).
   - Entre conselhos, pneus e combustível saem antes das dicas de curva.
   - A última vaga da volta é de um conselho: distâncias, elogios e leituras não a gastam, nem calam um conselho do mesmo tema.
   - O que não se chegou a ouvir não conta como dito: volta a dizer-se, se ainda for verdade.

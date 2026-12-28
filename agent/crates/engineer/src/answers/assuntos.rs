@@ -12,7 +12,7 @@ use crate::car_health::{FRONT_WING, WING_PCT};
 use crate::conditions::{CHUVA_FORTE_TEXTO, chuva_dentro_de};
 use crate::race_follow::SC_PIT;
 use crate::speech::corrida::{
-    MODO_MEDIO, OVERTAKE, OVERTAKE_FECHADO, TEMPERATURA_DA_PISTA, com_numero,
+    BOX_NESTA_VOLTA, MODO_MEDIO, OVERTAKE, OVERTAKE_FECHADO, TEMPERATURA_DA_PISTA, com_numero,
 };
 use crate::steward::{DRIVE_THROUGH, LIMITS, PENALTY_5S, PENALTY_10S};
 use crate::voice_request::Subject;
@@ -965,12 +965,12 @@ fn safety_car(m: &More, l: Lingua) -> Option<String> {
 }
 
 /// "Boa altura para parar" é a frase do plano da corrida, e só se diz quando ele a diria. Atrás do Safety Car e
-/// fora disso, vê-se a janela; sem Safety Car, a resposta é a de quem pergunta quando para.
+/// fora disso, vê-se a janela, a não ser que seja já para parar nesta volta; sem Safety Car, a resposta é a de quem pergunta quando para.
 fn stop_now(f: &Facts, l: Lingua) -> Reply {
     let (say, janela) = pit_window(f, l);
     let say = match f.more.safety_car {
         _ if f.more.sc_good_time => Some(SC_PIT.into()),
-        Some(1 | 2) => None,
+        Some(1 | 2) => say.filter(|t| t == BOX_NESTA_VOLTA),
         _ => say,
     };
     let carro = safety_car(&f.more, l);

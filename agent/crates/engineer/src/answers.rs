@@ -100,6 +100,10 @@ pub struct Facts {
     pub compound_due: bool,
     /// A volta em que o piloto pediu para parar.
     pub asked_stop: Option<u8>,
+    /// Disse que fica em pista, até mudar de ideias: o engenheiro não o chama.
+    pub stays_out: bool,
+    /// Bandeira vermelha, e a corrida ainda não recomeçou.
+    pub race_stopped: bool,
     /// Já vai no fim da volta: nesta já não dá para entrar nas boxes.
     pub late_in_lap: bool,
     /// Desgaste (%), pela ordem do jogo: trás esquerda, trás direita, frente esquerda, frente direita.
@@ -577,6 +581,20 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         };
         return (say, screen);
     }
+    // A ordem do engenheiro vale mais do que a janela, que o jogo pode mudar a meio da volta: "Paramos na volta 5."
+    // e "Janela de paragem aberta." diziam-lhe que ainda podia esperar.
+    if f.box_now && !f.late_in_lap {
+        let t = [
+            "A paragem é nesta volta.",
+            "A parada é nesta volta.",
+            "La parada es en esta vuelta.",
+            "The stop is this lap.",
+        ];
+        let janela = f.pit_window.filter(|_| !f.stopped());
+        let janela = janela.map_or_else(String::new, |w| window_text(w, l));
+        let screen = format!("{janela} {}", escolhe(l, t));
+        return (Some(BOX_NESTA_VOLTA.into()), screen.trim_start().into());
+    }
     if f.stopped() && f.compound_due {
         // Parou por um dano, com o mesmo composto: "Já paraste." soava a paragem feita.
         let t = [
@@ -607,7 +625,27 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         return (None, escolhe(l, t).into());
     };
     let janela = window_text((ideal, latest), l);
+    if f.race_stopped {
+        // Já se mandou toda a gente às boxes: a janela não diz quando se para.
+        let t = [
+            "Bandeira vermelha: corrida parada.",
+            "Bandeira vermelha: corrida parada.",
+            "Bandera roja: carrera parada.",
+            "Red flag: race stopped.",
+        ];
+        return (None, format!("{janela} {}", escolhe(l, t)));
+    }
     if f.lap < ideal {
+        if f.stays_out {
+            // Ninguém o vai chamar nessa volta.
+            let t = [
+                "Disseste que ficas em pista.",
+                "Você disse que fica na pista.",
+                "Has dicho que te quedas en pista.",
+                "You said you are staying out.",
+            ];
+            return (None, format!("{janela} {}", escolhe(l, t)));
+        }
         return (Some(com_numero(PARAMOS_NA_VOLTA, ideal)), janela);
     }
     let (say, estado) = if f.lap <= latest.max(ideal) {
@@ -627,9 +665,6 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         ];
         (None, t)
     };
-    // "Janela aberta", na volta em que ele ouve "Box nesta volta.", era dizer-lhe que ainda pode esperar.
-    let manda = f.box_now && !f.late_in_lap;
-    let say = manda.then(|| BOX_NESTA_VOLTA.into()).or(say);
     (say, format!("{janela} {}", escolhe(l, estado)))
 }
 

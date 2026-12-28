@@ -163,6 +163,8 @@ pub struct Pipeline {
     acabou: bool,
     /// O piloto já acabou a corrida (ou abandonou).
     terminou: bool,
+    /// Está a ver outro carro.
+    a_assistir: bool,
     /// As voltas da sessão quando se deu o último resumo (para não o repetir).
     summary_key: Option<(usize, Option<(u8, u32)>)>,
     /// Resumo pronto quando o jogo diz que a sessão acabou (antes de as voltas se perderem).
@@ -789,6 +791,7 @@ impl Pipeline {
             desfeitas: Vec::new(),
             acabou: false,
             terminou: false,
+            a_assistir: false,
             session_corners: Vec::new(),
             curvas_decididas: false,
             sem_medidas: Vec::new(),
@@ -1713,7 +1716,9 @@ impl Pipeline {
                         || m.key.starts_with(CORNER_KEY) && m.topic == Topic::Throttle
                 });
             }
-            if !m.is_repeat() {
+            if m.is_repeat() {
+                self.ouviu_outra_vez(m);
+            } else {
                 self.conselheiros_ouvida(m, now_ms);
             }
             self.medir_invasao(m, ate_travar_ms);
@@ -3201,6 +3206,7 @@ impl Pipeline {
     /// em corrida e depois da partida (semáforos apagados; ou com a app aberta a meio da
     /// corrida, da volta 2 em diante). Nunca na volta de formação.
     fn follow_race_plan(&mut self, s: &drivingai_telemetry_f1::PacketSession, now_ms: u64) {
+        self.a_assistir = s.is_spectating;
         if SessionKind::from_f1(s.session_type) != SessionKind::Race {
             return;
         }
@@ -3241,9 +3247,10 @@ impl Pipeline {
                 }
                 _ => false,
             };
-            // Se mudar de ideias, diz-se. Com a corrida parada já se mandou toda a gente às boxes.
+            // Se mudar de ideias, diz-se. Com a corrida parada já se mandou toda a gente às boxes, e quem
+            // abandonou já não para.
             let janela = [rf::WINDOW_OPEN, rf::WINDOW_LAST].contains(&text);
-            if calada || janela && self.corrida_parada() {
+            if calada || janela && (self.corrida_parada() || self.fora_da_corrida()) {
                 self.seguir_plano.unheard(text);
                 continue;
             }
@@ -3388,6 +3395,7 @@ impl Pipeline {
         self.sem_tempo = None;
         self.acabou = false;
         self.terminou = false;
+        self.a_assistir = false;
         // O desgaste aprendido fica; a volta seguinte não se compara com a da outra sessão.
         self.desgaste.break_stint();
         self.inicio_volta = None;

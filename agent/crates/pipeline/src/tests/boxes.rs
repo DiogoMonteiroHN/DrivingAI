@@ -2,13 +2,13 @@
 //! volta ideal, e outra vez com os pneus gastos. O que ele disse ao rádio manda mais. **Tudo sintético.** A
 //! corrida inteira está em [`super::corrida_inteira`].
 
-use super::mudancas::{Ensaio, cedo};
+use super::mudancas::{Cena, Ensaio, cedo};
 use super::radio::vermelha;
 use super::*;
 use crate::conselheiros::{JANELA_DEPOIS, PLANO_VOLTA, TROCA_SEM_PARAGEM};
-use drivingai_engineer::car_health::WORN;
+use drivingai_engineer::car_health::{FRONT_WING, WORN};
 use drivingai_engineer::race_follow::{SC_PIT, WINDOW_LAST, WINDOW_OPEN};
-use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, FICA_FORA, JA_PARASTE};
+use drivingai_engineer::speech::corrida::{BOX_NESTA_VOLTA, FICA_FORA, JA_PARASTE, VER_PAINEL};
 use drivingai_engineer::stint::SAVE_TYRES;
 
 const NUNCA: [u8; 0] = [];
@@ -639,4 +639,150 @@ fn the_lap_is_not_told_in_the_middle_of_the_start() {
         assert!(na == 2 || *d > 1_000.0, "aos {d} m");
         assert_eq!(ordens(&e), [volta], "{:?}", e.falas);
     }
+}
+
+/// Na volta da ordem, quem pergunta ouve a ordem: também se o jogo já empurrou a janela, se já não a dá, na segunda
+/// paragem e com o Safety Car. Nunca "Paramos na volta 5." nem "Já paraste.".
+#[test]
+fn every_question_about_stopping_agrees_with_the_order() {
+    let perguntas = ["Quando paramos?", "Paro agora?", "Há Safety Car, paro?"];
+    let concorda = |e: &mut Ensaio, caso: &str| {
+        assert!(e.p.para_nesta_volta(), "{caso}");
+        for t in perguntas {
+            assert_eq!(pede(e, t), BOX_NESTA_VOLTA, "{caso}: {t}");
+            let ecra = e.p.ultima_resposta().unwrap();
+            assert!(ecra.ends_with("A paragem é nesta volta."), "{ecra}");
+        }
+    };
+    // Ouviu a ordem, e o jogo passou a janela para a seguinte.
+    let mut e = corrida((4, 8), 5.0);
+    ate(&mut e, 1, 4, 2_800.0);
+    assert_eq!(ordens(&e), [4]);
+    e.cena.janela = (5, 8);
+    e.troco(4, &TRACK, 2_800.0..3_350.0, |_, _| ());
+    concorda(&mut e, "empurrada depois");
+    // Empurrada antes de a ouvir: perguntar não lhe tira a ordem.
+    let mut e = corrida((4, 8), 5.0);
+    e.voltas(1..=3, &TRACK);
+    e.cena.janela = (5, 8);
+    e.troco(4, &TRACK, 0.0..700.0, |_, _| ());
+    concorda(&mut e, "empurrada antes");
+    // Na segunda paragem, com a janela a mudar ou a desaparecer.
+    for nova in [(12, 13), (0, 0)] {
+        let mut e = corrida((4, 5), 5.0);
+        e.voltas(1..=4, &TRACK);
+        e.cena.paragens = 1;
+        e.voltas(5..=5, &TRACK);
+        e.cena.janela = (11, 13);
+        ate(&mut e, 6, 11, 2_800.0);
+        assert_eq!(ordens(&e), [4, 11]);
+        e.cena.janela = nova;
+        e.troco(11, &TRACK, 2_800.0..3_350.0, |_, _| ());
+        concorda(&mut e, "segunda paragem");
+    }
+    // Com o Safety Car virtual, por ordem do engenheiro ou a pedido dele.
+    for pediu in [false, true] {
+        let mut e = corrida((4, 8), 5.0);
+        e.voltas(1..=3, &TRACK);
+        e.cena.sc = 2;
+        e.troco(4, &TRACK, 0.0..1_500.0, |_, _| ());
+        if pediu {
+            pede(&mut e, "Box!");
+        }
+        assert_eq!(pede(&mut e, "Há Safety Car, paro?"), BOX_NESTA_VOLTA);
+    }
+}
+
+/// Disse que fica em pista: ninguém o chama na volta 8, e a resposta não lho promete. "Mais uma volta" não muda
+/// a volta ideal. Com a bandeira vermelha, a janela já não diz quando se para.
+#[test]
+fn an_answer_never_promises_a_call_that_will_not_come() {
+    for t in ["Quando paramos?", "Paro agora?", "Há Safety Car, paro?"] {
+        let mut e = corrida((8, 11), 5.0);
+        ate(&mut e, 1, 5, 700.0);
+        pede(&mut e, "Fico mais uma volta.");
+        assert_eq!(pede(&mut e, t), "Paramos na volta 8.");
+        pede(&mut e, "Fico em pista.");
+        assert_eq!(pede(&mut e, t), VER_PAINEL, "{t}");
+        let ecra = e.p.ultima_resposta().unwrap();
+        assert!(
+            ecra.ends_with("voltas 8 a 11. Disseste que ficas em pista."),
+            "{ecra}"
+        );
+        for janela in [(6, 9), (7, 9)] {
+            let mut e = corrida(janela, 5.0);
+            ate(&mut e, 1, 6, 200.0);
+            e.cena.ja = vec![vermelha()];
+            e.troco(6, &TRACK, 200.0..1_500.0, |_, _| ());
+            assert_eq!(pede(&mut e, t), VER_PAINEL, "{t} {janela:?}");
+            let ecra = e.p.ultima_resposta().unwrap();
+            assert!(
+                ecra.ends_with("Bandeira vermelha: corrida parada."),
+                "{ecra}"
+            );
+        }
+    }
+}
+
+/// Cortou a frase para perguntar o que ela dizia: ouve-a do princípio uma vez, e não outra vez como resposta.
+#[test]
+fn who_cuts_a_phrase_to_ask_about_it_hears_it_once() {
+    type Muda = fn(&mut Cena);
+    let casos: [(&str, &str, Muda); 4] = [
+        (BOX_NESTA_VOLTA, "Paro agora?", |_| ()),
+        (BOX_NESTA_VOLTA, "Quando paramos?", |_| ()),
+        (SC_PIT, "Paro com o Safety Car?", |c| c.sc = 1),
+        (FRONT_WING, "Tenho danos?", |c| c.asa = 40),
+    ];
+    for (frase, pergunta, muda) in casos {
+        let mut e = corrida((4, 8), 5.0);
+        e.voltas(1..=3, &TRACK);
+        muda(&mut e.cena);
+        // Carrega no botão assim que ela começa, e larga-o um segundo depois.
+        let mut d = 0.0;
+        while e.quando(frase).is_empty() {
+            e.troco(4, &TRACK, d..d + 20.0, |_, _| ());
+            d += 20.0;
+            assert!(d < LEN, "{frase}: {:?}", e.falas);
+        }
+        e.p.on_button(true, e.now);
+        e.troco(4, &TRACK, d..d + 60.0, |_, _| ());
+        e.p.on_button(false, e.now);
+        assert_eq!(pede(&mut e, pergunta), frase);
+        acaba(&mut e, 4, d + 60.0);
+        // (A cortada, e do princípio.)
+        assert_eq!(e.quando(frase), [4, 4], "{pergunta} {:?}", e.falas);
+    }
+}
+
+/// Quem abandonou, foi desclassificado ou está a ver outro carro já não para: nem ordem, nem janela.
+#[test]
+fn who_is_out_of_the_race_is_not_called() {
+    for (estado, a_assistir) in [(3, false), (4, false), (5, false), (7, false), (2, true)] {
+        let caso = format!("{estado} {a_assistir}");
+        for (janela, volta) in [((4, 6), 4), ((3, 4), 4)] {
+            let mut e = corrida(janela, 5.0);
+            e.voltas(1..=2, &TRACK);
+            // (Com a de 4 a acabar, a ordem da 3 não se ouviu.)
+            e.p.speaking_until_ms = e.now + 200_000;
+            e.voltas(3..=3, &TRACK);
+            e.p.speaking_until_ms = 0;
+            (e.cena.estado_dele, e.cena.a_assistir) = (estado, a_assistir);
+            e.falas.clear();
+            e.troco(volta, &TRACK, 0.0..2_600.0, |_, _| ());
+            assert_ne!(pede(&mut e, "Há Safety Car, paro?"), BOX_NESTA_VOLTA);
+            e.p.arbiter.clear();
+            acaba(&mut e, volta, 2_600.0);
+            for frase in [BOX_NESTA_VOLTA, WINDOW_OPEN, WINDOW_LAST] {
+                assert_eq!(e.quando(frase), NUNCA, "{caso}: {:?}", e.falas);
+            }
+        }
+    }
+    // Deixou de ver o outro carro: volta a ser chamado.
+    let mut e = corrida((4, 6), 5.0);
+    e.cena.a_assistir = true;
+    e.voltas(1..=3, &TRACK);
+    e.cena.a_assistir = false;
+    e.voltas(4..=4, &TRACK);
+    assert_eq!(ordens(&e), [4], "{:?}", e.falas);
 }

@@ -377,7 +377,7 @@ fn an_answer_that_waited_says_what_is_true_now() {
     assert_eq!(e.quando(BOX_NESTA_VOLTA), [4], "{:?}", e.falas);
     assert_eq!(
         e.p.ultima_resposta(),
-        Some("Janela de paragem: voltas 4 a 6. Está aberta.")
+        Some("Janela de paragem: voltas 4 a 6. A paragem é nesta volta.")
     );
 
     let mut e = em(3, 750.0, (4, 6));

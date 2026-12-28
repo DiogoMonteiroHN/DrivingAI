@@ -276,6 +276,11 @@ impl Pedidos {
         }
     }
 
+    /// Disse que não para, em nenhuma volta, e ainda vale.
+    fn nao_para(&self, c: &RaceNow) -> bool {
+        self.quer.fica == Some(Fica::AteMudar) && self.fica_em(c)
+    }
+
     /// Pediu uma volta que ainda está para vir.
     pub(crate) fn para_depois(&self, volta: u8) -> bool {
         self.quer.parar.is_some_and(|q| lap_before(volta, q.alvo))
@@ -443,6 +448,8 @@ impl Pedidos {
             box_now: manda,
             compound_due: corrida && f1 && self.falta_composto(p),
             asked_stop: self.quer.parar.map(|q| q.alvo),
+            stays_out: self.nao_para(&p.corrida_com_trocas()),
+            race_stopped: corrida && p.corrida_parada(),
             late_in_lap: p.tarde_na_volta(),
             wear: desgaste.filter(|_| painel.pneus.is_some()),
             fuel_only_saving: corrida && p.so_chega_a_poupar(),
@@ -1057,7 +1064,13 @@ impl Pipeline {
             && c.lap > 0
             && !c.in_pits
             && !self.corrida_parada()
+            && !self.fora_da_corrida()
             && self.session_phase() != SessionPhase::Over
+    }
+
+    /// Terminou, abandonou ou foi desclassificado, ou está a ver outro carro: não há paragem para fazer.
+    pub(crate) fn fora_da_corrida(&self) -> bool {
+        self.terminou || self.a_assistir
     }
 
     /// A volta ideal da janela da paragem que falta, ou a última, se ainda está para vir.

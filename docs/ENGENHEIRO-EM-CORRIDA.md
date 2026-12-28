@@ -747,6 +747,9 @@ está escrita na janela e no ecrã ao vivo, **logo que ele pergunta**: a voz pod
 - **A duas perguntas seguidas responde-se às duas.** Enquanto a resposta espera por uma reta, os factos continuam a ler-se: o que se ouve é o de agora. Um flashback não a apaga; refaz-se com o que há nesse momento.
 - "Paramos na volta doze." é a volta ideal que o jogo publica (`m_pitStopWindowIdealLap`): só antes da primeira paragem e enquanto essa volta não passou. Se ele já pediu para parar, é a volta que
   pediu; na própria volta, "Box nesta volta." até aos 85 % dela, e depois painel.
+- **A resposta nunca vai contra a ordem do engenheiro, nem a promete em vão.** Na volta em que ele manda parar, "quando paramos?" e "há Safety Car, paro?" dão "Box nesta volta." até aos 85 %, mesmo que o jogo já
+  tenha mudado a janela, também na segunda paragem e com Safety Car. A quem disse que fica em pista não se diz "Paramos na volta doze." (ninguém o vai chamar): painel, com a janela e "Disseste que ficas em pista.".
+  Com bandeira vermelha, painel, com a janela e "Bandeira vermelha: corrida parada.".
 - **"Os pneus estão bem" só com dados e nada contra:** menos de 45 % gastos, sem furo, bolhas, pneus frios ou quentes, chuva ou pneus de chuva, e só com pneus da F1. Na dúvida, painel. Se se sabe em que volta para
   e a este ritmo lá chegam com 45 % ou mais, também não se diz: a leitura a meio ia pedir para os poupar. **Sem se saber onde para, estão bem agora:** é o que se responde se não chegam aos 60 % nas próximas 5 voltas [nosso] (`FINE_LAPS`), ou até ao fim da corrida se é antes; e o ecrã mostra com quanto acabam. (Sem
   isto, quem gastava 7 % por volta ouvia que estavam bem e, duas voltas depois, "Pneus gastos".)
@@ -778,7 +781,7 @@ se sabe. Se o jogo não o diz, o ecrã diz "O jogo não me dá esse dado."; se �
 | "Quantos avisos tenho?" | `limits.count.1` a `limits.count.5` | O número |
 | "Qual é a temperatura da pista?" | "Pista a N graus." `track.temp.*`, de 10 a 60 | A da pista e a do ar |
 | "Tenho Overtake?" | `energy.overtake_available` ou `energy.overtake_unavailable`: o dado do motor da bateria (P3), sem o que a direção de prova desligou. "Disponível" só quando esse conselheiro também o podia dizer (com Safety Car, por exemplo, painel); "indisponível" não convida a atacar e não tem esse limite | O mesmo. Num carro de 2025, o DRS |
-| "Há Safety Car, paro?", "Compensa parar agora?" | "Safety Car: boa altura para parar." `plan.sc_pit`, se a regra do conselheiro (`RaceFollow`) o dizia agora. Sem Safety Car, a volta da janela | Se há Safety Car, e a janela do jogo |
+| "Há Safety Car, paro?", "Compensa parar agora?" | "Safety Car: boa altura para parar." `plan.sc_pit`, se a regra do conselheiro (`RaceFollow`) o dizia agora. Se é para parar nesta volta (por ordem do engenheiro ou a pedido dele), "Box nesta volta.". Sem Safety Car, a volta da janela | Se há Safety Car, e a janela do jogo |
 | "Estás a ouvir-me?" | "Entendido." `prefs.ok`, e não a `radio.check`, que é a frase do início da sessão | "Estou a ouvir-te." |
 | "Se parar agora, em que lugar saio?" | Painel | O lugar que o jogo prevê (`m_pitStopRejoinPosition`) e o de agora |
 | "Como está o meu ritmo?" | Painel | As últimas três voltas dele, e a última do carro da frente |
@@ -802,7 +805,8 @@ se sabe. Se o jogo não o diz, o ecrã diz "O jogo não me dá esse dado."; se �
 - **"A minha melhor volta da corrida"** é a dele; "a melhor volta da corrida" é a de todos. **"Quantas voltas ainda têm os pneus?"** é quanto duram; "quantas voltas têm os pneus?" é a idade. **"Desliga os avisos"** não pergunta pelos
   limites de pista.
 - **As penalizações e os avisos contam com dois pacotes seguidos iguais**, como no diretor desportivo.
-- **A mesma frase não se ouve duas vezes.** Se o engenheiro ia dizer sozinho o que ele perguntou, o aviso sai da fila; e o contrário também.
+- **A mesma frase não se ouve duas vezes.** Se o engenheiro ia dizer sozinho o que ele perguntou, o aviso sai da fila; e o contrário também. Se cortou uma frase para perguntar por ela, ouve-a
+  do princípio e a resposta igual sai da fila.
 - **Uma ordem é sempre uma ordem.** "Paro com o Safety Car?" é uma pergunta, "vou parar se chover" não pergunta pela chuva. Uma frase que manda e pergunta ("vou às boxes, que pneus ponho?") continua a pedir para repetir: não se
   faz metade do que ele disse. O reconhecimento nem sempre escreve a vírgula, por isso vale o mesmo com "e", com "mas" ou sem nada ("vou às boxes que pneus ponho"), e por qualquer ordem (`voice_request/juntas.rs`). A dúvida
   também fica: "I will box, will it rain?" e "¿Entro si llueve?" continuam a perguntar se para.
@@ -872,7 +876,8 @@ de uma volta só ouvia-se "Janela de paragem aberta." e mais nada até ao fim.
 5. **Não parou e os pneus já passaram os 60 %** ("gastos"): "Box nesta volta." outra vez, de duas em duas voltas, no máximo 3 vezes, e nunca nas últimas 3 da corrida.
 6. **O que ele diz manda mais.** "Fico em pista", "afinal não paro" ou outra volta calam logo estas ordens, e tiram-nas da fila. Só "fico em pista" e "afinal não paro" as calam até ele voltar a pedir. Quem pediu uma volta ouve o lembrete
    dela, e não a ordem, nessa volta e na seguinte; se não parou e tem os pneus gastos, o engenheiro volta a chamá-lo duas voltas depois do último lembrete. "Não paro nesta volta", na volta da ordem, passa a paragem para a seguinte.
-7. **Nunca duas vezes na mesma volta**, venha de onde vier. Só a ouve outra vez se perguntar "quando paramos?": é uma resposta. Nunca com o carro nas boxes. Com o Safety Car em pista não se anuncia uma volta que está para vir:
+7. **Nunca duas vezes na mesma volta**, venha de onde vier. Só a ouve outra vez se perguntar "quando paramos?": é uma resposta. Nunca com o carro nas boxes, nem a quem terminou, abandonou, foi desclassificado ou está a ver outro carro
+   (a esses também não se fala da janela). Com o Safety Car em pista não se anuncia uma volta que está para vir:
    vale "Safety Car: aproveita para parar.".
 8. **É do plano, não é segurança.** O carro ao lado, as bandeiras e as penalizações passam à frente. Espera até 10 s por um sítio onde caiba antes da travagem, depois diz-se fora de uma curva, e caduca nos 85 % da volta. Um flashback
    para antes repõe o que houver a repor.

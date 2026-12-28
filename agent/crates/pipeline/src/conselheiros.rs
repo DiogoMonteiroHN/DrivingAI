@@ -226,6 +226,20 @@ impl Pipeline {
         cada_um!(self, ouvida, m, now_ms);
     }
 
+    /// A frase que ele cortou para perguntar diz-se do princípio: já conta como ouvida, mas a resposta que diz o
+    /// mesmo, à espera da vez, era ouvi-lo duas vezes seguidas.
+    pub(crate) fn ouviu_outra_vez(&mut self, m: &Message) {
+        if e_resposta(&m.key) {
+            return;
+        }
+        let fila = self.arbiter.pending().iter();
+        let iguais = fila.filter(|x| e_resposta(&x.key) && x.text == m.text);
+        let chaves: Vec<String> = iguais.map(|x| x.key.clone()).collect();
+        for k in chaves {
+            self.ja_ouvida(&k);
+        }
+    }
+
     /// O piloto já ouviu o mesmo que a frase com esta chave lhe ia dizer: sai da fila, e não volta a quem a
     /// criou.
     pub(crate) fn ja_ouvida(&mut self, chave: &str) {
