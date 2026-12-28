@@ -1,6 +1,6 @@
 {
  "lingua": "pt-BR",
- "custo_total_usd": 3.03611,
+ "custo_total_usd": 3.03667,
  "frases": {
   "brake.current.100": {
    "texto": "você está freando na placa de cem.",
@@ -8509,13 +8509,13 @@
    "tipo": "fim",
    "hash": "6a8e11edaca3fd74",
    "ficheiro": "pass.early.ogg",
-   "duracao_s": 1.292,
+   "duracao_s": 1.345,
    "modelo": "gemini-3-1-flash-tts",
    "voz": "Charon",
-   "modo": "lote",
+   "modo": "individual",
    "data": "2026-12-28",
-   "custo_usd": 0.00088,
-   "request_id": "da78c8ee-60b6-4f95-a035-be9ba37a4b04"
+   "custo_usd": 0.00056,
+   "request_id": "d3284c4c-7061-4e46-9f59-56f8013a5d08"
   },
   "pass.late": {
    "texto": "Você freou tarde.",

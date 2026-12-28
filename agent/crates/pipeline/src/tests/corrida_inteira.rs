@@ -986,6 +986,7 @@ fn a_race_with_an_empty_battery_and_fuel_to_spare() {
 #[test]
 fn the_short_tests_give_these_phrases_their_real_time() {
     for (_, id) in LINGUAS {
+        let voz = voz(id);
         for curva in 1..=3 {
             for decimas in [
                 "uma décima",
@@ -993,9 +994,17 @@ fn the_short_tests_give_these_phrases_their_real_time() {
                 "três décimas",
                 "quatro décimas",
             ] {
-                let t = format!("Curva {curva}: mais {decimas}. Travaste tarde.");
-                let ms = u64::from(voz(id).ms(&t));
-                assert!(ms > 2_000 && ms <= dura(&t), "{id} {t} {ms}");
+                for causa in [
+                    "",
+                    " Travaste tarde.",
+                    " Travaste cedo.",
+                    " Passaste devagar.",
+                    " Aceleraste tarde.",
+                ] {
+                    let t = format!("Curva {curva}: mais {decimas}.{causa}");
+                    let ms = u64::from(voz.ms(&t));
+                    assert!(ms > 1_000 && ms <= dura(&t), "{id} {t} {ms}");
+                }
             }
         }
     }

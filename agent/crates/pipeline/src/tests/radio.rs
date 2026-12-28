@@ -7,7 +7,7 @@ use super::*;
 pub(super) type Fala = (u64, String, bool);
 
 /// Duração (ms) das frases gravadas (a mais longa das 4 línguas, dos manifestos da voz). As do que uma curva
-/// acabou de custar, com o fim que ainda falta gravar, estão em [`super::corrida_inteira`].
+/// acabou de custar são as das curvas 1 a 3, até quatro décimas: [`super::corrida_inteira`] confere-as.
 pub(super) fn dura(texto: &str) -> u64 {
     match texto {
         "Carro do lado esquerdo." => 1_083,
@@ -19,7 +19,11 @@ pub(super) fn dura(texto: &str) -> u64 {
         "Livre à direita." => 1_179,
         "Carro parado na pista, cuidado." => 1_597,
         "Bandeira vermelha, volta às boxes." => 2_058,
-        t if t.contains(": mais ") => 3_850,
+        t if t.ends_with(" Travaste tarde.") => 4_210,
+        t if t.ends_with(" Travaste cedo.") => 4_200,
+        t if t.ends_with(" Passaste devagar.") => 4_510,
+        t if t.ends_with(" Aceleraste tarde.") => 4_560,
+        t if t.contains(": mais ") => 2_600,
         _ => 1_900,
     }
 }
