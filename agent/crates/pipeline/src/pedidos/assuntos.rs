@@ -14,7 +14,8 @@ use drivingai_engineer::voice_request::{Question, Subject};
 use drivingai_engineer::{Message, RaceFollow};
 use drivingai_live::painel::SEM_SINAL;
 use drivingai_telemetry_f1::{
-    CarDamage, Formula, LapData, LapHistory, MAX_CARS, Packet, PacketSession, SessionKind,
+    CarDamage, CarStatus, Formula, LapData, LapHistory, MAX_CARS, Packet, PacketSession,
+    SessionKind,
 };
 
 use super::{Assunto, Pedidos, chave as chave_de, e_resposta};
@@ -67,6 +68,10 @@ pub(super) struct Colhido {
     /// As penalizações e os avisos: só valem com dois pacotes seguidos iguais, como no diretor desportivo.
     regras: Option<Penalties>,
     travoes: Option<Lido<[u16; 4]>>,
+    /// Quando chegaram os últimos danos, estado e setup do carro do piloto (quem os guarda é o [`Pipeline`]).
+    danos_ms: Option<u64>,
+    estado_ms: Option<u64>,
+    setup_ms: Option<u64>,
     /// As voltas do piloto, como o jogo as conta.
     minhas: Vec<LapHistory>,
     /// A melhor volta válida de cada carro. `None`: ainda não chegou o histórico dele.
@@ -98,6 +103,9 @@ impl Colhido {
                     .filter(|t| t.iter().all(|c| (1..=MAX_TRAVAO_C).contains(c)))
                     .map(|v| Lido { v, ms });
             }
+            Packet::CarDamage(c) => self.danos_ms = c.header.player_index().map(|_| ms),
+            Packet::CarStatus(c) => self.estado_ms = c.header.player_index().map(|_| ms),
+            Packet::CarSetups(c) => self.setup_ms = c.header.player_index().map(|_| ms),
             Packet::SessionHistory(h) => {
                 let Some(i) = h.car() else { return };
                 let n = usize::from(h.num_laps).min(h.laps.len());
@@ -329,8 +337,9 @@ impl Pedidos {
         // No contrarrelógio os outros carros são fantasmas.
         let outros = voltas.filter(|_| p.session_kind != SessionKind::TimeTrial);
         let vizinhos = outros.filter(|_| corrida);
-        let estado = p.car_status();
-        let setup = p.setup.as_ref();
+        let chega = |ms: Option<u64>| ms.is_some_and(fresco);
+        let estado = p.car_status().filter(|_| chega(c.estado_ms));
+        let setup = p.setup.as_ref().filter(|_| chega(c.setup_ms));
         let pneus = painel.pneus;
         let composto = pneus.and_then(|t| Some((t.composto?, t)));
         let mut used = [None; 4];
@@ -341,7 +350,7 @@ impl Pedidos {
         }
         More {
             ahead_last: vizinhos.and_then(|v| v.frente).map(|v| v.ultima_ms),
-            damage: p.car_damage().and_then(danos),
+            damage: p.car_damage().filter(|_| chega(c.danos_ms)).and_then(danos),
             weather: sessao.map(|s| s.tempo),
             penalties: c.regras.filter(|_| voltas.is_some()),
             rejoin: sessao.map(|s| s.volta_em).filter(|&n| corrida && n > 0),
@@ -358,14 +367,14 @@ impl Pedidos {
             used,
             front_wing: setup.map(|s| s.front_wing),
             rear_wing: setup.map(|s| s.rear_wing),
-            next_front_wing: p.next_front_wing().filter(|_| corrida),
+            next_front_wing: p.next_front_wing().filter(|_| corrida && setup.is_some()),
             brake_bias: estado
                 .map(|e| e.front_brake_bias)
                 .filter(|b| (1..=100).contains(b)),
             differential: setup
                 .map(|s| (s.on_throttle, s.off_throttle))
                 .filter(|(a, b)| (1..=100).contains(a) && (1..=100).contains(b)),
-            boost: self.para_passar(p),
+            boost: self.para_passar(p, estado),
             energy_mode: estado
                 .filter(|_| painel.bateria.is_some())
                 .map(|e| e.ers_deploy_mode)
@@ -379,10 +388,10 @@ impl Pedidos {
     }
 
     /// O Overtake dos carros de 2026, ou o DRS dos de 2025. Os outros não têm nenhum dos dois, ou não se sabe.
-    fn para_passar(&self, p: &Pipeline) -> Option<Boost> {
+    fn para_passar(&self, p: &Pipeline, estado: Option<&CarStatus>) -> Option<Boost> {
         match p.formula()? {
             Formula::F1_2026 => p.overtake_de_agora(),
-            Formula::F1_2025 => p.car_status().map(|e| Boost::Drs {
+            Formula::F1_2025 => estado.map(|e| Boost::Drs {
                 ready: e.drs_allowed,
             }),
             _ => None,

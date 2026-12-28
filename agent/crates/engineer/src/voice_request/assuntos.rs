@@ -10,10 +10,13 @@
 //! aqui sem o ponto de interrogação, nem o que já era um pedido de modo ou de voz. Também não se adivinha uma
 //! destas perguntas pelo som ([`super::parecido`]): mal ouvida, pede-se ao piloto para repetir.
 //!
+//! **O que é do piloto só se diz de quem pergunta por ele** ([`de_quem`]): "quem foi penalizado?" e "o Hamilton tem
+//! danos?" são de outro carro, e na dúvida não se responde.
+//!
 //! ⚠️ POR CONFIRMAR com pilotos: as listas foram escritas por nós.
 
 use super::falas::{Palavra, de_outro_carro, numero, tem_palavra};
-use super::{Pergunta, Question};
+use super::{Pergunta, Question, normalize};
 use crate::Lingua;
 
 mod en;
@@ -109,26 +112,41 @@ type Lista = &'static [&'static str];
 
 /// Uma maneira de falar de um assunto.
 struct Regra {
-    pede: Question,
+    /// `None`: com estas palavras fala-se de outra coisa, e não se procura mais ("paro se chover?").
+    pede: Option<Question>,
     /// Uma de cada um destes grupos tem de estar na frase.
     tem: &'static [Lista],
     /// Com uma destas fala-se de outra coisa.
     sem: Lista,
     /// Ganha às perguntas de [`super::falas`], que com estas palavras respondiam a outra coisa.
     antes: bool,
-    /// É sobre o carro dele: do de outro diz-se que não se sabe.
+    /// É sobre o carro dele: do de outro diz-se que não se sabe ([`de_quem`]).
     do_carro: bool,
+    /// É de todos, mas com uma destas, ou com um nome a seguir a "do", é só de outro: "a volta mais rápida **dele**".
+    de_todos: Lista,
+    /// Com uma destas é mesmo do carro dele, ainda que fale de outro: "**levei** uma penalização por tocar no
+    /// Hamilton".
+    dele: Lista,
     /// É um pedido, mesmo sem perguntar: "faz-me um ponto da situação".
     livre: bool,
 }
 
 const fn regra(pede: Question, tem: &'static [Lista]) -> Regra {
     Regra {
-        pede,
+        pede: Some(pede),
+        ..nada(tem)
+    }
+}
+
+const fn nada(tem: &'static [Lista]) -> Regra {
+    Regra {
+        pede: None,
         tem,
         sem: &[],
         antes: false,
         do_carro: false,
+        de_todos: &[],
+        dele: &[],
         livre: false,
     }
 }
@@ -153,6 +171,16 @@ impl Regra {
         self
     }
 
+    const fn de_todos(mut self, de_outro: Lista) -> Self {
+        self.de_todos = de_outro;
+        self
+    }
+
+    const fn dele(mut self, dele: Lista) -> Self {
+        self.dele = dele;
+        self
+    }
+
     const fn livre(mut self) -> Self {
         self.livre = true;
         self
@@ -167,6 +195,8 @@ struct Assuntos {
     inteiras: &'static [(Question, Lista)],
     /// Idem, mas só com o ponto de interrogação: "travões?".
     curtas: &'static [(Question, Lista)],
+    /// Idem, e antes de se ver se é um pedido para parar: "Safety Car, box?".
+    paro_com_ele: Lista,
     enche: Lista,
     negam: Lista,
     /// "Vai chover ou não?" não nega nada, nem "não vai chover?".
@@ -180,10 +210,18 @@ struct Assuntos {
     curva: Lista,
     /// "Terceira curva".
     ordinais: Lista,
-    /// De quem é, e quem faz: a seguir a uma de `de` ou antes de uma de `faz` só pode vir uma de `meu`. O resto é um
-    /// nome ("o Hamilton tem danos?"), e não se responde com o que é do piloto.
+    /// Um carro que não é o dele, sem dizer qual: "**quem** tem penalizações?", "o carro **à minha frente**".
+    de_outro: Lista,
+    /// É dele que fala: "**tenho**", "**estou**".
+    eu: Lista,
+    /// "O **meu** Ferrari tem danos?"
+    meus: Lista,
+    /// De quem é, e quem faz: a seguir a uma de `de`, antes de uma de `faz` ou em "tem **o** …" só pode vir uma palavra
+    /// conhecida. O resto é um nome ("o Hamilton tem danos?"), e não se responde com o que é do piloto.
     de: Lista,
+    artigos: Lista,
     faz: Lista,
+    /// As conhecidas, além das que estão nas regras.
     meu: Lista,
     /// Em inglês o verbo vem antes: "has Hamilton stopped".
     faz_antes: bool,
@@ -202,6 +240,86 @@ impl Assuntos {
 /// Uma pergunta com mais palavras do que isto é conversa.
 const MAX_PALAVRAS: usize = 16;
 
+/// Também se escrevem com maiúscula, e não são ninguém: "que asa uso em Monza?".
+const PISTAS: Lista = &[
+    "abu",
+    "dhabi",
+    "algarve",
+    "aragon",
+    "atlanta",
+    "austin",
+    "australia",
+    "austria",
+    "azerbaijao",
+    "bahrain",
+    "bahrein",
+    "baku",
+    "barcelona",
+    "barein",
+    "bathurst",
+    "brands",
+    "brasil",
+    "brazil",
+    "budapeste",
+    "canada",
+    "catalunha",
+    "catalunya",
+    "cataluna",
+    "catar",
+    "china",
+    "cota",
+    "daytona",
+    "donington",
+    "estoril",
+    "francorchamps",
+    "glen",
+    "hatch",
+    "hungaroring",
+    "hungria",
+    "hungary",
+    "imola",
+    "indianapolis",
+    "interlagos",
+    "jeddah",
+    "jeda",
+    "jerez",
+    "kyalami",
+    "laguna",
+    "lusail",
+    "madrid",
+    "mans",
+    "melbourne",
+    "mexico",
+    "miami",
+    "misano",
+    "monaco",
+    "montreal",
+    "monza",
+    "mugello",
+    "nordschleife",
+    "nurburgring",
+    "oulton",
+    "portimao",
+    "qatar",
+    "ricard",
+    "sebring",
+    "shanghai",
+    "silverstone",
+    "singapore",
+    "singapura",
+    "singapur",
+    "snetterton",
+    "spa",
+    "spielberg",
+    "suzuka",
+    "valencia",
+    "vegas",
+    "watkins",
+    "xangai",
+    "zandvoort",
+    "zolder",
+];
+
 /// O que ele pergunta, se é um destes assuntos. `marcada`: há um ponto de interrogação. `antes`: só o que [`super::falas`]
 /// percebia mal.
 pub(super) fn pergunta(
@@ -209,6 +327,7 @@ pub(super) fn pergunta(
     lingua: Lingua,
     marcada: bool,
     antes: bool,
+    nomes: &Nomes,
 ) -> Option<Pergunta> {
     let a = Assuntos::de(lingua);
     let words: Vec<&str> = palavras.iter().map(|p| p.w).collect();
@@ -223,6 +342,9 @@ pub(super) fn pergunta(
         .collect();
     let sem_enche = |x: &'static str| x.split(' ').filter(|w| !a.enche.contains(w));
     let toda = |l: &Lista| l.iter().any(|x| resto.iter().copied().eq(sem_enche(x)));
+    if marcada && toda(&a.paro_com_ele) {
+        return Some(Pergunta::Sobre(Question::Other(Subject::StopNow)));
+    }
     let curtas = a.curtas.iter().filter(|_| marcada);
     let mut inteiras = a.inteiras.iter().chain(curtas);
     if !antes && let Some((q, _)) = inteiras.find(|(_, l)| toda(l)) {
@@ -233,19 +355,29 @@ pub(super) fn pergunta(
     let r = a.regras.iter().find(|r| {
         (r.antes || !antes) && (pergunta || r.livre) && r.tem.iter().all(tem) && !tem(&r.sem)
     })?;
-    if r.do_carro {
-        if de_outro_carro(&words, lingua) {
-            return Some(Pergunta::OutroCarro);
-        }
-        if de_alguem(&words, a) {
-            return None;
+    let corner = matches!(r.pede, Some(Question::Other(Subject::Corner(_))));
+    let n = curva(palavras, a, lingua).filter(|_| corner);
+    if r.do_carro && !tem(&r.dele) {
+        // Sem o número da curva não se mostra nada dele: "a curva Copse" é um sítio, e não alguém.
+        let nomes = if corner && n.is_none() {
+            &Nomes::default()
+        } else {
+            nomes
+        };
+        match de_quem(&words, a, lingua, nomes) {
+            Dono::Piloto => {}
+            Dono::Outro => return Some(Pergunta::OutroCarro),
+            Dono::NaoSei => return None,
         }
     }
-    Some(Pergunta::Sobre(match r.pede {
-        Question::Other(Subject::Corner(_)) => {
-            Question::Other(Subject::Corner(curva(palavras, a, lingua)))
-        }
-        q => q,
+    let pede = r.pede?;
+    if tem(&r.de_todos) || !r.de_todos.is_empty() && nomes.dono(&words, a, r) {
+        return Some(Pergunta::OutroCarro);
+    }
+    Some(Pergunta::Sobre(if corner {
+        Question::Other(Subject::Corner(n))
+    } else {
+        pede
     }))
 }
 
@@ -263,6 +395,14 @@ fn nega(words: &[&str], a: &Assuntos, marcada: bool) -> bool {
     !salva && words.iter().any(|w| a.negam.contains(w))
 }
 
+/// Começa como uma pergunta: "**em que** lugar", "**que** pneus".
+pub(super) fn comeca(palavras: &[Palavra], lingua: Lingua) -> bool {
+    let a = Assuntos::de(lingua);
+    let mut w = palavras.iter().map(|p| p.w);
+    w.find(|w| !a.enche.contains(w) && !a.preposicoes.contains(w))
+        .is_some_and(|w| a.comeca.contains(&w) || w == "que")
+}
+
 /// Pergunta mesmo, sem o ponto de interrogação: a frase, ou um bocado dela depois de uma pausa, começa como uma
 /// pergunta.
 fn pergunta_mesmo(palavras: &[Palavra], a: &Assuntos) -> bool {
@@ -276,24 +416,117 @@ fn pergunta_mesmo(palavras: &[Palavra], a: &Assuntos) -> bool {
     })
 }
 
-/// Fala-se de alguém que não se conhece: "os danos do Hamilton", "o Hamilton tem danos?", "has Hamilton stopped".
-fn de_alguem(words: &[&str], a: &Assuntos) -> bool {
-    let conhecida = |w: &str| {
-        a.meu.contains(&w)
-            || a.de.contains(&w)
-            || a.enche.contains(&w)
-            || a.comeca.contains(&w)
-            || a.preposicoes.contains(&w)
-            || w.bytes().all(|b| b.is_ascii_digit())
-    };
-    words.windows(2).any(|w| {
-        let faz = if a.faz_antes {
-            a.faz.contains(&w[0]) && !conhecida(w[1])
-        } else {
-            a.faz.contains(&w[1]) && !conhecida(w[0])
+/// As palavras que o reconhecimento escreveu com maiúscula: é assim que ele escreve um nome.
+#[derive(Debug, Default)]
+pub(super) struct Nomes {
+    /// A meio de uma frase.
+    meio: Vec<String>,
+    /// A primeira de cada frase: tem-na sempre, por isso sozinha não diz nada.
+    inicio: Vec<String>,
+}
+
+impl Nomes {
+    pub(super) fn de(heard: &str) -> Self {
+        let mut nomes = Self::default();
+        let mut comeca = true;
+        for w in heard.split_whitespace() {
+            comeca |= w.starts_with(['¿', '¡']);
+            let mut letras = w.trim_start_matches(|c: char| !c.is_alphabetic()).chars();
+            let maiuscula = letras.next().is_some_and(char::is_uppercase)
+                && letras.next().is_some_and(char::is_lowercase);
+            if maiuscula {
+                let onde = if comeca {
+                    &mut nomes.inicio
+                } else {
+                    &mut nomes.meio
+                };
+                onde.extend(normalize(w).split(' ').map(str::to_string));
+            }
+            comeca = w.ends_with(['.', '?', '!', '…', ':']);
+        }
+        nomes
+    }
+}
+
+impl Nomes {
+    /// "A volta mais rápida **do Hamilton**", "**Hamilton's** fastest lap".
+    fn dono(&self, words: &[&str], a: &Assuntos, r: &Regra) -> bool {
+        let nome = |w: &str| self.meio.iter().any(|n| n == w) && !a.meu.contains(&w);
+        let do_que = |w: &str| {
+            let mut frases = r.tem.iter().copied().flatten();
+            frases.any(|x| x.split(' ').next() == Some(w))
         };
-        a.de.contains(&w[0]) && !conhecida(w[1]) || faz
-    })
+        words.windows(2).any(|w| {
+            (a.de.contains(&w[0]) || w[0] == "de") && nome(w[1]) || nome(w[0]) && do_que(w[1])
+        })
+    }
+}
+
+/// De quem é o carro de que se fala.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dono {
+    Piloto,
+    Outro,
+    /// Há ali uma palavra que pode ser um nome mal escrito.
+    NaoSei,
+}
+
+/// De quem se fala: "os danos do Hamilton", "o Hamilton tem danos?", "has Hamilton stopped", "quem tem danos?".
+fn de_quem(words: &[&str], a: &Assuntos, lingua: Lingua, nomes: &Nomes) -> Dono {
+    if de_outro_carro(words, lingua) || a.de_outro.iter().any(|x| ha(words, x)) {
+        return Dono::Outro;
+    }
+    let das_regras = |w: &str| {
+        let frases = a.regras.iter().flat_map(|r| r.tem).copied().flatten();
+        frases
+            .flat_map(|x| x.split(' '))
+            .any(|x| ha(&[w], x) || x == w)
+    };
+    let estranha = |w: &str| {
+        let sabidas = [
+            a.meu,
+            a.eu,
+            a.meus,
+            a.enche,
+            a.comeca,
+            a.preposicoes,
+            a.ordinais,
+            a.de,
+            a.artigos,
+            a.faz,
+            a.curva,
+            PISTAS,
+        ];
+        !sabidas.iter().any(|l| l.contains(&w))
+            && !w.bytes().all(|b| b.is_ascii_digit())
+            && !das_regras(w)
+    };
+    let nome = |l: &[String], w: &str| l.iter().any(|n| n == w);
+    // "O meu Ferrari" é o dele.
+    let meu = |i: usize| i > 0 && a.meus.contains(&words[i - 1]);
+    let mut nomeados = words.iter().enumerate();
+    if nomeados.any(|(i, w)| nome(&nomes.meio, w) && estranha(w) && !meu(i)) {
+        return Dono::Outro;
+    }
+    let faz = |w: &str| a.faz.contains(&w);
+    let alguem = (0..words.len()).find(|&i| {
+        let antes = |k: usize| i.checked_sub(k).map(|i| words[i]);
+        let de = antes(1).is_some_and(|w| a.de.contains(&w));
+        let quem_faz = if a.faz_antes {
+            antes(1).is_some_and(faz)
+        } else {
+            words.get(i + 1).is_some_and(|w| faz(w))
+                || antes(1).is_some_and(|w| a.artigos.contains(&w)) && antes(2).is_some_and(faz)
+        };
+        (de || quem_faz) && estranha(words[i]) && !meu(i)
+    });
+    match alguem {
+        None => Dono::Piloto,
+        Some(i) if nome(&nomes.inicio, words[i]) => Dono::Outro,
+        // "Tenho os travões a ferver?" é dele.
+        Some(_) if a.eu.iter().any(|x| ha(words, x)) => Dono::Piloto,
+        Some(_) => Dono::NaoSei,
+    }
 }
 
 /// O número da curva de que ele fala: "curva quatro", "turn 9", "a terceira curva".

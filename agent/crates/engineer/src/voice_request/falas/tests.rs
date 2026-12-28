@@ -604,7 +604,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "Os pneus aguentam.",
             "Quero saber dos pneus.",
             "O da frente tem os pneus gastos.",
-            "Quando vai entrar o safety car?",
             "Que tempo fiz na volta 3?",
             "Que tempo fez o da frente?",
             "Qual é a vantagem dele?",
@@ -630,7 +629,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "No pares.",
             "Paro de atacar.",
             "El de delante entra en esta vuelta.",
-            "¿Cuándo va a entrar el safety car?",
         ],
     ),
     (
@@ -650,7 +648,6 @@ const NADA: &[(Lingua, &[&str])] = &[
             "The box was slow.",
             "The tyres are gone.",
             "Tyres are cold.",
-            "When will the safety car come in?",
             "What time did Hamilton do?",
         ],
     ),
@@ -695,6 +692,10 @@ fn these_questions_are_not_for_the_pits_either() {
         (EsEs, "¿Qué tiempo hace?", Rain),
         (EnGb, "When is Hamilton stopping?", OthersStop),
         (EnGb, "Is he boxing this lap?", OthersStop),
+        // Entra o Safety Car, não ele.
+        (PtPt, "Quando vai entrar o safety car?", NotYet),
+        (EsEs, "¿Cuándo va a entrar el safety car?", NotYet),
+        (EnGb, "When will the safety car come in?", NotYet),
     ] {
         let r = interpret(frase, l);
         assert_eq!(r, VoiceRequest::Ask(Question::Other(quer)), "{frase}");

@@ -1,7 +1,7 @@
 //! As palavras de [`super`] em português, de Portugal e do Brasil.
 
 use super::Subject::*;
-use super::{Assuntos, Lista, Question, regra, sobre};
+use super::{Assuntos, Lista, Question, nada, regra, sobre};
 
 /// "**Que pneus** ponho?" ("tenho **que** poupar os **pneus**?" é outra coisa.)
 const QUE_PNEUS: Lista = &[
@@ -25,6 +25,267 @@ const QUE_PNEUS: Lista = &[
 ];
 const TRAVOES: Lista = &["travao", "travoes", "freio", "freios"];
 const SAFETY: Lista = &["safety", "sc", "vsc", "carro de seguranca"];
+/// É ele que para, ou pergunta se vale a pena: "o Hamilton **vai parar**" e "**para** o Safety Car sair" não.
+const PARO: Lista = &[
+    "paro",
+    "paramos",
+    "a gente para",
+    "a gente entra",
+    "a gente vai pro box",
+    "a gente vai parar",
+    "entro",
+    "entramos",
+    "devo parar",
+    "devo entrar",
+    "devo ir",
+    "devemos parar",
+    "devemos entrar",
+    "devia parar",
+    "deviamos parar",
+    "deveria parar",
+    "posso parar",
+    "posso entrar",
+    "podemos parar",
+    "podemos entrar",
+    "vou parar",
+    "vou entrar",
+    "vou as boxes",
+    "vou a box",
+    "vou pro box",
+    "vou para o box",
+    "vou para as boxes",
+    "vamos parar",
+    "vamos entrar",
+    "vamos as boxes",
+    "vamos pro box",
+    "tenho de parar",
+    "tenho que parar",
+    "e para parar",
+    "e pra parar",
+    "e para entrar",
+    "da para parar",
+    "da pra parar",
+    "compensa",
+    "aproveito",
+    "aproveitamos",
+    "aproveitar",
+    "aproveita",
+    "vale a pena",
+    "e boa altura",
+    "e uma boa altura",
+    "e boa hora",
+    "e altura",
+    "e hora",
+    "faz sentido",
+    "e boa ideia",
+    "e uma boa ideia",
+];
+/// O Safety Car é que entra ou sai, e quando o faz o jogo não diz.
+const SAI_O_SAFETY: Lista = &[
+    "safety car entra",
+    "safety car vai",
+    "safety car sai",
+    "safety car acaba",
+    "safety car termina",
+    "safety car recolhe",
+    "safety car sair",
+    "safety car entrar",
+    "safety car acabar",
+    "safety car esta quase",
+    "safety car ta quase",
+    "safety car ja vai",
+    "safety car ainda vai",
+    "safety car ja sai",
+    "safety car ja se vai",
+    "entra o safety",
+    "vai o safety",
+    "sai o safety",
+    "acaba o safety",
+    "termina o safety",
+    "sair o safety",
+    "entrar o safety",
+    "acabar o safety",
+    "demora o safety",
+    "sc entra",
+    "sc vai",
+    "sc sai",
+    "sc acaba",
+    "sai o sc",
+    "acaba o sc",
+    "vsc acaba",
+    "vsc vai",
+    "acaba o vsc",
+    "car virtual acaba",
+    "car virtual vai",
+];
+/// "**Se houver** Safety Car, paro?": ainda não há, e a resposta não é a de agora.
+const SE_HOUVER: Lista = &[
+    "se houver safety",
+    "se houver um safety",
+    "se vier safety",
+    "se vier o safety",
+    "se vier um safety",
+    "se entrar safety",
+    "se entrar o safety",
+    "se entrar um safety",
+    "se sair o safety",
+    "se sair um safety",
+    "se tiver safety",
+    "se tiver um safety",
+    "se der safety",
+    "se o safety",
+    "se houver sc",
+    "se vier o sc",
+];
+/// Outro carro parou, para ou vai parar.
+const ELE_PARA: Lista = &[
+    "parou",
+    "pararam",
+    "vai parar",
+    "vao parar",
+    "quem para",
+    "alguem para",
+    "vai as boxes",
+    "vao as boxes",
+    "vai a box",
+    "vai pro box",
+    "vai para as boxes",
+    "vao pro box",
+    "foi as boxes",
+    "foram as boxes",
+    "foi a box",
+    "foi pro box",
+    "foram pro box",
+    "entrou",
+    "entraram",
+    "vai entrar",
+    "vao entrar",
+    "nas boxes",
+    "na box",
+    "no box",
+    "trocou",
+    "trocaram",
+    "aproveitou",
+    "aproveitaram",
+];
+const PENALIZACAO: Lista = &[
+    "penalizacao",
+    "penalizacoes",
+    "penalizado",
+    "penalizados",
+    "penalizada",
+    "penalizadas",
+    "penalizar",
+    "penalizaram",
+    "penalti",
+    "penaltis",
+    "penalty",
+    "punicao",
+    "punicoes",
+    "punido",
+    "punidos",
+    "punida",
+    "punidas",
+    "punir",
+    "puniram",
+    "sancao",
+    "sancoes",
+];
+const SE_CHOVER: Lista = &[
+    "se chover",
+    "se comecar a chover",
+    "se vier chuva",
+    "se houver chuva",
+    "se cair chuva",
+];
+/// O que se faz aos avisos do próprio engenheiro.
+const CALAR_AVISOS: Lista = &[
+    "deslig*",
+    "tiro",
+    "tirar",
+    "desativ*",
+    "silenci*",
+    "calo",
+    "calar",
+    "ligo",
+    "ligar",
+    "ativo",
+    "ativar",
+    "mudo",
+    "mudar",
+    "ponho",
+    "baix*",
+    "aument*",
+    "configur*",
+    "mais altos",
+    "mais baixos",
+    "teus",
+    "seus",
+    "me das",
+    "voce da",
+    "tu das",
+    "porque",
+    "por que",
+];
+/// Quem mexe no carro é ele.
+const MEXO: Lista = &[
+    "uso", "meto", "ponho", "mudo", "mexo", "tiro", "coloco", "preciso", "devo", "tenho", "subo",
+    "baixo",
+];
+/// Do que é de cada carro.
+const PNEUS_E_ENERGIA: Lista = &[
+    "pneu",
+    "pneus",
+    "borracha",
+    "borrachas",
+    "composto",
+    "compostos",
+    "combustivel",
+    "gasolina",
+    "bateria",
+    "energia",
+];
+const DO_CARRO: Lista = &[
+    "pneu",
+    "pneus",
+    "borracha",
+    "composto",
+    "compostos",
+    "macio",
+    "macios",
+    "medio",
+    "medios",
+    "duro",
+    "duros",
+    "combustivel",
+    "gasolina",
+    "bateria",
+    "energia",
+    "dano",
+    "danos",
+    "asa",
+    "bico",
+    "motor",
+    "caixa",
+    "cambio",
+    "travao",
+    "travoes",
+    "freio",
+    "freios",
+    "setup",
+    "acerto",
+    "diferencial",
+    "reparticao",
+    "overtake",
+    "drs",
+    "ritmo",
+    "setor",
+    "setores",
+    "avisos",
+    "penalizacao",
+    "penalizacoes",
+    "punicao",
+];
 const BOXES: Lista = &["paragem", "parada", "boxes", "box", "pit", "parar"];
 /// O carro da frente ou o de trás, sem dizer mais nada dele.
 const VIZINHO: Lista = &["da frente", "de tras"];
@@ -48,7 +309,12 @@ pub(super) const PT: Assuntos = Assuntos {
         // --- O que as perguntas de sempre percebiam mal.
         regra(
             Question::BestLap,
-            &[&["minha volta mais rapida", "minha volta rapida"]],
+            &[&[
+                "minha volta mais rapida",
+                "minha volta rapida",
+                "minha melhor volta de todas",
+                "meu tempo mais rapido",
+            ]],
         )
         .antes()
         .do_carro(),
@@ -63,9 +329,29 @@ pub(super) const PT: Assuntos = Assuntos {
             ]],
         )
         .sem(&[
-            "como", "faco", "fazer", "consigo", "preciso", "modo", "ultima",
+            "como",
+            "faco",
+            "fazer",
+            "consigo",
+            "preciso",
+            "modo",
+            "ultima",
+            "minha melhor",
+            "minha volta",
+            "meu melhor",
+            "meu tempo",
+            "que fiz",
+            "que eu fiz",
         ])
-        .antes(),
+        .antes()
+        .de_todos(&[
+            "dele",
+            "dela",
+            "deles",
+            "do da frente",
+            "do de tras",
+            "do lider",
+        ]),
         sobre(NotYet, &[&["undercut", "overcut"]]).antes(),
         // "Consigo passar o da frente com a paragem?"
         sobre(
@@ -144,7 +430,11 @@ pub(super) const PT: Assuntos = Assuntos {
             ],
         )
         .sem(&["pneu", "pneus", "combustivel"])
-        .antes(),
+        .antes()
+        .do_carro()
+        .dele(&[
+            "saio", "volto", "fico", "saimos", "voltamos", "ficamos", "eu", "a gente",
+        ]),
         sobre(
             Rejoin,
             &[
@@ -180,7 +470,8 @@ pub(super) const PT: Assuntos = Assuntos {
             ],
         )
         .sem(&["aguent*", "dura", "duram", "tenho", "estou", "to"])
-        .antes(),
+        .antes()
+        .do_carro(),
         sobre(
             TyresNext,
             &[&[
@@ -190,7 +481,8 @@ pub(super) const PT: Assuntos = Assuntos {
                 "macios ou medios",
             ]],
         )
-        .antes(),
+        .antes()
+        .do_carro(),
         sobre(
             TyresNext,
             &[
@@ -249,24 +541,8 @@ pub(super) const PT: Assuntos = Assuntos {
             &[
                 QUE_PNEUS,
                 &[
-                    "tenho",
-                    "temos",
-                    "levo",
-                    "estou",
-                    "to",
-                    "vou",
-                    "ando",
-                    "montados",
-                    "postos",
-                    "usando",
-                    "a usar",
-                    "tem o da frente",
-                    "tem o de tras",
-                    "tem o carro",
-                    "usa o da frente",
-                    "usa o de tras",
-                    "leva o da frente",
-                    "leva o de tras",
+                    "tenho", "temos", "levo", "estou", "to", "vou", "ando", "montados", "postos",
+                    "usando", "a usar",
                 ],
             ],
         )
@@ -279,6 +555,32 @@ pub(super) const PT: Assuntos = Assuntos {
             "temperatura",
             "perder",
             "perco",
+        ])
+        .antes()
+        .do_carro(),
+        // "Quantas voltas **ainda** têm estes pneus?": as que faltam, e não as que já fizeram.
+        regra(
+            Question::TyresLast,
+            &[
+                &["quantas voltas"],
+                &["pneu", "pneus", "borracha", "borrachas"],
+                &[
+                    "ainda",
+                    "ate ao fim",
+                    "ate o fim",
+                    "ate ao final",
+                    "ate o final",
+                    "de vida",
+                    "de sobra",
+                    "resta",
+                    "restam",
+                    "sobram",
+                ],
+            ],
+        )
+        .sem(&[
+            "ja fiz", "fiz", "fizeram", "trocar", "troco", "mudar", "mudo", "paragem", "parada",
+            "parar", "paro", "box", "boxes", "janela",
         ])
         .antes()
         .do_carro(),
@@ -301,30 +603,11 @@ pub(super) const PT: Assuntos = Assuntos {
         .antes()
         .do_carro(),
         // --- A paragem.
-        sobre(
-            StopNow,
-            &[
-                SAFETY,
-                &[
-                    "paro",
-                    "paramos",
-                    "parar",
-                    "para",
-                    "entro",
-                    "entramos",
-                    "box",
-                    "boxes",
-                    "pit",
-                    "compensa",
-                    "aproveito",
-                    "aproveitamos",
-                    "aproveitar",
-                    "vale a pena",
-                ],
-            ],
-        )
-        .sem(&["quando", "da frente", "de tras"])
-        .antes(),
+        sobre(NotYet, &[SE_HOUVER]).antes(),
+        sobre(StopNow, &[SAFETY, PARO])
+            .sem(&["quando"])
+            .antes()
+            .do_carro(),
         sobre(
             StopNow,
             &[
@@ -349,7 +632,15 @@ pub(super) const PT: Assuntos = Assuntos {
                 ],
             ],
         )
-        .sem(&["parar de"]),
+        .sem(&["parar de"])
+        .do_carro(),
+        sobre(NotYet, &[SAI_O_SAFETY]),
+        sobre(NotYet, &[SAFETY, &["quantas voltas", "quanto tempo"]]),
+        sobre(OthersStop, &[SAFETY, ELE_PARA]).sem(&[
+            "safety car entrou",
+            "safety car ja entrou",
+            "entrou o safety",
+        ]),
         sobre(
             SafetyCar,
             &[
@@ -361,23 +652,44 @@ pub(super) const PT: Assuntos = Assuntos {
         )
         .sem(&["quando", "danos"]),
         // --- Regras.
+        // (Os avisos do engenheiro são outros: "como é que desligo os avisos?".)
         sobre(
             TrackLimits,
             &[
+                &["avisos", "aviso", "advertencia", "advertencias"],
                 &[
-                    "avisos",
-                    "aviso",
-                    "advertencia",
-                    "advertencias",
+                    "quantos",
+                    "quantas",
+                    "perto",
+                    "tenho",
+                    "temos",
+                    "levo",
+                    "levei",
+                    "tomei",
+                    "apanhei",
+                    "como estou",
+                    "como to",
+                    "como vou",
+                    "como ando",
+                    "como estamos",
+                    "limite",
                     "limites",
-                    "limite de pista",
                 ],
+            ],
+        )
+        .sem(CALAR_AVISOS)
+        .do_carro(),
+        sobre(
+            TrackLimits,
+            &[
+                &["limites", "limite de pista"],
                 &[
                     "quantos", "quantas", "perto", "tenho", "levo", "levei", "tomei", "como",
                     "algum", "alguma", "que",
                 ],
             ],
         )
+        .sem(CALAR_AVISOS)
         .do_carro(),
         sobre(
             TrackLimits,
@@ -396,27 +708,75 @@ pub(super) const PT: Assuntos = Assuntos {
             NotYet,
             &[&["investigado", "investigacao", "sob investigacao"]],
         ),
+        // "Isso dá penalização?": quem o decide é a direção de prova, e "sem penalizações" não o responde.
         sobre(
-            Penalties,
-            &[&[
-                "penalizacao",
-                "penalizacoes",
-                "penalizado",
-                "penalizaram",
-                "penalti",
-                "penaltis",
-                "penalty",
-                "punicao",
-                "punicoes",
-                "punido",
-                "puniram",
-                "sancao",
-                "sancoes",
-            ]],
+            NotYet,
+            &[
+                PENALIZACAO,
+                &[
+                    "isso",
+                    "isto",
+                    "aquilo",
+                    "vou ser",
+                    "vou levar",
+                    "vou apanhar",
+                    "vou tomar",
+                    "vou ter",
+                    "vamos ser",
+                    "vamos levar",
+                    "vao me",
+                    "vao penalizar",
+                    "vao punir",
+                    "vao dar",
+                    "vai dar",
+                    "vai ser",
+                    "pode dar",
+                    "posso ser",
+                    "posso levar",
+                    "posso apanhar",
+                    "posso tomar",
+                    "se cortar",
+                    "se sair",
+                    "se passar",
+                    "arrisco",
+                    "merece",
+                    "merecia",
+                ],
+            ],
         )
-        .sem(&["se cortar", "se sair", "se passar", "por que", "porque"])
+        .sem(&[
+            "tenho", "levei", "apanhei", "tomei", "quantos", "quanto", "por que", "porque",
+        ])
         .do_carro(),
+        sobre(Penalties, &[PENALIZACAO])
+            .sem(&["por que", "porque"])
+            .do_carro()
+            .dele(&[
+                "levei",
+                "apanhei",
+                "tomei",
+                "fui penalizado",
+                "fui punido",
+                "me penalizaram",
+                "penalizaram me",
+                "me puniram",
+                "me deram",
+                "deram me",
+                "tenho penalizacao",
+                "tenho uma penalizacao",
+                "tenho alguma penalizacao",
+                "tenho punicao",
+                "tenho uma punicao",
+                "tenho alguma punicao",
+            ]),
         // --- O tempo e a pista.
+        // "Paro se chover?" não pergunta se vai chover.
+        nada(&[
+            SE_CHOVER,
+            &[
+                "paro", "paramos", "parar", "entro", "entramos", "box", "boxes", "fico", "ficamos",
+            ],
+        ]),
         sobre(
             Rain,
             &[&[
@@ -530,7 +890,9 @@ pub(super) const PT: Assuntos = Assuntos {
             "da frente",
             "de tras",
             "reparticao",
-        ]),
+        ])
+        .do_carro()
+        .dele(&["travo", "freio", "eu", "faco", "uso", "engreno", "devo"]),
         sobre(
             Corner(None),
             &[&[
@@ -679,6 +1041,7 @@ pub(super) const PT: Assuntos = Assuntos {
                 "partiu se alguma coisa",
                 "parti a asa",
                 "parti o bico",
+                "estraguei",
                 "quebrei alguma coisa",
                 "quebrou alguma coisa",
                 "quebrou algo",
@@ -688,7 +1051,16 @@ pub(super) const PT: Assuntos = Assuntos {
             ]],
         )
         .sem(&["curva"])
-        .do_carro(),
+        .do_carro()
+        .dele(&[
+            "tenho dano",
+            "tenho danos",
+            "tenho algum dano",
+            "tenho alguns danos",
+            "fiquei com",
+            "to com dano",
+            "to com danos",
+        ]),
         sobre(
             Damage,
             &[
@@ -728,7 +1100,8 @@ pub(super) const PT: Assuntos = Assuntos {
         .sem(&[
             "perdi", "perco", "perder", "ativa", "aberta", "abro", "abrir", "movel", "curva",
         ])
-        .do_carro(),
+        .do_carro()
+        .dele(MEXO),
         sobre(
             WingSetup,
             &[
@@ -737,10 +1110,19 @@ pub(super) const PT: Assuntos = Assuntos {
             ],
         )
         .sem(&["curva"])
-        .do_carro(),
+        .do_carro()
+        .dele(MEXO),
         sobre(Overtake, &[&["overtake", "drs"]])
             .sem(&["quando a corrida", "curva"])
-            .do_carro(),
+            .do_carro()
+            .dele(&[
+                "tenho overtake",
+                "tenho o overtake",
+                "tenho drs",
+                "tenho o drs",
+                "posso usar",
+                "posso abrir",
+            ]),
         sobre(
             EnergyMode,
             &[
@@ -918,6 +1300,21 @@ pub(super) const PT: Assuntos = Assuntos {
             ],
         )
         .sem(&["parar de", "safety", "sc", "gente"]),
+        // "O Hamilton já parou?"
+        sobre(
+            OthersStop,
+            &[&[
+                "ja parou",
+                "ja foi as boxes",
+                "ja foi pro box",
+                "ja foi ao pit",
+                "ja esta nas boxes",
+                "ja entrou nas boxes",
+                "foi as boxes",
+                "foi pro box",
+            ]],
+        )
+        .sem(&["parar de", "parou de", "chuva", "chover", "gente"]),
         sobre(
             Radio,
             &[&[
@@ -946,6 +1343,34 @@ pub(super) const PT: Assuntos = Assuntos {
         )
         .sem(&["volta", "pneus", "combustivel", "bateria"])
         .livre(),
+        // --- De outro carro: percebe-se, e não se sabe. (Do dele responderam as de cima.)
+        nada(&[PNEUS_E_ENERGIA])
+            .sem(&[
+                "trocar", "trocou", "trocaram", "parou", "pararam", "parar", "para", "boxes",
+                "box", "paragem", "parada",
+            ])
+            .antes()
+            .do_carro()
+            .dele(&[
+                "tenho",
+                "temos",
+                "estou",
+                "to",
+                "os meus",
+                "o meu",
+                "minha bateria",
+                "minha asa",
+            ]),
+        nada(&[DO_CARRO]).do_carro().dele(&[
+            "tenho",
+            "temos",
+            "estou",
+            "to",
+            "os meus",
+            "o meu",
+            "minha bateria",
+            "minha asa",
+        ]),
     ],
     inteiras: &[
         (
@@ -1007,6 +1432,24 @@ pub(super) const PT: Assuntos = Assuntos {
             &["estamos bem", "tudo bem", "esta tudo bem", "ta tudo bem"],
         ),
     ],
+    paro_com_ele: &[
+        "safety car box",
+        "safety car boxes",
+        "ha safety car box",
+        "ha safety car boxes",
+        "tem safety car box",
+        "box com o safety car",
+        "box com safety car",
+        "boxes com o safety car",
+        "box no safety car",
+        "box sob safety car",
+        "sc box",
+        "box com o sc",
+        "vsc box",
+        "box com o vsc",
+        "virtual safety car box",
+        "box com o virtual safety car",
+    ],
     enche: &[
         "ok",
         "engenheiro",
@@ -1053,52 +1496,118 @@ pub(super) const PT: Assuntos = Assuntos {
         "primeira", "segunda", "terceira", "quarta", "quinta", "sexta", "setima", "oitava", "nona",
         "decima",
     ],
+    de_outro: &[
+        "quem",
+        "alguem",
+        "ninguem",
+        "toda a gente",
+        "todo mundo",
+        "a minha frente",
+        "na minha frente",
+        "atras de mim",
+        "minha traseira",
+        "penalizaram o",
+        "penalizaram a",
+        "penalizaram os",
+        "puniram o",
+        "puniram a",
+        "puniram os",
+    ],
+    eu: &[
+        "tenho", "temos", "estou", "estamos", "to", "tou", "vou", "vamos", "ando", "levo", "levei",
+        "uso", "usei", "posso", "fiz", "fiquei", "sinto", "meto", "ponho", "mudo", "mexo",
+        "comigo",
+    ],
+    meus: &["meu", "meus", "minha", "minhas", "nosso", "nossa"],
     de: &["do", "da", "dos", "das"],
-    faz: &["tem", "esta", "ta", "vai", "leva", "levou", "tomou"],
+    artigos: &["o", "a", "os", "as"],
+    faz: &[
+        "tem",
+        "teve",
+        "esta",
+        "estao",
+        "ta",
+        "tao",
+        "vai",
+        "vao",
+        "foi",
+        "foram",
+        "leva",
+        "levou",
+        "tomou",
+        "apanhou",
+        "apanharam",
+        "recebeu",
+        "sofreu",
+        "partiu",
+        "quebrou",
+        "bateu",
+        "ficou",
+        "ficaram",
+        "usa",
+        "trava",
+        "freia",
+        "anda",
+        "cumpriu",
+    ],
     meu: &[
-        "o",
-        "a",
-        "os",
-        "as",
         "um",
         "uma",
-        "meu",
-        "meus",
-        "minha",
-        "minhas",
-        "nosso",
-        "nossa",
         "este",
         "esta",
+        "estes",
+        "estas",
+        "esse",
+        "essa",
+        "esses",
+        "essas",
         "isto",
         "isso",
         "tudo",
         "que",
         "nao",
-        "ja",
         "ainda",
         "tambem",
         "so",
         "la",
         "aqui",
-        "me",
         "se",
+        "ha",
         "carro",
         "motor",
         "caixa",
         "cambio",
+        "velocidades",
         "asa",
         "asas",
         "bico",
+        "nariz",
         "fundo",
+        "assoalho",
         "difusor",
+        "suspensao",
+        "direcao",
+        "carrocaria",
+        "roda",
+        "rodas",
+        "escape",
+        "radiador",
+        "chassis",
+        "lateral",
+        "pontao",
         "frente",
         "tras",
         "dianteira",
+        "dianteiro",
+        "dianteiros",
         "traseira",
+        "traseiro",
+        "traseiros",
         "lado",
         "direita",
+        "direito",
         "esquerda",
+        "esquerdo",
         "pneu",
         "pneus",
         "travao",
@@ -1110,6 +1619,7 @@ pub(super) const PT: Assuntos = Assuntos {
         "pista",
         "asfalto",
         "corrida",
+        "prova",
         "sessao",
         "volta",
         "voltas",
@@ -1118,6 +1628,7 @@ pub(super) const PT: Assuntos = Assuntos {
         "setores",
         "jogo",
         "tempo",
+        "tempos",
         "ritmo",
         "andamento",
         "energia",
@@ -1145,14 +1656,59 @@ pub(super) const PT: Assuntos = Assuntos {
         "estado",
         "chuva",
         "stint",
-        "velocidades",
-        "direcao",
-        "prova",
+        "safety",
+        "car",
+        "sc",
+        "vsc",
+        "virtual",
+        "toque",
+        "acidente",
+        "batida",
+        "fim",
+        "final",
+        "inicio",
         "gente",
+        "malta",
+        "alguma",
+        "algum",
+        "coisa",
+        "algo",
+        "pancada",
+        "embate",
+        "impacto",
+        "choque",
+        "halo",
+        "volante",
+        "turbo",
+        "primeiro",
+        "segundo",
+        "terceiro",
+        "ultimo",
+        "ultima",
+        "proximo",
+        "proxima",
+        "melhor",
+        "pior",
+        "outra",
+        "novo",
+        "nova",
+        "atual",
+        "equipa",
+        "equipe",
+        "engenheiro",
         "bem",
+        "mal",
         "voce",
         "tu",
         "tal",
+        "mesmo",
+        "mesma",
+        "mais",
+        "menos",
+        "par",
+        "nivel",
+        "valor",
+        "numero",
     ],
     faz_antes: false,
 };

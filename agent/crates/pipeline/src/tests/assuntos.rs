@@ -580,3 +580,102 @@ fn a_question_never_changes_the_stop() {
         assert_eq!(pedida(&e), Some(3), "{t}");
     }
 }
+
+/// O que o jogo deixou de mandar há mais de 5 segundos já não se diz: a asa podia estar trocada entretanto.
+#[test]
+fn what_stopped_arriving_is_no_longer_a_fact() {
+    const PASSA_MS: u64 = 6_000;
+    // O `damage` traz os danos, o `car_status` a repartição e o modo de energia, o `car_setups` as asas e o
+    // diferencial.
+    type Caso = (&'static str, fn() -> Vec<u8>);
+    let casos: [Caso; 5] = [
+        (PERGUNTAS[1], || damage(0, 0.0)),
+        (PERGUNTAS[21], || car_status(16, 6, 100.0, 1.0)),
+        (PERGUNTAS[16], || car_status(16, 6, 100.0, 1.0)),
+        (PERGUNTAS[14], || car_setups(31)),
+        (PERGUNTAS[22], || car_setups(31)),
+    ];
+    for (t, pacote) in casos {
+        let mut e = em(3, 1_000.0, |e| e.cena.bateria = Some((2.0, 1, false)));
+        manda(&mut e, pacote(), |pk| {
+            if let Packet::CarStatus(c) = pk {
+                c.cars[0].front_brake_bias = 57;
+            }
+        });
+        assert_ne!(ve(&mut e, t), SEM_DADO, "{t}");
+        // Os outros pacotes continuam a chegar.
+        e.now += PASSA_MS;
+        voltas(&mut e, 3, |_| ());
+        sessao(&mut e, |_| ());
+        assert_eq!(ve(&mut e, t), SEM_DADO, "{t}");
+    }
+}
+
+/// O que é de outro carro não se responde com o do piloto: com a asa dele partida, uma penalização dele e a altura
+/// boa para ele parar, nada disso se ouve quando pergunta por outro.
+#[test]
+fn a_question_about_another_car_never_gets_the_drivers_facts() {
+    let mut e = em(6, 1_000.0, |e| {
+        (e.cena.asa, e.cena.janela) = (30, (8, 11));
+    });
+    sessao(&mut e, |s| {
+        (s.pit_stop_window_ideal_lap, s.pit_stop_window_latest_lap) = (8, 11);
+        s.safety_car_status = 1;
+    });
+    voltas(&mut e, 6, |c| c[0].penalties_s = 5);
+    // Perguntado por ele, é isto que se ouve.
+    assert_eq!(pede(&mut e, "Tenho danos?").0, FRONT_WING);
+    assert_eq!(pede(&mut e, "Tenho alguma penalização?").0, PENALTY_5S);
+    assert_eq!(pede(&mut e, "Paro com o Safety Car?").0, SC_PIT);
+    for t in [
+        "O carro à minha frente tem danos?",
+        "O Hamilton partiu a asa?",
+        "Quem foi penalizado?",
+        "O Verstappen foi penalizado?",
+        "Alguém tem penalização?",
+        "Quem vai parar com o Safety Car?",
+        "O da frente vai parar com o Safety Car?",
+    ] {
+        let (diz, ecra) = pede(&mut e, t);
+        assert!(
+            ![FRONT_WING, PENALTY_5S, SC_PIT, NOT_UNDERSTOOD].contains(&diz.as_str()),
+            "{t}: {diz}"
+        );
+        assert!(
+            !ecra.contains("30 %") && !ecra.contains("5 s"),
+            "{t}: {ecra}"
+        );
+    }
+}
+
+/// Uma ordem com uma pergunta: pede-se para repetir. Responder só à pergunta deixava-o a pensar que a paragem estava
+/// pedida.
+#[test]
+fn an_order_with_a_question_is_asked_again() {
+    let mut e = em(3, 400.0, |e| e.cena.janela = (10, 13));
+    for t in [
+        "Vou às boxes e que pneus ponho?",
+        "Vou às boxes que pneus ponho?",
+        "Vou parar na próxima volta e vai chover?",
+    ] {
+        assert_eq!(pede(&mut e, t).0, NOT_UNDERSTOOD, "{t}");
+        assert_eq!(e.p.paragem().and_then(|p| p.pedida), None, "{t}");
+    }
+    // Esta não pergunta nada: manda, e diz porquê. Sem dizer a volta, é a da janela.
+    pede(&mut e, "Tenho danos e vou às boxes.");
+    assert_eq!(e.p.paragem().and_then(|p| p.pedida), Some(10));
+}
+
+/// "Overtake disponível." é um convite a atacar: como o aviso, não se ouve com Safety Car. "Overtake indisponível."
+/// não convida a nada, e ouve-se sempre.
+#[test]
+fn only_an_available_overtake_waits_for_a_clear_track() {
+    let t = PERGUNTAS[15];
+    let com = |tem: bool| {
+        let mut e = em(3, 1_000.0, |e| e.cena.bateria = Some((2.0, 1, tem)));
+        sessao(&mut e, |s| s.safety_car_status = 1);
+        pede(&mut e, t)
+    };
+    assert_eq!(com(true).0, VER_PAINEL);
+    assert_eq!(com(false).0, OVERTAKE_FECHADO);
+}

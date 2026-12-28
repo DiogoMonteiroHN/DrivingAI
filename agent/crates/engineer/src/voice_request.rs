@@ -28,13 +28,17 @@ mod assuntos;
 mod eco;
 mod falas;
 mod formas;
+mod juntas;
 mod parecido;
+#[cfg(test)]
+mod testes_de_quem;
 #[cfg(test)]
 mod testes_ouvido;
 #[cfg(test)]
 mod testes_perguntas;
 mod trocas;
 
+use assuntos::Nomes;
 pub use assuntos::Subject;
 use falas::{Palavra, Paragem, Pergunta};
 
@@ -588,6 +592,15 @@ fn e_da_corrida(r: &VoiceRequest) -> bool {
 
 /// O que ele pediu, à letra. `None`: não se percebe.
 fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
+    a_letra(heard, lingua, true)
+}
+
+/// O mesmo, sem os outros [`assuntos`]: os pedidos e as perguntas de sempre.
+fn de_sempre(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
+    a_letra(heard, lingua, false)
+}
+
+fn a_letra(heard: &str, lingua: Lingua, outros: bool) -> Option<VoiceRequest> {
     let t = normalize(heard);
     let portuguese = matches!(lingua, Lingua::PtPt | Lingua::PtBr);
     let words: Vec<&str> = t.split(' ').collect();
@@ -640,7 +653,7 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
     // "Quero saber dos pneus" é isso; "quero saber como estão os pneus" não.
     let sobre_falar = !temas::calar(heard, lingua).is_empty()
         || !temas::ligar(heard, lingua).is_empty() && !falas::quer_saber(&words, lingua);
-    if !sobre_falar && let Some(r) = race_request(heard, lingua, question) {
+    if !sobre_falar && let Some(r) = race_request(heard, lingua, question, outros) {
         // "Repete" e os pedidos da tabela são mais certos do que uma pergunta que só se parece com elas.
         return Some(match (found, r) {
             // "A melhor volta dele" não é a do piloto.
@@ -673,7 +686,10 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
         return Some(VoiceRequest::Free(t));
     }
     // Só agora: nenhuma destas perguntas tira o lugar a um pedido.
-    if !sobre_falar && let Some(r) = outro_assunto(heard, lingua, question, false) {
+    if outros
+        && !sobre_falar
+        && let Some(r) = outro_assunto(heard, lingua, question, false)
+    {
         return Some(r);
     }
     // "Box não tem pneus": respondia-se "Entendido.", e ele ficava a pensar que era à paragem.
@@ -745,12 +761,13 @@ fn com_pausas(heard: &str, lingua: Lingua) -> Vec<(String, bool)> {
 }
 
 /// Um pedido de paragem ou uma pergunta sobre a corrida.
-fn race_request(heard: &str, lingua: Lingua, question: bool) -> Option<VoiceRequest> {
+fn race_request(heard: &str, lingua: Lingua, question: bool, outros: bool) -> Option<VoiceRequest> {
     let palavras = com_pausas(heard, lingua);
     let pede = da_paragem(&palavras, lingua);
     // "Há Safety Car, paro?", "que pneus ponho na paragem?": é mais do que perguntar quando para. Sem o ponto de
     // interrogação, um pedido para parar é sempre um pedido.
-    if (question || matches!(pede, None | Some(Paragem::Duvida)))
+    if outros
+        && (question || matches!(pede, None | Some(Paragem::Duvida)))
         && let Some(r) = outro_assunto(heard, lingua, question, true)
     {
         return Some(r);
@@ -789,33 +806,35 @@ impl From<Pergunta> for VoiceRequest {
 
 /// Uma pergunta sobre um dos outros [`assuntos`]. `antes`: só o que as perguntas de sempre percebiam mal.
 fn outro_assunto(heard: &str, lingua: Lingua, question: bool, antes: bool) -> Option<VoiceRequest> {
+    let heard = &parou_e_entrou(heard, lingua);
     let palavras = com_pausas(heard, lingua);
-    let r = assuntos::pergunta(&com_pausa(&palavras), lingua, question, antes)?;
-    (!manda_antes(heard, lingua)).then(|| r.into())
+    let nomes = Nomes::de(heard);
+    let r = assuntos::pergunta(&com_pausa(&palavras), lingua, question, antes, &nomes)?;
+    // "¿Entro si llueve?": não se sabe se manda parar, e por isso também não se responde a outra coisa.
+    let se_para = matches!(
+        r,
+        Pergunta::Sobre(Question::Other(Subject::StopNow)) | Pergunta::OutroCarro
+    );
+    let duvida = !se_para && da_paragem(&palavras, lingua) == Some(Paragem::Duvida);
+    (!duvida && !juntas::manda_tambem(heard, &palavras, lingua, question, r)).then(|| r.into())
 }
 
-/// "**Vou às boxes**, que pneus ponho?", "**cala-te**, vai chover?": o ponto de interrogação é só da última parte, e a
-/// outra é uma ordem. Responder à pergunta era deixar cair a ordem sem o dizer: pede-se ao piloto para repetir, como
-/// até aqui.
-fn manda_antes(heard: &str, lingua: Lingua) -> bool {
-    use VoiceRequest::{Ask, AskOtherCar, Complaint, HowToStop, Unknown, UnsureStop};
-    let partes: Vec<&str> = heard
-        .split_inclusive([',', '.', ';', ':', '!', '?', '…', '\n'])
-        .collect();
-    let ordem = |r: VoiceRequest| {
-        !matches!(
-            r,
-            Ask(_) | AskOtherCar | HowToStop | Complaint { .. } | Unknown | UnsureStop
-        )
-    };
-    // "Si paro ahora, ¿en qué posición salgo?": sem o acento de "sí", é uma condição.
-    let condicao =
-        |p: &str| lingua == Lingua::EsEs && p.trim_start().to_lowercase().starts_with("si ");
-    partes.len() > 1
-        && partes
-            .iter()
-            .filter(|p| !p.ends_with('?') && !condicao(p))
-            .any(|p| certo(p, lingua).is_some_and(ordem))
+/// "¿Hamilton **paró**?", "¿**entró** el Safety Car?": sem o acento eram "paro" e "entro", que são do piloto.
+fn parou_e_entrou(heard: &str, lingua: Lingua) -> Cow<'_, str> {
+    let troca = [
+        ("paró", "ha parado"),
+        ("Paró", "Ha parado"),
+        ("entró", "ha entrado"),
+        ("Entró", "Ha entrado"),
+        ("aprovechó", "ha aprovechado"),
+    ];
+    if lingua != Lingua::EsEs || !troca.iter().any(|(de, _)| heard.contains(de)) {
+        return Cow::Borrowed(heard);
+    }
+    let heard = troca
+        .iter()
+        .fold(heard.to_string(), |t, (de, para)| t.replace(de, para));
+    Cow::Owned(heard)
 }
 
 /// "A tua melhor volta foi a volta 3: 1:23,456." — dita com pedaços gravados
