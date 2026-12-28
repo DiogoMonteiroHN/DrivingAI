@@ -1,8 +1,8 @@
-//! Os conselheiros de corrida: prioridades do stint, energia, pneus, aderência e o que o piloto pede ao
-//! rádio ([`crate::pedidos`]). Cada um vive no seu ficheiro e só escreve os momentos de que precisa
-//! ([`Conselheiro`]); aqui fica o que é comum: quem é chamado e quando, as ordens em vigor, o que volta a
-//! quem o criou por não se ter ouvido, o que uma resposta já disse, e a sombra (o que se mede e guarda no
-//! PC, sem falar).
+//! Os conselheiros de corrida: prioridades do stint, energia, pneus, aderência, a chamada às boxes e o que o
+//! piloto pede ao rádio ([`crate::pedidos`]). Cada um vive no seu ficheiro e só escreve os momentos de que
+//! precisa ([`Conselheiro`]); aqui fica o que é comum: quem é chamado e quando, as ordens em vigor, o que
+//! volta a quem o criou por não se ter ouvido, o que uma resposta já disse, e a sombra (o que se mede e guarda
+//! no PC, sem falar). Se um rebentar, só esse se cala ([`rede`]).
 //!
 //! Tudo isto só fala em corrida ([`Pipeline::em_corrida`]): cada conselheiro tem de o perguntar.
 
@@ -21,19 +21,25 @@ use drivingai_engineer::{
 use drivingai_telemetry_f1::Packet;
 
 use crate::especialistas::{ASA, COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMPERATURA};
-use crate::pedidos::{Pedidos, e_resposta};
+use crate::pedidos::{BOX, Pedidos, e_resposta};
 use crate::{PLANO_CHUVA, PLANO_JANELA, PLANO_SC, PLANO_ULTIMA, Pipeline, pneu_mais_gasto};
 
 mod aderencia;
+mod boxes;
 mod energia;
 mod pneus;
 mod prioridades;
+mod rede;
 
+pub(crate) use boxes::PLANO_VOLTA;
+#[cfg(test)]
+pub(crate) use boxes::{JANELA_DEPOIS, TROCA_SEM_PARAGEM};
 pub(crate) use energia::da_bateria;
 pub use pneus::CarroNaJanela;
 #[cfg(test)]
 pub(crate) use pneus::LEVANTOU;
 pub(crate) use pneus::{CHEGA, LEVANTAR, SAIDA};
+pub(crate) use rede::Quem;
 
 /// O que um conselheiro faz em cada momento. Por omissão, nada. Guarda o que precisa nele próprio, e
 /// enquanto corre está fora do [`Pipeline`] que recebe.
@@ -82,7 +88,9 @@ pub(crate) struct Conselheiros {
     energia: energia::Energia,
     pneus: pneus::Pneus,
     aderencia: aderencia::Aderencia,
+    pub(crate) boxes: boxes::Boxes,
     pub(crate) pedidos: Pedidos,
+    pub(crate) rede: rede::Rede,
     /// O que já se mandou fazer e ainda vale.
     pub(crate) ordens: Orders,
     /// Quando o piloto ouviu "Poupa os pneus" ou "Cuidado com a traseira na saída das curvas lentas": a
@@ -102,24 +110,29 @@ pub(crate) struct Conselheiros {
     pub(crate) sem_regras: bool,
 }
 
-/// Chama os cinco conselheiros, sempre pela mesma ordem.
+/// Chama os seis conselheiros, sempre pela mesma ordem. O que rebentar cala-se, e os outros seguem
+/// ([`Pipeline::chama`]).
 macro_rules! cada_um {
     ($p:ident, $momento:ident $(, $arg:expr)*) => {{
         #[cfg(test)]
         {
             *$p.conselheiros.chamadas.entry(stringify!($momento)).or_default() += 1;
         }
-        cada_um!(@ $p, prioridades, $momento $(, $arg)*);
-        cada_um!(@ $p, energia, $momento $(, $arg)*);
-        cada_um!(@ $p, pneus, $momento $(, $arg)*);
-        cada_um!(@ $p, aderencia, $momento $(, $arg)*);
-        cada_um!(@ $p, pedidos, $momento $(, $arg)*);
+        cada_um!(@ $p, Prioridades, prioridades, $momento $(, $arg)*);
+        cada_um!(@ $p, Energia, energia, $momento $(, $arg)*);
+        cada_um!(@ $p, Pneus, pneus, $momento $(, $arg)*);
+        cada_um!(@ $p, Aderencia, aderencia, $momento $(, $arg)*);
+        cada_um!(@ $p, Boxes, boxes, $momento $(, $arg)*);
+        cada_um!(@ $p, Pedidos, pedidos, $momento $(, $arg)*);
     }};
-    (@ $p:ident, $quem:ident, $momento:ident $(, $arg:expr)*) => {{
-        let mut c = std::mem::take(&mut $p.conselheiros.$quem);
-        c.$momento($p $(, $arg)*);
-        $p.conselheiros.$quem = c;
-    }};
+    (@ $p:ident, $quem:ident, $campo:ident, $momento:ident $(, $arg:expr)*) => {
+        $p.chama(
+            Quem::$quem,
+            stringify!($momento),
+            |c| &mut c.$campo,
+            |c, p| c.$momento(p $(, $arg)*),
+        )
+    };
 }
 
 impl Conselheiros {
@@ -131,22 +144,30 @@ impl Conselheiros {
 
     /// Onde o piloto perde tempo nas últimas voltas.
     pub(crate) fn onde_perde(&self) -> Option<Losses> {
-        self.prioridades.onde_perde()
+        let c = &self.prioridades;
+        self.rede.le(Quem::Prioridades, || c.onde_perde())?
     }
 
     /// A curva que ele ouviu há menos de uma volta que lhe custou tempo, e quanto (ms).
     pub(crate) fn acabou_de_perder(&self, p: &Pipeline) -> Option<(u8, f32)> {
-        self.prioridades.acabou_de_perder(p)
+        let c = &self.prioridades;
+        self.rede.le(Quem::Prioridades, || c.acabou_de_perder(p))?
     }
 
     /// O que se pede agora na curva da prioridade (PT-PT), se se pode pedir.
     pub(crate) fn o_que_fazer(&self, p: &Pipeline) -> Option<String> {
-        self.prioridades.o_que_fazer(p)
+        let c = &self.prioridades;
+        self.rede.le(Quem::Prioridades, || c.o_que_fazer(p))?
     }
 
     /// Dos pneus, o que se mandou foi ter cuidado com a traseira, e não poupá-los.
     pub(crate) fn ordem_e_da_traseira(&self) -> bool {
         self.poupa_pneus.is_some_and(|p| p.traseira)
+    }
+
+    /// Este rebentou nesta sessão, e já não se chama.
+    pub(crate) fn desligado(&self, quem: Quem) -> bool {
+        self.rede.desligado(quem)
     }
 }
 
@@ -174,6 +195,7 @@ impl Pipeline {
     }
 
     pub(crate) fn conselheiros_pacote(&mut self, p: &Packet, now_ms: u64) {
+        self.arruma_quem_rebentou();
         if matches!(p, Packet::CarDamage(_)) {
             self.ver_pneus_novos();
         }
@@ -204,6 +226,20 @@ impl Pipeline {
         cada_um!(self, ouvida, m, now_ms);
     }
 
+    /// A frase que ele cortou para perguntar diz-se do princípio: já conta como ouvida, mas a resposta que diz o
+    /// mesmo, à espera da vez, era ouvi-lo duas vezes seguidas.
+    pub(crate) fn ouviu_outra_vez(&mut self, m: &Message) {
+        if e_resposta(&m.key) {
+            return;
+        }
+        let fila = self.arbiter.pending().iter();
+        let iguais = fila.filter(|x| e_resposta(&x.key) && x.text == m.text);
+        let chaves: Vec<String> = iguais.map(|x| x.key.clone()).collect();
+        for k in chaves {
+            self.ja_ouvida(&k);
+        }
+    }
+
     /// O piloto já ouviu o mesmo que a frase com esta chave lhe ia dizer: sai da fila, e não volta a quem a
     /// criou.
     pub(crate) fn ja_ouvida(&mut self, chave: &str) {
@@ -230,9 +266,9 @@ impl Pipeline {
         if fila.any(|m| m.key == STINT && m.text == texto) {
             return true;
         }
-        let pedidos = &self.conselheiros.pedidos;
-        let para = pedidos.volta_em_que_para(self.corrida.lap);
-        let pede = self.stint().asks(&self.inicio_da_volta(para));
+        let pede = self
+            .stint()
+            .asks(&self.inicio_da_volta(self.volta_da_paragem()));
         let dizia = |c: StintCall| {
             c.text() == texto
                 && !self.prefs.is_muted(Topic::Tyres)
@@ -314,7 +350,7 @@ impl Pipeline {
             }
             ANNOUNCE_KEY | CONFIRM_KEY | SLIP_KEY => {}
             k if k.starts_with(CORNER_KEY) => {}
-            LEVANTAR | CHEGA | SAIDA => {}
+            LEVANTAR | CHEGA | SAIDA | PLANO_VOLTA | BOX => {}
             k if da_bateria(k) => {}
             _ => volta = false,
         }
@@ -331,12 +367,19 @@ impl Pipeline {
         if let Some(&serve) = c.serve.get(chave) {
             return Some(serve);
         }
-        c.prioridades
-            .ainda_serve(self, chave)
-            .or_else(|| c.energia.ainda_serve(self, chave))
-            .or_else(|| c.pneus.ainda_serve(self, chave))
-            .or_else(|| c.aderencia.ainda_serve(self, chave))
-            .or_else(|| c.pedidos.ainda_serve(self, chave))
+        // Os pedidos antes das boxes: "Box nesta volta." é o lembrete dele ou, se não pediu, a ordem.
+        self.pergunta_a(Quem::Prioridades, chave, || {
+            c.prioridades.ainda_serve(self, chave)
+        })
+        .or_else(|| self.pergunta_a(Quem::Energia, chave, || c.energia.ainda_serve(self, chave)))
+        .or_else(|| self.pergunta_a(Quem::Pneus, chave, || c.pneus.ainda_serve(self, chave)))
+        .or_else(|| {
+            self.pergunta_a(Quem::Aderencia, chave, || {
+                c.aderencia.ainda_serve(self, chave)
+            })
+        })
+        .or_else(|| self.pergunta_a(Quem::Pedidos, chave, || c.pedidos.ainda_serve(self, chave)))
+        .or_else(|| self.pergunta_a(Quem::Boxes, chave, || c.boxes.ainda_serve(self, chave)))
     }
 
     pub(crate) fn conselheiros_flashback(&mut self, volta: u8, d: f32) {
@@ -352,6 +395,7 @@ impl Pipeline {
 
     /// Sessão nova. O que a sombra já mediu fica por ler.
     pub(crate) fn conselheiros_sessao_nova(&mut self) {
+        self.liga_todos();
         cada_um!(self, sessao_nova);
         self.conselheiros.ordens = Orders::default();
         (

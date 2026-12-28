@@ -29,6 +29,7 @@ pub mod speech;
 pub mod spotter;
 pub mod steward;
 pub mod stint;
+pub mod stop_orders;
 pub mod summary;
 pub mod target;
 pub mod team;
@@ -62,6 +63,7 @@ pub use race_follow::{RaceFollow, RaceNow};
 pub use shadow::{ShadowLine, Voice};
 pub use speech::corrida::Manda;
 pub use stint::{Gap, LapStart, Stint, StintCall, StintView};
+pub use stop_orders::{StopHeard, StopOrders};
 pub use summary::{
     LapFacts, RaceInfo, StartTyre, challenge_briefing, race_plan, session_summary, spoken_time,
     spoken_time_in,

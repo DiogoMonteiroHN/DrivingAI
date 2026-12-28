@@ -6,7 +6,8 @@
 //! engenheiro, ruído). Nenhuma vem de um piloto.
 //!
 //! São as únicas trocas que valem para ordens, e só quando a frase inteira fica uma frase de paragem: "Fox na
-//! próxima volta" é "box na próxima volta"; "gosto desta fox" não é nada.
+//! próxima volta" é "box na próxima volta"; "gosto desta fox" não é nada. Os modos têm uma lista à parte, ainda
+//! mais fechada: ver [`modo`].
 //!
 //! **O que ficou de fora de propósito**, por também se dizer numa corrida: "foco na próxima volta" (era "box"),
 //! "hit this lap" (era "pit"), "vos en la próxima vuelta" (era "box"), "para na próxima volta" (era "paro").
@@ -153,6 +154,17 @@ const EN: Trocas = Trocas {
         ("the ties", "the tyres"),
     ],
 };
+
+/// O modo que se ouviu escrito com outra palavra, só se a frase inteira for essa, letra a letra: "estou todo atacado"
+/// não é um modo. Com ruído, em gravações de teste de 28/12/2026: "modo culpar pneus" saiu em três; "modo atacado"
+/// em uma só, mas no Windows, onde a app corre.
+pub(super) fn modo(frase: &str, lingua: Lingua) -> Option<&'static str> {
+    match (lingua, frase) {
+        (Lingua::PtPt | Lingua::PtBr, "modo atacado") => Some("modo atacar"),
+        (Lingua::PtPt | Lingua::PtBr, "modo culpar pneus") => Some("modo poupar pneus"),
+        _ => None,
+    }
+}
 
 /// A frase com as palavras certas; `None` se não tem nenhuma das trocadas, ou se só tem dessas e não chegam.
 /// `palavras`: cada uma com a pausa que havia antes dela. `pergunta`: também com as que só valem para perguntas.

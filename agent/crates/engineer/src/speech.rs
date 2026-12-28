@@ -396,6 +396,8 @@ pub fn in_catalog(id: &str) -> bool {
         "fuel.laps" => step(1, 60, 1),
         "gap.ahead" | "gap.behind" => step(1, 100, 1),
         "rain.in" => crate::conditions::MINUTOS_GRAVADOS.contains(&u8::try_from(n).unwrap_or(0)),
+        // Temperatura da pista, a quem pergunta.
+        "track.temp" => step(10, 60, 1),
         // Tempo de volta dito (volta-alvo): minutos 1 a 9, segundos 0 a 59, algarismos.
         "time.min" => step(1, 9, 1),
         "time.sec" => n <= 59,

@@ -1,11 +1,11 @@
 //! O que os testes com o modelo a sério partilham: onde ele está e as frases gravadas.
 //!
-//! O modelo (485 MB, fora do git) procura-se em `DRIVINGAI_STT_MODEL` ou em
+//! O modelo (415 MB, fora do git) procura-se em `DRIVINGAI_STT_MODEL` ou em
 //! `agent/target/stt-modelo/`. Para o ter, na pasta `agent`:
 //!
 //! ```text
 //! mkdir -p target/stt-modelo
-//! curl -L -o target/stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M.gguf <MODEL.url>
+//! curl -L -o target/stt-modelo/parakeet-tdt-0.6b-v3-Q4_K_M-leve.gguf <MODEL.url>
 //! ```
 //!
 //! Sem ele, os testes avisam e não correm. No GitHub Actions

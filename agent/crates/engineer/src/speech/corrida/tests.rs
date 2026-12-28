@@ -24,8 +24,12 @@ fn textos(tabela: &[Frase]) -> Vec<String> {
     let mut out = Vec::new();
     for f in tabela {
         if f.0.contains("{}") {
-            let ate = if f.0.contains("volta {}") { 60 } else { 30 };
-            out.extend((1..=ate).map(|n| com_numero(f.0, n)));
+            let numeros = match f.0 {
+                TEMPERATURA_DA_PISTA => 10..=60,
+                t if t.contains("volta {}") => 1..=60,
+                _ => 1..=30,
+            };
+            out.extend(numeros.map(|n| com_numero(f.0, n)));
         } else {
             out.push(f.0.to_string());
         }
@@ -69,6 +73,12 @@ fn every_combination_has_its_pieces_and_its_mark() {
             ],
             Conduzir,
         ),
+        (
+            "Overtake indisponível.",
+            &["energy.overtake_unavailable"],
+            Nada,
+        ),
+        ("Pista a 34 graus.", &["track.temp.34"], Nada),
         (
             "Volta ao modo de energia médio.",
             &["energy.medium"],

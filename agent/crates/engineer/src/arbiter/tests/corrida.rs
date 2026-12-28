@@ -62,6 +62,36 @@ fn a_phrase_only_starts_if_it_ends_before_the_braking() {
     assert_eq!(said(d).as_deref(), Some("comprida"));
 }
 
+/// "Box nesta volta.", por iniciativa do engenheiro: espera um pouco por um sítio onde caiba, e depois sai como
+/// as outras frases importantes. Fora de corrida não espera.
+#[test]
+fn an_order_that_is_not_safety_waits_a_little_for_a_place_where_it_fits() {
+    let p = DriverPrefs::default();
+    let ordem = |ms| {
+        let mut m = dura("ordem", 1_000, Priority::High, 0).when_it_fits(ms);
+        m.expires_ms = 90_000;
+        m
+    };
+    let quando = |ms, s: DrivingState, falta| {
+        let mut a = arbitro();
+        a.push(ordem(ms), &p);
+        a.poll_at(s, &faltam(falta), &p).is_some()
+    };
+    assert!(!quando(10_000, em_corrida(9_999), 1_300));
+    assert!(quando(10_000, em_corrida(10), 1_301), "cabe");
+    assert!(quando(10_000, em_corrida(10_000), 1_300), "já esperou");
+    assert!(quando(10_000, st(10), 1_300), "treino");
+    assert!(quando(0, em_corrida(10), 1_300), "as outras importantes");
+    let na_curva = DrivingState {
+        in_corner: true,
+        ..em_corrida(20_000)
+    };
+    assert!(
+        !quando(10_000, na_curva, 1_300),
+        "nem então dentro de uma curva"
+    );
+}
+
 #[test]
 fn it_leaves_more_room_when_the_car_gets_there_sooner() {
     let p = DriverPrefs::default();

@@ -5,6 +5,8 @@ use drivingai_engineer::PttEvent;
 use std::time::Duration;
 
 mod a_tempo;
+mod assuntos;
+mod boxes;
 mod cenas;
 mod conselheiros;
 mod corrida_inteira;
@@ -24,6 +26,7 @@ mod pedidos_e_pneus;
 mod pneus;
 mod prioridades;
 mod radio;
+mod rede;
 
 const LEN: f32 = 4000.0;
 const VMAX: f32 = 300.0 / 3.6;
@@ -2087,7 +2090,9 @@ fn race_plan_is_followed_on_track_after_the_start() {
     let mut p = Pipeline::new(LiveHub::new(), DriverPrefs::default(), 25);
     on_grid(&mut p, 0.0, 0);
     p.on_datagram(&lights(b"LGOT"), 50);
-    // Volta 12 (a ideal), numa reta: "janela aberta", uma vez.
+    // Volta 12 (a ideal), numa reta: "janela aberta", uma vez. (Só em modo de qualificação: com as regras de
+    // corrida, em vez dela ouve-se a ordem de parar, ver `tests/boxes.rs`.)
+    p.set_driving_mode(Some(DrivingMode::Qualifying));
     let v12 = [
         lap_data(12, 100.0, 0, 0),
         race_session(28, 12, 16),

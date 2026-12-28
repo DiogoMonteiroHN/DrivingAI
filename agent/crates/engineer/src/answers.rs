@@ -17,6 +17,12 @@ use crate::speech::corrida::{
 use crate::stint::{FINE_SLACK_PCT, READING_PCT, REAR_TYRES, SAVE_TYRES, StintCall};
 use crate::voice_request::{NOT_UNDERSTOOD, Question, best_lap_call};
 
+mod assuntos;
+
+pub use assuntos::{
+    Boost, CornerRef, Damage, Forecast, More, OtherStops, Penalties, TyreSet, Weather,
+};
+
 /// Bateria baixa: até isto (%), com a conta do ecrã ao vivo.
 pub const BATTERY_LOW_PCT: f32 = 15.0;
 /// "Bateria a meio": entre estes (%). Fora disto, sem ser baixa nem cheia, tem mais ou menos de metade.
@@ -86,10 +92,18 @@ pub struct Facts {
     /// Janela de paragem do jogo (volta ideal, última).
     pub pit_window: Option<(u8, u8)>,
     pub pit_stops: u8,
+    /// Já parou, e a janela é a da paragem seguinte ([`crate::StopOrders::window`]).
+    pub next_window: bool,
+    /// O engenheiro manda parar nesta volta, sem ele o ter pedido.
+    pub box_now: bool,
     /// Só usou um composto e a regra pede dois: a paragem obrigatória ainda está por fazer.
     pub compound_due: bool,
     /// A volta em que o piloto pediu para parar.
     pub asked_stop: Option<u8>,
+    /// Disse que fica em pista, até mudar de ideias: o engenheiro não o chama.
+    pub stays_out: bool,
+    /// Bandeira vermelha, e a corrida ainda não recomeçou.
+    pub race_stopped: bool,
     /// Já vai no fim da volta: nesta já não dá para entrar nas boxes.
     pub late_in_lap: bool,
     /// Desgaste (%), pela ordem do jogo: trás esquerda, trás direita, frente esquerda, frente direita.
@@ -121,6 +135,15 @@ pub struct Facts {
     pub losses: Option<Losses>,
     /// Ouviu há menos de uma volta que uma curva lhe tinha custado tempo: qual, e os ms que se disseram.
     pub just_lost: Option<(u8, f32)>,
+    /// Danos, chuva, penalizações, setup e o resto do que se pergunta.
+    pub more: More,
+}
+
+impl Facts {
+    /// Já parou, e não se sabe da paragem seguinte: a janela do jogo pode ainda ser a de antes.
+    fn stopped(&self) -> bool {
+        self.pit_stops > 0 && !self.next_window
+    }
 }
 
 /// Uma resposta: o que se ouve (texto em PT-PT, sempre gravado) e o que o ecrã mostra (na língua da
@@ -156,6 +179,7 @@ pub fn answer(q: Question, f: &Facts, recorded: &Recorded, lingua: Lingua) -> An
         Question::Battery => battery(f, lingua),
         Question::WhereLosing => where_losing(f, lingua),
         Question::Race => race(f, lingua),
+        Question::Other(s) => assuntos::reply(s, f, lingua),
     };
     Answer::new(say, screen, recorded)
 }
@@ -207,7 +231,7 @@ pub fn stop(when: Stop, f: &Facts, recorded: &Recorded, lingua: Lingua) -> Answe
                     "Say box if it is this lap.",
                 ],
             );
-            let janela = f.pit_window.filter(|w| w.0 == v && f.pit_stops == 0);
+            let janela = f.pit_window.filter(|w| w.0 == v && !f.stopped());
             let volta = janela.map_or_else(|| na_volta(v), |w| window_text(w, l));
             format!("{volta} {diz}")
         }
@@ -255,10 +279,10 @@ pub fn not_this_lap(next: Option<u8>, recorded: &Recorded, lingua: Lingua) -> An
 /// Perguntou pelos pneus, pelo combustível, pela bateria, pelos tempos ou pela paragem de outro carro.
 pub fn other_car(recorded: &Recorded, lingua: Lingua) -> Answer {
     let t = [
-        "Dos outros carros só sei a distância.",
-        "Dos outros carros só sei a distância.",
-        "De los otros coches solo sé la distancia.",
-        "For the other cars I only know the gap.",
+        "Dos outros carros só sei a distância e as paragens.",
+        "Dos outros carros só sei a distância e as paradas.",
+        "De los otros coches solo sé la distancia y las paradas.",
+        "For the other cars I only know the gap and their stops.",
     ];
     Answer::new(None, escolhe(lingua, t).into(), recorded)
 }
@@ -301,7 +325,8 @@ fn example(q: Question) -> Option<String> {
         Question::Tyres | Question::TyresLast => PNEUS_BEM.into(),
         Question::Battery => BATERIA_A_MEIO.into(),
         Question::WhereLosing => com_numero(PERDESTE_MAIS, 12),
-        Question::Race => return None,
+        // (As dos outros assuntos dependem do que houver para dizer.)
+        Question::Race | Question::Other(_) => return None,
     })
 }
 
@@ -556,7 +581,21 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         };
         return (say, screen);
     }
-    if f.pit_stops > 0 && f.compound_due {
+    // A ordem do engenheiro vale mais do que a janela, que o jogo pode mudar a meio da volta: "Paramos na volta 5."
+    // e "Janela de paragem aberta." diziam-lhe que ainda podia esperar.
+    if f.box_now && !f.late_in_lap {
+        let t = [
+            "A paragem é nesta volta.",
+            "A parada é nesta volta.",
+            "La parada es en esta vuelta.",
+            "The stop is this lap.",
+        ];
+        let janela = f.pit_window.filter(|_| !f.stopped());
+        let janela = janela.map_or_else(String::new, |w| window_text(w, l));
+        let screen = format!("{janela} {}", escolhe(l, t));
+        return (Some(BOX_NESTA_VOLTA.into()), screen.trim_start().into());
+    }
+    if f.stopped() && f.compound_due {
         // Parou por um dano, com o mesmo composto: "Já paraste." soava a paragem feita.
         let t = [
             "Já paraste. Falta usar outro composto.",
@@ -566,7 +605,7 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         ];
         return (None, escolhe(l, t).into());
     }
-    if f.pit_stops > 0 {
+    if f.stopped() {
         // A janela que o jogo dá pode ainda ser a da paragem que já se fez.
         let t = [
             "Já paraste. O jogo não diz a volta da próxima paragem.",
@@ -586,7 +625,27 @@ fn pit_window(f: &Facts, l: Lingua) -> Reply {
         return (None, escolhe(l, t).into());
     };
     let janela = window_text((ideal, latest), l);
+    if f.race_stopped {
+        // Já se mandou toda a gente às boxes: a janela não diz quando se para.
+        let t = [
+            "Bandeira vermelha: corrida parada.",
+            "Bandeira vermelha: corrida parada.",
+            "Bandera roja: carrera parada.",
+            "Red flag: race stopped.",
+        ];
+        return (None, format!("{janela} {}", escolhe(l, t)));
+    }
     if f.lap < ideal {
+        if f.stays_out {
+            // Ninguém o vai chamar nessa volta.
+            let t = [
+                "Disseste que ficas em pista.",
+                "Você disse que fica na pista.",
+                "Has dicho que te quedas en pista.",
+                "You said you are staying out.",
+            ];
+            return (None, format!("{janela} {}", escolhe(l, t)));
+        }
         return (Some(com_numero(PARAMOS_NA_VOLTA, ideal)), janela);
     }
     let (say, estado) = if f.lap <= latest.max(ideal) {

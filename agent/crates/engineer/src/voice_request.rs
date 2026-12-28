@@ -24,14 +24,22 @@ use std::borrow::Cow;
 use crate::Lingua;
 use crate::prefs::{DriverPrefs, PrefChange, Topic, temas};
 
+mod assuntos;
 mod eco;
 mod falas;
 mod formas;
+mod juntas;
 mod parecido;
 #[cfg(test)]
+mod testes_de_quem;
+#[cfg(test)]
 mod testes_ouvido;
+#[cfg(test)]
+mod testes_perguntas;
 mod trocas;
 
+use assuntos::Nomes;
+pub use assuntos::Subject;
 use falas::{Palavra, Paragem, Pergunta};
 
 /// Uma pergunta sobre a corrida. Quem responde é [`crate::answers`].
@@ -52,9 +60,13 @@ pub enum Question {
     WhereLosing,
     /// "Quantas voltas faltam?", "em que lugar estou?"
     Race,
+    /// O resto do que se pergunta numa corrida: danos, chuva, penalizações, setup… ([`Subject::ALL`]).
+    Other(Subject),
 }
 
 impl Question {
+    /// As de sempre, que também se reconhecem mal ouvidas (têm [`formas`]). As outras estão em
+    /// [`Subject::ALL`].
     pub const ALL: [Self; 11] = [
         Self::Fuel,
         Self::GapAhead,
@@ -505,6 +517,9 @@ fn que_caiba(heard: &str) -> Option<Cow<'_, str>> {
 
 /// O que ele quis dizer, se o que se ouviu está mal escrito. `marcada`: com um ponto de interrogação.
 fn mal_ouvido(heard: &str, lingua: Lingua, marcada: bool) -> Option<VoiceRequest> {
+    if let Some(m) = trocas::modo(&normalize(heard), lingua).filter(|_| !marcada) {
+        return Some(VoiceRequest::Command(m));
+    }
     let se_e = pergunta_se_e(heard, lingua);
     let heard = trocas::em_latim(heard);
     let palavras = com_pausas(&heard, lingua);
@@ -555,8 +570,9 @@ fn pergunta_se_e(heard: &str, lingua: Lingua) -> bool {
     }
 }
 
-/// Uma paragem ou uma pergunta sobre a corrida: o que se pode perceber por palavras trocadas. Mudar de modo não,
-/// nem o número de uma volta: onde "box" se ouviu "fox", "volta vinte" ouviu-se "volta 2".
+/// Uma paragem ou uma pergunta sobre a corrida: o que se pode perceber por palavras trocadas. Mudar de modo não
+/// (só pelas frases inteiras de [`trocas::modo`]), nem o número de uma volta: onde "box" se ouviu "fox", "volta
+/// vinte" ouviu-se "volta 2".
 fn e_da_corrida(r: &VoiceRequest) -> bool {
     match r {
         VoiceRequest::BoxOn(l) => *l == StopLap::WindowEnd,
@@ -580,6 +596,15 @@ fn e_da_corrida(r: &VoiceRequest) -> bool {
 
 /// O que ele pediu, à letra. `None`: não se percebe.
 fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
+    a_letra(heard, lingua, true)
+}
+
+/// O mesmo, sem os outros [`assuntos`]: os pedidos e as perguntas de sempre.
+fn de_sempre(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
+    a_letra(heard, lingua, false)
+}
+
+fn a_letra(heard: &str, lingua: Lingua, outros: bool) -> Option<VoiceRequest> {
     let t = normalize(heard);
     let portuguese = matches!(lingua, Lingua::PtPt | Lingua::PtBr);
     let words: Vec<&str> = t.split(' ').collect();
@@ -632,11 +657,13 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
     // "Quero saber dos pneus" é isso; "quero saber como estão os pneus" não.
     let sobre_falar = !temas::calar(heard, lingua).is_empty()
         || !temas::ligar(heard, lingua).is_empty() && !falas::quer_saber(&words, lingua);
-    if !sobre_falar && let Some(r) = race_request(heard, lingua, question) {
+    if !sobre_falar && let Some(r) = race_request(heard, lingua, question, outros) {
         // "Repete" e os pedidos da tabela são mais certos do que uma pergunta que só se parece com elas.
         return Some(match (found, r) {
             // "A melhor volta dele" não é a do piloto.
             (Some(Act::BestLap), VoiceRequest::AskOtherCar) => VoiceRequest::AskOtherCar,
+            // Nem a melhor volta da corrida.
+            (Some(Act::BestLap), r @ VoiceRequest::Ask(Question::Other(_))) => r,
             (Some(a), VoiceRequest::Ask(_) | VoiceRequest::AskOtherCar) => a.into(),
             (_, r) => r,
         });
@@ -662,6 +689,13 @@ fn certo(heard: &str, lingua: Lingua) -> Option<VoiceRequest> {
     if let Some(t) = request {
         return Some(VoiceRequest::Free(t));
     }
+    // Só agora: nenhuma destas perguntas tira o lugar a um pedido.
+    if outros
+        && !sobre_falar
+        && let Some(r) = outro_assunto(heard, lingua, question, false)
+    {
+        return Some(r);
+    }
     // "Box não tem pneus": respondia-se "Entendido.", e ele ficava a pensar que era à paragem.
     let (topic, corner) = complaint(heard, lingua).filter(|_| !duvida_se_para(heard, lingua))?;
     Some(VoiceRequest::Complaint { topic, corner })
@@ -673,14 +707,17 @@ fn duvida_se_para(heard: &str, lingua: Lingua) -> bool {
 }
 
 fn da_paragem(palavras: &[(String, bool)], lingua: Lingua) -> Option<Paragem> {
-    let palavras: Vec<Palavra> = palavras
+    falas::paragem(&com_pausa(palavras), lingua)
+}
+
+fn com_pausa(palavras: &[(String, bool)]) -> Vec<Palavra<'_>> {
+    palavras
         .iter()
-        .map(|(w, pausa)| Palavra {
-            w: w.as_str(),
-            pausa: *pausa,
+        .map(|p| Palavra {
+            w: &p.0,
+            pausa: p.1,
         })
-        .collect();
-    falas::paragem(&palavras, lingua)
+        .collect()
 }
 
 /// A frase sem o que se diz de outro carro: em cada bocado entre pausas, até onde se começa a falar dele. E se
@@ -728,9 +765,18 @@ fn com_pausas(heard: &str, lingua: Lingua) -> Vec<(String, bool)> {
 }
 
 /// Um pedido de paragem ou uma pergunta sobre a corrida.
-fn race_request(heard: &str, lingua: Lingua, question: bool) -> Option<VoiceRequest> {
+fn race_request(heard: &str, lingua: Lingua, question: bool, outros: bool) -> Option<VoiceRequest> {
     let palavras = com_pausas(heard, lingua);
-    match da_paragem(&palavras, lingua) {
+    let pede = da_paragem(&palavras, lingua);
+    // "Há Safety Car, paro?", "que pneus ponho na paragem?": é mais do que perguntar quando para. Sem o ponto de
+    // interrogação, um pedido para parar é sempre um pedido.
+    if outros
+        && (question || matches!(pede, None | Some(Paragem::Duvida)))
+        && let Some(r) = outro_assunto(heard, lingua, question, true)
+    {
+        return Some(r);
+    }
+    match pede {
         // "Cancela?": não se sabe o que quer saber.
         Some(Paragem::Cancela) if question => {}
         // Ainda pode ser outra coisa ([`interpret`]).
@@ -748,10 +794,51 @@ fn race_request(heard: &str, lingua: Lingua, question: bool) -> Option<VoiceRequ
     let words: Vec<&str> = palavras.iter().map(|p| p.0.as_str()).collect();
     match falas::pergunta(&words, lingua, question)? {
         Pergunta::Sobre(Question::LastLap) if pergunta_se_e(heard, lingua) => None,
-        Pergunta::Sobre(q) => Some(VoiceRequest::Ask(q)),
-        Pergunta::OutroCarro => Some(VoiceRequest::AskOtherCar),
-        Pergunta::ComoParar => Some(VoiceRequest::HowToStop),
+        p => Some(p.into()),
     }
+}
+
+impl From<Pergunta> for VoiceRequest {
+    fn from(p: Pergunta) -> Self {
+        match p {
+            Pergunta::Sobre(q) => Self::Ask(q),
+            Pergunta::OutroCarro => Self::AskOtherCar,
+            Pergunta::ComoParar => Self::HowToStop,
+        }
+    }
+}
+
+/// Uma pergunta sobre um dos outros [`assuntos`]. `antes`: só o que as perguntas de sempre percebiam mal.
+fn outro_assunto(heard: &str, lingua: Lingua, question: bool, antes: bool) -> Option<VoiceRequest> {
+    let heard = &parou_e_entrou(heard, lingua);
+    let palavras = com_pausas(heard, lingua);
+    let nomes = Nomes::de(heard);
+    let r = assuntos::pergunta(&com_pausa(&palavras), lingua, question, antes, &nomes)?;
+    // "¿Entro si llueve?": não se sabe se manda parar, e por isso também não se responde a outra coisa.
+    let se_para = matches!(
+        r,
+        Pergunta::Sobre(Question::Other(Subject::StopNow)) | Pergunta::OutroCarro
+    );
+    let duvida = !se_para && da_paragem(&palavras, lingua) == Some(Paragem::Duvida);
+    (!duvida && !juntas::manda_tambem(heard, &palavras, lingua, question, r)).then(|| r.into())
+}
+
+/// "¿Hamilton **paró**?", "¿**entró** el Safety Car?": sem o acento eram "paro" e "entro", que são do piloto.
+fn parou_e_entrou(heard: &str, lingua: Lingua) -> Cow<'_, str> {
+    let troca = [
+        ("paró", "ha parado"),
+        ("Paró", "Ha parado"),
+        ("entró", "ha entrado"),
+        ("Entró", "Ha entrado"),
+        ("aprovechó", "ha aprovechado"),
+    ];
+    if lingua != Lingua::EsEs || !troca.iter().any(|(de, _)| heard.contains(de)) {
+        return Cow::Borrowed(heard);
+    }
+    let heard = troca
+        .iter()
+        .fold(heard.to_string(), |t, (de, para)| t.replace(de, para));
+    Cow::Owned(heard)
 }
 
 /// "A tua melhor volta foi a volta 3: 1:23,456." — dita com pedaços gravados
@@ -792,6 +879,44 @@ mod tests {
 
     fn pt(t: &str) -> VoiceRequest {
         interpret(t, Lingua::PtPt)
+    }
+
+    /// O que o Parakeet escreveu, com ruído, em vez de um modo (gravações de teste, 28/12/2026).
+    #[test]
+    fn modes_heard_as_another_word() {
+        for l in [Lingua::PtPt, Lingua::PtBr] {
+            let ouve = |t| interpret(t, l);
+            assert_eq!(ouve("Modo Atacado."), VoiceRequest::Command("modo atacar"));
+            assert_eq!(
+                ouve("Modo culpar pneus."),
+                VoiceRequest::Command("modo poupar pneus")
+            );
+            // Só a frase inteira, letra a letra: "todo" está a uma letra de "modo".
+            for t in [
+                "Fui atacado na curva três.",
+                "Estou todo atacado.",
+                "O Hamilton está todo atacado.",
+                "Modo atacada.",
+                "Estou em modo atacado.",
+                "Desliga o modo atacado.",
+                "Vou culpar pneus.",
+                "Todo culpar pneus.",
+                "Não quero o modo atacado.",
+                "Modo atacado?",
+                "O da frente está em modo atacado.",
+            ] {
+                let r = ouve(t);
+                assert!(!matches!(r, VoiceRequest::Command(_)), "{l:?} {t:?}: {r:?}");
+            }
+            // Um pedido certo dito ao lado ganha.
+            for (t, quer) in [
+                ("Modo corrida, modo culpar pneus.", "modo corrida"),
+                ("Poupar pneus, modo atacado.", "modo poupar pneus"),
+                ("Mais devagar, modo atacado.", "fala mais devagar"),
+            ] {
+                assert_eq!(ouve(t), VoiceRequest::Command(quer), "{l:?} {t:?}");
+            }
+        }
     }
 
     #[test]

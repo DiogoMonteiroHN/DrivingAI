@@ -8,7 +8,7 @@
 //! - corre com a prioridade normal e numa só thread. Com prioridade abaixo do normal, um jogo que ocupe o
 //!   processador todo podia deixá-lo sem vez durante segundos, e a resposta chegava tarde demais. Ainda não
 //!   se mediu nenhuma das duas num PC com Windows e um jogo a correr;
-//! - quando sai, os mais de 400 MB do modelo voltam todos para o PC.
+//! - quando sai, a memória do modelo (cerca de 110 MB, mais o ficheiro) volta toda para o PC.
 //!
 //! Fala-se com ele pela entrada e pela saída dele (nada de rede, nada no disco). Acaba sozinho
 //! quando a app fecha: a entrada fecha-se com ela.

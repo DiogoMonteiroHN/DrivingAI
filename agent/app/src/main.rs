@@ -16,6 +16,7 @@ mod conta;
 mod desafio_semanal;
 mod desafios;
 mod duelo;
+mod formato;
 mod ouvido;
 mod paragem;
 mod preferencias;

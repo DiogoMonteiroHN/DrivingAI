@@ -29,6 +29,8 @@ ol{margin:0;padding-left:20px}
 ol li{border-top:0;padding:3px 0}
 .aviso{color:var(--ye);margin:8px 0}
 .aviso:empty{margin:0}
+/* O jogo no formato errado: o que fazer lê-se tão bem como o resto. */
+#ajuda.err{color:var(--tx);font-size:14px}
 li .fix{display:block;color:var(--t3);font-size:12px}
 
 /* Temas calados: o nome à esquerda, o botão à direita. */

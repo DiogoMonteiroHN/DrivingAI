@@ -221,6 +221,12 @@ struct Frase<'a> {
     lingua: Lingua,
 }
 
+/// O número escrito em `i`, em algarismos ou por extenso.
+pub(super) fn numero(palavras: &[Palavra], i: usize, f: &DeParar, lingua: Lingua) -> Option<u8> {
+    let w = palavras;
+    Frase { f, w, lingua }.numero(i).map(|(n, _)| n)
+}
+
 /// O piloto quer parar nas boxes, ou já não quer?
 pub(crate) fn paragem(palavras: &[Palavra], f: &DeParar, lingua: Lingua) -> Option<Paragem> {
     let ouvida = Frase {

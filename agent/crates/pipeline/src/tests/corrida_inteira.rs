@@ -8,7 +8,7 @@
 
 use super::radio::dura;
 use super::*;
-use crate::conselheiros::{CHEGA, LEVANTAR, SAIDA};
+use crate::conselheiros::{CHEGA, LEVANTAR, PLANO_VOLTA, SAIDA};
 use crate::especialistas::{COMBUSTIVEL, DESGASTE, DISTANCIA, ELOGIO, STINT, TEMPERATURA};
 use crate::extras_tests::simulador::{Corrida, Opcoes, PerfilErs, Vicio};
 use drivingai_engineer::arbiter::REPLY_WAIT_MS;
@@ -30,6 +30,9 @@ use drivingai_voice::Library;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::RangeInclusive;
 use std::path::Path;
+
+mod estragada;
+mod paragens;
 
 /// Soma de controlo (FNV-1a) de todos os datagramas de uma corrida, e quantos foram.
 fn soma(o: Opcoes) -> (usize, u64) {
@@ -204,12 +207,12 @@ impl Dita {
         self.m.is_repeat()
     }
 
-    /// Conta para as frases da volta. "Janela de paragem aberta." diz-se uma vez por corrida, "Volta de
-    /// saída" uma vez por paragem, e não contam.
+    /// Conta para as frases da volta. "Janela de paragem aberta." diz-se uma vez por corrida, "Paramos na volta
+    /// N." e "Volta de saída" uma vez por paragem, e não contam.
     fn gasta_a_volta(&self) -> bool {
         self.pode_esperar()
             && !self.outra_vez()
-            && ![PLANO_JANELA, SAIDA].contains(&self.m.key.as_str())
+            && ![PLANO_JANELA, PLANO_VOLTA, SAIDA].contains(&self.m.key.as_str())
     }
 }
 
@@ -363,6 +366,8 @@ struct Cena {
     diz: Vec<(u8, f64, Fala)>,
     /// Começa a chover nesta volta (0: não chove).
     chove: u8,
+    /// O jogo muda a janela de paragem no princípio destas voltas.
+    janelas: Vec<(u8, (u8, u8))>,
 }
 
 /// O que se passou em pista, igual para todos os ouvintes.
@@ -385,6 +390,9 @@ impl Cena {
             k += 1;
             let now = (sim.t * 1_000.0) as u64;
             let (volta, d) = sim.onde(0);
+            if let Some(&(_, j)) = self.janelas.iter().rfind(|(v, _)| *v <= volta) {
+                sim.o.janela = j;
+            }
             let mut frame = Vec::with_capacity(9);
             if !luzes && sim.t >= 5.0 {
                 luzes = true;
@@ -581,7 +589,10 @@ fn regras(o: &mut Ouvinte, sem: &Ouvinte, pista: &Pista) {
     //    cima da travagem e mesmo que seja só um conselho ("Com esta chuva, trava mais cedo.").
     for d in &o.ditas {
         let esperou = d.de_ms - d.m.created_ms >= REPLY_WAIT_MS;
-        if d.pode_esperar() || d.m.is_reply() && !esperou {
+        // A ordem de parar, por iniciativa do engenheiro, espera até 10 s por um sítio onde caiba.
+        let ordem = d.m.key == crate::pedidos::BOX && !d.m.is_reply();
+        let ordem = ordem && d.de_ms - d.m.created_ms < 10_000;
+        if d.pode_esperar() || ordem || d.m.is_reply() && !esperou {
             let a_tocar = |t: &&u64| d.de_ms < **t && **t < d.ate_ms;
             let mau = pista.travagens.iter().find(a_tocar);
             assert!(mau.is_none(), "{} a travar aos {mau:?}\n{guiao}", d.m.text);
@@ -741,6 +752,7 @@ fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouv
             (17, 330.0, Q_MELHOR),
         ],
         chove,
+        janelas: Vec::new(),
     };
     let pista = cena.corre(&mut ouvintes);
     let sem = ouvintes.pop().unwrap();
@@ -771,8 +783,9 @@ fn corre_com_chuva(o: Opcoes, chove: u8, mut ouvintes: Vec<Ouvinte>) -> (Vec<Ouv
     (ouvintes, pista)
 }
 
-/// O lembrete sai uma vez, na volta certa e uns segundos depois do pedido; do pedido até às boxes não há
-/// conselhos de ritmo nem de pneus, nem onde levantar o pé. Depois delas, "Volta de saída".
+/// O engenheiro chama-o na volta ideal, e o piloto só para na seguinte. O lembrete do que ele pediu sai uma vez,
+/// na volta certa e uns segundos depois do pedido. Na volta ideal, e do pedido até às boxes, não há conselhos de
+/// ritmo nem de pneus, nem onde levantar o pé. Depois delas, "Volta de saída".
 fn na_volta_da_paragem(o: &Ouvinte) {
     let guiao = o.guiao();
     let dita = |t: &str| {
@@ -783,7 +796,16 @@ fn na_volta_da_paragem(o: &Ouvinte) {
         assert!(d.next().is_none(), "{t} duas vezes\n{guiao}");
         uma
     };
-    let (pedido, lembrete) = (dita(PARAGEM_NO_JOGO), dita(BOX_NESTA_VOLTA));
+    let pedido = dita(PARAGEM_NO_JOGO);
+    let box_: Vec<&Dita> = o
+        .ditas
+        .iter()
+        .filter(|d| d.m.text == BOX_NESTA_VOLTA)
+        .collect();
+    let [ordem, lembrete] = box_[..] else {
+        panic!("{} vezes\n{guiao}", box_.len());
+    };
+    assert_eq!((ordem.volta, ordem.m.is_reply()), (PARA - 1, false));
     assert_eq!((pedido.volta, lembrete.volta), (PARA, PARA), "{guiao}");
     assert!(
         lembrete.m.created_ms >= pedido.m.created_ms + 20_000,
@@ -799,7 +821,8 @@ fn na_volta_da_paragem(o: &Ouvinte) {
     ];
     let mau = o.ditas.iter().find(|d| {
         let conselho = d.m.key.starts_with(CORNER_KEY) || calados.contains(&d.m.key.as_str());
-        conselho && d.volta == PARA && d.paragens == 0 && d.de_ms > pedido.m.created_ms
+        let na_volta = d.volta == PARA && d.paragens == 0 && d.de_ms > pedido.m.created_ms;
+        conselho && (na_volta || d.volta == PARA - 1)
     });
     assert!(mau.is_none(), "{}\n{guiao}", mau.unwrap().m.text);
     let saida = o.ditas.iter().filter(|d| d.m.key == SAIDA);
@@ -1248,6 +1271,7 @@ fn a_short_race_in_each_game() {
             (11, 330.0, Q_BATERIA),
         ],
         chove: 0,
+        janelas: Vec::new(),
     };
     let pista = cena.corre(&mut ouvintes);
     for par in ouvintes.chunks_exact_mut(2) {
