@@ -109,7 +109,49 @@
     "classificacoes": "Classificações",
     "biblioteca": "Biblioteca de setups",
     "beta": "Beta fechada",
-    "avaliacoes": "Avaliações"
+    "avaliacoes": "Avaliações",
+    "primeirosPassos": "Primeiros passos"
+  },
+  "primeirosPassos": {
+    "titulo": "Primeiros passos",
+    "resumo": "Da instalação à primeira volta com o engenheiro.",
+    "passos": [
+      {
+        "titulo": "Instala a app",
+        "texto": "Precisas de um PC com Windows 11. Cria a conta e descarrega a app em \"Os meus PCs\". Se o Windows avisar que não conhece a app, confirma que a descarregaste do nosso site, carrega em \"Mais informações\" e depois em \"Executar mesmo assim\"."
+      },
+      {
+        "titulo": "Liga a app à tua conta",
+        "texto": "Na app, carrega em \"Ligar à minha conta\" e confirma no site o código que aparece."
+      },
+      {
+        "titulo": "Liga o jogo",
+        "texto": "No F1 25, abre Definições > Definições de telemetria. Liga a telemetria UDP, com o endereço 127.0.0.1, a porta 20777 e o formato 2026. Se 2026 não aparecer, falta-te o 2026 Season Pack."
+      },
+      {
+        "titulo": "Escolhe o botão para falar",
+        "texto": "Na app, carrega em \"Escolher botão\" e depois no botão do volante que queres usar. A conduzir, segura-o para falar. Um toque curto repete a última mensagem."
+      },
+      {
+        "titulo": "Vai para a pista",
+        "texto": "O engenheiro fala contigo pelo rádio, nas retas."
+      }
+    ],
+    "problemasTitulo": "Não funciona?",
+    "problemas": [
+      {
+        "titulo": "A app continua à espera do jogo",
+        "texto": "Confirma o endereço, a porta e o formato do passo 3."
+      },
+      {
+        "titulo": "A porta 20777 está ocupada",
+        "texto": "Outra app está a usá-la. Fecha essa app. Depois, no ícone do LapsMate junto ao relógio, escolhe \"Sair\" e abre-o outra vez."
+      },
+      {
+        "titulo": "O engenheiro não te ouve",
+        "texto": "Na primeira vez, a app descarrega o reconhecimento de voz. Espera que acabe e vê se o microfone está ligado."
+      }
+    ]
   },
   "notFound": {
     "title": "Esta página não existe",

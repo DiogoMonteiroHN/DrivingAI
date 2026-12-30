@@ -109,7 +109,49 @@
     "classificacoes": "Rankings",
     "biblioteca": "Biblioteca de setups",
     "beta": "Beta fechado",
-    "avaliacoes": "Avaliações"
+    "avaliacoes": "Avaliações",
+    "primeirosPassos": "Primeiros passos"
+  },
+  "primeirosPassos": {
+    "titulo": "Primeiros passos",
+    "resumo": "Da instalação à primeira volta com o engenheiro.",
+    "passos": [
+      {
+        "titulo": "Instale o app",
+        "texto": "Você precisa de um PC com Windows 11. Crie a conta e baixe o app em \"Meus PCs\". Se o Windows avisar que não conhece o app, confirme que você o baixou do nosso site, clique em \"Mais informações\" e depois em \"Executar assim mesmo\"."
+      },
+      {
+        "titulo": "Conecte o app à sua conta",
+        "texto": "No app, clique em \"Conectar à minha conta\" e confirme no site o código que aparece."
+      },
+      {
+        "titulo": "Conecte o jogo",
+        "texto": "No F1 25, abra Configurações > Configurações de telemetria. Ative a telemetria UDP, com o endereço 127.0.0.1, a porta 20777 e o formato 2026. Se 2026 não aparecer, falta o 2026 Season Pack."
+      },
+      {
+        "titulo": "Escolha o botão para falar",
+        "texto": "No app, clique em \"Escolher botão\" e depois aperte o botão do volante que você quer usar. Ao pilotar, segure-o para falar. Um toque curto repete a última mensagem."
+      },
+      {
+        "titulo": "Vá para a pista",
+        "texto": "O engenheiro fala com você pelo rádio, nas retas."
+      }
+    ],
+    "problemasTitulo": "Não funciona?",
+    "problemas": [
+      {
+        "titulo": "O app continua aguardando o jogo",
+        "texto": "Confira o endereço, a porta e o formato do passo 3."
+      },
+      {
+        "titulo": "A porta 20777 está ocupada",
+        "texto": "Outro app está usando essa porta. Feche esse app. Depois, no ícone do LapsMate ao lado do relógio, escolha \"Sair\" e abra-o de novo."
+      },
+      {
+        "titulo": "O engenheiro não ouve você",
+        "texto": "Na primeira vez, o app baixa o reconhecimento de voz. Espere terminar e veja se o microfone está ligado."
+      }
+    ]
   },
   "notFound": {
     "title": "Essa página não existe",
