@@ -145,7 +145,7 @@
       },
       {
         "titulo": "El puerto 20777 está ocupado",
-        "texto": "Otra app lo está usando. Cierra esa app y vuelve a abrir LapsMate."
+        "texto": "Otra app lo está usando. Cierra esa app. Después, en el icono de LapsMate junto al reloj, elige \"Sair\" (salir) y vuelve a abrirlo."
       },
       {
         "titulo": "El ingeniero no te oye",

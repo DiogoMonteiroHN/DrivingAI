@@ -145,7 +145,7 @@
       },
       {
         "titulo": "Port 20777 is in use",
-        "texto": "Another app is using it. Close that app and open LapsMate again."
+        "texto": "Another app is using it. Close that app. Then, on the LapsMate icon next to the clock, choose \"Sair\" (exit) and open it again."
       },
       {
         "titulo": "The engineer can't hear you",
