@@ -7,4 +7,11 @@
 # elas antes de chamar a biblioteca, e um teste compara as duas listas. O build.rs do
 # transcribe-cpp-sys passa isto ao CMake. Ao mudar: `cargo clean -p transcribe-cpp-sys` (o cargo
 # não vê a mudança deste ficheiro).
-TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_BMI2=ON -DGGML_FMA=ON -DGGML_F16C=ON"
+# CMAKE_MSVC_RUNTIME_LIBRARY: o mesmo que o `crt-static` aqui em baixo, para o C++ da biblioteca
+# (sem isto o CMake volta a pedir as DLLs). Fora do Windows não faz nada.
+TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_BMI2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
+
+# As bibliotecas do Visual C++ (VCRUNTIME140, MSVCP140) vão dentro do programa. Sem isto a app só abria
+# num PC que já as tivesse, postas lá por outro programa. `scripts/verificar_dlls.py` confere-o no CI.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -88,6 +88,8 @@ jobs:
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue target/release/bundle, target/release/voice
           cargo tauri build --bundles nsis
           if ($LASTEXITCODE) { exit 1 }
+      - name: Sem bibliotecas que um PC novo não tem
+        run: python ../../scripts/verificar_dlls.py target/release/lapsmate.exe
       - name: Bibliotecas de voz no instalador
         run: |
           $exe = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe)
