@@ -20,7 +20,8 @@ linha por passo) e apaga a linha quando o passo entra no `main`.
 
 ## Conta A (produto: agente, cloud, site)
 
-- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493), as prioridades (#497), os pedidos por voz, pneus e combustível (#499), a bateria e o que uma curva acabou de custar (#500), o reconhecimento de voz novo (#501), a chamada às boxes, as perguntas com resposta e o modelo de voz leve (#508) já estão no `main`. Os 4 fins `pass.*` estão gravados nas 4 línguas (#505). Falta: a linha da Política de Privacidade (#502, texto aprovado pelo Diogo a 28/12), publicar em ensaio, e ver no jogo. 15 frases curtas por gravar, sem impedir a versão (secção 12 do desenho) (Conta A, 28/12)
+- Engenheiro útil em corrida, para a App 0.2.5, desenho em [`ENGENHEIRO-EM-CORRIDA.md`](ENGENHEIRO-EM-CORRIDA.md): a base (#493), as prioridades (#497), os pedidos por voz, pneus e combustível (#499), a bateria e o que uma curva acabou de custar (#500), o reconhecimento de voz novo (#501), a chamada às boxes, as perguntas com resposta e o modelo de voz leve (#508) já estão no `main`. Os 4 fins `pass.*` estão gravados nas 4 línguas (#505). A linha da Política de Privacidade está no site (#502), e a 0.2.5 está em ensaio desde 28/12. Falta: o Diogo experimentá-la no jogo. 15 frases curtas por gravar, sem impedir a versão (secção 12 do desenho) (Conta A, 28/12)
+- Versão a seguir à 0.2.5 (pedido do Diogo, 30/12): Visual C++ (#511), apagar as medições (#513) e porta ocupada (#514) no `main`. Parados à espera dele: "Desliga o modo atacar" (#512, ramo `passo/desligar-um-modo`) e a página "Primeiros passos" (#515, ramo `passo/primeiros-passos`) (Conta A, 30/12)
 
 ## Conta B (línguas, vozes, marketing)
 
