@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 
 use crate::Lingua;
+use crate::voice_request::{desliga_um_modo, tem_ponto};
 
 pub(crate) mod temas;
 
@@ -375,7 +376,7 @@ impl DriverPrefs {
     }
 
     fn apply(&mut self, text: &str, racing: bool) -> PrefChange {
-        if text.trim_end().ends_with('?') {
+        if tem_ponto(text) {
             return PrefChange::NotUnderstood;
         }
         // "Não me fales dos pneus nem das bandeiras": cala os pneus e explica que as bandeiras
@@ -544,7 +545,7 @@ fn mode_in(t: &str, words: &[&str]) -> Option<DrivingMode> {
         "qual", "quais", "quanto", "quantos", "como", "porque", "onde", "quando", "quem", "que",
         "sera", "devo", "devia", "deveria",
     ];
-    if words.iter().any(|w| QUESTION.contains(w)) {
+    if words.iter().any(|w| QUESTION.contains(w)) || desliga_um_modo(words, Lingua::PtPt) {
         return None;
     }
     let at = |i: usize| words.get(i).copied().unwrap_or("");

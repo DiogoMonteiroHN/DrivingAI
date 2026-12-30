@@ -307,6 +307,94 @@ const BLOCK_EN: &[&str] = &[
     "cant", "cannot", "wont", "isnt", "arent", "wasnt", "doesnt", "didnt", "havent", "hasnt",
     "couldnt", "wouldnt", "shouldnt", "aint",
 ];
+/// "Desliga o modo atacar", "tira o modo atacar", "nada de poupar pneus": não quer esse modo. Como em "sai do modo
+/// atacar", não se muda nada e pede-se de novo, porque ele não disse que modo quer.
+pub(crate) fn desliga_um_modo(words: &[&str], lingua: Lingua) -> bool {
+    // Estas só servem para desligar, onde quer que estejam ("modo atacar, desliga").
+    let sempre: &[&str] = match lingua {
+        Lingua::PtPt | Lingua::PtBr => &[
+            "desliga",
+            "desligar",
+            "desligue",
+            "desligas",
+            "desligado",
+            "desativa",
+            "desativar",
+            "desative",
+            "desactiva",
+            "desactivar",
+        ],
+        Lingua::EsEs => &[
+            "desactiva",
+            "desactivar",
+            "desactivado",
+            "desconecta",
+            "desconectar",
+            "apaga",
+            "apagar",
+            "apagado",
+        ],
+        Lingua::EnGb => &["disable", "disabled", "deactivate", "deactivated"],
+    };
+    // Estas também servem para outras coisas ("tira o pé, modo poupar pneus"): só logo antes do modo.
+    let antes: &[&str] = match lingua {
+        Lingua::PtPt | Lingua::PtBr => &[
+            "tira", "tirar", "tire", "retira", "retirar", "retire", "remove", "remover", "evita",
+            "evitar", "evite", "nada",
+        ],
+        Lingua::EsEs => &[
+            "quitar", "quite", "saca", "sacar", "evita", "evitar", "nada", "fuera",
+        ],
+        Lingua::EnGb => &["off", "drop", "remove", "avoid", "kill"],
+    };
+    const PELO_MEIO: [&str; 16] = [
+        "o", "a", "de", "do", "da", "esse", "este", "ja", "me", "el", "del", "ese", "the", "that",
+        "this", "of",
+    ];
+    const MODO: [&str; 21] = [
+        "modo",
+        "atacar",
+        "ataque",
+        "defender",
+        "defesa",
+        "defensa",
+        "poupar",
+        "poupanca",
+        "economizar",
+        "ahorrar",
+        "cuidar",
+        "qualificacao",
+        "quali",
+        "attack",
+        "defend",
+        "defence",
+        "race",
+        "qualifying",
+        "save",
+        "saving",
+        "tyre",
+    ];
+    let logo_antes = |i: usize| {
+        words[i + 1..]
+            .iter()
+            .find(|w| !PELO_MEIO.contains(w))
+            .is_some_and(|w| MODO.contains(w))
+    };
+    // "Nada, modo corrida" é um pedido; "back off, save the tyres" também.
+    let desliga = |i: usize| match words[i] {
+        "nada" => words.get(i + 1) == Some(&"de"),
+        "off" => i > 0 && ["turn", "switch", "take", "get", "come"].contains(&words[i - 1]),
+        _ => true,
+    };
+    // "Attack mode off", "turn attack mode off".
+    let mode_off = lingua == Lingua::EnGb && words.windows(2).any(|w| w == ["mode", "off"]);
+    mode_off
+        || words
+            .iter()
+            .enumerate()
+            .any(|(i, w)| sempre.contains(w) || antes.contains(w) && desliga(i) && logo_antes(i))
+}
+
 /// Sem o ponto de interrogação (o reconhecimento nem sempre o escreve), estas palavras no
 /// princípio são uma pergunta: "porque é que os pneus não aguentam".
 const QUESTION_PT: &[&str] = &[
@@ -486,9 +574,10 @@ pub fn interpret(heard: &str, lingua: Lingua) -> VoiceRequest {
         })
 }
 
-/// O reconhecimento escreveu um ponto de interrogação.
-fn tem_ponto(heard: &str) -> bool {
-    heard.trim_end().ends_with('?') || heard.trim_start().starts_with('¿')
+/// O reconhecimento escreveu um ponto de interrogação, mesmo que não seja o último sinal ("modo atacar?!").
+pub(crate) fn tem_ponto(heard: &str) -> bool {
+    let fim = |c: char| c.is_whitespace() || matches!(c, '!' | '.' | '…');
+    heard.trim_end_matches(fim).ends_with('?') || heard.trim_start().starts_with('¿')
 }
 
 /// O maior texto que se lê: um pedido ao rádio tem poucas palavras, e isto corre na thread do engenheiro.
@@ -644,6 +733,10 @@ fn a_letra(heard: &str, lingua: Lingua, outros: bool) -> Option<VoiceRequest> {
         best_match(&words, &safe)
     } else {
         best_match(&words, &table)
+    };
+    let found = match found {
+        Some(Act::Cmd(c)) if c.starts_with("modo ") && desliga_um_modo(&words, lingua) => None,
+        f => f,
     };
     // "O da frente está em modo atacar", "ele vai mais depressa nas retas": é dele que se fala.
     let (deste, do_outro) = sem_o_outro(heard, lingua);
@@ -916,6 +1009,82 @@ mod tests {
             ] {
                 assert_eq!(ouve(t), VoiceRequest::Command(quer), "{l:?} {t:?}");
             }
+        }
+    }
+
+    /// Desligar um modo ligava-o, e "?!" era lido como uma ordem.
+    #[test]
+    fn turning_a_mode_off_does_not_turn_it_on() {
+        let sem_modo = |t: &str, l: Lingua| {
+            let r = interpret(t, l);
+            let aplica = match &r {
+                VoiceRequest::Command(c) => c.starts_with("modo "),
+                VoiceRequest::Free(t) => {
+                    let mut p = DriverPrefs::default();
+                    p.apply_command(t);
+                    p.mode != DriverPrefs::default().mode
+                }
+                _ => false,
+            };
+            assert!(!aplica, "{l:?} {t:?}: {r:?}");
+        };
+        for l in [Lingua::PtPt, Lingua::PtBr] {
+            for t in [
+                "Desliga o modo atacar.",
+                "Desliga o modo de ataque.",
+                "Modo atacar, desliga.",
+                "Podes desligar o modo defender?",
+                "Desativa o modo qualificação.",
+                "Tira o modo atacar.",
+                "Tira-me do modo atacar.",
+                "Evita o modo atacar.",
+                "Nada de poupar pneus.",
+                "Nada de modo atacar.",
+                "Desliga o poupar combustível.",
+                "Modo atacar?!",
+                "Modo atacar?...",
+            ] {
+                sem_modo(t, l);
+            }
+        }
+        for t in [
+            "Desactiva el modo atacar.",
+            "Apaga el modo ataque.",
+            "Nada de ahorrar neumáticos.",
+            "¿Modo atacar?!",
+        ] {
+            sem_modo(t, Lingua::EsEs);
+        }
+        for t in [
+            "Turn off attack mode.",
+            "Turn attack mode off.",
+            "Switch off the attack mode.",
+            "Attack mode off.",
+            "Disable race mode.",
+            "Attack mode?!",
+        ] {
+            sem_modo(t, Lingua::EnGb);
+        }
+        // Continua a ser um pedido.
+        for (t, l, quer) in [
+            (
+                "Tira o pé, modo poupar pneus.",
+                Lingua::PtPt,
+                "modo poupar pneus",
+            ),
+            ("Modo atacar!", Lingua::PtPt, "modo atacar"),
+            ("Modo atacar...", Lingua::PtBr, "modo atacar"),
+            ("Nada, modo corrida.", Lingua::PtPt, "modo corrida"),
+            ("Liga o modo atacar.", Lingua::PtPt, "modo atacar"),
+            ("Activa el modo atacar.", Lingua::EsEs, "modo atacar"),
+            ("Turn on attack mode.", Lingua::EnGb, "modo atacar"),
+            (
+                "Back off, save the tyres.",
+                Lingua::EnGb,
+                "modo poupar pneus",
+            ),
+        ] {
+            assert_eq!(interpret(t, l), VoiceRequest::Command(quer), "{l:?} {t:?}");
         }
     }
 
