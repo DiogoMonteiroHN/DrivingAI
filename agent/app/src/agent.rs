@@ -115,7 +115,7 @@ const GAME_TIMEOUT: Duration = Duration::from_secs(2);
 /// último envio (até 3,3 s, ver `voltas::ao_sair`). Só depois disto se diz que é outra app.
 const PORTA_OCUPADA: Duration = Duration::from_secs(6);
 /// De quanto em quanto tempo se volta a tentar a porta do jogo, enquanto outra app a tem.
-const TENTAR_PORTA: Duration = Duration::from_secs(1);
+const TENTAR_PORTA: Duration = Duration::from_millis(500);
 
 pub struct Agent {
     inner: Mutex<Inner>,
@@ -1007,24 +1007,19 @@ impl Agent {
 
     fn run(&self) {
         let porta = self.porta;
-        let (mut socket, mut ocupada) = match abrir_porta(porta, PORTA_OCUPADA) {
-            Ok(s) => (s, None),
-            Err(e) => {
-                // Os outros jogos não precisam dela. O ciclo corre com uma porta qualquer, onde ninguém envia
-                // nada, e troca-a pela do jogo quando a outra app a largar.
-                match UdpSocket::bind(("127.0.0.1", 0)) {
-                    Ok(s) => {
-                        let msg = format!("a porta {porta} está ocupada por outra app ({e})");
-                        self.log.error("telemetria", msg);
-                        self.lock().porta_ocupada = true;
-                        (s, Some(Instant::now()))
-                    }
-                    Err(e) => return self.fail(&format!("não consigo ouvir o jogo: {e}")),
-                }
-            }
+        // Com a porta do jogo ocupada, o ciclo corre com uma porta qualquer, onde ninguém envia nada, e troca-a
+        // pela do jogo quando a outra app a largar. Os outros jogos não precisam dela, e não esperam.
+        let mut por_abrir = None;
+        let aberta = UdpSocket::bind(("127.0.0.1", porta)).or_else(|e| {
+            por_abrir = Some((Instant::now(), Instant::now(), e));
+            UdpSocket::bind(("127.0.0.1", 0))
+        });
+        let mut socket = match aberta {
+            Ok(s) => s,
+            Err(e) => return self.fail(&format!("não consigo ouvir o jogo: {e}")),
         };
         let _ = socket.set_read_timeout(Some(UDP_WAIT));
-        if ocupada.is_none() {
+        if por_abrir.is_none() {
             self.log
                 .info("telemetria", format!("à espera do jogo na porta {porta}"));
         }
@@ -1034,17 +1029,22 @@ impl Agent {
         let mut shm = ShmGames::new();
         let mut paragem = Paragem::default();
         loop {
-            if ocupada.is_some_and(|t| t.elapsed() >= TENTAR_PORTA) {
-                ocupada = Some(Instant::now());
+            if let Some((desde, tentou, erro)) = &mut por_abrir
+                && tentou.elapsed() >= TENTAR_PORTA
+            {
+                *tentou = Instant::now();
                 if let Ok(s) = UdpSocket::bind(("127.0.0.1", porta)) {
                     let espera = if shm.open() { SHM_TICK } else { UDP_WAIT };
                     let _ = s.set_read_timeout(Some(espera));
-                    (socket, ocupada) = (s, None);
+                    (socket, por_abrir) = (s, None);
                     self.lock().porta_ocupada = false;
-                    self.log.info(
-                        "telemetria",
-                        format!("porta {porta} livre: à espera do jogo"),
-                    );
+                    self.log
+                        .info("telemetria", format!("à espera do jogo na porta {porta}"));
+                } else if desde.elapsed() >= PORTA_OCUPADA
+                    && !std::mem::replace(&mut self.lock().porta_ocupada, true)
+                {
+                    let msg = format!("a porta {porta} está ocupada por outra app ({erro})");
+                    self.log.error("telemetria", msg);
                 }
             }
             self.poll_shm(&mut shm, &socket);
@@ -2019,17 +2019,6 @@ fn load_library(dir: Option<PathBuf>, lang: &str, log: &Log) -> (Option<Library>
     }
 }
 
-/// Abre a porta do jogo no próprio PC; ocupada, insiste até `prazo`.
-fn abrir_porta(porta: u16, prazo: Duration) -> std::io::Result<UdpSocket> {
-    let inicio = Instant::now();
-    loop {
-        match UdpSocket::bind(("127.0.0.1", porta)) {
-            Err(_) if inicio.elapsed() < prazo => thread::sleep(Duration::from_millis(100)),
-            r => return r,
-        }
-    }
-}
-
 /// O que fica no registo de cada sessão do F1 25: o valor de `m_formula` tal como o jogo o
 /// mandou, o nome dele na especificação e o carro com que as voltas se guardam.
 fn nota_categoria(f: drivingai_telemetry_f1::Formula, pista: i8) -> String {
@@ -2051,13 +2040,14 @@ mod tests {
         // A app anterior ainda está no último envio, com a porta aberta.
         let anterior = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
         let porta = anterior.local_addr().unwrap().port();
-        assert!(abrir_porta(porta, Duration::ZERO).is_err(), "ocupada");
-        let fecha = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(300));
-            drop(anterior);
-        });
-        assert!(abrir_porta(porta, Duration::from_secs(30)).is_ok());
-        fecha.join().unwrap();
+        let log = Arc::new(Log::default());
+        let conta = crate::conta::Conta::new(log.clone());
+        let a = Agent::start_na_porta(porta, log.clone(), None, "pt-PT", None, conta);
+        thread::sleep(Duration::from_millis(300));
+        drop(anterior);
+        let tem = |x: &str| log.snapshot().iter().any(|l| l.text.contains(x));
+        espera("não abriu a porta", || tem("à espera do jogo na porta"));
+        assert!(!tem("ocupada") && a.status().porta_ocupada.is_none());
     }
 
     #[test]
@@ -2118,7 +2108,7 @@ mod tests {
         (a, porta, log)
     }
 
-    /// Outra app tem a porta do F1 25: a janela di-lo, os outros jogos funcionam na mesma, e a app liga-se
+    /// Outra app tem a porta do F1 25: a janela di-lo, menos com outro jogo ligado, e a app liga-se
     /// sozinha quando essa app se fecha.
     #[test]
     fn com_a_porta_ocupada_a_app_espera_por_ela() {
@@ -2141,8 +2131,10 @@ mod tests {
         a.feed(Game::IRacing, &[parse(&b).unwrap()], None, None);
         let s = a.status();
         assert!(s.jogo_ligado && s.porta_ocupada.is_none());
-        // O ciclo continua vivo: repara que esse jogo se calou.
-        espera("o ciclo parou", || a.status().porta_ocupada == Some(porta));
+        // Esse jogo calou-se: volta a dizer.
+        espera("não voltou a dizer que a porta está ocupada", || {
+            a.status().porta_ocupada == Some(porta)
+        });
         drop(outra);
         espera("não se ligou sozinha", || {
             a.status().porta_ocupada.is_none()

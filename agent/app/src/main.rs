@@ -249,7 +249,7 @@ async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
     let dir = data_dir();
     let checks = tauri::async_runtime::spawn_blocking(move || {
         drivingai_syscheck::run(&drivingai_syscheck::Options {
-            // O agente já tem a porta: não a voltar a pedir.
+            // O agente já tem a porta, ou a janela diz que outra app a tem: não a voltar a pedir.
             telemetry_port: 0,
             wait_for_game: Duration::ZERO,
             live_port: 0,

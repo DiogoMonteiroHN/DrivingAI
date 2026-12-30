@@ -198,7 +198,7 @@
   function show(s) {
     ultimoEstado = s;
     var dot = $("dot");
-    $("ajuda").className = s.formato && !s.erro_telemetria ? "muted err" : "muted";
+    $("ajuda").className = (s.formato || s.porta_ocupada) && !s.erro_telemetria ? "muted err" : "muted";
     if (s.erro_telemetria) {
       dot.className = "dot err";
       $("jogo").textContent = t("estado.erro");
