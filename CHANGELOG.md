@@ -51,6 +51,7 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12-25 — Extras da volta (#468): bucket privado `telemetria`, tabelas `lap_extras` e `sessao_concorrentes`, interruptor dos outros carros no Super Admin (migração `20261220058000`); entram em «Exportar os meus dados» e saem com a conta
 
 ## Site
+- 2026-12-30 — Página "Primeiros passos" (`/primeiros-passos`), nas 4 línguas, com o texto aprovado pelo Diogo: instalar, ligar a conta e o jogo, escolher o botão, e o que ver quando não funciona. Ligada no rodapé e em "Os meus PCs"
 - 2026-12-28 — Política de Privacidade, nas 4 línguas: passa a dizer que a app para Windows vem do GitHub, com as atualizações e o ficheiro que percebe os pedidos por voz, e que ele recebe o IP do piloto; até à 0.2.4 esse ficheiro vem do Hugging Face, que também o recebe (o que se diz à app não sai do PC)
 - 2026-12-26 — Conversa por voz: os valores arredondam-se para se ouvirem bem, e o engenheiro sabe o que o piloto faz de diferente quando cada curva lhe sai melhor
 - 2026-12-25 — Debrief (#473): botão "Falar com o engenheiro", para conversar de viva voz, interromper ou escrever a meio, com a conversa guardada no debrief; só aparece quando o Super Admin a ligar; página Super Admin → Conversa por voz, com oito passos e "Desligar já"

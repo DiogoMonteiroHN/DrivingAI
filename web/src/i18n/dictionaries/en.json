@@ -109,7 +109,49 @@
     "classificacoes": "Leaderboards",
     "biblioteca": "Setup library",
     "beta": "Closed beta",
-    "avaliacoes": "Reviews"
+    "avaliacoes": "Reviews",
+    "primeirosPassos": "Getting started"
+  },
+  "primeirosPassos": {
+    "titulo": "Getting started",
+    "resumo": "From installing the app to your first lap with the engineer.",
+    "passos": [
+      {
+        "titulo": "Install the app",
+        "texto": "You need a PC with Windows 11. Create your account and download the app in \"My PCs\". If Windows warns you that it doesn't recognise the app, check that you downloaded it from our site, click \"More info\" and then \"Run anyway\"."
+      },
+      {
+        "titulo": "Link the app to your account",
+        "texto": "In the app, click \"Link to my account\" and confirm on the site the code it shows."
+      },
+      {
+        "titulo": "Connect the game",
+        "texto": "In F1 25, open Settings > Telemetry Settings. Turn on UDP telemetry, with the address 127.0.0.1, port 20777 and the 2026 format. If 2026 isn't there, you're missing the 2026 Season Pack."
+      },
+      {
+        "titulo": "Choose the button to talk",
+        "texto": "In the app, click \"Choose button\" and then press the wheel button you want to use. While driving, hold it to talk. A short press repeats the last message."
+      },
+      {
+        "titulo": "Head out on track",
+        "texto": "The engineer talks to you over the radio, on the straights."
+      }
+    ],
+    "problemasTitulo": "Not working?",
+    "problemas": [
+      {
+        "titulo": "The app is still waiting for the game",
+        "texto": "Check the address, port and format from step 3."
+      },
+      {
+        "titulo": "Port 20777 is in use",
+        "texto": "Another app is using it. Close that app and open LapsMate again."
+      },
+      {
+        "titulo": "The engineer can't hear you",
+        "texto": "The first time, the app downloads the voice recognition. Wait for it to finish and check that your microphone is connected."
+      }
+    ]
   },
   "notFound": {
     "title": "This page doesn't exist",

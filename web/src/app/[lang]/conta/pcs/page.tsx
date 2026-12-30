@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FUSO, hasLocale, HTML_LANG } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -80,6 +81,9 @@ export default async function MeusPcs({ params, searchParams }: PageProps<"/[lan
                 </a>
               ) : null}
               {app ? <p className="w-full text-sm text-texto-3">{t.app.nota}</p> : null}
+              <Link href={`/${lang}/primeiros-passos`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+                {d.footer.primeirosPassos}
+              </Link>
             </section>
             <p role="status" className="text-texto-2">
               {q.desligado ? t.desligado : q.tirado ? t.tirado : q.erro ? t.erro : ""}
