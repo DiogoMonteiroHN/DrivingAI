@@ -198,11 +198,15 @@
   function show(s) {
     ultimoEstado = s;
     var dot = $("dot");
-    $("ajuda").className = s.formato && !s.erro_telemetria ? "muted err" : "muted";
+    $("ajuda").className = (s.formato || s.porta_ocupada) && !s.erro_telemetria ? "muted err" : "muted";
     if (s.erro_telemetria) {
       dot.className = "dot err";
       $("jogo").textContent = t("estado.erro");
       $("ajuda").textContent = s.erro_telemetria;
+    } else if (s.porta_ocupada) {
+      dot.className = "dot err";
+      $("jogo").textContent = t("estado.porta");
+      $("ajuda").textContent = t("estado.portaAjuda", { porta: s.porta_ocupada });
     } else if (s.formato) {
       // Chegam pacotes (ou chegavam, antes da pausa), mas num formato que a app não lê: o engenheiro não
       // fala até ele o mudar.
@@ -580,6 +584,14 @@
     invoke("abrir_ecra").catch(function (e) { $("ajuda").textContent = String(e); });
   });
 
+  $("medicoes-apagar").addEventListener("click", function () {
+    var b = $("medicoes-apagar"), r = $("medicoes-r");
+    b.disabled = true; r.textContent = "";
+    invoke("apagar_medicoes")
+      .then(function () { r.textContent = t("medicoes.apagadas"); })
+      .catch(function () { r.textContent = t("medicoes.falhou"); })
+      .finally(function () { b.disabled = false; });
+  });
   $("verificar").addEventListener("click", function () {
     var b = $("verificar"), ul = $("checks");
     b.disabled = true; b.textContent = t("pc.aVerificar"); b.dataset.ocupado = "1";

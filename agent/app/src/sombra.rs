@@ -63,10 +63,9 @@ fn texto(linhas: &[ShadowLine], max: usize) -> String {
     out
 }
 
-/// Apaga as sessões mais antigas (o nome começa pela hora) até o resto não passar de `max` bytes.
-/// Só mexe nos ficheiros desta pasta com a nossa extensão. O que não se deixa apagar (aberto noutro
-/// programa) salta-se; só falha se, mesmo sem ele, a pasta continuar cheia.
-fn arrumar(pasta: &Path, max: u64, apagar: impl Fn(&Path) -> io::Result<()>) -> io::Result<()> {
+/// Os ficheiros de medidas da pasta e o tamanho de cada um, do mais antigo para o mais novo (o nome
+/// começa pela hora). Só os que têm a nossa extensão.
+fn medidas(pasta: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
     let mut ficheiros: Vec<(PathBuf, u64)> = std::fs::read_dir(pasta)?
         .filter_map(|e| {
             let e = e.ok()?;
@@ -77,6 +76,32 @@ fn arrumar(pasta: &Path, max: u64, apagar: impl Fn(&Path) -> io::Result<()>) -> 
         })
         .collect();
     ficheiros.sort();
+    Ok(ficheiros)
+}
+
+/// Apaga todas as medidas, a pedido do piloto. As de uma sessão a correr recomeçam a seguir. Tenta
+/// todos os ficheiros, e falha se algum ficou.
+pub fn apagar_tudo(pasta: &Path) -> io::Result<()> {
+    let ficheiros = match medidas(pasta) {
+        // Ainda não se mediu nada.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        f => f?,
+    };
+    let mut falhou = Ok(());
+    for (f, _) in ficheiros {
+        if let Err(e) = std::fs::remove_file(&f)
+            && e.kind() != io::ErrorKind::NotFound
+        {
+            falhou = Err(e);
+        }
+    }
+    falhou
+}
+
+/// Apaga as sessões mais antigas até o resto não passar de `max` bytes. O que não se deixa apagar
+/// (aberto noutro programa) salta-se; só falha se, mesmo sem ele, a pasta continuar cheia.
+fn arrumar(pasta: &Path, max: u64, apagar: impl Fn(&Path) -> io::Result<()>) -> io::Result<()> {
+    let ficheiros = medidas(pasta)?;
     let mut total: u64 = ficheiros.iter().map(|f| f.1).sum();
     let mut falhou = Ok(());
     for (f, n) in ficheiros {
@@ -367,6 +392,30 @@ mod tests {
             .filter(|l| format!("{l:?}").contains("medições não guardadas"))
             .count();
         assert_eq!(avisos, 1);
+    }
+
+    /// O botão apaga as medidas e só elas, e a sessão a correr continua a medir.
+    #[test]
+    fn deleting_takes_every_measurement_and_nothing_else() {
+        let pasta = Pasta::nova("apagar");
+        let lote = || Lote {
+            geracao: 1,
+            linhas: vec![linha(3)],
+        };
+        let mut atual = None;
+        std::fs::write(pasta.0.join(format!("1-1.{EXTENSAO}")), "x").unwrap();
+        std::fs::write(pasta.0.join("notas.txt"), "x").unwrap();
+        guardar(&pasta.0, &mut atual, &lote(), &mut acrescentar).unwrap();
+        assert_eq!(pasta.ficheiros().len(), 2);
+        apagar_tudo(&pasta.0).unwrap();
+        assert!(pasta.ficheiros().is_empty());
+        assert!(pasta.0.join("notas.txt").exists());
+        guardar(&pasta.0, &mut atual, &lote(), &mut acrescentar).unwrap();
+        let f = pasta.ficheiros();
+        assert_eq!(f.len(), 1);
+        assert_eq!(std::fs::read_to_string(&f[0]).unwrap().lines().count(), 1);
+        // Sem pasta não há nada para apagar.
+        apagar_tudo(&pasta.0.join("nao-existe")).unwrap();
     }
 
     #[test]
