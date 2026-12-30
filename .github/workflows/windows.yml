@@ -5,7 +5,7 @@ name: windows
 on:
   pull_request:
     branches: [main]
-    paths: ["agent/**", ".github/workflows/windows.yml", "scripts/gerar_sessao_simulada.py", "scripts/verificar-voz-instalador.py"]
+    paths: ["agent/**", ".github/workflows/windows.yml", "scripts/gerar_sessao_simulada.py", "scripts/verificar-voz-instalador.py", "scripts/verificar_dlls.py"]
   # A cache guardada num pedido só serve a esse pedido; a do main serve a todos. Corre no main
   # só quando muda o que faz a chave da cache, para o pedido seguinte não compilar tudo do zero.
   push:
@@ -200,6 +200,8 @@ jobs:
         run: |
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue target/release/bundle, target/release/voice
           cargo tauri build --bundles nsis
+      - name: Sem bibliotecas do Visual C++ por fora
+        run: python ../../scripts/verificar_dlls.py target/release/lapsmate.exe
       # O instalador tem de levar as 4 bibliotecas de voz (passo 1.7): falha se faltar
       # uma língua, um ficheiro de som, ou o próprio instalador.
       - name: Bibliotecas de voz no instalador
