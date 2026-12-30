@@ -25,6 +25,7 @@ use crate::Lingua;
 use crate::prefs::{DriverPrefs, PrefChange, Topic, temas};
 
 mod assuntos;
+pub(crate) mod desligar;
 mod eco;
 mod falas;
 mod formas;
@@ -644,6 +645,21 @@ fn a_letra(heard: &str, lingua: Lingua, outros: bool) -> Option<VoiceRequest> {
         best_match(&words, &safe)
     } else {
         best_match(&words, &table)
+    };
+    // Numa frase comprida o que ele quer só se vê depois de tirar o modo que desliga.
+    let de_modo = match found {
+        Some(Act::Cmd(c)) => c.starts_with("modo "),
+        Some(_) => false,
+        None => !blocked,
+    };
+    let found = if !de_modo {
+        found
+    } else if desligar::pergunta(heard) {
+        None
+    } else if let Some(resto) = desligar::sem_o_modo_desligado(heard, lingua) {
+        best_match(&normalize(&resto).split(' ').collect::<Vec<_>>(), &table)
+    } else {
+        found
     };
     // "O da frente está em modo atacar", "ele vai mais depressa nas retas": é dele que se fala.
     let (deste, do_outro) = sem_o_outro(heard, lingua);
