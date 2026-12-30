@@ -580,6 +580,14 @@
     invoke("abrir_ecra").catch(function (e) { $("ajuda").textContent = String(e); });
   });
 
+  $("medicoes-apagar").addEventListener("click", function () {
+    var b = $("medicoes-apagar"), r = $("medicoes-r");
+    b.disabled = true; r.textContent = "";
+    invoke("apagar_medicoes")
+      .then(function () { r.textContent = t("medicoes.apagadas"); })
+      .catch(function () { r.textContent = t("medicoes.falhou"); })
+      .finally(function () { b.disabled = false; });
+  });
   $("verificar").addEventListener("click", function () {
     var b = $("verificar"), ul = $("checks");
     b.disabled = true; b.textContent = t("pc.aVerificar"); b.dataset.ocupado = "1";
