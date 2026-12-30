@@ -203,6 +203,10 @@
       dot.className = "dot err";
       $("jogo").textContent = t("estado.erro");
       $("ajuda").textContent = s.erro_telemetria;
+    } else if (s.porta_ocupada) {
+      dot.className = "dot err";
+      $("jogo").textContent = t("estado.porta");
+      $("ajuda").textContent = t("estado.portaAjuda", { porta: s.porta_ocupada });
     } else if (s.formato) {
       // Chegam pacotes (ou chegavam, antes da pausa), mas num formato que a app não lê: o engenheiro não
       // fala até ele o mudar.
