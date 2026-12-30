@@ -162,6 +162,21 @@ fn esquecer_aprendizagem(agent: State<'_, Arc<Agent>>) {
     agent.forget_usage();
 }
 
+/// Apagar o que se mediu sem dizer, guardado só neste PC ([`sombra`]).
+#[tauri::command]
+fn apagar_medicoes(agent: State<'_, Arc<Agent>>) -> Result<(), String> {
+    sombra::apagar_tudo(&pasta_sombra()).map_err(|e| {
+        let aviso = format!("medições não apagadas: {e}");
+        agent.registo().warn("sombra", aviso.clone());
+        aviso
+    })
+}
+
+/// Onde ficam as medições em sombra.
+fn pasta_sombra() -> PathBuf {
+    data_dir().join("sombra")
+}
+
 /// O engenheiro volta a falar de um tema calado (botão "Voltar a ligar"). O `id` vem da janela:
 /// só vale se for um dos temas da lista fechada.
 #[tauri::command]
@@ -249,7 +264,7 @@ async fn verificar(agent: State<'_, Arc<Agent>>) -> Result<Vec<CheckView>, ()> {
     let dir = data_dir();
     let checks = tauri::async_runtime::spawn_blocking(move || {
         drivingai_syscheck::run(&drivingai_syscheck::Options {
-            // O agente já tem a porta: não a voltar a pedir.
+            // O agente já tem a porta, ou a janela diz que outra app a tem: não a voltar a pedir.
             telemetry_port: 0,
             wait_for_game: Duration::ZERO,
             live_port: 0,
@@ -507,7 +522,7 @@ fn main() {
     if let Some(tx) = voltas::iniciar(log.clone(), conta.clone()) {
         agent.set_lap_sink(tx);
     }
-    if let Some(tx) = sombra::iniciar(log.clone(), data_dir().join("sombra")) {
+    if let Some(tx) = sombra::iniciar(log.clone(), pasta_sombra()) {
         agent.set_shadow_sink(tx);
     }
     preferencias::iniciar(log.clone(), conta.clone(), agent.clone());
@@ -551,6 +566,7 @@ fn main() {
             responder_proposta,
             ligar_tema,
             esquecer_aprendizagem,
+            apagar_medicoes,
             ouvido_descarregar,
             clips_estado,
             definir_clips,
