@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use crate::Lingua;
-use crate::voice_request::{desliga_um_modo, tem_ponto};
+use crate::voice_request::desligar;
 
 pub(crate) mod temas;
 
@@ -376,7 +376,7 @@ impl DriverPrefs {
     }
 
     fn apply(&mut self, text: &str, racing: bool) -> PrefChange {
-        if tem_ponto(text) {
+        if text.trim_end().ends_with('?') {
             return PrefChange::NotUnderstood;
         }
         // "Não me fales dos pneus nem das bandeiras": cala os pneus e explica que as bandeiras
@@ -439,8 +439,14 @@ impl DriverPrefs {
             && !(words.contains(&"sem")
                 && words.contains(&"medo")
                 && !word(&["nao", "chega", "pare"]));
-        if let Some(m) = mode_in(&t, &words) {
-            if negated_order {
+        // "Desliga o modo atacar, modo corrida": só conta o que ele quer.
+        let resto = desligar::sem_o_modo_desligado(text, Lingua::PtPt).map(|r| normalize(&r));
+        let mode = match &resto {
+            Some(r) => mode_in(r, &r.split(' ').collect::<Vec<_>>()),
+            None => mode_in(&t, &words),
+        };
+        if let Some(m) = mode {
+            if negated_order || desligar::pergunta(text) {
                 return PrefChange::NotUnderstood;
             }
             self.mode = m;
@@ -545,7 +551,7 @@ fn mode_in(t: &str, words: &[&str]) -> Option<DrivingMode> {
         "qual", "quais", "quanto", "quantos", "como", "porque", "onde", "quando", "quem", "que",
         "sera", "devo", "devia", "deveria",
     ];
-    if words.iter().any(|w| QUESTION.contains(w)) || desliga_um_modo(words, Lingua::PtPt) {
+    if words.iter().any(|w| QUESTION.contains(w)) {
         return None;
     }
     let at = |i: usize| words.get(i).copied().unwrap_or("");

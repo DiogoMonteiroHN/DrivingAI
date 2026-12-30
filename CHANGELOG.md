@@ -31,7 +31,7 @@ Por parte do produto. Cada PR juntado ao `main` acrescenta uma linha aqui. A ver
 - 2026-12 — Passo 1: esqueleto do projeto e verificações em Windows (#1)
 
 ## Engenheiro
-- 2026-12-30 — "Desliga o modo atacar", "tira o modo atacar" e "nada de poupar pneus" deixam de ligar esse modo, nas 4 línguas, e "Modo atacar?!" conta como pergunta (para a versão a seguir à 0.2.5)
+- 2026-12-30 — "Desliga o modo atacar", "tira o carro do modo atacar", "nada de poupar pneus" e parecidas, nas 4 línguas, deixam de ligar esse modo: o engenheiro pede de novo. Se na mesma frase ele pedir outro modo, é esse que conta. "Modo atacar?!" conta como pergunta (para a versão a seguir à 0.2.5)
 - 2026-12-28 — O engenheiro passa a chamar às boxes por iniciativa própria (#508, para a App 0.2.5, F1 25 em corrida): "Paramos na volta doze." duas voltas antes e "Box nesta volta." na volta certa; insiste no máximo três vezes se os pneus já estiverem gastos, e "fico em pista" cala-o
 - 2026-12-28 — Responde a mais 26 assuntos nas 4 línguas em vez de "Não percebi" (#508, para a App 0.2.5): danos, chuva, penalizações, travões, asa, setores e outros, com voz quando já há frase gravada e no ecrã quando não há; sem o dado, di-lo e não afirma nada
 - 2026-12-28 — Um erro numa parte do engenheiro desliga só essa parte até à sessão seguinte (#508, para a App 0.2.5): os avisos de segurança e o resto continuam
