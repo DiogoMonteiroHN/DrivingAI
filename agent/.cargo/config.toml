@@ -13,5 +13,6 @@ TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_
 
 # As bibliotecas do Visual C++ (VCRUNTIME140, MSVCP140) vão dentro do programa. Sem isto a app só abria
 # num PC que já as tivesse, postas lá por outro programa. `scripts/verificar_dlls.py` confere-o no CI.
+# Em troca, uma falha de segurança nelas só se corrige com uma versão nova da app: o Windows Update já não chega lá.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

@@ -12,8 +12,8 @@ import re
 import struct
 import sys
 
-# As do Visual C++ (com qualquer número e fim: _1, _atomic_wait, d…). As api-ms-win-crt-* são do Windows 10 e 11.
-VISUAL_C = re.compile(r"^(vcruntime|msvcp|msvcr|concrt|vccorlib|vcomp|ucrtbased)[\w.-]*\.dll$", re.I)
+# As do Visual C++ (com qualquer número e fim: _1, _atomic_wait, d…). A msvcrt.dll, sem número, é do Windows.
+VISUAL_C = re.compile(r"^(vcruntime|msvcp|msvcr\d|concrt|vccorlib|vcomp|vcamp|mfc\d|atl\d|ucrtbased)[\w.-]*\.dll$", re.I)
 
 
 def dlls(b: bytes) -> list[str]:
@@ -64,7 +64,7 @@ def main() -> int:
     if faltam:
         print(f"ERRO: a app só abre em PCs que já tenham {', '.join(faltam)} (ver agent/.cargo/config.toml)")
         return 1
-    print(f"OK: {len(set(todas))} DLLs, todas do Windows")
+    print(f"OK: {len(set(todas))} DLLs, nenhuma do Visual C++")
     return 0
 
 

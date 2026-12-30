@@ -200,7 +200,7 @@ jobs:
         run: |
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue target/release/bundle, target/release/voice
           cargo tauri build --bundles nsis
-      - name: Sem bibliotecas que um PC novo não tem
+      - name: Sem bibliotecas do Visual C++ por fora
         run: python ../../scripts/verificar_dlls.py target/release/lapsmate.exe
       # O instalador tem de levar as 4 bibliotecas de voz (passo 1.7): falha se faltar
       # uma língua, um ficheiro de som, ou o próprio instalador.
