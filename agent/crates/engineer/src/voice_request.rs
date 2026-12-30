@@ -646,17 +646,20 @@ fn a_letra(heard: &str, lingua: Lingua, outros: bool) -> Option<VoiceRequest> {
     } else {
         best_match(&words, &table)
     };
-    let found = match found {
-        Some(Act::Cmd(c)) if c.starts_with("modo ") => {
-            match desligar::sem_o_modo_desligado(heard, lingua) {
-                _ if desligar::pergunta(heard) => None,
-                Some(resto) => {
-                    best_match(&normalize(&resto).split(' ').collect::<Vec<_>>(), &table)
-                }
-                None => found,
-            }
-        }
-        f => f,
+    // Numa frase comprida o que ele quer só se vê depois de tirar o modo que desliga.
+    let de_modo = match found {
+        Some(Act::Cmd(c)) => c.starts_with("modo "),
+        Some(_) => false,
+        None => !blocked,
+    };
+    let found = if !de_modo {
+        found
+    } else if desligar::pergunta(heard) {
+        None
+    } else if let Some(resto) = desligar::sem_o_modo_desligado(heard, lingua) {
+        best_match(&normalize(&resto).split(' ').collect::<Vec<_>>(), &table)
+    } else {
+        found
     };
     // "O da frente está em modo atacar", "ele vai mais depressa nas retas": é dele que se fala.
     let (deste, do_outro) = sem_o_outro(heard, lingua);

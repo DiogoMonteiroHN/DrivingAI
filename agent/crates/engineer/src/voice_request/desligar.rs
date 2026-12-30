@@ -62,7 +62,6 @@ fn verbos(lingua: Lingua) -> &'static [&'static str] {
             "encerrar",
             "encerre",
             "saia",
-            "fim",
         ],
         Lingua::EsEs => &[
             "desactiva",
@@ -107,12 +106,10 @@ fn verbos(lingua: Lingua) -> &'static [&'static str] {
             "cancela",
             "salte",
             "fuera",
-            "fin",
         ],
         Lingua::EnGb => &[
             "abort",
             "ditch",
-            "finish",
             "disable",
             "disabled",
             "deactivate",
@@ -128,12 +125,46 @@ fn verbos(lingua: Lingua) -> &'static [&'static str] {
 }
 
 /// O que pode estar entre o verbo e o modo: "tira o carro do modo", "evita usar o modo". Outra palavra é outra
-/// coisa que se desliga: "desliga o limitador modo corrida".
-const PELO_MEIO: [&str; 41] = [
-    "o", "a", "os", "as", "de", "do", "da", "em", "no", "esse", "este", "ja", "ai", "la", "me",
-    "nos", "carro", "andar", "usar", "estar", "agora", "el", "del", "ese", "coche", "en", "ya",
-    "the", "that", "this", "of", "my", "our", "us", "car", "using", "tyre", "tyres", "fuel",
-    "race", "now",
+/// coisa que se desliga: "desliga o limitador modo corrida". ("Em" não: "vamos terminar em modo atacar".)
+const PELO_MEIO: [&str; 30] = [
+    "o", "a", "os", "as", "de", "do", "da", "esse", "este", "ai", "la", "me", "nos", "carro",
+    "andar", "usar", "estar", "el", "del", "ese", "coche", "the", "that", "this", "of", "my",
+    "our", "us", "car", "using",
+];
+
+/// O que se diz por cortesia ou pressa, e não muda o pedido.
+const DE_PASSAGEM: [&str; 16] = [
+    "please", "por", "favor", "podes", "pode", "puedes", "can", "you", "ja", "ya", "now", "agora",
+    "ahora", "so", "solo", "just",
+];
+
+/// O resto do nome de um modo, depois de [`e_modo`]: "modo **de corrida**", "poupar **pneus**".
+const NOME: [&str; 25] = [
+    "de",
+    "da",
+    "do",
+    "corrida",
+    "carrera",
+    "race",
+    "classificacao",
+    "pneu",
+    "pneus",
+    "neumaticos",
+    "gomas",
+    "borracha",
+    "combustivel",
+    "gasolina",
+    "combustible",
+    "fuel",
+    "tyre",
+    "tyres",
+    "the",
+    "and",
+    "coast",
+    "thing",
+    "is",
+    "esta",
+    "los",
 ];
 
 /// Onde começa o modo: o nome ou o verbo dele.
@@ -185,77 +216,127 @@ fn e_modo(w: &str, lingua: Lingua) -> bool {
     }
 }
 
-/// As palavras `i` fazem um verbo de desligar ("nada de", "turn … off", "get … out")?
+/// A palavra `i` faz um verbo de desligar ("nada de", "fim do", "turn … off", "get … out")?
 fn desliga(p: &[&str], i: usize, lingua: Lingua) -> bool {
+    let seguinte = p.get(i + 1).copied().unwrap_or("");
     match (lingua, p[i]) {
-        (Lingua::EnGb, "off" | "out") => p[..i].iter().any(|w| {
-            [
-                "turn",
-                "turned",
-                "turning",
-                "switch",
-                "switching",
-                "shut",
-                "take",
-                "get",
-                "come",
-            ]
-            .contains(w)
-        }),
-        (Lingua::PtPt | Lingua::PtBr | Lingua::EsEs, "nada") => p.get(i + 1) == Some(&"de"),
+        (Lingua::EnGb, "off" | "out") => p[..i]
+            .iter()
+            .rfind(|w| **w != "it" && !PELO_MEIO.contains(w))
+            .is_some_and(|w| {
+                [
+                    "turn",
+                    "turned",
+                    "turning",
+                    "switch",
+                    "switching",
+                    "shut",
+                    "take",
+                    "get",
+                    "come",
+                ]
+                .contains(w)
+            }),
+        (Lingua::PtPt | Lingua::PtBr | Lingua::EsEs, "nada") => seguinte == "de",
+        (_, "fim" | "fin") => matches!(seguinte, "do" | "da" | "del"),
         (_, w) => verbos(lingua).contains(&w),
     }
+}
+
+/// O modo começa na palavra `i`? Em inglês o nome pode vir antes: "tyre saving", "race mode".
+fn comeca_um_modo(p: &[&str], i: usize, lingua: Lingua) -> bool {
+    let nome_antes = lingua == Lingua::EnGb
+        && ["tyre", "tyres", "fuel", "race"].contains(&p[i])
+        && matches!(p.get(i + 1), Some(&("saving" | "mode")));
+    nome_antes || e_modo(p[i], lingua)
+}
+
+/// Só o nome de um modo, sem mais nada: "o modo defender".
+fn so_o_nome(p: &[&str], lingua: Lingua) -> bool {
+    let Some(i) = p.iter().position(|w| !PELO_MEIO.contains(w)) else {
+        return false;
+    };
+    comeca_um_modo(p, i, lingua)
+        && p[i + 1..]
+            .iter()
+            .all(|w| e_modo(w, lingua) || NOME.contains(w))
 }
 
 /// Esta parte da frase desliga um modo.
 fn parte_desliga(p: &[&str], lingua: Lingua) -> bool {
     let antes = (0..p.len()).filter(|&i| desliga(p, i, lingua)).any(|i| {
-        p[i + 1..]
-            .iter()
-            .find(|w| !PELO_MEIO.contains(w))
-            .is_some_and(|w| e_modo(w, lingua))
+        // "Nada de andar em modo atacar".
+        let em = |k: usize| {
+            matches!(p[k], "em" | "en" | "no") && matches!(p[k - 1], "andar" | "estar" | "usar")
+        };
+        (i + 1..p.len())
+            .find(|&k| !PELO_MEIO.contains(&p[k]) && !em(k))
+            .is_some_and(|k| comeca_um_modo(p, k, lingua))
     });
-    // "Attack mode off", "modo atacar desligado".
-    let p = match p {
-        [resto @ .., "please"] => resto,
-        p => p,
-    };
+    // "Attack mode off", "modo atacar desligado". Não "modo atacar com o DRS desligado".
     let no_fim = p.split_last().is_some_and(|(u, resto)| {
-        (*u == "off" || verbos(lingua).contains(u)) && resto.iter().any(|w| e_modo(w, lingua))
+        let resto = match resto {
+            ["turn" | "switch", r @ ..] => r,
+            r => r,
+        };
+        (*u == "off" || verbos(lingua).contains(u)) && so_o_nome(resto, lingua)
     });
     antes || no_fim
 }
 
 /// Só o verbo, a falar do que se disse antes: "modo atacar, desliga".
 fn so_o_verbo(p: &[&str], lingua: Lingua) -> bool {
-    matches!(p, [w] | [w, "isso" | "eso" | "that" | "it"] if verbos(lingua).contains(w))
-        || matches!(p, ["turn" | "switch", "it" | "that", "off"] if lingua == Lingua::EnGb)
+    let verbo = |w: &&str| verbos(lingua).contains(w);
+    match p {
+        ["off"] | ["turn" | "switch", "off"] | ["turn" | "switch", "it" | "that", "off"] => {
+            lingua == Lingua::EnGb
+        }
+        [w] => {
+            verbo(w)
+                || ["lo", "la"]
+                    .iter()
+                    .any(|f| lingua == Lingua::EsEs && w.strip_suffix(f).is_some_and(|v| verbo(&v)))
+        }
+        [w, "isso" | "eso" | "that" | "it"] => verbo(w),
+        _ => false,
+    }
 }
 
 /// A frase sem as partes que desligam um modo. `None` se nenhuma desliga.
 pub(crate) fn sem_o_modo_desligado(heard: &str, lingua: Lingua) -> Option<String> {
     let palavras = com_pausas(heard, lingua);
-    let mut partes: Vec<Vec<&str>> = Vec::new();
+    // Cada parte, e se vem ligada à anterior por um "e".
+    let mut partes: Vec<(Vec<&str>, bool)> = Vec::new();
     for (k, (w, pausa)) in palavras.iter().enumerate() {
         let seguinte = palavras.get(k + 1).map(|p| p.0.as_str());
         // "Desliga o DRS e ataca" são duas partes; "lift and coast" é uma.
-        let junta = matches!(
-            (lingua, w.as_str()),
-            (Lingua::PtPt | Lingua::PtBr, "e") | (Lingua::EsEs, "y") | (Lingua::EnGb, "and")
-        ) && seguinte != Some("coast");
+        let junta = match lingua {
+            Lingua::PtPt | Lingua::PtBr => matches!(w.as_str(), "e" | "nem"),
+            Lingua::EsEs => matches!(w.as_str(), "y" | "ni"),
+            Lingua::EnGb => matches!(w.as_str(), "and" | "or" | "nor"),
+        } && seguinte != Some("coast");
         if *pausa || junta || partes.is_empty() {
-            partes.push(Vec::new());
+            partes.push((Vec::new(), junta));
         }
         if !junta && let Some(p) = partes.last_mut() {
-            p.push(w);
+            p.0.push(w);
         }
     }
     let mut fica: Vec<Vec<&str>> = Vec::new();
-    let mut tirou = false;
-    for p in partes.into_iter().filter(|p| !p.is_empty()) {
-        if parte_desliga(&p, lingua) {
+    let (mut tirou, mut a_anterior) = (false, false);
+    for (p, junta) in partes.into_iter().filter(|p| !p.0.is_empty()) {
+        let limpa: Vec<&str> = p
+            .iter()
+            .copied()
+            .filter(|w| !DE_PASSAGEM.contains(w))
+            .collect();
+        // "Desliga o modo atacar e o modo defender": o verbo é dos dois. Mas "and save fuel" é um pedido.
+        let mais_um =
+            junta && a_anterior && so_o_nome(&limpa, lingua) && limpa.first() != Some(&"save");
+        a_anterior = parte_desliga(&limpa, lingua) || mais_um;
+        if a_anterior {
             tirou = true;
-        } else if so_o_verbo(&p, lingua)
+        } else if so_o_verbo(&limpa, lingua)
             && fica
                 .last()
                 .is_some_and(|a| a.iter().any(|w| e_modo(w, lingua)))
@@ -306,11 +387,11 @@ mod tests {
             Tira o carro do modo atacar.|Evita o modo atacar.|Evita usar o modo atacar.|Nada de poupar pneus.|\
             Nada de modo atacar.|Nada de andar em modo atacar.|Desliga o poupar combustível.|\
             Cancela o modo atacar.|Termina o modo atacar.|Desabilita o modo atacar.|Saia do modo atacar.|\
-            Fim do modo atacar.|Desliga o lift and coast.|Modo atacar desligado.|Desliga aí o modo atacar.|Modo atacar?!|Modo atacar?...|Modo atacar?\"";
-        let es = "Desactiva el modo atacar.|Apaga el modo ataque.|Nada de ahorrar neumáticos.|\
+            Fim do modo atacar.|Desliga o lift and coast.|Desliga o modo atacar e o modo defender.|Nada de modo atacar, nem modo defender.|Desliga por favor o modo atacar.|Desliga só o modo atacar.|Modo atacar, desliga já.|Modo atacar, podes desligar.|Modo atacar desligado.|Desliga aí o modo atacar.|Modo atacar?!|Modo atacar?...|Modo atacar?\"";
+        let es = "Desactiva el modo atacar.|Apaga el modo ataque.|Modo ataque, apágalo.|Nada de ahorrar neumáticos.|\
             Quítame el modo atacar.|Sácame del modo atacar.|Saca el coche del modo atacar.|\
             Termina el modo atacar.|Olvida el modo atacar.|Deshabilita el modo atacar.|Se acabó el modo atacar.|Modo atacar, desactívame.|Modo atacar?!";
-        let en = "Turn off attack mode.|Turn attack mode off.|Switch off the attack mode.|Attack mode off.|\
+        let en = "Turn off attack mode.|Turn attack mode off.|Switch off the attack mode.|Attack mode off.|Attack mode off now.|Attack mode, turn off.|Turn the attack mode thing off.|\
             Attack mode is off.|Disable race mode.|Turn off my attack mode.|Get me off attack mode.|\
             Get out of attack mode.|Forget attack mode.|Turn off fuel saving.|Fuel saving off.|\
             Drop fuel saving.|Turn off tyre saving.|Turn off lift and coast.|Turn off quali mode.|Turn defend mode off please.|Attack mode, turn it off.|\
@@ -354,11 +435,6 @@ mod tests {
                 "corrida",
             ),
             (
-                "Desliga o modo atacar e modo corrida.",
-                Lingua::PtBr,
-                "corrida",
-            ),
-            (
                 "Desliga o limitador, modo corrida.",
                 Lingua::PtPt,
                 "corrida",
@@ -378,6 +454,52 @@ mod tests {
             ("Back off, save the tyres.", Lingua::EnGb, "poupar pneus"),
             ("Come off, save the tyres.", Lingua::EnGb, "poupar pneus"),
             ("Get off, save fuel.", Lingua::EnGb, "poupar combustível"),
+            ("Modo atacar até ao fim.", Lingua::PtPt, "atacar"),
+            (
+                "Modo poupar pneus até ao fim.",
+                Lingua::PtPt,
+                "poupar pneus",
+            ),
+            (
+                "Vamos poupar combustível até ao fim.",
+                Lingua::PtPt,
+                "poupar combustível",
+            ),
+            ("Vamos terminar em modo atacar.", Lingua::PtPt, "atacar"),
+            ("Quase no fim modo atacar.", Lingua::PtPt, "atacar"),
+            ("Encerra em modo ataque.", Lingua::PtBr, "atacar"),
+            ("Modo atacar com DRS desligado.", Lingua::PtPt, "atacar"),
+            ("Modo corrida com o ERS desligado.", Lingua::PtPt, "corrida"),
+            (
+                "Tira o modo atacar e põe o modo defender.",
+                Lingua::PtPt,
+                "defender",
+            ),
+            ("Modo ataque hasta el fin.", Lingua::EsEs, "atacar"),
+            ("Por fin modo ataque.", Lingua::EsEs, "atacar"),
+            ("Acaba en modo ataque.", Lingua::EsEs, "atacar"),
+            ("Modo ataque con el DRS apagado.", Lingua::EsEs, "atacar"),
+            (
+                "Save fuel to the finish.",
+                Lingua::EnGb,
+                "poupar combustível",
+            ),
+            ("Attack mode until the finish.", Lingua::EnGb, "atacar"),
+            ("Attack mode with the limiter off.", Lingua::EnGb, "atacar"),
+            ("Save tyres when I back off.", Lingua::EnGb, "poupar pneus"),
+            ("Forget the tyres attack mode.", Lingua::EnGb, "atacar"),
+            (
+                "Forget the race save the tyres.",
+                Lingua::EnGb,
+                "poupar pneus",
+            ),
+            ("Take the gloves off attack mode.", Lingua::EnGb, "atacar"),
+            (
+                "Turn off attack mode and save fuel.",
+                Lingua::EnGb,
+                "poupar combustível",
+            ),
+            ("Forget it save fuel.", Lingua::EnGb, "poupar combustível"),
             ("Race mode, off we go.", Lingua::EnGb, "corrida"),
             ("Attack mode off the line.", Lingua::EnGb, "atacar"),
             ("Drop the tyre temps, attack mode.", Lingua::EnGb, "atacar"),
