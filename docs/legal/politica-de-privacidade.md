@@ -1,4 +1,4 @@
-# Política de Privacidade — DrivingAI
+# Política de Privacidade — LapsMate
 
 > **SUBSTITUÍDO (20/12/2026).** Este rascunho antigo já não vale. O texto em vigor, nas 4 línguas, está em `web/src/legal/` (pt.ts, br.ts, es.ts, en.ts) e é o que aparece no site.
 

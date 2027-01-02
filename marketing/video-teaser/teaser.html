@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>LapsMate — teaser 9:16</title>
+<style>
+@font-face{font-family:"BC";font-weight:600;src:url(assets/barlow-condensed-latin-600-normal.woff2)}
+@font-face{font-family:"BC";font-weight:700;src:url(assets/barlow-condensed-latin-700-normal.woff2)}
+@font-face{font-family:"BSCI";font-style:italic;font-weight:700;src:url(assets/barlow-semi-condensed-latin-700-italic.woff2)}
+@font-face{font-family:"BSCI";font-style:italic;font-weight:800;src:url(assets/barlow-semi-condensed-latin-800-italic.woff2)}
+@font-face{font-family:"IN";font-weight:400;src:url(assets/Inter-Regular.otf)}
+@font-face{font-family:"IN";font-weight:600;src:url(assets/Inter-SemiBold.otf)}
+@font-face{font-family:"IN";font-weight:700;src:url(assets/Inter-Bold.otf)}
+html,body{margin:0;background:#111}
+canvas{display:block;width:540px;height:960px}
+body.render canvas{width:1080px;height:1920px}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+/* LapsMate — teaser 9:16 (1080×1920, 30 fps).
+   A animação é desenhada por tempo: render(t). O render.js grava-a com motion blur
+   (4 sub-frames por frame) e põe por baixo os planos de corrida tratados no ffmpeg.
+   Cores, letras e logótipo do brand book (maquetes › Marca). Dados no ecrã: ILUSTRATIVOS. */
+const W=1080,H=1920,DUR=24.0, OFF=0.25; // OFF = atraso da narração na mistura
+const C={ink:'#24231F',bg:'#2A2724',s1:'#322F2B',s2:'#3A3631',line:'#47423B',
+  tx:'#F4EFE6',tx2:'#D9D1C4',tx3:'#AFA698',red:'#CD1E26',white:'#FFFFFF',
+  purple:'#B77CF2',green:'#5CC98B',yellow:'#F0C239',dred:'#EE6A52',copper:'#E0915A'};
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const VIDEO_BG=location.search.includes('video');
+
+// narração (ElevenLabs) — tempos + OFF
+const WRAW=[["E",0.08],["se",0.133],["tivesses",0.2],["um",0.6],["engenheiro",0.72],["de",1.12],["corrida",1.2],["no",1.52],["rádio...",1.72],["a",2.32],["ler",2.4],["cada",2.72],["metro",3.12],["da",3.44],["tua",3.56],["volta?",3.88],["Ele",4.667],["fala",4.76],["contigo",5.04],["nas",5.28],["retas:",5.56],["onde",6.16],["travar,",6.4],["onde",7.04],["acelerar,",7.2],["onde",8.0],["estás",8.24],["a",8.48],["perder",8.6],["tempo.",9.04],["Depois",9.707],["da",9.92],["sessão,",10.08],["mostra-te",10.667],["volta",11.24],["a",11.48],["volta",11.6],["o",11.84],["que",11.96],["mudar.",12.04],["E",12.72],["sugere",12.84],["o",13.12],["setup...",13.52],["dentro",13.92],["das",14.24],["regras",14.44],["reais",14.8],["da",15.16],["categoria.",15.28],["Chama-se",16.24],["LapsMate.",16.84],["E",17.733],["estou",17.84],["a",18.04],["construí-lo",18.16],["em",18.72],["público.",18.88],["Segue",19.8],["o",19.96],["desenvolvimento.",20.04]];
+const WORDS=WRAW.map(([w,s])=>[w,s+OFF]);
+const at=i=>WORDS[i][1];
+// legendas (índices de palavras); só nas cenas sem tipografia grande
+const CAP=[[16,20],[21,24],[25,29],[30,32],[33,36],[37,39],[40,43],[44,46],[47,49],[52,55],[56,57]];
+const KEY=new Set(["retas:","travar,","acelerar,","tempo.","mudar.","setup...","regras","público."]);
+
+// cenas (s)
+const S={hook:[0,4.92],radio:[4.92,9.96],tele:[9.96,12.97],setup:[12.97,16.49],logo:[16.49,20.0],cta:[20.0,DUR]};
+const inS=(t,k)=>t>=S[k][0]&&t<S[k][1];
+
+// ---------- easing / utilitários ----------
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const P=(t,a,b)=>cl((t-a)/(b-a));
+const eo=t=>{t=cl(t);return t===1?1:1-Math.pow(2,-10*t)};          // expo out
+const ei=t=>{t=cl(t);return t===0?0:Math.pow(2,10*t-10)};           // expo in
+const eio=t=>{t=cl(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};  // cubic in-out
+const bo=t=>{t=cl(t);const c1=1.4,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}; // back out
+const lerp=(a,b,k)=>a+(b-a)*k;
+function font(w,s,f){x.font=`${w} ${s}px ${f}`}
+function T(s,X,Y,col,al='left',ls=0){x.fillStyle=col;x.textAlign=al;x.letterSpacing=ls+'px';x.fillText(s,X,Y);x.letterSpacing='0px'}
+function R(X,Y,w,h,col){x.fillStyle=col;x.fillRect(X,Y,w,h)}
+function HL(X,Y,w,col=C.line,lw=2){x.strokeStyle=col;x.lineWidth=lw;x.beginPath();x.moveTo(X,Y);x.lineTo(X+w,Y);x.stroke()}
+function rnd(i){const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)}
+// máscara retangular (como uma track matte no After Effects)
+function masked(X,Y,w,h,fn){x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();fn();x.restore()}
+// linha de título em itálico que sobe por trás de uma máscara e sai por cima
+let t_=0;
+function kineLine(str,X,Y,size,col,tin,tout,al='left'){
+  if(t_<tin)return;const kin=eo(P(t_,tin,tin+0.45));const kout=tout?ei(P(t_,tout,tout+0.3)):0;
+  if(kout>=1)return;font('italic 800',size,'BSCI');
+  masked(0,Y-size*0.98,W,size*1.18,()=>{T(str,X+(1-kin)*-20,Y+size*(1-kin)*1.05-size*1.1*kout,col,al,-1)});
+}
+
+// ---------- logótipo (SVG vetorizado a partir do brand book) ----------
+const LOGO=new Image();LOGO.src='assets/brand/lapsmate-logo-escuro.svg';
+const LW=3224,LH=2304, MONO_H=1600, WORD_Y=1650;
+function drawMono(cx,cy,h,alpha=1){const s=h/MONO_H;x.globalAlpha=alpha;x.drawImage(LOGO,0,0,LW,MONO_H,cx-LW*s/2,cy-h/2,LW*s,h);x.globalAlpha=1}
+function drawWord(cx,cy,h,alpha=1){const sh=LH-WORD_Y,s=h/sh;x.globalAlpha=alpha;x.drawImage(LOGO,0,WORD_Y,LW,sh,cx-LW*s/2,cy-h/2,LW*s,h);x.globalAlpha=1}
+
+// ---------- fundo: escurece o vídeo por baixo (por cena) ----------
+function shade(t){
+  if(inS(t,'hook'))return 0.30;
+  if(inS(t,'logo'))return 1.0;
+  if(inS(t,'cta'))return 0.62;
+  return 0.58;
+}
+function background(t){
+  if(VIDEO_BG){x.clearRect(0,0,W,H);R(0,0,W,H,`rgba(36,35,31,${shade(t)})`)}
+  else R(0,0,W,H,C.ink);
+  // faixas escuras em cima/baixo para leitura
+  if(!inS(t,'logo')){
+    let g=x.createLinearGradient(0,0,0,460);g.addColorStop(0,'rgba(36,35,31,0.75)');g.addColorStop(1,'rgba(36,35,31,0)');x.fillStyle=g;x.fillRect(0,0,W,460);
+    g=x.createLinearGradient(0,H-700,0,H);g.addColorStop(0,'rgba(36,35,31,0)');g.addColorStop(1,'rgba(36,35,31,0.85)');x.fillStyle=g;x.fillRect(0,H-700,W,700)}
+}
+
+// ---------- elementos fixos ----------
+function chrome(t){
+  const a=eo(P(t,0.2,0.8));
+  const blink=0.6+0.4*Math.sin(t*6);
+  x.fillStyle=C.red;x.globalAlpha=a*blink;x.beginPath();x.arc(84,262,9,0,7);x.fill();x.globalAlpha=a;
+  font(700,26,'IN');T('EM DESENVOLVIMENTO',104,271,C.tx2,'left',4);
+  if(!inS(t,'logo')&&!inS(t,'hook'))drawMono(W-120,262,44,a);
+  x.globalAlpha=1;
+}
+function captions(t){
+  if(inS(t,'hook')||inS(t,'cta'))return;
+  if(inS(t,'logo')&&t<at(52)-0.05)return;
+  let li=-1;for(let i=0;i<CAP.length;i++){const a=at(CAP[i][0])-0.08;const b=i+1<CAP.length?at(CAP[i+1][0])-0.08:at(57)+0.9;if(t>=a&&t<b)li=i}
+  if(li<0)return;const [a,b]=CAP[li];const ws=WORDS.slice(a,b+1);
+  const k=eo(P(t,at(a)-0.08,at(a)+0.2));
+  let fs=50;font(700,fs,'IN');let sp=16;let wd=ws.map(w=>x.measureText(w[0]).width);let tot=wd.reduce((s,v)=>s+v,0)+sp*(ws.length-1);
+  if(tot>880){fs=Math.floor(fs*880/tot);font(700,fs,'IN');wd=ws.map(w=>x.measureText(w[0]).width);tot=wd.reduce((s,v)=>s+v,0)+sp*(ws.length-1)}
+  let X=(W-tot)/2;const Y=1500+16*(1-k);
+  x.globalAlpha=k;
+  ws.forEach((w,i)=>{const on=t>=w[1]-0.03;const key=KEY.has(w[0]);
+    T(w[0],X,Y,on?C.tx:'rgba(244,239,230,0.38)','left');
+    if(key&&on){const u=eo(P(t,w[1],w[1]+0.25));R(X,Y+14,wd[i]*u,6,C.red)}
+    X+=wd[i]+sp});
+  x.globalAlpha=1;
+}
+// placa grafite que atravessa o ecrã e esconde os cortes entre cenas
+const WIPES=[S.radio[0],S.tele[0],S.setup[0],S.logo[0],S.cta[0]];
+function wipes(t){
+  for(const w of WIPES){const a=w-0.28,b=w+0.28;if(t<a||t>b)continue;
+    const k=eio(P(t,a,b));const sk=0.35;
+    x.save();x.fillStyle=C.ink;x.beginPath();
+    const X0=lerp(-W*1.6,W*1.25,k);
+    x.moveTo(X0,0);x.lineTo(X0+W*1.0,0);x.lineTo(X0+W*1.0-H*sk,H);x.lineTo(X0-H*sk,H);x.closePath();x.fill();x.restore()}
+}
+
+// ================= CENA 1 · gancho (montagem rápida + tipografia) =================
+function sceneHook(t){
+  const a=eo(P(t,0.05,0.5));x.globalAlpha=a;
+  R(72,330,300,64,'rgba(36,35,31,0.85)');R(72,330,8,64,C.red);
+  font(700,30,'IN');T('RÁDIO · BOXES',100,373,C.tx,'left',4);
+  let v=0;for(const w of WORDS){if(t>=w[1]&&t<=w[1]+0.25)v=1}
+  x.strokeStyle=C.tx;x.lineWidth=4;x.beginPath();
+  for(let i=0;i<=40;i++){const X=400+i*14;const env=Math.sin(Math.PI*i/40);const y=362+Math.sin(i*0.9+t*22)*env*(4+26*v*rnd(Math.floor(t*24)+i));i?x.lineTo(X,y):x.moveTo(X,y)}
+  x.stroke();x.globalAlpha=1;
+  const L=96,Y0=1080,G=118;
+  kineLine('UM ENGENHEIRO',L,Y0,128,C.tx,at(3)-0.1,at(9)-0.15);
+  kineLine('DE CORRIDA',L,Y0+G,128,C.tx,at(5)-0.05,at(9)-0.1);
+  kineLine('NO RÁDIO.',L,Y0+2*G,128,C.tx,at(7)-0.05,at(9)-0.05);
+  if(t>at(8)&&t<at(9)+0.25){const u=eo(P(t,at(8),at(8)+0.3))*(1-ei(P(t,at(9)-0.05,at(9)+0.2)));R(L,Y0+2*G+22,540*u,12,C.red)}
+  kineLine('EM CADA',L,Y0+40,150,C.tx,at(11)-0.05,S.hook[1]-0.32);
+  kineLine('METRO.',L,Y0+40+170,190,C.tx,at(12)-0.05,S.hook[1]-0.28);
+  if(t>at(12)+0.1){const u=eo(P(t,at(12)+0.1,at(12)+0.45))*(1-ei(P(t,S.hook[1]-0.3,S.hook[1])));R(L,Y0+40+170+30,520*u,14,C.red)}
+}
+
+// ================= CENA 2 · ao vivo: mapa + mensagens do engenheiro =================
+const TRACK=(()=>{const c=[[0.18,0.80],[0.18,0.35],[0.27,0.18],[0.45,0.20],[0.52,0.36],[0.66,0.40],[0.80,0.22],[0.90,0.32],[0.86,0.58],[0.66,0.66],[0.60,0.84],[0.40,0.88],[0.26,0.90]];
+  const p=[];const n=c.length;for(let i=0;i<n;i++){const p0=c[(i-1+n)%n],p1=c[i],p2=c[(i+1)%n],p3=c[(i+2)%n];
+  for(let k=0;k<40;k++){const t=k/40,t2=t*t,t3=t2*t;const f=(a,b,cc,d)=>0.5*((2*b)+(-a+cc)*t+(2*a-5*b+4*cc-d)*t2+(-a+3*b-3*cc+d)*t3);p.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])])}}
+  const L=[0];for(let i=1;i<p.length;i++)L.push(L[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return{p,L,tot:L[L.length-1]}})();
+function trackAt(u){u=((u%1)+1)%1;const d=u*TRACK.tot;let i=1;while(i<TRACK.L.length&&TRACK.L[i]<d)i++;const a=TRACK.p[i-1],b=TRACK.p[i%TRACK.p.length];const f=(d-TRACK.L[i-1])/((TRACK.L[i]-TRACK.L[i-1])||1);return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
+function drawTrack(ox,oy,sw,sh,dr,col,lw){x.strokeStyle=col;x.lineWidth=lw;x.lineJoin='round';x.lineCap='round';x.beginPath();const n=Math.floor(TRACK.p.length*dr);for(let i=0;i<=n&&i<TRACK.p.length;i++){const p=TRACK.p[i];const X=ox+p[0]*sw,Y=oy+p[1]*sh;i?x.lineTo(X,Y):x.moveTo(X,Y)}if(dr>=1)x.closePath();x.stroke()}
+const MSGS=[{t:at(22)-0.05,turn:'T4',txt:'Trava 5 m mais tarde.',col:C.green,u:0.17},{t:at(24)-0.05,turn:'T7',txt:'Acelera mais cedo.',col:C.yellow,u:0.43},{t:at(28)-0.05,turn:'S2',txt:'Perdes +0.21 s aqui.',col:C.dred,u:0.62}];
+function sceneTitle(t,t0,kicker,title){
+  const k=eo(P(t,t0+0.15,t0+0.6));x.globalAlpha=k;font(700,28,'IN');T(kicker,96,392,C.tx3,'left',6);x.globalAlpha=1;
+  font('italic 800',104,'BSCI');masked(0,412,W,120,()=>T(title,96,508+110*(1-eo(P(t,t0+0.2,t0+0.75))),C.tx,'left',-1));
+}
+function panel(X,Y,w,h,k){
+  const hh=h*eo(k);if(hh<=0)return;R(X,Y+h-hh,w,hh,'rgba(42,39,36,0.92)');x.strokeStyle=C.line;x.lineWidth=2;x.strokeRect(X,Y+h-hh,w,hh);
+}
+function illus(t,t0){const k=eo(P(t,t0+0.6,t0+1.0));x.globalAlpha=k;font(600,20,'IN');T('PISTA E DADOS ILUSTRATIVOS',W-96,392,C.tx3,'right',3);x.globalAlpha=1}
+function camPush(t,a,b){const c=1+0.03*P(t,a,b);x.save();x.translate(W/2,H/2);x.scale(c,c);x.translate(-W/2,-H/2)}
+function sceneRadio(t){
+  const t0=S.radio[0];camPush(t,t0,S.radio[1]);
+  sceneTitle(t,t0,'AO VIVO · POR VOZ','Fala contigo nas retas.');illus(t,t0);
+  const ox=120,oy=600,sw=840,sh=640;const pk=P(t,t0+0.3,t0+0.9);
+  panel(96,570,888,700,pk);
+  if(pk>=1){
+    const dr=eio(P(t,t0+0.8,t0+1.6));
+    drawTrack(ox,oy,sw,sh,dr,C.line,30);drawTrack(ox,oy,sw,sh,dr,C.tx,4);
+    MSGS.forEach(m=>{const[u,v]=trackAt(m.u);const X=ox+u*sw,Y=oy+v*sh;const on=t>=m.t;const k=bo(P(t,m.t,m.t+0.35));
+      if(dr<1)return;x.save();x.translate(X,Y);const s=on?0.7+0.3*k:0.7;x.scale(s,s);R(-32,-32,64,64,on?m.col:C.s2);font(700,36,'BC');T(m.turn,0,13,on?C.ink:C.tx3,'center');x.restore();
+      if(on){const r=eo(P(t,m.t,m.t+0.7));x.strokeStyle=m.col;x.lineWidth=3;x.globalAlpha=1-r;x.strokeRect(X-32-50*r,Y-32-50*r,64+100*r,64+100*r);x.globalAlpha=1}});
+    const u=0.02+eio(P(t,t0+1.2,S.radio[1]))*0.7;const[cu,cv2]=trackAt(u);
+    if(dr>=1){x.fillStyle=C.purple;x.beginPath();x.arc(ox+cu*sw,oy+cv2*sh,16,0,7);x.fill();x.strokeStyle=C.tx;x.lineWidth=4;x.stroke()}
+    
+  }
+  const cur=[...MSGS].reverse().find(m=>t>=m.t);
+  if(cur){const k=eo(P(t,cur.t,cur.t+0.35));const Y=1300;
+    masked(96,Y,888,116,()=>{const dy=116*(1-k);R(96,Y+dy,888,116,C.tx);R(96,Y+dy,14,116,cur.col);
+      font(700,22,'IN');T('ENGENHEIRO',136,Y+dy+40,'#6B645A','left',5);
+      font('italic 800',54,'BSCI');T(`${cur.turn} · ${cur.txt}`,136,Y+dy+96,C.ink,'left')});}
+  x.restore();
+}
+
+// ================= CENA 3 · volta a volta =================
+function sceneTele(t){
+  const t0=S.tele[0];camPush(t,t0,S.tele[1]);
+  sceneTitle(t,t0,'DEPOIS DA SESSÃO','Volta a volta.');illus(t,t0);
+  const gx=96,gw=888,gy=570,gh=420;const pk=P(t,t0+0.25,t0+0.8);panel(gx,gy,gw,gh,pk);
+  const d=eio(P(t,t0+0.6,t0+1.9));
+  if(pk>=1){
+    font(700,22,'IN');T('VELOCIDADE',gx+24,gy+44,C.tx3,'left',4);
+    T('— TU',gx+gw-250,gy+44,C.tx,'left',3);T('— ALVO',gx+gw-140,gy+44,C.copper,'left',3);
+    const spd=i=>{const s=i/200;return 0.5+0.36*Math.sin(s*Math.PI*5+0.3)*Math.cos(s*2.1)+0.1*Math.sin(s*31)};
+    [[C.copper,0],[C.tx,1]].forEach(([col,k])=>{x.strokeStyle=col;x.lineWidth=5;x.lineJoin='round';x.beginPath();const n=Math.floor(200*d);
+      for(let i=0;i<=n;i++){let v=spd(i);if(k&&i>88&&i<118)v-=0.1*Math.sin(Math.PI*(i-88)/30);const X=gx+24+i*(gw-48)/200,Y=gy+gh-30-v*(gh-100);i?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()});
+    if(d>0.62){const k=P(t,t0+1.5,t0+1.9);const X=gx+24+88*(gw-48)/200,w=30*(gw-48)/200;
+      x.globalAlpha=0.22*eo(k);R(X,gy+70,w,gh-100,C.dred);x.globalAlpha=1;
+      x.save();x.translate(X+w/2,gy+gh+50);x.scale(bo(k),bo(k));R(-110,-34,220,68,C.dred);font(700,40,'BC');T('T7  +0.21 s',0,14,C.ink,'center');x.restore()}
+  }
+  const by=gy+gh+110;
+  [['ACELERADOR',C.green,0],['TRAVÃO',C.dred,1]].forEach(([lab,col,k],r)=>{const Y=by+r*86;const pk2=P(t,t0+0.5+r*0.1,t0+1.0+r*0.1);panel(gx,Y,gw,70,pk2);if(pk2<1)return;
+    font(700,20,'IN');T(lab,gx+20,Y+44,C.tx3,'left',3);const n=Math.floor(110*d);
+    for(let i=0;i<n;i++){const s=i/110;const v=k?Math.pow(Math.max(0,Math.sin(s*Math.PI*5+2.2)),6):cl(0.6+0.6*Math.sin(s*Math.PI*5+0.6));x.globalAlpha=0.15+0.85*v;R(gx+230+i*((gw-250)/110),Y+14,(gw-250)/110-2,42,col)}x.globalAlpha=1});
+  x.restore();
+}
+
+// ================= CENA 4 · setup dentro das regras =================
+function sceneSetup(t){
+  const t0=S.setup[0];camPush(t,t0,S.setup[1]);
+  sceneTitle(t,t0,'SETUP · COM IA','Dentro das regras.');illus(t,t0);
+  const rows=[['Asa dianteira','24','26',0],['Diferencial (aceleração)','60%','55%',0],['Pressão traseira','22.5','22.0',0],['Altura ao solo','','',1],['Suspensão','','',1]];
+  rows.forEach((r,i)=>{const Y=570+i*120;const k=P(t,t0+0.25+i*0.08,t0+0.7+i*0.08);if(k<=0)return;
+    masked(96,Y,888,108,()=>{const dx=-888*(1-eo(k));R(96+dx,Y,888,108,'rgba(42,39,36,0.92)');HL(96+dx,Y+107,888);
+      font(600,36,'IN');T(r[0],128+dx,Y+66,r[3]?C.tx3:C.tx,'left');
+      if(r[3]){font(700,24,'IN');T('BLOQUEADO · PARC FERMÉ',952+dx,Y+64,C.copper,'right',3)}
+      else{const ch=eo(P(t,t0+1.0+i*0.22,t0+1.35+i*0.22));font(700,50,'BC');T(r[1],740+dx,Y+70,C.tx3,'right');font(600,34,'IN');T('→',790+dx,Y+66,C.tx3,'center');
+        x.save();x.beginPath();x.rect(820,Y,150,108);x.clip();font(700,50,'BC');T(r[2],952+dx,Y+70+60*(1-ch),C.green,'right');x.restore()}});});
+  const k=P(t,t0+2.0,t0+2.4);
+  if(k>0){x.save();x.translate(540,1250);const s=lerp(1.6,1,eo(k));x.scale(s,s);x.rotate(-0.035);x.globalAlpha=eo(k);
+    x.strokeStyle=C.green;x.lineWidth=6;x.strokeRect(-330,-52,660,104);font('italic 800',56,'BSCI');T('✓ VÁLIDO PARA A SESSÃO',0,20,C.green,'center');x.restore();x.globalAlpha=1}
+  x.restore();
+}
+
+// ================= CENA 5 · logótipo (faixa de corretor: uma vez na peça) =================
+const CODE=['// agente no PC · Rust','fn on_lap(lap: &Lap) {','  let tip = engineer.compare(lap, &target);','  radio.say_on_straight(tip);','}'];
+function sceneLogo(t){
+  const hit=at(51)+0.02;
+  const ka=P(t,hit-0.42,hit+0.18);
+  if(ka>0&&ka<1){const k=eio(ka);x.save();x.translate(W/2,H/2);x.rotate(-0.5);
+    const bandW=2600,bandH=520;const X=lerp(-2600,2600,k);
+    x.beginPath();x.rect(X-bandW/2,-bandH/2,bandW,bandH);x.clip();
+    for(let i=-60;i<60;i++){R(X+i*90-45,-bandH/2,45,bandH,C.red);R(X+i*90,-bandH/2,45,bandH,C.white)}
+    x.restore()}
+  if(t>=hit-0.05){
+    const k=P(t,hit-0.05,hit+0.6);const s=lerp(1.12,1,eo(k))+0.015*P(t,hit,S.logo[1]);
+    x.save();x.translate(540,760);x.scale(s,s);x.translate(-540,-760);
+    masked(0,0,W*eo(P(t,hit-0.05,hit+0.35)),H,()=>drawMono(540,700,360));
+    const kw=eo(P(t,hit+0.12,hit+0.6));masked(0,930,W,170,()=>drawWord(540,1010+120*(1-kw),132));
+    x.restore();
+    const kt=eo(P(t,hit+0.5,hit+0.9));x.globalAlpha=kt;font(700,28,'IN');T('O TEU ENGENHEIRO DE CORRIDA. POR VOZ.',540,1160,C.tx3,'center',5);x.globalAlpha=1;
+  }
+  const kc=P(t,at(55)-0.2,at(55)+0.25);
+  if(kc>0){const Y=1240;masked(96,Y,888,250,()=>{const dy=250*(1-eo(kc));R(96,Y+dy,888,250,C.bg);x.strokeStyle=C.line;x.lineWidth=2;x.strokeRect(96,Y+dy,888,250);
+    const ch=Math.floor((t-at(55))*60);let used=0;x.font='500 28px "DejaVu Sans Mono", monospace';
+    CODE.forEach((l,i)=>{const n=cl(ch-used,0,l.length);used+=l.length;if(n<=0)return;x.fillStyle=i===0?C.tx3:C.tx;x.textAlign='left';x.fillText(l.slice(0,n),130,Y+dy+52+i*42)})});}
+}
+
+// ================= CENA 6 · chamada para a ação =================
+function sceneCTA(t){
+  const t0=S.cta[0];
+  kineLine('SEGUE O',96,760,150,C.tx,t0+0.05,null);
+  kineLine('DESENVOLVIMENTO.',96,900,124,C.tx,t0+0.18,null);
+  const kb=P(t,t0+0.55,t0+0.95);
+  if(kb>0){x.save();x.translate(540,1110);const s=bo(kb);x.scale(s,s);R(-420,-74,840,148,C.red);font('italic 800',66,'BSCI');T('SEGUIR  ›',0,24,C.white,'center',2);x.restore()}
+  const kt=eo(P(t,t0+0.9,t0+1.3));x.globalAlpha=kt;
+  drawMono(540,1330,70,kt);x.globalAlpha=kt;font(700,26,'IN');T('PARA PC WINDOWS 11 · EM BREVE',540,1430,C.tx3,'center',4);
+  font(400,25,'IN');
+  ['Compatível (planeado) com EA SPORTS F1® 25, iRacing e Assetto Corsa',
+   'Competizione. Não afiliado à Formula One Group, FIA, EA, iRacing ou Kunos.',
+   'Imagens de corrida geradas por IA. Dados no ecrã ilustrativos.'].forEach((l,i)=>T(l,540,1580+i*36,C.tx3,'center'));
+  x.globalAlpha=1;
+}
+
+function render(t){
+  t_=t;x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;
+  background(t);
+  if(inS(t,'hook'))sceneHook(t);
+  else if(inS(t,'radio'))sceneRadio(t);
+  else if(inS(t,'tele'))sceneTele(t);
+  else if(inS(t,'setup'))sceneSetup(t);
+  else if(inS(t,'logo'))sceneLogo(t);
+  else sceneCTA(t);
+  captions(t);
+  wipes(t);
+  chrome(t);
+}
+// Motion blur: média (pré-multiplicada) de N sub-frames dentro do "obturador" de um frame
+function renderBlur(t,fps=30,n=4,shutter=0.5){
+  if(n<=1){render(t);return}
+  const acc=new Float32Array(W*H*4);
+  for(let s=0;s<n;s++){render(t+(s/n-0.5)*shutter/fps);const d=x.getImageData(0,0,W,H).data;
+    for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;acc[i]+=d[i]*a;acc[i+1]+=d[i+1]*a;acc[i+2]+=d[i+2]*a;acc[i+3]+=a}}
+  const out=x.createImageData(W,H),o=out.data;
+  for(let i=0;i<o.length;i+=4){const a=acc[i+3];if(a>0){o[i]=acc[i]/a;o[i+1]=acc[i+1]/a;o[i+2]=acc[i+2]/a;o[i+3]=a/n*255}}
+  x.setTransform(1,0,0,1,0,0);x.putImageData(out,0,0);
+}
+window.render=render;window.renderBlur=renderBlur;window.DUR=DUR;
+window.CUES={wipes:WIPES,hit:at(51)+0.02,msgs:MSGS.map(m=>m.t)};
+window.ready=Promise.all([
+  new Promise(r=>{if(LOGO.complete&&LOGO.naturalWidth)r();else LOGO.onload=r}),
+  document.fonts.load('italic 800 40px BSCI'),document.fonts.load('700 40px BC'),document.fonts.load('600 40px BC'),
+  document.fonts.load('700 30px IN'),document.fonts.load('600 30px IN'),document.fonts.load('400 30px IN')]);
+if(!location.search.includes('render')){window.ready.then(()=>{const st=performance.now();(function loop(){render(((performance.now()-st)/1000)%DUR);requestAnimationFrame(loop)})()})}
+else document.body.classList.add('render');
+</script>
+</body>
+</html>
